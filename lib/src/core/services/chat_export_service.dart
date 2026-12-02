@@ -8,7 +8,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../domain/entities/message_entity.dart';
 
-final RegExp _unsafeExportNameRegExp = RegExp(r'[^\w\s-]');
+final RegExp _unsafeExportNameRegExp = RegExp(r'[^\w -]');
 
 /// 导出格式
 enum ExportFormat { html, json, txt }
@@ -57,7 +57,9 @@ class ChatExportService {
       ExportFormat.json => 'json',
       ExportFormat.txt => 'txt',
     };
-    final sanitizedName = roomName.replaceAll(_unsafeExportNameRegExp, '_');
+    // Leave room for the prefix, timestamp and extension within a 255-byte component.
+    final shortName = roomName.length > 200 ? roomName.substring(0, 200) : roomName;
+    final sanitizedName = shortName.replaceAll(_unsafeExportNameRegExp, '_');
     final file = File(
       p.join(exportDir.path, 'chat_${sanitizedName}_$timestamp.$extension'),
     );

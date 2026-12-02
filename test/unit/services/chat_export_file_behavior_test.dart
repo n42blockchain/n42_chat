@@ -50,6 +50,13 @@ void main() {
     await directory.delete(recursive: true);
   });
 
+  test('long room titles remain in the export without exceeding filename limits', () async {
+    final title = 'Long room ' * 35;
+    final file = await service.exportChat(messages: [], roomName: title, format: ExportFormat.json);
+    expect(p.basename(file.path).length, lessThanOrEqualTo(255));
+    expect(await file.readAsString(), contains(title));
+  });
+
   for (final format in ExportFormat.values) {
     test(
       '${format.name} file export filters ephemeral content and sorts without changing input',
