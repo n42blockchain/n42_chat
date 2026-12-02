@@ -54,9 +54,10 @@ class N42TapArea extends StatelessWidget {
     if (semanticLabel != null && tooltip == null) {
       result = Semantics(
         button: true,
-        enabled: onTap != null,
+        enabled: onTap != null || onLongPress != null,
         label: semanticLabel,
         onTap: onTap,
+        onLongPress: onLongPress,
         excludeSemantics: true,
         child: result,
       );

@@ -3,10 +3,46 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:n42_chat/src/presentation/widgets/common/n42_tap_area.dart';
 
-Widget _wrap(Widget child) =>
-    MaterialApp(home: Scaffold(body: Center(child: child)));
+Widget _wrap(Widget child) => MaterialApp(
+  home: Scaffold(body: Center(child: child)),
+);
 
 void main() {
+  testWidgets('screen readers can activate a long-press-only button', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+
+    var calls = 0;
+    await tester.pumpWidget(
+      _wrap(
+        N42TapArea(
+          onTap: null,
+          onLongPress: () => calls++,
+          semanticLabel: 'Options',
+          child: const Icon(Icons.more_horiz),
+        ),
+      ),
+    );
+    final node = tester.getSemantics(find.bySemanticsLabel('Options'));
+    expect(
+      node,
+      matchesSemantics(
+        label: 'Options',
+        isButton: true,
+        hasEnabledState: true,
+        isEnabled: true,
+        hasLongPressAction: true,
+      ),
+    );
+    tester.semantics.performAction(
+      find.semantics.byPredicate((item) => item.id == node.id),
+      SemanticsAction.longPress,
+    );
+    expect(calls, 1);
+    handle.dispose();
+  });
+
   testWidgets('small icon gets a 44pt hit area with an unchanged visual', (
     tester,
   ) async {
