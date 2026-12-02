@@ -5,6 +5,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:n42_chat/l10n/app_localizations.dart';
 import 'package:n42_chat/src/domain/repositories/search_repository.dart';
 import 'package:n42_chat/src/presentation/blocs/search/search_bloc.dart';
+import 'package:n42_chat/src/presentation/blocs/search/search_event.dart';
 import 'package:n42_chat/src/presentation/pages/search/global_search_page.dart';
 
 class _SearchRepository extends Mock implements ISearchRepository {}
@@ -62,6 +63,17 @@ void main() {
     verifyNever(() => repository.clearSearchHistory());
     expect(find.text('alpha'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('account change invalidates an open clear-history confirmation', (tester) async {
+    await pumpPage(tester);
+    await tester.tap(find.text('Clear'));
+    await tester.pumpAndSettle();
+    bloc.add(const SearchContextInvalidated());
+    await tester.pumpAndSettle();
+    await tester.tap(inDialog(find.text('Clear')));
+    await tester.pumpAndSettle();
+    verifyNever(() => repository.clearSearchHistory());
   });
 
   testWidgets('confirming clears search history', (tester) async {

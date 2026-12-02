@@ -236,6 +236,8 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
             TextButton(
               onPressed: () async {
                 final s = S.of(context);
+                final bloc = context.read<SearchBloc>();
+                final revision = bloc.contextRevision;
                 final confirmed = await context.showConfirmDialog(
                   title: s?.searchHistory ?? 'Search History',
                   content:
@@ -244,8 +246,10 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
                   confirmText: s?.searchClearHistory ?? 'Clear',
                   isDanger: true,
                 );
-                if (!confirmed || !mounted) return;
-                context.read<SearchBloc>().add(const ClearSearchHistory());
+                if (!confirmed || !mounted || bloc.isClosed ||
+                    !identical(bloc, context.read<SearchBloc>()) ||
+                    revision != bloc.contextRevision) return;
+                bloc.add(const ClearSearchHistory());
               },
               child: Text(S.of(context)?.searchClearHistory ?? 'Clear'),
             ),

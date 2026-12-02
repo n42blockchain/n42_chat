@@ -57,6 +57,9 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
     if (!_disposing && !isClosed) add(const SearchContextInvalidated());
   }
 
+  int _contextRevision = 0;
+  int get contextRevision => _contextRevision;
+
   int _generation = 0;
   int _historyRevision = 0;
   final Expando<int> _eventGenerations = Expando<int>();
@@ -64,6 +67,7 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
 
   @override
   void onEvent(SearchEvent event) {
+    if (event is SearchContextInvalidated) _contextRevision++;
     if (event is PerformSearch ||
         event is SearchInChat ||
         event is SearchContacts ||
@@ -288,6 +292,7 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
     bool current() =>
         _isCurrent(event, emit, generation) && revision == _historyRevision;
     try {
+      if (!current()) return;
       await _searchRepository.clearSearchHistory();
 
       if (!current()) return;
