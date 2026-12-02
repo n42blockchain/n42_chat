@@ -31,6 +31,8 @@ class _FriendPhotosPageState extends State<FriendPhotosPage> {
   Future<void> _addPhotos() async {
     if (_busy) return;
     setState(() => _busy = true);
+    final store = widget.store;
+    bool current() => mounted && widget.store.key == store.key;
     final imported = <String>[];
     var saved = false;
     try {
@@ -39,20 +41,21 @@ class _FriendPhotosPageState extends State<FriendPhotosPage> {
         maxHeight: 2048,
         imageQuality: 85,
       );
-      if (!mounted || images.isEmpty) return;
+      if (!current() || images.isEmpty) return;
       for (final image in images) {
-        imported.add(await widget.store.importPhoto(image));
+        imported.add(await store.importPhoto(image));
+        if (!current()) return;
       }
       final next = [..._photos, ...imported];
       saved = await widget.onSave(next);
-      if (saved && mounted) setState(() => _photos = next);
+      if (saved && current()) setState(() => _photos = next);
     } catch (_) {
       if (mounted) _showError();
     } finally {
       if (!saved) {
         for (final name in imported) {
           try {
-            await widget.store.deletePhoto(name);
+            await store.deletePhoto(name);
           } catch (_) {
             /* Best-effort cleanup. */
           }
@@ -68,6 +71,7 @@ class _FriendPhotosPageState extends State<FriendPhotosPage> {
 
   Future<void> _delete(String name) async {
     if (_busy) return;
+    final store = widget.store;
     final strings = S.of(context);
     final confirmed = await context.showConfirmDialog(
       title: strings?.commonDelete ?? 'Delete',
@@ -75,14 +79,14 @@ class _FriendPhotosPageState extends State<FriendPhotosPage> {
       confirmText: strings?.commonDelete ?? 'Delete',
       isDanger: true,
     );
-    if (!confirmed || !mounted || _busy) return;
+    if (!confirmed || !mounted || widget.store.key != store.key || _busy) return;
     setState(() => _busy = true);
     try {
       final next = _photos.where((photo) => photo != name).toList();
       if (await widget.onSave(next)) {
-        if (mounted) setState(() => _photos = next);
+        if (mounted && widget.store.key == store.key) setState(() => _photos = next);
         try {
-          await widget.store.deletePhoto(name);
+          await store.deletePhoto(name);
         } catch (_) {
           /* Best-effort cleanup. */
         }

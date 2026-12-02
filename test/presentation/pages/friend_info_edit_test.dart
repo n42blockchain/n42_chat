@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -10,6 +11,21 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:n42_chat/l10n/app_localizations.dart';
 import 'package:n42_chat/src/core/services/friend_details_store.dart';
 import 'package:n42_chat/src/presentation/pages/contact/contact_detail_page.dart';
+import 'package:n42_chat/src/presentation/pages/contact/friend_photos_page.dart';
+
+class _PendingPhotoStore extends FriendDetailsStore {
+  _PendingPhotoStore() : super('hs', 'owner', 'friend');
+  final copied = Completer<String>();
+  final deleted = <String>[];
+  bool started = false;
+  @override
+  Future<String> importPhoto(XFile image) {
+    started = true;
+    return copied.future;
+  }
+  @override
+  Future<void> deletePhoto(String name) async => deleted.add(name);
+}
 
 class _GalleryPicker extends ImagePickerPlatform {
   XFile? image;
@@ -43,6 +59,25 @@ class _PartialWriteImage extends XFile {
 }
 
 void main() {
+  testWidgets('disposing a gallery during import removes its private copy', (tester) async {
+    final owner = _PendingPhotoStore();
+    final previous = ImagePickerPlatform.instance;
+    ImagePickerPlatform.instance = _GalleryPicker()..images = [XFile('picked.jpg')];
+    addTearDown(() => ImagePickerPlatform.instance = previous);
+    var saves = 0;
+    await tester.pumpWidget(MaterialApp(home: FriendPhotosPage(
+      store: owner, photos: const [], onSave: (_) async { saves++; return true; },
+    )));
+    await tester.tap(find.byIcon(Icons.add_photo_alternate_outlined));
+    await tester.pump();
+    expect(owner.started, isTrue);
+    await tester.pumpWidget(const SizedBox());
+    owner.copied.complete('1.jpg');
+    await tester.pump();
+    expect(saves, 0);
+    expect(owner.deleted, ['1.jpg']);
+  });
+
   final store = FriendDetailsStore(
     'https://hs.test',
     '@me:hs.test',
