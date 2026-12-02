@@ -45,6 +45,8 @@ class N42AppBar extends StatelessWidget implements PreferredSizeWidget {
 
   /// 是否居中标题
   final bool centerTitle;
+  final double? leadingWidth;
+  final double? titleSpacing;
 
   /// 状态栏样式
   final SystemUiOverlayStyle? systemOverlayStyle;
@@ -62,6 +64,8 @@ class N42AppBar extends StatelessWidget implements PreferredSizeWidget {
     this.showDivider = true,
     this.elevation = 0,
     this.centerTitle = true,
+    this.leadingWidth,
+    this.titleSpacing,
     this.systemOverlayStyle,
   });
 
@@ -81,6 +85,9 @@ class N42AppBar extends StatelessWidget implements PreferredSizeWidget {
       foregroundColor: fgColor,
       elevation: elevation,
       centerTitle: centerTitle,
+      titleSpacing: titleSpacing,
+      leadingWidth: leadingWidth,
+      automaticallyImplyLeading: showBackButton,
       systemOverlayStyle: systemOverlayStyle ??
           (isDark
               ? SystemUiOverlayStyle.light
@@ -103,7 +110,7 @@ class N42AppBar extends StatelessWidget implements PreferredSizeWidget {
   Widget? _buildLeading(BuildContext context, Color fgColor) {
     if (leading != null) return leading;
 
-    if (showBackButton && Navigator.of(context).canPop()) {
+    if (showBackButton && (onBackPressed != null || Navigator.of(context).canPop())) {
       return IconButton(
         icon: Icon(
           AppIcons.back,

@@ -16,11 +16,24 @@ extension _ChatPageAppBarMethods on _ChatPageState {
     final memberCount =
         _groupMemberCountOverride ?? widget.conversation.memberCount;
 
+    final hasAi = getIt.isRegistered<IAiRepository>();
+    final compact = hasAi && MediaQuery.sizeOf(context).width < 360;
+    void openAi() {
+      if (_inputController.text.trim().isNotEmpty) {
+        _showAiRewriteBar();
+      } else {
+        _openAiAssistant();
+      }
+    }
+
     return N42AppBar(
+      leadingWidth: 44,
+      titleSpacing: 4,
       titleWidget: BlocBuilder<ChatBloc, ChatState>(
         buildWhen: (prev, curr) => prev.isChannel != curr.isChannel,
         builder: (context, chatState) {
           return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 mainAxisSize: MainAxisSize.min,
@@ -78,9 +91,9 @@ extension _ChatPageAppBarMethods on _ChatPageState {
           );
         },
       ),
-      showBackButton: widget.onBack != null,
+      showBackButton: true,
       centerTitle: false,
-      onBackPressed: widget.onBack ?? () => Navigator.of(context).pop(),
+      onBackPressed: widget.onBack,
       actions: [
         if (widget.conversation.isGroup)
           IconButton(
@@ -136,29 +149,35 @@ extension _ChatPageAppBarMethods on _ChatPageState {
               );
             },
           ),
-        if (getIt.isRegistered<IAiRepository>())
+        if (compact)
+          PopupMenuButton<VoidCallback>(
+            icon: const Icon(Icons.search),
+            tooltip: '${S.of(context)?.commonSearch ?? 'Search'} / ${S.of(context)?.aiAssistant ?? 'AI Assistant'}',
+            onSelected: (action) => action(),
+            itemBuilder: (context) => [
+              PopupMenuItem(value: _toggleSearch, child: Text(S.of(context)?.commonSearch ?? 'Search')),
+              PopupMenuItem(value: openAi, child: Text(S.of(context)?.aiAssistant ?? 'AI Assistant')),
+            ],
+          )
+        else ...[
+          if (hasAi)
+            IconButton(
+              icon: const Icon(Icons.auto_awesome_outlined),
+              onPressed: openAi,
+              tooltip: S.of(context)?.aiAssistant ?? 'AI Assistant',
+            ),
           IconButton(
-            icon: const Icon(Icons.auto_awesome_outlined),
-            onPressed: () {
-              if (_inputController.text.trim().isNotEmpty) {
-                _showAiRewriteBar();
-              } else {
-                _openAiAssistant();
-              }
-            },
-            tooltip: S.of(context)?.aiAssistant ?? 'AI Assistant',
+            icon: const Icon(Icons.search),
+            onPressed: _toggleSearch,
+            tooltip: S.of(context)?.commonSearch ?? 'Search',
           ),
-        IconButton(
-          icon: const Icon(Icons.search),
-          onPressed: _toggleSearch,
-          tooltip: S.of(context)?.commonSearch ?? 'Search',
-        ),
+        ],
         IconButton(
           icon: const Icon(Icons.more_horiz),
           onPressed: widget.onMorePressed ?? _openChatSettings,
           tooltip: S.of(context)?.commonMore ?? 'More',
         ),
-      ],
+      ].map((button) => SizedBox(width: 44, child: button)).toList(),
     );
   }
 

@@ -7,6 +7,7 @@ import 'package:n42_chat/l10n/app_localizations.dart';
 import 'package:n42_chat/src/core/di/injection.dart';
 import 'package:n42_chat/src/data/datasources/local/preferences_datasource.dart';
 import 'package:n42_chat/src/domain/entities/conversation_entity.dart';
+import 'package:n42_chat/src/domain/repositories/ai_repository.dart';
 import 'package:n42_chat/src/presentation/blocs/chat/chat_bloc.dart';
 import 'package:n42_chat/src/presentation/blocs/chat/chat_event.dart';
 import 'package:n42_chat/src/presentation/blocs/chat/chat_state.dart';
@@ -21,6 +22,8 @@ class _Chat extends MockBloc<ChatEvent, ChatState> implements ChatBloc {}
 class _Contacts extends MockBloc<ContactEvent, ContactState>
     implements ContactBloc {}
 
+class _Ai extends Mock implements IAiRepository {}
+
 class _Event extends Fake implements ChatEvent {}
 
 const _roomName = 'A long conversation title for the top bar';
@@ -30,11 +33,12 @@ void main() {
 
   for (final isGroup in [false, true]) {
     for (final width in [320.0, 375.0, 430.0]) {
-      testWidgets('chat top bar keeps a centered title at ${width}pt '
+      testWidgets('chat top bar keeps the title readable and all original actions accessible at ${width}pt '
           '(${isGroup ? 'group' : 'direct'})', (tester) async {
         await getIt.reset();
         SharedPreferences.setMockInitialValues({});
         getIt.registerSingleton<PreferencesDataSource>(PreferencesDataSource());
+        if (isGroup) getIt.registerSingleton<IAiRepository>(_Ai());
         final chat = _Chat();
         whenListen(
           chat,
@@ -101,20 +105,18 @@ void main() {
           matching: find.byTooltip('Back'),
         );
         final backRect = tester.getRect(back);
-        if (isGroup) {
-          // Group chats center the title between equal 44pt slots (back button
-          // on the left, "..." menu on the right): width - 2 * 44 - 2 * 16.
-          expect(titleRect.width, closeTo(width - 2 * 44 - 2 * 16, 1));
-          expect(titleRect.center.dx, closeTo(width / 2, 1));
-          // Back stays at the left edge of the bar.
-          expect(backRect.left, lessThanOrEqualTo(4));
-        } else {
-          // Direct chats left-anchor the title: it starts just right of the
-          // back button (56pt leading slot + 16pt spacing) and fills the space
-          // up to the three 44pt trailing buttons: width - 56 - 132 - 2 * 16.
-          expect(titleRect.left, closeTo(56 + 16, 2));
-          expect(titleRect.left, greaterThan(backRect.right));
-          expect(titleRect.width, closeTo(width - 56 - 132 - 2 * 16, 1));
+        expect(titleRect.left, greaterThanOrEqualTo(backRect.right));
+        expect(titleRect.width, greaterThanOrEqualTo(80));
+        expect(titleRect.left - backRect.right, lessThanOrEqualTo(8));
+        for (final icon in [
+          Icons.search,
+          Icons.more_horiz,
+          if (isGroup) Icons.mark_chat_unread_outlined,
+          if (isGroup) Icons.forum_outlined,
+        ]) {
+          final action = find.descendant(of: appBar, matching: find.byIcon(icon));
+          expect(action.hitTestable(), findsOneWidget);
+          expect(tester.getRect(action).left, greaterThan(titleRect.right));
         }
         expect(
           find.descendant(
@@ -144,6 +146,12 @@ void main() {
           final size = tester.getSize(actions.at(i));
           expect(size.width, greaterThanOrEqualTo(44), reason: 'action $i');
           expect(size.height, greaterThanOrEqualTo(44), reason: 'action $i');
+        }
+        if (isGroup && width < 360) {
+          await tester.tap(find.byIcon(Icons.search));
+          await tester.pumpAndSettle();
+          expect(find.text('Search').hitTestable(), findsOneWidget);
+          expect(find.text('AI Assistant').hitTestable(), findsOneWidget);
         }
         expect(tester.takeException(), isNull);
       });
