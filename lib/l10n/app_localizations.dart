@@ -4676,7 +4676,7 @@ abstract class S {
   /// No description provided for @chatAnonymousPollSwitch.
   ///
   /// In en, this message translates to:
-  /// **'Anonymous Poll'**
+  /// **'Request hidden results (votes include account IDs)'**
   String get chatAnonymousPollSwitch;
 
   /// No description provided for @chatPleaseEnterQuestion.

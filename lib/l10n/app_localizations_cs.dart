@@ -2537,7 +2537,8 @@ class SCs extends S {
   String get chatMultiChoiceLabel => 'Více možností';
 
   @override
-  String get chatAnonymousPollSwitch => 'Anonymní hlasování';
+  String get chatAnonymousPollSwitch =>
+      'Požádat o skrytí výsledků (hlasy obsahují ID účtů)';
 
   @override
   String get chatPleaseEnterQuestion => 'Zadejte dotaz do ankety';

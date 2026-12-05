@@ -1123,7 +1123,7 @@
   "chatSelectionType": "தேர்வு வகை",
   "chatSingleChoiceLabel": "ஒற்றை",
   "chatMultiChoiceLabel": "பல",
-  "chatAnonymousPollSwitch": "அநாமதேய கருத்துக்கணிப்பு",
+  "chatAnonymousPollSwitch": "முடிவுகளை மறைக்கக் கோரவும் (வாக்குகளில் கணக்கு அடையாளம் இருக்கும்)",
   "chatPleaseEnterQuestion": "வாக்கெடுப்பு கேள்வியை உள்ளிடவும்",
   "chatAtLeastTwoOptions": "குறைந்தது 2 விருப்பங்கள் தேவை",
   "chatConfirmWithCount": "உறுதிப்படுத்தவும் ({count})",

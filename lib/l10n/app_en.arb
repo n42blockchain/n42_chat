@@ -1148,7 +1148,7 @@
   "chatSelectionType": "Selection Type",
   "chatSingleChoiceLabel": "Single",
   "chatMultiChoiceLabel": "Multi",
-  "chatAnonymousPollSwitch": "Anonymous Poll",
+  "chatAnonymousPollSwitch": "Request hidden results (votes include account IDs)",
   "chatPleaseEnterQuestion": "Please enter poll question",
   "chatAtLeastTwoOptions": "At least 2 options required",
   "chatConfirmWithCount": "Confirm ({count})",

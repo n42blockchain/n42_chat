@@ -2555,7 +2555,8 @@ class STe extends S {
   String get chatMultiChoiceLabel => 'బహుళ';
 
   @override
-  String get chatAnonymousPollSwitch => 'అనామక పోల్';
+  String get chatAnonymousPollSwitch =>
+      'ఫలితాలను దాచమని కోరండి (ఓట్లలో ఖాతా ఐడీలు ఉంటాయి)';
 
   @override
   String get chatPleaseEnterQuestion => 'దయచేసి పోల్ ప్రశ్నను నమోదు చేయండి';

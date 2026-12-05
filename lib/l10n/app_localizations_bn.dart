@@ -2535,7 +2535,8 @@ class SBn extends S {
   String get chatMultiChoiceLabel => 'মাল্টি';
 
   @override
-  String get chatAnonymousPollSwitch => 'বেনামী পোল';
+  String get chatAnonymousPollSwitch =>
+      'ফলাফল গোপন রাখার অনুরোধ করুন (ভোটে অ্যাকাউন্ট আইডি থাকে)';
 
   @override
   String get chatPleaseEnterQuestion => 'ভোট প্রশ্ন লিখুন দয়া করে';

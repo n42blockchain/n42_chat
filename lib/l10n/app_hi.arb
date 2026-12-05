@@ -1123,7 +1123,7 @@
   "chatSelectionType": "चयन प्रकार",
   "chatSingleChoiceLabel": "एकल",
   "chatMultiChoiceLabel": "बहु",
-  "chatAnonymousPollSwitch": "अनाम पोल",
+  "chatAnonymousPollSwitch": "नतीजे छिपाने का अनुरोध करें (वोट में खाते का आईडी होता है)",
   "chatPleaseEnterQuestion": "कृपया जनमत प्रश्न दर्ज करें",
   "chatAtLeastTwoOptions": "कम से कम 2 विकल्प आवश्यक हैं",
   "chatConfirmWithCount": "पुष्टि करें ({count})",

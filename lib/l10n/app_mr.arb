@@ -1123,7 +1123,7 @@
   "chatSelectionType": "निवड प्रकार",
   "chatSingleChoiceLabel": "अविवाहित",
   "chatMultiChoiceLabel": "बहु",
-  "chatAnonymousPollSwitch": "निनावी मतदान",
+  "chatAnonymousPollSwitch": "निकाल लपवण्याची विनंती करा (मतांमध्ये खात्याचा आयडी असतो)",
   "chatPleaseEnterQuestion": "कृपया मतदान प्रश्न प्रविष्ट करा",
   "chatAtLeastTwoOptions": "किमान 2 पर्याय आवश्यक आहेत",
   "chatConfirmWithCount": "पुष्टी करा ({count})",

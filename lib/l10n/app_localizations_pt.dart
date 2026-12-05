@@ -2554,7 +2554,8 @@ class SPt extends S {
   String get chatMultiChoiceLabel => 'Múltipla';
 
   @override
-  String get chatAnonymousPollSwitch => 'Enquete Anônima';
+  String get chatAnonymousPollSwitch =>
+      'Pedir para ocultar os resultados (os votos incluem o ID da conta)';
 
   @override
   String get chatPleaseEnterQuestion =>
@@ -10969,7 +10970,8 @@ class SPtBr extends SPt {
   String get chatMultiChoiceLabel => 'Múltipla';
 
   @override
-  String get chatAnonymousPollSwitch => 'Enquete Anônima';
+  String get chatAnonymousPollSwitch =>
+      'Solicitar que os resultados sejam ocultados (os votos incluem o ID da conta)';
 
   @override
   String get chatPleaseEnterQuestion =>

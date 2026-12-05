@@ -2517,7 +2517,8 @@ class SEn extends S {
   String get chatMultiChoiceLabel => 'Multi';
 
   @override
-  String get chatAnonymousPollSwitch => 'Anonymous Poll';
+  String get chatAnonymousPollSwitch =>
+      'Request hidden results (votes include account IDs)';
 
   @override
   String get chatPleaseEnterQuestion => 'Please enter poll question';

@@ -1123,7 +1123,7 @@
   "chatSelectionType": "Typ wyboru",
   "chatSingleChoiceLabel": "Pojedynczy",
   "chatMultiChoiceLabel": "Wielokrotny",
-  "chatAnonymousPollSwitch": "Anonimowa ankieta",
+  "chatAnonymousPollSwitch": "Poproś o ukrycie wyników (głosy zawierają identyfikatory kont)",
   "chatPleaseEnterQuestion": "Wprowadz pytanie ankiety",
   "chatAtLeastTwoOptions": "Wymagane co najmniej 2 opcje",
   "chatConfirmWithCount": "Potwierdz ({count})",

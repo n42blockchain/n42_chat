@@ -2551,7 +2551,8 @@ class SPl extends S {
   String get chatMultiChoiceLabel => 'Wielokrotny';
 
   @override
-  String get chatAnonymousPollSwitch => 'Anonimowa ankieta';
+  String get chatAnonymousPollSwitch =>
+      'Poproś o ukrycie wyników (głosy zawierają identyfikatory kont)';
 
   @override
   String get chatPleaseEnterQuestion => 'Wprowadz pytanie ankiety';

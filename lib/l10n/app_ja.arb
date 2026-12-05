@@ -1123,7 +1123,7 @@
   "chatSelectionType": "選択タイプ",
   "chatSingleChoiceLabel": "単一",
   "chatMultiChoiceLabel": "複数",
-  "chatAnonymousPollSwitch": "匿名投票",
+  "chatAnonymousPollSwitch": "結果の非表示をリクエスト（投票にはアカウント ID が含まれます）",
   "chatPleaseEnterQuestion": "投票の質問を入力してください",
   "chatAtLeastTwoOptions": "最低2つのオプションが必要です",
   "chatConfirmWithCount": "確認 ({count})",

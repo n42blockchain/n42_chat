@@ -2545,7 +2545,8 @@ class SSw extends S {
   String get chatMultiChoiceLabel => 'Nyingi';
 
   @override
-  String get chatAnonymousPollSwitch => 'Kura Isiyojulikana';
+  String get chatAnonymousPollSwitch =>
+      'Omba matokeo yafichwe (kila kura ina kitambulisho cha akaunti)';
 
   @override
   String get chatPleaseEnterQuestion =>

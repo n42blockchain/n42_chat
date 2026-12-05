@@ -1123,7 +1123,7 @@
   "chatSelectionType": "Тип выбора",
   "chatSingleChoiceLabel": "Один",
   "chatMultiChoiceLabel": "Несколько",
-  "chatAnonymousPollSwitch": "Анонимный опрос",
+  "chatAnonymousPollSwitch": "Запросить скрытие результатов (голоса содержат идентификаторы аккаунтов)",
   "chatPleaseEnterQuestion": "Пожалуйста, введите вопрос опроса",
   "chatAtLeastTwoOptions": "Требуется минимум 2 варианта",
   "chatConfirmWithCount": "Подтвердить ({count})",

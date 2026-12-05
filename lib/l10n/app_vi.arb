@@ -1123,7 +1123,7 @@
   "chatSelectionType": "Loai chon",
   "chatSingleChoiceLabel": "Chon mot",
   "chatMultiChoiceLabel": "Chon nhieu",
-  "chatAnonymousPollSwitch": "Binh chon an danh",
+  "chatAnonymousPollSwitch": "Yêu cầu ẩn kết quả (phiếu bầu chứa ID tài khoản)",
   "chatPleaseEnterQuestion": "Vui long nhap cau hoi binh chon",
   "chatAtLeastTwoOptions": "Can it nhat 2 lua chon",
   "chatConfirmWithCount": "Xac nhan ({count})",

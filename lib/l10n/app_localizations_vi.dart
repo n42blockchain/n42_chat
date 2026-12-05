@@ -2516,7 +2516,8 @@ class SVi extends S {
   String get chatMultiChoiceLabel => 'Chon nhieu';
 
   @override
-  String get chatAnonymousPollSwitch => 'Binh chon an danh';
+  String get chatAnonymousPollSwitch =>
+      'Yêu cầu ẩn kết quả (phiếu bầu chứa ID tài khoản)';
 
   @override
   String get chatPleaseEnterQuestion => 'Vui long nhap cau hoi binh chon';

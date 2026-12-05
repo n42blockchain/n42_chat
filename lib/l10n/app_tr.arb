@@ -1123,7 +1123,7 @@
   "chatSelectionType": "Seçim Türü",
   "chatSingleChoiceLabel": "Tekli",
   "chatMultiChoiceLabel": "Çoklu",
-  "chatAnonymousPollSwitch": "Anonim Anket",
+  "chatAnonymousPollSwitch": "Sonuçların gizlenmesini iste (oylar hesap kimliği içerir)",
   "chatPleaseEnterQuestion": "Lütfen anket sorusu girin",
   "chatAtLeastTwoOptions": "En az 2 seçenek gerekli",
   "chatConfirmWithCount": "Onayla ({count})",

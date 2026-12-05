@@ -2547,7 +2547,8 @@ class SRu extends S {
   String get chatMultiChoiceLabel => 'Несколько';
 
   @override
-  String get chatAnonymousPollSwitch => 'Анонимный опрос';
+  String get chatAnonymousPollSwitch =>
+      'Запросить скрытие результатов (голоса содержат идентификаторы аккаунтов)';
 
   @override
   String get chatPleaseEnterQuestion => 'Пожалуйста, введите вопрос опроса';

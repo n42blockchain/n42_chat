@@ -2557,7 +2557,8 @@ class STa extends S {
   String get chatMultiChoiceLabel => 'பல';
 
   @override
-  String get chatAnonymousPollSwitch => 'அநாமதேய கருத்துக்கணிப்பு';
+  String get chatAnonymousPollSwitch =>
+      'முடிவுகளை மறைக்கக் கோரவும் (வாக்குகளில் கணக்கு அடையாளம் இருக்கும்)';
 
   @override
   String get chatPleaseEnterQuestion => 'வாக்கெடுப்பு கேள்வியை உள்ளிடவும்';

@@ -1123,7 +1123,7 @@
   "chatSelectionType": "ఎంపిక రకం",
   "chatSingleChoiceLabel": "సింగిల్",
   "chatMultiChoiceLabel": "బహుళ",
-  "chatAnonymousPollSwitch": "అనామక పోల్",
+  "chatAnonymousPollSwitch": "ఫలితాలను దాచమని కోరండి (ఓట్లలో ఖాతా ఐడీలు ఉంటాయి)",
   "chatPleaseEnterQuestion": "దయచేసి పోల్ ప్రశ్నను నమోదు చేయండి",
   "chatAtLeastTwoOptions": "కనీసం 2 ఎంపికలు అవసరం",
   "chatConfirmWithCount": "నిర్ధారించండి ({count})",

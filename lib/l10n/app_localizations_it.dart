@@ -2543,7 +2543,8 @@ class SIt extends S {
   String get chatMultiChoiceLabel => 'Multipla';
 
   @override
-  String get chatAnonymousPollSwitch => 'Sondaggio anonimo';
+  String get chatAnonymousPollSwitch =>
+      'Richiedi di nascondere i risultati (i voti includono gli ID degli account)';
 
   @override
   String get chatPleaseEnterQuestion => 'Inserisci domanda sondaggio';

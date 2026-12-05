@@ -88,6 +88,19 @@ void main() {
     expect(result!.quizCorrectIndex, isNull);
     expect(find.byType(PollCreateSheet), findsNothing);
   });
+  testWidgets('poll disclosure explains that responses identify accounts', (
+    tester,
+  ) async {
+    await open(tester);
+    expect(
+      find.text('Request hidden results (votes include account IDs)'),
+      findsOneWidget,
+    );
+    await tap(tester, find.text('Cancel'));
+    await open(tester, language: 'zh');
+    expect(find.text('请求隐藏结果（投票记录包含账号 ID）'), findsOneWidget);
+  });
+
   testWidgets('schedule preserves multiple selection and anonymous settings', (
     tester,
   ) async {

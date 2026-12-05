@@ -1123,7 +1123,7 @@
   "chatSelectionType": "Type de selection",
   "chatSingleChoiceLabel": "Choix unique",
   "chatMultiChoiceLabel": "Choix multiple",
-  "chatAnonymousPollSwitch": "Sondage anonyme",
+  "chatAnonymousPollSwitch": "Demander de masquer les résultats (les votes contiennent un identifiant de compte)",
   "chatPleaseEnterQuestion": "Veuillez entrer la question du sondage",
   "chatAtLeastTwoOptions": "Au moins 2 options requises",
   "chatConfirmWithCount": "Confirmer ({count})",

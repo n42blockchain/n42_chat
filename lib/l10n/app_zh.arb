@@ -826,7 +826,7 @@
   "chatSelectionType": "選擇類型",
   "chatSingleChoiceLabel": "單選",
   "chatMultiChoiceLabel": "多選",
-  "chatAnonymousPollSwitch": "匿名投票",
+  "chatAnonymousPollSwitch": "请求隐藏结果（投票记录包含账号 ID）",
   "chatPleaseEnterQuestion": "請輸入投票問題",
   "chatAtLeastTwoOptions": "至少需要2個選項",
   "chatConfirmWithCount": "確定 ({count})",

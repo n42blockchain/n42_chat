@@ -2542,7 +2542,8 @@ class SUk extends S {
   String get chatMultiChoiceLabel => 'Мульти';
 
   @override
-  String get chatAnonymousPollSwitch => 'Анонімне опитування';
+  String get chatAnonymousPollSwitch =>
+      'Попросити приховати результати (голоси містять ідентифікатори облікових записів)';
 
   @override
   String get chatPleaseEnterQuestion => 'Введіть запитання опитування';

@@ -2536,7 +2536,8 @@ class SId extends S {
   String get chatMultiChoiceLabel => 'Pilih beberapa';
 
   @override
-  String get chatAnonymousPollSwitch => 'Polling Anonim';
+  String get chatAnonymousPollSwitch =>
+      'Minta hasil disembunyikan (suara memuat ID akun)';
 
   @override
   String get chatPleaseEnterQuestion => 'Silakan masukkan pertanyaan polling';

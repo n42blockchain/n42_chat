@@ -1123,7 +1123,7 @@
   "chatSelectionType": "انتخاب کی قسم",
   "chatSingleChoiceLabel": "سنگل",
   "chatMultiChoiceLabel": "کثیر",
-  "chatAnonymousPollSwitch": "گمنام پول",
+  "chatAnonymousPollSwitch": "نتائج چھپانے کی درخواست کریں (ووٹوں میں اکاؤنٹ کی شناخت شامل ہوتی ہے)",
   "chatPleaseEnterQuestion": "براہ کرم پول سوال درج کریں۔",
   "chatAtLeastTwoOptions": "کم از کم 2 اختیارات درکار ہیں۔",
   "chatConfirmWithCount": "تصدیق کریں ({count})",

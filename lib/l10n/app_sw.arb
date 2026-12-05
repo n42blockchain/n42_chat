@@ -1123,7 +1123,7 @@
   "chatSelectionType": "Aina ya Uteuzi",
   "chatSingleChoiceLabel": "Mtu mmoja",
   "chatMultiChoiceLabel": "Nyingi",
-  "chatAnonymousPollSwitch": "Kura Isiyojulikana",
+  "chatAnonymousPollSwitch": "Omba matokeo yafichwe (kila kura ina kitambulisho cha akaunti)",
   "chatPleaseEnterQuestion": "Tafadhali ingiza swali la kura ya maoni",
   "chatAtLeastTwoOptions": "Angalau chaguzi 2 zinahitajika",
   "chatConfirmWithCount": "Thibitisha ({count})",

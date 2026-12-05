@@ -434,13 +434,13 @@ class _PollCreateSheetState extends State<PollCreateSheet> {
                       const Divider(height: 1),
                       const SizedBox(height: 12),
 
-                      // 匿名投票
+                      // MSC3381 undisclosed polls still identify each voter.
                       Row(
                         children: [
                           Expanded(
                             child: Text(
                               S.of(context)?.chatAnonymousPollSwitch ??
-                                  'Anonymous Poll',
+                                  'Request hidden results (votes include account IDs)',
                             ),
                           ),
                           const SizedBox(width: 8),

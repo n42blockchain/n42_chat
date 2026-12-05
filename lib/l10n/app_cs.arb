@@ -1123,7 +1123,7 @@
   "chatSelectionType": "Typ výběru",
   "chatSingleChoiceLabel": "Svobodný",
   "chatMultiChoiceLabel": "Více možností",
-  "chatAnonymousPollSwitch": "Anonymní hlasování",
+  "chatAnonymousPollSwitch": "Požádat o skrytí výsledků (hlasy obsahují ID účtů)",
   "chatPleaseEnterQuestion": "Zadejte dotaz do ankety",
   "chatAtLeastTwoOptions": "Jsou vyžadovány alespoň 2 možnosti",
   "chatConfirmWithCount": "Potvrdit ({count})",

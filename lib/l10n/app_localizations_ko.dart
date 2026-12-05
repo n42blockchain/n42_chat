@@ -2479,7 +2479,7 @@ class SKo extends S {
   String get chatMultiChoiceLabel => '복수';
 
   @override
-  String get chatAnonymousPollSwitch => '익명 투표';
+  String get chatAnonymousPollSwitch => '결과 숨기기 요청 (투표에는 계정 ID가 포함됩니다)';
 
   @override
   String get chatPleaseEnterQuestion => '투표 질문을 입력해주세요';

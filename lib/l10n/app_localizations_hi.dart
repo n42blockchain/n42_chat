@@ -2533,7 +2533,8 @@ class SHi extends S {
   String get chatMultiChoiceLabel => 'बहु';
 
   @override
-  String get chatAnonymousPollSwitch => 'अनाम पोल';
+  String get chatAnonymousPollSwitch =>
+      'नतीजे छिपाने का अनुरोध करें (वोट में खाते का आईडी होता है)';
 
   @override
   String get chatPleaseEnterQuestion => 'कृपया जनमत प्रश्न दर्ज करें';

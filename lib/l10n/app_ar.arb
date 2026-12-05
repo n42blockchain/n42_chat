@@ -1123,7 +1123,7 @@
   "chatSelectionType": "نوع الاختيار",
   "chatSingleChoiceLabel": "واحد",
   "chatMultiChoiceLabel": "متعدد",
-  "chatAnonymousPollSwitch": "استطلاع مجهول",
+  "chatAnonymousPollSwitch": "طلب إخفاء النتائج (تتضمن الأصوات معرّفات الحسابات)",
   "chatPleaseEnterQuestion": "الرجاء إدخال سؤال الاستطلاع",
   "chatAtLeastTwoOptions": "مطلوب خيارين على الأقل",
   "chatConfirmWithCount": "تأكيد ({count})",

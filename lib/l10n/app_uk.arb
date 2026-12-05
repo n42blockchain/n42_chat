@@ -1123,7 +1123,7 @@
   "chatSelectionType": "Тип вибору",
   "chatSingleChoiceLabel": "неодружений",
   "chatMultiChoiceLabel": "Мульти",
-  "chatAnonymousPollSwitch": "Анонімне опитування",
+  "chatAnonymousPollSwitch": "Попросити приховати результати (голоси містять ідентифікатори облікових записів)",
   "chatPleaseEnterQuestion": "Введіть запитання опитування",
   "chatAtLeastTwoOptions": "Потрібно принаймні 2 варіанти",
   "chatConfirmWithCount": "Підтвердити ({count})",

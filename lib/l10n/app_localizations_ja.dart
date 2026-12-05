@@ -2477,7 +2477,7 @@ class SJa extends S {
   String get chatMultiChoiceLabel => '複数';
 
   @override
-  String get chatAnonymousPollSwitch => '匿名投票';
+  String get chatAnonymousPollSwitch => '結果の非表示をリクエスト（投票にはアカウント ID が含まれます）';
 
   @override
   String get chatPleaseEnterQuestion => '投票の質問を入力してください';

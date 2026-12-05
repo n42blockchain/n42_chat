@@ -1123,7 +1123,7 @@
   "chatSelectionType": "선택 유형",
   "chatSingleChoiceLabel": "단일",
   "chatMultiChoiceLabel": "복수",
-  "chatAnonymousPollSwitch": "익명 투표",
+  "chatAnonymousPollSwitch": "결과 숨기기 요청 (투표에는 계정 ID가 포함됩니다)",
   "chatPleaseEnterQuestion": "투표 질문을 입력해주세요",
   "chatAtLeastTwoOptions": "최소 2개의 옵션이 필요합니다",
   "chatConfirmWithCount": "확인 ({count})",

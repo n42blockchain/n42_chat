@@ -2533,7 +2533,8 @@ class SMr extends S {
   String get chatMultiChoiceLabel => 'बहु';
 
   @override
-  String get chatAnonymousPollSwitch => 'निनावी मतदान';
+  String get chatAnonymousPollSwitch =>
+      'निकाल लपवण्याची विनंती करा (मतांमध्ये खात्याचा आयडी असतो)';
 
   @override
   String get chatPleaseEnterQuestion => 'कृपया मतदान प्रश्न प्रविष्ट करा';

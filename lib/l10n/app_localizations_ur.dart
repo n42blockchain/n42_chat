@@ -2539,7 +2539,8 @@ class SUr extends S {
   String get chatMultiChoiceLabel => 'کثیر';
 
   @override
-  String get chatAnonymousPollSwitch => 'گمنام پول';
+  String get chatAnonymousPollSwitch =>
+      'نتائج چھپانے کی درخواست کریں (ووٹوں میں اکاؤنٹ کی شناخت شامل ہوتی ہے)';
 
   @override
   String get chatPleaseEnterQuestion => 'براہ کرم پول سوال درج کریں۔';

@@ -2566,7 +2566,8 @@ class SFr extends S {
   String get chatMultiChoiceLabel => 'Choix multiple';
 
   @override
-  String get chatAnonymousPollSwitch => 'Sondage anonyme';
+  String get chatAnonymousPollSwitch =>
+      'Demander de masquer les résultats (les votes contiennent un identifiant de compte)';
 
   @override
   String get chatPleaseEnterQuestion =>

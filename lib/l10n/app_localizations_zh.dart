@@ -2464,7 +2464,7 @@ class SZh extends S {
   String get chatMultiChoiceLabel => '多選';
 
   @override
-  String get chatAnonymousPollSwitch => '匿名投票';
+  String get chatAnonymousPollSwitch => '请求隐藏结果（投票记录包含账号 ID）';
 
   @override
   String get chatPleaseEnterQuestion => '請輸入投票問題';
@@ -10528,7 +10528,7 @@ class SZhTw extends SZh {
   String get chatMultiChoiceLabel => '多選';
 
   @override
-  String get chatAnonymousPollSwitch => '匿名投票';
+  String get chatAnonymousPollSwitch => '要求隱藏結果（投票紀錄包含帳號 ID）';
 
   @override
   String get chatPleaseEnterQuestion => '請輸入投票問題';

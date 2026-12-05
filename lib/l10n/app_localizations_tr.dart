@@ -2532,7 +2532,8 @@ class STr extends S {
   String get chatMultiChoiceLabel => 'Çoklu';
 
   @override
-  String get chatAnonymousPollSwitch => 'Anonim Anket';
+  String get chatAnonymousPollSwitch =>
+      'Sonuçların gizlenmesini iste (oylar hesap kimliği içerir)';
 
   @override
   String get chatPleaseEnterQuestion => 'Lütfen anket sorusu girin';

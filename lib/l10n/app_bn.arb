@@ -1123,7 +1123,7 @@
   "chatSelectionType": "নির্বাচনের ধরন",
   "chatSingleChoiceLabel": "একক",
   "chatMultiChoiceLabel": "মাল্টি",
-  "chatAnonymousPollSwitch": "বেনামী পোল",
+  "chatAnonymousPollSwitch": "ফলাফল গোপন রাখার অনুরোধ করুন (ভোটে অ্যাকাউন্ট আইডি থাকে)",
   "chatPleaseEnterQuestion": "ভোট প্রশ্ন লিখুন দয়া করে",
   "chatAtLeastTwoOptions": "কমপক্ষে 2টি বিকল্প প্রয়োজন",
   "chatConfirmWithCount": "নিশ্চিত করুন ({count})",

@@ -1123,7 +1123,7 @@
   "chatSelectionType": "Jenis Pilihan",
   "chatSingleChoiceLabel": "Tunggal",
   "chatMultiChoiceLabel": "Pilih beberapa",
-  "chatAnonymousPollSwitch": "Polling Anonim",
+  "chatAnonymousPollSwitch": "Minta hasil disembunyikan (suara memuat ID akun)",
   "chatPleaseEnterQuestion": "Silakan masukkan pertanyaan polling",
   "chatAtLeastTwoOptions": "Minimal 2 opsi diperlukan",
   "chatConfirmWithCount": "Konfirmasi ({count})",

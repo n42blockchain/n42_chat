@@ -2520,7 +2520,8 @@ class SAr extends S {
   String get chatMultiChoiceLabel => 'متعدد';
 
   @override
-  String get chatAnonymousPollSwitch => 'استطلاع مجهول';
+  String get chatAnonymousPollSwitch =>
+      'طلب إخفاء النتائج (تتضمن الأصوات معرّفات الحسابات)';
 
   @override
   String get chatPleaseEnterQuestion => 'الرجاء إدخال سؤال الاستطلاع';

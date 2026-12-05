@@ -2548,7 +2548,8 @@ class SEs extends S {
   String get chatMultiChoiceLabel => 'Multiple';
 
   @override
-  String get chatAnonymousPollSwitch => 'Encuesta anonima';
+  String get chatAnonymousPollSwitch =>
+      'Solicitar que se oculten los resultados (los votos incluyen el ID de la cuenta)';
 
   @override
   String get chatPleaseEnterQuestion =>

@@ -2547,7 +2547,8 @@ class SDe extends S {
   String get chatMultiChoiceLabel => 'Mehrfachauswahl';
 
   @override
-  String get chatAnonymousPollSwitch => 'Anonyme Umfrage';
+  String get chatAnonymousPollSwitch =>
+      'Ausblenden der Ergebnisse anfordern (Stimmen enthalten Konto-IDs)';
 
   @override
   String get chatPleaseEnterQuestion => 'Bitte Umfragefrage eingeben';
