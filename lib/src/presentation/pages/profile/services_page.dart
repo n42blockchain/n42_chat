@@ -106,17 +106,28 @@ class ServicesPage extends StatelessWidget {
       final contactRepository = getIt<IContactRepository>();
       final roomId = await contactRepository.startDirectChat(userId);
       if (!context.mounted) return;
+      final backgroundColor = Theme.of(context).scaffoldBackgroundColor;
       await Navigator.of(context).push<void>(
         MaterialPageRoute<void>(
-          builder: (_) => SendRedPacketPage(
-            receiverName: receiverName,
-            onSend: (amount, token, greeting, count, isLucky) => _sendRedPacket(
-              roomId: roomId,
-              amount: amount,
-              token: token,
-              greeting: greeting,
-              count: count,
-              isLucky: isLucky,
+          // 该页可能落在根 Navigator（例如从聊天 Dialog 里 push），
+          // 统一在入口补安全区，避免横屏右侧状态栏压住内容。
+          builder: (_) => ColoredBox(
+            color: backgroundColor,
+            child: SafeArea(
+              // 页面自己用 viewInsets + 48 处理底部，避免重复留白。
+              bottom: false,
+              child: SendRedPacketPage(
+                receiverName: receiverName,
+                onSend: (amount, token, greeting, count, isLucky) =>
+                    _sendRedPacket(
+                      roomId: roomId,
+                      amount: amount,
+                      token: token,
+                      greeting: greeting,
+                      count: count,
+                      isLucky: isLucky,
+                    ),
+              ),
             ),
           ),
         ),

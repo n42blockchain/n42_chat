@@ -44,14 +44,24 @@ class _SendRedPacketDialogState extends State<SendRedPacketDialog> {
       if (_navigated || !mounted) return;
       _navigated = true;
       final navigator = Navigator.of(context);
+      final backgroundColor = Theme.of(context).scaffoldBackgroundColor;
       navigator.pop();
       navigator.push(
         MaterialPageRoute<void>(
-          builder: (_) => SendRedPacketPage(
-            receiverName: widget.receiverName,
-            isGroup: widget.isGroup,
-            memberCount: widget.memberCount,
-            onSend: widget.onSend,
+          // 这里用的是 Dialog 所在 Navigator（通常是根 Navigator），
+          // 不经过 chat 入口的全局 SafeArea，需在 push 时单独补齐。
+          builder: (_) => ColoredBox(
+            color: backgroundColor,
+            child: SafeArea(
+              // 页面自己用 viewInsets + 48 处理底部，避免重复留白。
+              bottom: false,
+              child: SendRedPacketPage(
+                receiverName: widget.receiverName,
+                isGroup: widget.isGroup,
+                memberCount: widget.memberCount,
+                onSend: widget.onSend,
+              ),
+            ),
           ),
         ),
       );

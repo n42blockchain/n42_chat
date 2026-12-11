@@ -2,6 +2,7 @@ import 'dart:async';
 
 import '../../../core/utils/payment_request_uri.dart';
 import '../../../core/utils/payment_asset_match.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -469,7 +470,15 @@ class _TransferPageState extends State<TransferPage> {
                 hintText:
                     S.of(context)?.transferEnterOrPasteAddress ??
                     'Enter or paste wallet address',
+                // 主题里的 inputDecorationTheme 指定了 enabledBorder，
+                // 只设置 border: none 时内层边框仍会画出来，需要逐项覆盖。
+                filled: false,
                 border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                disabledBorder: InputBorder.none,
+                errorBorder: InputBorder.none,
+                focusedErrorBorder: InputBorder.none,
                 contentPadding: const EdgeInsets.symmetric(
                   horizontal: 16,
                   vertical: 14,
