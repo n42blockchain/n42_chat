@@ -453,7 +453,11 @@ class _SendRedPacketPageState extends State<SendRedPacketPage> {
                                 ),
                               ),
                               border: InputBorder.none,
-                              contentPadding: EdgeInsets.zero,
+                              // isDense + zero padding 会让文字贴在框顶部，
+                              // 用对称的上下内边距让金额在框内垂直居中。
+                              contentPadding: const EdgeInsets.symmetric(
+                                vertical: 8,
+                              ),
                               isDense: true,
                             ),
                             onChanged: (_) => setState(() {}),
