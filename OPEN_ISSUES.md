@@ -15,9 +15,8 @@ This file tracks unresolved issues intentionally left open during recent agent w
 
 - Severity: M
 - Added: 2026-12-10
-- Current state: chat pages are opened as a full-screen route from the host and most of the 168 Scaffold-based pages had no SafeArea. `_wrapChatPresentation` wraps the whole embedded chat navigator in SafeArea and paints the inset strips with the chat background; the static APIs that push directly onto the host root Navigator (`openConversation`, `openUserProfile`, and the locked-challenge page) use the same background + SafeArea wrapper. A later landscape pass found one more bypass: `SendRedPacketDialog` pushes `SendRedPacketPage` from a root-overlay dialog, outside the chat navigator; both `SendRedPacketPage` entry points (`services_page.dart` and `open_red_packet_dialog.dart`) now wrap the route in background + SafeArea with `bottom: false` because that page handles keyboard/home-indicator padding itself. `dart format` is clean; scoped analysis reports only pre-existing info diagnostics.
-- Open: this follow-up (dialog-originated red-packet route, plus the Transfer address double-border fix in `transfer_page.dart`) is local work not yet committed upstream, so the host's current pin does not include it. No physical iPhone landscape run was performed; safe-area insets on other dialog-originated routes, full-screen viewers, keyboard-plus-home-indicator layout and call screens need on-device confirmation.
-- Next step: commit/push the follow-up and bump the host pin (previous pin `f4075681` contains only the first wrapper), then run an iPhone landscape pass over the chat entry, settings, chat input with the keyboard open, a notification-tapped conversation, and the Send Red Packet page reached from both entry points.
+- Current state: one safe-area wrapper covers the embedded chat navigator and another covers direct conversation, lock challenge and profile routes. The red-packet page protects its own side and top insets for every route, while its scroll view handles the keyboard and bottom spacing. Widget tests exercise the standalone and dialog-originated red-packet routes.
+- Open: on-device validation of the host app on iPhone Duo remains pending, including landscape conversation entry, notification navigation, keyboard, media viewers and call screens.
 
 ### UI-AUDIT-003 Full-page HIG audit follow-ups (2026-11-17)
 

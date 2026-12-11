@@ -1141,8 +1141,8 @@ class N42Chat {
       if (isLocked && ctx.mounted) {
         final verified = await Navigator.of(ctx).push<bool>(
           MaterialPageRoute<bool>(
-            builder: (_) => _safeRootRoute(
-              ctx,
+            builder: (routeContext) => _safeRootRoute(
+              routeContext,
               ChatLockPage(roomId: roomId, chatName: conversation!.name),
             ),
           ),
@@ -1156,8 +1156,8 @@ class N42Chat {
       // 已经用 unawaited 包装本调用，因此不会阻塞触发链。
       await Navigator.of(ctx).push<void>(
         MaterialPageRoute<void>(
-          builder: (_) => _safeRootRoute(
-            ctx,
+          builder: (routeContext) => _safeRootRoute(
+            routeContext,
             MultiBlocProvider(
               providers: [
                 BlocProvider(create: (_) => getIt<ChatBloc>()),
@@ -1166,7 +1166,7 @@ class N42Chat {
               child: ChatPage(
                 conversation: conversation!,
                 initialTargetMessageId: targetMessageId,
-                onBack: () => Navigator.of(ctx).pop(),
+                onBack: () => Navigator.of(routeContext).pop(),
               ),
             ),
           ),
@@ -1209,18 +1209,17 @@ class N42Chat {
 
     await Navigator.of(ctx).push(
       MaterialPageRoute<void>(
-        builder: (_) => _safeRootRoute(
-          ctx,
+        builder: (routeContext) => _safeRootRoute(
+          routeContext,
           BlocProvider(
             create: (_) => getIt<ContactBloc>(),
             child: UserProfilePage(
               userId: userId,
               onChatStarted: (roomId, profileContext) async {
-                if (Navigator.of(profileContext).canPop()) {
-                  Navigator.of(profileContext).pop();
-                }
-                if (!ctx.mounted) return;
-                await openConversation(roomId, context: ctx);
+                final navigator = Navigator.of(profileContext);
+                if (navigator.canPop()) navigator.pop();
+                if (!navigator.mounted) return;
+                await openConversation(roomId, context: navigator.context);
               },
             ),
           ),

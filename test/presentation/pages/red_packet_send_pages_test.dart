@@ -4,6 +4,7 @@ import 'package:n42_chat/l10n/app_localizations.dart';
 import 'package:n42_chat/src/presentation/pages/red_packet/send_red_packet_page.dart';
 import 'package:n42_chat/src/presentation/pages/red_packet/send_transfer_page.dart';
 import 'package:n42_chat/src/presentation/widgets/common/slide_to_pay_button.dart';
+import 'package:n42_chat/src/presentation/widgets/chat/open_red_packet_dialog.dart';
 
 Widget _buildHarness(Widget page) {
   return MaterialApp(
@@ -14,9 +15,8 @@ Widget _buildHarness(Widget page) {
       body: Builder(
         builder: (context) => TextButton(
           onPressed: () {
-            Navigator.of(
-              context,
-            ).push(MaterialPageRoute<void>(builder: (_) => page));
+            Navigator.of(context)
+                .push(MaterialPageRoute<void>(builder: (_) => page));
           },
           child: const Text('Open'),
         ),
@@ -26,6 +26,72 @@ Widget _buildHarness(Widget page) {
 }
 
 void main() {
+  testWidgets('standalone red packet keeps its app bar inside side insets', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(844, 390);
+    tester.view.padding = const FakeViewPadding(left: 44, right: 59, top: 24);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      _buildHarness(
+        SendRedPacketPage(
+          receiverName: 'Alice',
+          onSend: (amount, token, greeting, count, isLucky) async => true,
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    final rect = tester.getRect(find.byType(AppBar));
+    expect(rect.left, 44);
+    expect(rect.top, 24);
+    expect(rect.right, 844 - 59);
+
+    tester.view.padding = const FakeViewPadding(left: 59, right: 44);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 160);
+    await tester.pumpAndSettle();
+    final rotated = tester.getRect(find.byType(AppBar));
+    expect(rotated.left, 59);
+    expect(rotated.right, 844 - 44);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('dialog-originated red packet survives route rebuilds', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _buildHarness(
+        Builder(
+          builder: (context) {
+            return TextButton(
+              onPressed: () => showDialog<void>(
+                context: context,
+                builder: (_) => SendRedPacketDialog(
+                  receiverName: 'Alice',
+                  onSend: (amount, token, greeting, count, isLucky) async =>
+                      true,
+                ),
+              ),
+              child: const Text('Send from dialog'),
+            );
+          },
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Send from dialog'));
+    await tester.pumpAndSettle();
+    tester.view.padding = const FakeViewPadding(right: 59);
+    addTearDown(tester.view.resetPadding);
+    await tester.pumpAndSettle();
+    final page = find.byType(SendRedPacketPage);
+    final route = ModalRoute.of(tester.element(page))! as MaterialPageRoute;
+    expect(() => route.builder(tester.element(page)), returnsNormally);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('failed red packet send keeps form open', (tester) async {
     await tester.pumpWidget(
       _buildHarness(

@@ -289,7 +289,12 @@ class _SendRedPacketPageState extends State<SendRedPacketPage> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ColoredBox(
+    color: context.pageBackground,
+    child: SafeArea(bottom: false, child: _buildScaffold(context)),
+  );
+
+  Widget _buildScaffold(BuildContext context) {
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
     final bgColor = context.pageBackground;
     final textColor = context.textPrimary;
@@ -653,11 +658,11 @@ class _SendRedPacketPageState extends State<SendRedPacketPage> {
                             : null,
                         style: ElevatedButton.styleFrom(
                           backgroundColor: _accentFill,
-                          disabledBackgroundColor:
-                              ChatColors.of(context).redPacketDisabledBg,
+                          disabledBackgroundColor: ChatColors.of(context)
+                              .redPacketDisabledBg,
                           foregroundColor: Colors.white,
-                          disabledForegroundColor:
-                              ChatColors.of(context).redPacketDisabledFg,
+                          disabledForegroundColor: ChatColors.of(context)
+                              .redPacketDisabledFg,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(8),
                           ),
@@ -690,8 +695,7 @@ class _SendRedPacketPageState extends State<SendRedPacketPage> {
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 32),
                     child: Text(
-                      S.of(context)?.commonRedPacketRefundNotice ??
-                          'Unclaimed red packets will be refunded after 24 hours',
+                      S.of(context)?.commonRedPacketRefundNotice ?? 'Unclaimed red packets will be refunded after 24 hours',
                       textAlign: TextAlign.center,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
