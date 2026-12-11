@@ -383,6 +383,9 @@ Future<void> showQuickReplySheet({
     context: context,
     backgroundColor: Colors.transparent,
     isScrollControlled: true,
+    // 本 sheet 自绘顶部拖拽条；全局 bottomSheetTheme 的 handle 会落在
+    // 透明背景上、浮在遮罩（消息列表）形成多余黑条，需显式关闭。
+    showDragHandle: false,
     builder: (ctx) => QuickReplySheet(
       onSelect: onSelect,
       onManage: onManage,
