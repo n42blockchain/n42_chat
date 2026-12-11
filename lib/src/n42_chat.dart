@@ -822,6 +822,18 @@ class N42Chat {
     return const _N42ChatEntryWidget();
   }
 
+  /// 经宿主根 Navigator 直接打开的聊天页面统一安全区包装。
+  ///
+  /// 通知跳转等路径不经过 chat 内部嵌套 Navigator，需要单独处理横屏
+  /// 刘海 / 灵动岛的左右与上下安全区；外层 ColoredBox 避免安全区窄条
+  /// 透出下层页面。
+  static Widget _safeRootRoute(BuildContext context, Widget child) {
+    return ColoredBox(
+      color: AppColors.bgOf(isDarkMode(context)),
+      child: SafeArea(child: child),
+    );
+  }
+
   /// 获取个人资料页面 Widget
   ///
   /// 返回可嵌入主应用的个人资料页面
@@ -1129,8 +1141,10 @@ class N42Chat {
       if (isLocked && ctx.mounted) {
         final verified = await Navigator.of(ctx).push<bool>(
           MaterialPageRoute<bool>(
-            builder: (_) =>
-                ChatLockPage(roomId: roomId, chatName: conversation!.name),
+            builder: (_) => _safeRootRoute(
+              ctx,
+              ChatLockPage(roomId: roomId, chatName: conversation!.name),
+            ),
           ),
         );
         if (verified != true) return;
@@ -1142,15 +1156,18 @@ class N42Chat {
       // 已经用 unawaited 包装本调用，因此不会阻塞触发链。
       await Navigator.of(ctx).push<void>(
         MaterialPageRoute<void>(
-          builder: (_) => MultiBlocProvider(
-            providers: [
-              BlocProvider(create: (_) => getIt<ChatBloc>()),
-              BlocProvider(create: (_) => getIt<ContactBloc>()),
-            ],
-            child: ChatPage(
-              conversation: conversation!,
-              initialTargetMessageId: targetMessageId,
-              onBack: () => Navigator.of(ctx).pop(),
+          builder: (_) => _safeRootRoute(
+            ctx,
+            MultiBlocProvider(
+              providers: [
+                BlocProvider(create: (_) => getIt<ChatBloc>()),
+                BlocProvider(create: (_) => getIt<ContactBloc>()),
+              ],
+              child: ChatPage(
+                conversation: conversation!,
+                initialTargetMessageId: targetMessageId,
+                onBack: () => Navigator.of(ctx).pop(),
+              ),
             ),
           ),
         ),
@@ -1192,17 +1209,20 @@ class N42Chat {
 
     await Navigator.of(ctx).push(
       MaterialPageRoute<void>(
-        builder: (_) => BlocProvider(
-          create: (_) => getIt<ContactBloc>(),
-          child: UserProfilePage(
-            userId: userId,
-            onChatStarted: (roomId, profileContext) async {
-              if (Navigator.of(profileContext).canPop()) {
-                Navigator.of(profileContext).pop();
-              }
-              if (!ctx.mounted) return;
-              await openConversation(roomId, context: ctx);
-            },
+        builder: (_) => _safeRootRoute(
+          ctx,
+          BlocProvider(
+            create: (_) => getIt<ContactBloc>(),
+            child: UserProfilePage(
+              userId: userId,
+              onChatStarted: (roomId, profileContext) async {
+                if (Navigator.of(profileContext).canPop()) {
+                  Navigator.of(profileContext).pop();
+                }
+                if (!ctx.mounted) return;
+                await openConversation(roomId, context: ctx);
+              },
+            ),
           ),
         ),
       ),

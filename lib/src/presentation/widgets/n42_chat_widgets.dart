@@ -663,7 +663,11 @@ Widget _wrapChatPresentation(
     data: scopedTheme,
     child: MediaQuery(
       data: mediaQuery.copyWith(textScaler: scaler),
-      child: child,
+      // Chat 内部所有页面都在同一个嵌套 Navigator 中，最外层统一包一次
+      // SafeArea 即可覆盖横屏刘海 / 灵动岛的左右与上下安全区，避免逐页
+      // 遗漏（包括 AppBar 右侧按钮与底部导航栏）。已单独使用 SafeArea 的
+      // 页面因 MediaQuery padding 已被移除，不会产生重复内边距。
+      child: SafeArea(child: child),
     ),
   );
 
@@ -676,5 +680,6 @@ Widget _wrapChatPresentation(
     );
   }
 
-  return wrappedChild;
+  // SafeArea 本身透明，安全区外的窄条需要铺上聊天背景，避免透出下层页面。
+  return ColoredBox(color: AppColors.bgOf(useDark), child: wrappedChild);
 }

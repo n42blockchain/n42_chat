@@ -11,6 +11,14 @@ This file tracks unresolved issues intentionally left open during recent agent w
 
 ## Active Issues
 
+### SAFEAREA-001 Landscape safe-area fix needs host dependency and device acceptance (2026-12-10)
+
+- Severity: M
+- Added: 2026-12-10
+- Current state: chat pages are opened as a full-screen route from the host and most of the 168 Scaffold-based pages had no SafeArea. `_wrapChatPresentation` now wraps the whole embedded chat navigator in SafeArea and paints the inset strips with the chat background; the three static APIs that push directly onto the host root Navigator (`openConversation`, `openUserProfile`, and the locked-challenge page) use the same background + SafeArea wrapper. This covers AppBar actions and bottom bars as well as page bodies, including landscape notches / Dynamic Island, without per-page nesting. `dart format` is clean and `flutter analyze --no-fatal-infos` reports no errors or warnings from the two edited files (840 pre-existing info diagnostics remain).
+- Open: the host app still resolves `n42_chat` from the pinned git commit, so this local source fix has no effect in host builds until it is committed upstream / consumed via a path override. No physical iPhone landscape run was performed; safe-area insets on full-screen viewers, keyboard-plus-home-indicator layout and call screens need on-device confirmation.
+- Next step: publish the fix to the pinned host dependency (or temporarily point the host `pubspec.yaml` at `/Users/mac/Desktop/n42_chat`), then run an iPhone landscape pass over the chat entry, a settings page, chat input with the keyboard open, and a notification-tapped conversation.
+
 ### UI-AUDIT-003 Full-page HIG audit follow-ups (2026-11-17)
 
 - Severity: M
