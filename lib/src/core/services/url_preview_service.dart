@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:collection';
+import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
@@ -111,28 +112,42 @@ class UrlPreviewService {
     if (uri == null || needsLinkReview(uri)) return null;
 
     try {
-      final request = http.Request('GET', uri)..followRedirects = false;
-      request.headers['User-Agent'] = 'Mozilla/5.0 (compatible; N42Bot/1.0)';
-      request.headers['Range'] = 'bytes=0-51200'; // 限 50KB
-
-      final client = await _createClient();
-      try {
-        final response = await client
-            .send(request)
-            .timeout(const Duration(seconds: 5));
-
-        if (response.statusCode != 200 && response.statusCode != 206) {
-          return null;
-        }
-
-        final body = await response.stream.bytesToString();
-        return _parseHtml(url, body);
-      } finally {
-        client.close();
-      }
+      final body = await _readPage(uri, 50 * 1024, const Duration(seconds: 5));
+      return body == null ? null : _parseHtml(url, body);
     } catch (e) {
       debugLog('UrlPreviewService: Failed to fetch preview: ${e.runtimeType}');
       return null;
+    }
+  }
+
+  Future<String?> _readPage(Uri uri, int limit, Duration timeout) async {
+    final request = http.Request('GET', uri)..followRedirects = false;
+    request.headers['User-Agent'] = 'Mozilla/5.0 (compatible; N42Bot/1.0)';
+    request.headers['Range'] = 'bytes=0-${limit - 1}';
+    final client = await _createClient();
+    try {
+      final response = await client.send(request).timeout(timeout);
+      if (response.statusCode != 200 && response.statusCode != 206) return null;
+
+      // Range is advisory. Stop consuming the decoded stream at our byte cap.
+      var remaining = limit;
+      final bounded = response.stream.transform(
+        StreamTransformer<List<int>, List<int>>.fromHandlers(
+          handleData: (chunk, sink) {
+            if (chunk.length >= remaining) {
+              sink.add(chunk.sublist(0, remaining));
+              sink.close();
+            } else {
+              remaining -= chunk.length;
+              sink.add(chunk);
+            }
+          },
+        ),
+      );
+      final bytes = await http.ByteStream(bounded).toBytes().timeout(timeout);
+      return utf8.decode(bytes, allowMalformed: true);
+    } finally {
+      client.close();
     }
   }
 
@@ -248,25 +263,8 @@ class UrlPreviewService {
     if (uri == null || needsLinkReview(uri)) return null;
 
     try {
-      final request = http.Request('GET', uri)..followRedirects = false;
-      request.headers['User-Agent'] = 'Mozilla/5.0 (compatible; N42Bot/1.0)';
-      request.headers['Range'] = 'bytes=0-102400'; // 限 100KB
-
-      final client = await _createClient();
-      try {
-        final response = await client
-            .send(request)
-            .timeout(const Duration(seconds: 8));
-
-        if (response.statusCode != 200 && response.statusCode != 206) {
-          return null;
-        }
-
-        final body = await response.stream.bytesToString();
-        return _extractTextContent(body);
-      } finally {
-        client.close();
-      }
+      final body = await _readPage(uri, 100 * 1024, const Duration(seconds: 8));
+      return body == null ? null : _extractTextContent(body);
     } catch (e) {
       debugLog('UrlPreviewService: Failed to get text content: ${e.runtimeType}');
       return null;

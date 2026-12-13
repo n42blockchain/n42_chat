@@ -6,6 +6,35 @@ import 'package:http/testing.dart';
 import 'package:n42_chat/src/core/services/url_preview_service.dart';
 
 void main() {
+  test('preview ignores metadata beyond 50 KiB when range is ignored', () async {
+    final service = UrlPreviewService(
+      clientFactory: () => MockClient((req) async => http.Response(
+        '${' ' * (50 * 1024)}<title>Too late</title>', 200,
+      )),
+    );
+    expect(await service.getPreview('https://large.test'), isNull);
+  });
+
+  test('summary keeps only the first 100 KiB of a chunked body', () async {
+    var cancelled = false;
+    final service = UrlPreviewService(
+      clientFactory: () => MockClient.streaming((request, body) async {
+        Stream<List<int>> chunks() async* {
+          try {
+            yield 'visible'.codeUnits;
+            yield (' ' * (100 * 1024)).codeUnits;
+            yield 'ignored'.codeUnits;
+          } finally {
+            cancelled = true;
+          }
+        }
+        return http.StreamedResponse(chunks(), 206);
+      }),
+    );
+    expect(await service.getPageTextContent('https://large.test'), 'visible');
+    expect(cancelled, isTrue);
+  });
+
   group('UrlPreviewData', () {
     test('required url field is set', () {
       const data = UrlPreviewData(url: 'https://example.com');
