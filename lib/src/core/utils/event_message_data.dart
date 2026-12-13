@@ -48,15 +48,11 @@ class EventMessageData {
 
   /// 从消息 content 解析；缺少 title / starts_at 返回 null。
   static EventMessageData? fromContent(Map<String, dynamic> content) {
-    final title = (content['title'] as String?)?.trim();
-    final startsMs = content['starts_at'];
-    if (title == null || title.isEmpty || startsMs is! int) return null;
+    final title = _nullIfEmpty(content['title']);
+    final startsAt = _timestamp(content['starts_at']);
+    if (title == null || startsAt == null) return null;
 
-    final endsMs = content['ends_at'];
-    final startsAt = DateTime.fromMillisecondsSinceEpoch(startsMs);
-    final parsedEndsAt = endsMs is int
-        ? DateTime.fromMillisecondsSinceEpoch(endsMs)
-        : null;
+    final parsedEndsAt = _timestamp(content['ends_at']);
     final endsAt = parsedEndsAt != null && !parsedEndsAt.isBefore(startsAt)
         ? parsedEndsAt
         : null;
@@ -64,8 +60,8 @@ class EventMessageData {
       title: title,
       startsAt: startsAt,
       endsAt: endsAt,
-      location: _nullIfEmpty(content['location'] as String?),
-      description: _nullIfEmpty(content['description'] as String?),
+      location: _nullIfEmpty(content['location']),
+      description: _nullIfEmpty(content['description']),
     );
   }
 
@@ -134,9 +130,19 @@ class EventMessageData {
     return '${formatLocal(start)} - ${formatLocal(end)}';
   }
 
-  static String? _nullIfEmpty(String? v) {
-    final t = v?.trim();
-    return (t == null || t.isEmpty) ? null : t;
+  static DateTime? _timestamp(Object? value) {
+    if (value is! int) return null;
+    try {
+      return DateTime.fromMillisecondsSinceEpoch(value);
+    } on RangeError {
+      return null;
+    }
+  }
+
+  static String? _nullIfEmpty(Object? v) {
+    if (v is! String) return null;
+    final t = v.trim();
+    return t.isEmpty ? null : t;
   }
 
   @override

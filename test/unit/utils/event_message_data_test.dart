@@ -6,6 +6,26 @@ void main() {
   final end = start.add(const Duration(hours: 2));
 
   group('toContent / fromContent', () {
+    test('invalid required values do not throw during history restore', () {
+      for (final fields in [
+        {'title': 7, 'starts_at': 1},
+        {'title': 'Meet', 'starts_at': 8640000000000001},
+      ]) {
+        expect(EventMessageData.fromContent(fields), isNull);
+      }
+    });
+
+    test('ignores malformed optional fields without losing the meeting', () {
+      final event = EventMessageData.fromContent({
+        'title': 'Meet',
+        'starts_at': start.millisecondsSinceEpoch,
+        'ends_at': -8640000000000001,
+        'location': 7,
+        'description': false,
+      });
+      expect(event, EventMessageData(title: 'Meet', startsAt: start));
+    });
+
     test('round-trips full event', () {
       final data = EventMessageData(
         title: 'Launch',
