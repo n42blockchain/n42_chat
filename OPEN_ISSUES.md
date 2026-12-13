@@ -11,6 +11,13 @@ This file tracks unresolved issues intentionally left open during recent agent w
 
 ## Active Issues
 
+### TRANSLATION-001 Remote translation consent and cache isolation require acceptance
+
+- Severity: H
+- Added: 2026-12-13
+- Current state: text translation can use Google, AI or MyMemory. Synthetic failures no longer echo provider exceptions in the service or chat UI. PreferencesDataSource stores translations under a shared key with no explicit account component in the entry key.
+- Next step: verify account switching and logout with a populated cache, cancellation after disabling translation, and provider disclosure before sending text. Test OCR fallback separately. Do not infer a local-only text path from the image tests.
+
 ### SAFEAREA-001 Landscape safe-area fix needs host dependency and device acceptance (2026-12-10)
 
 - Severity: M
@@ -204,6 +211,8 @@ This file tracks unresolved issues intentionally left open during recent agent w
 - Next step: choose a collaboration model and editor stack, then define room/document synchronization, permissions, and conflict handling.
 
 ### MSG-001 Recent real-homeserver smoke does not cover several advanced message features
+
+- 2026-12-13: History pages now reject stale sessions and transient limited-sync gaps get one retry on a subsequent server sync. Verify actual event completeness, token expiry and lost acknowledgements on both platforms using docs/CHAT_RECOVERY_2026-12-13.md. Local tests do not establish device recovery rates.
 
 - Thread refresh follow-up — 2026-11-08: three new pre-fix regressions reproduce dropped retained replies, stale refresh responses overwriting concurrent live changes and missing clear-boundary revalidation. Refresh now merges retained/current/page data, lets changes since request start win, rechecks visibility after state changes, and preserves the oldest loaded page cursor/exhaustion. Failed visibility hides unverified history and allows explicit retry. Six new cases are included in 58 passing thread/page/lifecycle tests; scoped analysis has no errors/warnings and nine existing infos. Full Chat regression at 4b0b832f passes 9,072 cases with seven environment skips and zero failures. A further pre-fix regression found that visibility-failure retry could retain an exhausted cursor after hiding the corresponding pages; the follow-up resets the retained-page position so explicit retry can load them again. All 58 focused cases pass. Final-source full regression at af68f8db passes 9,072 cases with 7 environment skips, zero failures and 72.677607% coverage; original coverage is restored byte-for-byte. Wallet pin integration and native/live acceptance for this repair remain open. This supersedes the refresh-replacement gap below, not initial fallback completeness, cross-process notifications, cursor retention bounds or old remote redactions. Candidate wallet 73525 is unchanged.
 
@@ -1068,6 +1077,8 @@ Host master commit `aecb6f77` was published to n42appv2. It pins `cbc7bd1a128d84
 
 ### SEC-006 Mini App policy deployment and device acceptance remain open
 
+- 2026-12-13: Account capture precedes launch approval. The page now rejects expired sessions and refreshes policy before resume. Widget tests cover missing and changed accounts. Verify native browser callbacks, wallet approval and signed re-entry after logout on iOS and Android.
+
 - Severity: H
 - Added: 2026-10-23
 - Current state: native bridge SDK 1.1.1 enforces canonical URLs, registered manifests, signed expiring business launches, persistent local nonce checks, signed min-version/denylist policies and per-document native-channel nonces. OAuth callback matching is exact and random state is checked. No production policy endpoint/public keys/upgrade URL were supplied or deployed. Unconfigured hosts permit bundled base entries only; business links require signatures. New signed-link failures and upgrade messages currently use English fallback (QA-006).
@@ -1084,6 +1095,8 @@ Host master commit `aecb6f77` was published to n42appv2. It pins `cbc7bd1a128d84
 - Next step: inspect focused/full native results, retain any failures, and build a fresh candidate after native confirmation. Held 73507 remains ineligible for upload.
 
 ### MEDIA-006 Device media performance and complete stage observability remain unverified
+
+- 2026-12-13: Synthetic AVIF, WebP and JPEG desktop round trips passed. Device quality, fallback and energy measurements remain open. Preview metadata no longer follows redirects or selects cross-origin thumbnails. Verify shortened URLs, image redirects and proxy behavior on devices.
 
 - Severity: M
 - Added: 2026-10-23
