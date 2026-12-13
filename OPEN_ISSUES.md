@@ -212,6 +212,8 @@ This file tracks unresolved issues intentionally left open during recent agent w
 
 ### MSG-001 Recent real-homeserver smoke does not cover several advanced message features
 
+- 2026-12-13 loopback follow-up: Wallet 6092110dc completed 25/25 restarts per simulator with a loopback homeserver. A closed acknowledgement socket followed by the same transaction ID produced exactly one event. Revoked tokens received HTTP 401 and M_UNKNOWN_TOKEN. Re-login restored access. In-flight process death, automatic outbox reconciliation and elapsed token expiry in the normal wallet remain open.
+
 - 2026-12-13 follow-up: wallet 02270454d records 25/25 process restarts on each of iPhone Duo and Android 36 with native history boundary persistence and injected transport/session changes. Separate loopback Tuwunel tests verified 300/300 encrypted deliveries including an offline peer, revoked-device rejection and one successful backup recovery. Full wallet token expiry and lost acknowledgements on real transports remain open.
 
 - 2026-12-13: History pages now reject stale sessions and transient limited-sync gaps get one retry on a subsequent server sync. Verify actual event completeness, token expiry and lost acknowledgements on both platforms using docs/CHAT_RECOVERY_2026-12-13.md. Local tests do not establish device recovery rates.
@@ -1078,6 +1080,8 @@ Host master commit `aecb6f77` was published to n42appv2. It pins `cbc7bd1a128d84
 
 
 ### SEC-006 Mini App policy deployment and device acceptance remain open
+
+- 2026-12-13 loopback follow-up: Wallet 6092110dc verified 50/50 signed Mini App nonce replays rejected across simulator process restarts with ephemeral keys. This verifies the native policy only. The deployed issuer, WebView and wallet callbacks still need acceptance.
 
 - 2026-12-13: Account capture precedes launch approval. The page now rejects expired sessions and refreshes policy before resume. Widget tests cover missing and changed accounts. Verify native browser callbacks, wallet approval and signed re-entry after logout on iOS and Android.
 
