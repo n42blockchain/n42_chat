@@ -1072,18 +1072,18 @@ extension ChatBlocFeatureHandlers on ChatBloc {
           translatedText: result.translatedText,
           detectedSourceLanguage: result.detectedSourceLanguage,
           success: result.success,
-          error: result.error,
+          error: result.success ? null : 'Translation failed',
         ),
       );
     } catch (e) {
-      debugLog('ChatBloc: Translation error: $e');
+      debugLog('ChatBloc: Translation error: ${e.runtimeType}');
       if (!current()) return;
       add(
         TranslationCompleted(
           isCurrent: current,
           messageId: event.messageId,
           success: false,
-          error: e.toString(),
+          error: 'Translation failed',
         ),
       );
     }
@@ -1135,7 +1135,7 @@ extension ChatBlocFeatureHandlers on ChatBloc {
       );
 
       debugLog(
-        'ChatBloc: Translation failed for message ${event.messageId}: ${event.error}',
+        'ChatBloc: Translation failed for message ${event.messageId}',
       );
     }
   }
@@ -1258,7 +1258,7 @@ extension ChatBlocFeatureHandlers on ChatBloc {
           add(TranslateMessage(messageId: msg.id, targetLanguage: targetLang, isCurrent: current));
         }
       }).catchError((Object error) {
-        debugLog('ChatBloc: Auto translation detection failed: $error');
+        debugLog('ChatBloc: Auto translation detection failed: ${error.runtimeType}');
       });
     }
   }
@@ -1300,7 +1300,7 @@ extension ChatBlocFeatureHandlers on ChatBloc {
           }
         })
         .catchError((Object e) {
-          debugLog('ChatBloc: Failed to detect recipient language: $e');
+          debugLog('ChatBloc: Failed to detect recipient language: ${e.runtimeType}');
         });
   }
 

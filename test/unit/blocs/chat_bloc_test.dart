@@ -284,6 +284,35 @@ void main() {
     });
   }
 
+  for (final throwsError in [false, true]) {
+    test('translation hides provider details, thrown=$throwsError', () async {
+      final service = MockTranslationService();
+      when(() => service.translate(
+        text: any(named: 'text'),
+        targetLanguage: any(named: 'targetLanguage'),
+      )).thenAnswer((_) async {
+        if (throwsError) throw StateError('sensitive-fixture');
+        return TranslationResult.error('sensitive-fixture');
+      });
+      final bloc = ChatBloc(
+        messageRepository: mockRepository,
+        secureStorage: mockSecureStorage,
+        translationService: service,
+      );
+      addTearDown(bloc.close);
+      final loaded = bloc.stream.firstWhere((s) => s.messages.isNotEmpty);
+      bloc.add(const InitializeChat(_roomId));
+      await loaded.timeout(const Duration(seconds: 3));
+      final failed = bloc.stream.firstWhere((s) => s.error != null);
+      bloc.add(TranslateMessage(
+        messageId: _testMessages.first.id,
+        targetLanguage: 'ja',
+      ));
+      final state = await failed.timeout(const Duration(seconds: 3));
+      expect(state.error, isNot(contains('sensitive-fixture')));
+    });
+  }
+
   for (final action in ['switch', 'clear', 'retry']) {
     for (final fails in [false, true]) {
       test('translation $action rejects stale completion, failure=$fails', () async {
