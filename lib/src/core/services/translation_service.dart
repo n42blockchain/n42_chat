@@ -159,8 +159,8 @@ class GoogleTranslationService implements ITranslationService {
         'Translation failed: ${response.statusCode}',
       );
     } catch (e) {
-      debugLog('Translation error: $e');
-      return TranslationResult.error('Translation failed: $e');
+      debugLog('Translation error: ${e.runtimeType}');
+      return TranslationResult.error('Translation failed');
     }
   }
 
@@ -265,8 +265,8 @@ class AiTranslationService implements ITranslationService {
         targetLanguage: targetLanguage,
       );
     } catch (e) {
-      debugLog('AiTranslationService: Translation error: $e');
-      return TranslationResult.error('Translation failed: $e');
+      debugLog('AiTranslationService: Translation error: ${e.runtimeType}');
+      return TranslationResult.error('Translation failed');
     }
   }
 

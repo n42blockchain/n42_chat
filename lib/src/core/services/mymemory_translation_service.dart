@@ -89,8 +89,8 @@ class MyMemoryTranslationService implements ITranslationService {
         targetLanguage: targetLanguage,
       );
     } catch (e) {
-      debugLog('MyMemoryTranslationService: Translation error: $e');
-      return TranslationResult.error('Translation failed: $e');
+      debugLog('MyMemoryTranslationService: Translation error: ${e.runtimeType}');
+      return TranslationResult.error('Translation failed');
     }
   }
 
