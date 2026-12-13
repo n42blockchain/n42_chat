@@ -111,7 +111,7 @@ class UrlPreviewService {
     if (uri == null) return null;
 
     try {
-      final request = http.Request('GET', uri);
+      final request = http.Request('GET', uri)..followRedirects = false;
       request.headers['User-Agent'] = 'Mozilla/5.0 (compatible; N42Bot/1.0)';
       request.headers['Range'] = 'bytes=0-51200'; // 限 50KB
 
@@ -131,7 +131,7 @@ class UrlPreviewService {
         client.close();
       }
     } catch (e) {
-      debugLog('UrlPreviewService: Failed to fetch preview for $url: $e');
+      debugLog('UrlPreviewService: Failed to fetch preview: ${e.runtimeType}');
       return null;
     }
   }
@@ -188,8 +188,9 @@ class UrlPreviewService {
 
     // 处理相对 URL
     final baseUri = Uri.parse(url);
-    if (imageUrl != null && !imageUrl!.startsWith('http')) {
-      imageUrl = baseUri.resolve(imageUrl!).toString();
+    if (imageUrl != null) {
+      final image = parseSafeExternalUri(baseUri.resolve(imageUrl!).toString());
+      imageUrl = image?.origin == baseUri.origin ? image.toString() : null;
     }
 
     return UrlPreviewData(
@@ -247,7 +248,7 @@ class UrlPreviewService {
     if (uri == null) return null;
 
     try {
-      final request = http.Request('GET', uri);
+      final request = http.Request('GET', uri)..followRedirects = false;
       request.headers['User-Agent'] = 'Mozilla/5.0 (compatible; N42Bot/1.0)';
       request.headers['Range'] = 'bytes=0-102400'; // 限 100KB
 
@@ -267,7 +268,7 @@ class UrlPreviewService {
         client.close();
       }
     } catch (e) {
-      debugLog('UrlPreviewService: Failed to get text content for $url: $e');
+      debugLog('UrlPreviewService: Failed to get text content: ${e.runtimeType}');
       return null;
     }
   }

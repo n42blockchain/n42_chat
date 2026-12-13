@@ -33,6 +33,7 @@ class UrlPreviewWidget extends StatefulWidget {
 
 class _UrlPreviewWidgetState extends State<UrlPreviewWidget> {
   UrlPreviewData? _previewData;
+  int _request = 0;
   bool _isLoading = true;
   bool _hasError = false;
 
@@ -45,12 +46,14 @@ class _UrlPreviewWidgetState extends State<UrlPreviewWidget> {
   @override
   void didUpdateWidget(UrlPreviewWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.url != widget.url) {
+    if (oldWidget.url != widget.url ||
+        oldWidget.previewService != widget.previewService) {
       _loadPreview();
     }
   }
 
   Future<void> _loadPreview() async {
+    final request = ++_request;
     setState(() {
       _isLoading = true;
       _hasError = false;
@@ -58,15 +61,15 @@ class _UrlPreviewWidgetState extends State<UrlPreviewWidget> {
 
     try {
       final data = await widget.previewService.getPreview(widget.url);
-      if (mounted) {
+      if (mounted && request == _request) {
         setState(() {
           _previewData = data;
           _isLoading = false;
-          _hasError = data == null;
+          _hasError = data == null || data.url != widget.url;
         });
       }
     } catch (e) {
-      if (mounted) {
+      if (mounted && request == _request) {
         setState(() {
           _isLoading = false;
           _hasError = true;
@@ -141,6 +144,7 @@ class _UrlPreviewWidgetState extends State<UrlPreviewWidget> {
   Widget _buildPreview(BuildContext context, UrlPreviewData data) {
     final isDark = context.isDarkMode;
     final onBrand = widget.onBrandFill;
+    final destination = Uri.parse(data.url).authority;
     // >= 4.5:1 on the subtle fill (HIG color); plain brand / textSecondary
     // measured about 3.1-3.6:1 there.
     final accent = onBrand
@@ -154,7 +158,7 @@ class _UrlPreviewWidgetState extends State<UrlPreviewWidget> {
       button: true,
       label: A11yL10n.of(
         context,
-      ).openLink(data.title ?? data.siteName ?? data.url),
+      ).openLink(destination),
       excludeSemantics: true,
       child: GestureDetector(
         onTap: () => _openUrl(data.url),
@@ -182,23 +186,20 @@ class _UrlPreviewWidgetState extends State<UrlPreviewWidget> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // 网站名
-                      if (data.siteName != null)
-                        Padding(
-                          padding: const EdgeInsets.only(
-                            bottom: AppDimensions.spacingXS,
-                          ),
-                          child: Text(
-                            data.siteName!,
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: accent,
-                              fontWeight: FontWeight.w500,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
+                      Padding(
+                        padding: const EdgeInsets.only(
+                          bottom: AppDimensions.spacingXS,
                         ),
+                        child: Text(
+                          destination,
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: accent,
+                            fontWeight: FontWeight.w500,
+                          ),
+                          textDirection: TextDirection.ltr,
+                        ),
+                      ),
                       // 标题
                       if (data.title != null)
                         Text(
