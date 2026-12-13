@@ -3,6 +3,7 @@ import 'package:n42_chat/src/data/datasources/local/chat_history_clear_store.dar
 // Tests for MessageRepositoryImpl — send, redact, and message retrieval.
 
 import 'dart:async';
+import 'package:n42_chat/src/core/services/message_archive_service.dart';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:matrix/encryption/encryption.dart' as matrix_encryption;
@@ -33,6 +34,8 @@ class MockEncryption extends Mock implements matrix_encryption.Encryption {}
 class MockKeyManager extends Mock implements matrix_encryption.KeyManager {}
 
 class MockTimeline extends Mock implements matrix.Timeline {}
+
+class MockArchive extends Mock implements MessageArchiveService {}
 
 class MockEvent extends Mock implements matrix.Event {}
 
@@ -414,6 +417,104 @@ void main() {
         verify(() => mockTimeline.cancelSubscriptions()).called(1);
       },
     );
+  });
+
+  group('history recovery', () {
+    setUp(() {
+      when(() => mockClient.userID).thenReturn('@a:test');
+      when(() => mockEvent.eventId).thenReturn(testEventId);
+      when(() => mockEvent.type).thenReturn(matrix.EventTypes.Message);
+      when(() => mockEvent.messageType).thenReturn(matrix.MessageTypes.Text);
+      when(() => mockEvent.content).thenReturn(<String, dynamic>{});
+      when(() => mockEvent.originServerTs).thenReturn(DateTime.utc(2026));
+      when(() => mockTimeline.events).thenReturn([mockEvent]);
+      when(() => mockMsgDS.mapEventToMessage(mockEvent, mockRoom)).thenReturn(
+        MessageEntity(
+          id: testEventId,
+          roomId: testRoomId,
+          senderId: '@a:test',
+          senderName: 'A',
+          content: testText,
+          timestamp: DateTime.utc(2026),
+          type: MessageType.text,
+          status: MessageStatus.sent,
+        ),
+      );
+    });
+
+    test('drops a page when the account changes during pagination', () async {
+      when(() => mockTimeline.requestHistory(historyCount: 50)).thenAnswer(
+        (_) async => when(() => mockClient.userID).thenReturn('@b:test'),
+      );
+      expect(await repository.loadMoreMessages(testRoomId), isEmpty);
+      verifyNever(() => mockMsgDS.mapEventToMessage(mockEvent, mockRoom));
+    });
+
+    for (final initial in [true, false]) {
+      test('drops stale archive results on account switch (initial=$initial)', () async {
+        final archive = MockArchive();
+        when(() => archive.archiveRoom(testRoomId)).thenAnswer(
+          (_) async => const ArchiveResult(
+            roomId: testRoomId,
+            archivedCount: 0,
+            skippedCount: 0,
+            duration: Duration.zero,
+          ),
+        );
+        repository.setArchiveService(archive);
+        when(() => archive.getArchivedMessages(
+          testRoomId,
+          beforeTimestamp: any(named: 'beforeTimestamp'),
+          limit: any(named: 'limit'),
+        )).thenAnswer((_) async {
+          when(() => mockClient.userID).thenReturn('@b:test');
+          return [];
+        });
+        final page = initial
+            ? await repository.getMessages(testRoomId)
+            : await repository.loadMoreMessages(testRoomId);
+        expect(mockClient.userID, '@b:test');
+        expect(page, isEmpty);
+      });
+    }
+
+    for (final transient in [true, false]) {
+      test('one retry on next sync only for transient failure ($transient)', () async {
+        late void Function() localUpdate;
+        when(() => mockRoom.getTimeline(onUpdate: any(named: 'onUpdate')))
+            .thenAnswer((call) async {
+              localUpdate = call.namedArguments[#onUpdate] as void Function();
+              return mockTimeline;
+            });
+        var attempts = 0;
+        when(() => mockTimeline.requestHistory(historyCount: 50)).thenAnswer((_) async {
+          attempts++;
+          if (transient) throw TimeoutException('offline');
+          throw StateError('permanent');
+        });
+        final stream = StreamIterator(repository.watchMessages(testRoomId));
+        addTearDown(stream.cancel);
+        expect(await stream.moveNext(), isTrue);
+        for (var i = 0; i < 3; i++) {
+          syncController.add(matrix.SyncUpdate.fromJson({
+            'next_batch': 's$i',
+            'rooms': {
+              'join': {
+                testRoomId: {
+                  'timeline': {'limited': i == 0, 'events': <Object>[]},
+                },
+              },
+            },
+          }));
+          expect(await stream.moveNext(), isTrue);
+          if (i == 0) {
+            localUpdate();
+            expect(await stream.moveNext(), isTrue);
+          }
+          expect(attempts, transient && i > 0 ? 2 : 1);
+        }
+      });
+    }
   });
 
   group('watchMessages encryption recovery', () {

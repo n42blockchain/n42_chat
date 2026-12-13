@@ -155,11 +155,14 @@ class MessageRepositoryImpl implements IMessageRepository, IThreadPaginationRepo
     int limit = 50,
     String? beforeEventId,
   }) async {
+    final origin = _historyOrigin();
     final room = _client?.getRoomById(roomId);
     if (room == null) return [];
 
     final timeline = await _getOrCreateTimeline(roomId);
     if (timeline == null) return [];
+    bool current() => origin.isCurrent() && _isCurrentTimeline(roomId, timeline);
+    if (!current()) return [];
 
     // 如果当前事件数量不足，请求更多历史
     var displayableEvents = timeline.events
@@ -183,7 +186,7 @@ class MessageRepositoryImpl implements IMessageRepository, IThreadPaginationRepo
       }
     }
 
-    if (!_isCurrentTimeline(roomId, timeline)) return [];
+    if (!current()) return [];
     _requestMissingTimelineKeys(room, timeline);
 
     final events = displayableEvents.take(limit).toList();
@@ -209,6 +212,7 @@ class MessageRepositoryImpl implements IMessageRepository, IThreadPaginationRepo
             beforeTimestamp: oldestTs,
             limit: limit - resolvedMessages.length,
           );
+          if (!current()) return [];
           if (archived.isNotEmpty) {
             debugLog(
               'MessageRepositoryImpl: Supplemented ${archived.length} messages from archive',
@@ -225,7 +229,7 @@ class MessageRepositoryImpl implements IMessageRepository, IThreadPaginationRepo
       }
     }
 
-    return resolvedMessages;
+    return current() ? resolvedMessages : [];
   }
 
   @override
@@ -248,6 +252,7 @@ class MessageRepositoryImpl implements IMessageRepository, IThreadPaginationRepo
     try {
       // Subscribe before yielding: key delivery can occur while the consumer
       // pauses after the first encrypted placeholder. Buffer that update.
+      var retryHistory = false;
       yield _getMessagesFromTimeline(timeline, room);
       await for (final sync in updates.stream) {
         if (!_isCurrentTimeline(roomId, timeline)) break;
@@ -255,12 +260,18 @@ class MessageRepositoryImpl implements IMessageRepository, IThreadPaginationRepo
         // 信令事件）。SDK 的 Timeline._removeEventsNotInThisSync 会在此时清空
         // 本地缓存，只保留本次 sync 的少量事件，导致消息列表骤减。
         // 检测到 limited sync 后主动补充历史，恢复完整消息列表。
-        if (sync?.rooms?.join?[roomId]?.timeline?.limited == true) {
+        // Local timeline callbacks also fire on failure. Only a later server
+        // sync can trigger the single retry for a transient transport error.
+        final limited = sync?.rooms?.join?[roomId]?.timeline?.limited == true;
+        if (limited || (retryHistory && sync != null)) {
+          retryHistory = false;
           try {
             await timeline.requestHistory(historyCount: 50);
           } catch (e) {
+            retryHistory =
+                limited && (e is TimeoutException || e is http.ClientException);
             debugLog(
-              'MessageRepositoryImpl: requestHistory after limited sync failed: $e',
+              'MessageRepositoryImpl: history recovery failed: ${e.runtimeType}',
             );
           }
         }
@@ -326,11 +337,14 @@ class MessageRepositoryImpl implements IMessageRepository, IThreadPaginationRepo
     String roomId, {
     int limit = 50,
   }) async {
+    final origin = _historyOrigin();
     final room = _client?.getRoomById(roomId);
     if (room == null) return [];
 
     final timeline = await _getOrCreateTimeline(roomId, requestHistory: false);
     if (timeline == null) return [];
+    bool current() => origin.isCurrent() && _isCurrentTimeline(roomId, timeline);
+    if (!current()) return [];
 
     final beforeCount = timeline.events.length;
     debugLog(
@@ -338,6 +352,7 @@ class MessageRepositoryImpl implements IMessageRepository, IThreadPaginationRepo
     );
 
     await timeline.requestHistory(historyCount: limit);
+    if (!current()) return [];
     _requestMissingTimelineKeys(room, timeline);
 
     final afterCount = timeline.events.length;
@@ -359,6 +374,7 @@ class MessageRepositoryImpl implements IMessageRepository, IThreadPaginationRepo
             beforeTimestamp: oldestTs,
             limit: limit,
           );
+          if (!current()) return [];
           if (archived.isNotEmpty) {
             debugLog(
               'MessageRepositoryImpl: Loaded ${archived.length} messages from archive',
@@ -375,7 +391,7 @@ class MessageRepositoryImpl implements IMessageRepository, IThreadPaginationRepo
       }
     }
 
-    return messages;
+    return current() ? messages : [];
   }
 
   @override
