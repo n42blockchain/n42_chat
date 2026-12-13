@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../../../l10n/app_localizations.dart';
+import '../../core/di/injection.dart';
+import '../../data/datasources/matrix/matrix_client_manager.dart';
+import '../../data/services/account_action_capture.dart';
+import '../../domain/repositories/auth_repository.dart';
 import '../../domain/entities/mini_app_entity.dart';
 import '../pages/mini_app/mini_app_page.dart';
 
@@ -40,6 +44,15 @@ class MiniAppLauncherHelper {
     required String roomId,
     String? initialUrl,
   }) async {
+    // Bind before the confirmation dialog, never to a later login.
+    final origin =
+        getIt.isRegistered<MatrixClientManager>() &&
+            getIt.isRegistered<IAuthRepository>()
+        ? captureAccountAction(
+            getIt<MatrixClientManager>(),
+            getIt<IAuthRepository>(),
+          )
+        : null;
     if (initialUrl != null) {
       final registered = findBuiltInAppById(app.id);
       if (registered == null || registered.url != app.url) return null;
@@ -70,8 +83,12 @@ class MiniAppLauncherHelper {
     }
     return Navigator.of(context).push<T>(
       MaterialPageRoute<T>(
-        builder: (_) =>
-            MiniAppPage(app: app, roomId: roomId, initialUrl: initialUrl),
+        builder: (_) => MiniAppPage(
+          app: app,
+          roomId: roomId,
+          initialUrl: initialUrl,
+          origin: origin,
+        ),
       ),
     );
   }

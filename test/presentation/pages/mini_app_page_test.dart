@@ -1,4 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:n42_chat/src/core/di/injection.dart';
+import 'package:n42_chat/src/core/services/mini_app_security_service.dart';
+import 'package:n42_chat/src/domain/entities/account_action_origin.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:n42_chat/l10n/app_localizations.dart';
 import 'package:n42_chat/src/domain/entities/mini_app_entity.dart';
@@ -15,7 +20,61 @@ MiniAppEntity _buildApp(String url) {
   );
 }
 
+class _DelayedPolicy extends MiniAppSecurityService {
+  final ready = Completer<void>();
+  @override
+  Future<void> refresh() => ready.future;
+}
+
 void main() {
+  testWidgets(
+    'a policy refresh cannot finish opening for a different account',
+    (tester) async {
+      final policy = _DelayedPolicy();
+      getIt.registerSingleton<MiniAppSecurityService>(policy);
+      addTearDown(() async {
+        await getIt.unregister<MiniAppSecurityService>();
+        policy.dispose();
+      });
+      var current = true;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MiniAppPage(
+            app: BuiltInMiniApps.all.first,
+            roomId: '',
+            origin: AccountActionOrigin(Object(), () => current),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      current = false;
+      policy.ready.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('Session expired, please login again'), findsOneWidget);
+      expect(find.byIcon(Icons.refresh), findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets('a privileged app without a session requires a fresh login', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: S.localizationsDelegates,
+        supportedLocales: S.supportedLocales,
+        locale: const Locale('en'),
+        home: MiniAppPage(app: BuiltInMiniApps.all.first, roomId: ''),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Session expired, please login again'), findsOneWidget);
+    expect(find.text('Retry'), findsNothing);
+    expect(find.byIcon(Icons.refresh), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('shows error state for invalid mini app URL', (tester) async {
     await tester.pumpWidget(
       MaterialApp(

@@ -14,6 +14,8 @@ import '../../../core/services/mini_app_bridge_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/di/injection.dart';
 import '../../../core/utils/debug_log.dart';
+import '../../../domain/entities/account_action_origin.dart';
+import '../../../domain/repositories/auth_repository.dart';
 import '../../../domain/entities/mini_app_entity.dart';
 import '../../../integration/wallet_bridge.dart';
 import '../../blocs/chat/chat_bloc.dart';
@@ -26,6 +28,7 @@ import '../../../core/theme/app_dimensions.dart';
 /// 允许 Mini App 通过 `window.n42.*` API 与钱包/聊天交互。
 class MiniAppPage extends StatefulWidget {
   final MiniAppEntity app;
+  final AccountActionOrigin? origin;
 
   /// 当前聊天室 ID（用于聊天 bridge）
   final String roomId;
@@ -38,6 +41,7 @@ class MiniAppPage extends StatefulWidget {
     required this.app,
     required this.roomId,
     this.initialUrl,
+    this.origin,
   });
 
   @override
@@ -50,6 +54,28 @@ class _MiniAppPageState extends State<MiniAppPage> with WidgetsBindingObserver {
   late final MiniAppSecurityService _security;
   late final bool _ownsSecurity;
   Timer? _securityTimer;
+  StreamSubscription<void>? _sessionChanges;
+  bool _expired = false;
+  bool get _sessionAllowed =>
+      !_expired &&
+      (widget.origin?.isCurrent ??
+          (widget.app.permissions.isEmpty && widget.initialUrl == null));
+
+  bool _checkSession() {
+    if (!mounted) return false;
+    if (_sessionAllowed) return true;
+    if (!_expired) {
+      _bridge?.invalidateDocument();
+      _authorizedUri = null;
+      _webController = null;
+      setState(() {
+        _expired = true;
+        _isLoading = false;
+      });
+    }
+    return false;
+  }
+
   Uri? _authorizedUri;
   bool _initializing = false;
   bool _isLoading = true;
@@ -64,6 +90,14 @@ class _MiniAppPageState extends State<MiniAppPage> with WidgetsBindingObserver {
     _security = _ownsSecurity
         ? MiniAppSecurityService()
         : getIt<MiniAppSecurityService>();
+    if (widget.origin != null && getIt.isRegistered<IAuthRepository>()) {
+      final auth = getIt<IAuthRepository>();
+      if (auth is IAccountBoundSessionChanges) {
+        _sessionChanges = (auth as IAccountBoundSessionChanges)
+            .accountSessionChanges
+            .listen((_) => _checkSession());
+      }
+    }
     _securityTimer = Timer.periodic(
       const Duration(minutes: 1),
       (_) => _checkSecurity(),
@@ -75,6 +109,7 @@ class _MiniAppPageState extends State<MiniAppPage> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _securityTimer?.cancel();
+    unawaited(_sessionChanges?.cancel());
     _bridge?.invalidateDocument();
     if (_ownsSecurity) _security.dispose();
     // 通知 Mini App 即将销毁
@@ -96,19 +131,30 @@ class _MiniAppPageState extends State<MiniAppPage> with WidgetsBindingObserver {
           ),
         );
       case AppLifecycleState.resumed:
-        unawaited(_security.refresh().then((_) => _checkSecurity()));
-        unawaited(
-          _runJavaScriptSafely(
-            'if(window.n42&&window.n42.lifecycle.onResume)window.n42.lifecycle.onResume();',
-          ),
-        );
+        if (!_checkSession()) return;
+        unawaited(_resumeAfterRefresh());
       default:
         break;
     }
   }
 
+  Future<void> _resumeAfterRefresh() async {
+    await _security.refresh();
+    if (!_checkSession()) return;
+    _checkSecurity();
+    if (_errorMessage != null ||
+        WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
+      return;
+    }
+    unawaited(
+      _runJavaScriptSafely(
+        'if(window.n42&&window.n42.lifecycle.onResume)window.n42.lifecycle.onResume();',
+      ),
+    );
+  }
+
   void _checkSecurity() {
-    if (!mounted) return;
+    if (!mounted || (widget.origin != null && !_checkSession())) return;
     final reason = _security.blockedReason(widget.app);
     if (reason != null) {
       _bridge?.invalidateDocument();
@@ -132,13 +178,19 @@ class _MiniAppPageState extends State<MiniAppPage> with WidgetsBindingObserver {
         return;
       }
 
+      // Do not consume a single-use launch on behalf of an expired session.
+      if ((widget.origin != null ||
+              initialUri.queryParameters.containsKey('n42_launch')) &&
+          !_checkSession()) {
+        return;
+      }
       initialUri =
           _authorizedUri ??
           await _security.authorizeLaunch(widget.app, widget.initialUrl);
       await _security.refresh();
       final reason = _security.blockedReason(widget.app);
       if (reason != null) throw MiniAppSecurityException(reason);
-      if (!mounted) return;
+      if (!mounted || !_checkSession()) return;
       _authorizedUri = initialUri;
       _bridge?.invalidateDocument();
       _bridge = MiniAppBridgeService(
@@ -147,6 +199,7 @@ class _MiniAppPageState extends State<MiniAppPage> with WidgetsBindingObserver {
         app: widget.app,
         isSessionAllowed: () =>
             mounted &&
+            _sessionAllowed &&
             _errorMessage == null &&
             _security.blockedReason(widget.app) == null,
         onSendMessage: _onBridgeSendMessage,
@@ -173,6 +226,9 @@ class _MiniAppPageState extends State<MiniAppPage> with WidgetsBindingObserver {
             },
             onPageFinished: (_) async {
               final currentUrl = await controller.currentUrl();
+              if (!_checkSession() || !identical(controller, _webController)) {
+                return;
+              }
               if (_security.blockedReason(widget.app) != null ||
                   !isTrustedMiniAppNavigationUrl(
                     appUrl: widget.app.url,
@@ -208,7 +264,8 @@ class _MiniAppPageState extends State<MiniAppPage> with WidgetsBindingObserver {
               }
             },
             onNavigationRequest: (request) {
-              if (_security.blockedReason(widget.app) == null &&
+              if (_sessionAllowed &&
+                  _security.blockedReason(widget.app) == null &&
                   isTrustedMiniAppNavigationUrl(
                     appUrl: widget.app.url,
                     candidateUrl: request.url,
@@ -229,13 +286,14 @@ class _MiniAppPageState extends State<MiniAppPage> with WidgetsBindingObserver {
       // 加载 Mini App URL
       await _loadInitialUrl(initialUri);
     } catch (error) {
-      if (mounted)
+      if (mounted) {
         setState(() {
           _isLoading = false;
           _errorMessage = error is MiniAppSecurityException
               ? error.message
               : 'Unable to verify Mini App security. Please try again.';
         });
+      }
     } finally {
       _initializing = false;
     }
@@ -281,11 +339,11 @@ class _MiniAppPageState extends State<MiniAppPage> with WidgetsBindingObserver {
 
     try {
       await controller.loadRequest(initialUri);
-    } catch (e) {
+    } catch (_) {
       if (!mounted) return;
       setState(() {
         _isLoading = false;
-        _errorMessage = 'Failed to load mini app: $e';
+        _errorMessage = 'Failed to load mini app';
       });
     }
   }
@@ -361,12 +419,12 @@ class _MiniAppPageState extends State<MiniAppPage> with WidgetsBindingObserver {
           ],
         ),
         actions: [
-          // 刷新按钮
-          IconButton(
-            tooltip: l10n?.a11yRefresh ?? 'Refresh',
-            icon: const Icon(Icons.refresh, size: 20),
-            onPressed: _retryLoad,
-          ),
+          if (!_expired)
+            IconButton(
+              tooltip: l10n?.a11yRefresh ?? 'Refresh',
+              icon: const Icon(Icons.refresh, size: 20),
+              onPressed: _retryLoad,
+            ),
         ],
         bottom: _loadProgress < 100 && _isLoading
             ? PreferredSize(
@@ -384,6 +442,13 @@ class _MiniAppPageState extends State<MiniAppPage> with WidgetsBindingObserver {
   }
 
   Widget _buildBody(S? l10n) {
+    if (_expired) {
+      return Center(
+        child: Text(
+          l10n?.blocAuthSessionExpired ?? 'Session expired, please login again',
+        ),
+      );
+    }
     if (_errorMessage != null) {
       return _buildError(l10n);
     }
