@@ -8,6 +8,41 @@ import 'package:n42_chat/src/core/services/url_preview_service.dart';
 import 'package:n42_chat/src/presentation/widgets/chat/url_preview_widget.dart';
 
 void main() {
+  testWidgets('review cleartext and encoded domains before any preview', (
+    tester,
+  ) async {
+    var requests = 0;
+    final service = UrlPreviewService(
+      clientFactory: () => MockClient((req) async {
+        requests++;
+        return http.Response('<title>Fixture</title>', 200);
+      }),
+    );
+    for (final origin in [
+      'http://example.test',
+      'https://xn--bcher-kva.test',
+    ]) {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: UrlPreviewWidget(
+              url: '$origin/private',
+              previewService: service,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(requests, 0);
+      await tester.tap(find.text(origin));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('private'), findsNothing);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(requests, 0);
+    }
+  });
+
   testWidgets('show actual destination and discard delayed metadata', (
     tester,
   ) async {

@@ -331,6 +331,7 @@ extension _ChatPageMessageMenuMethods on _ChatPageState {
     final l10n = S.of(context);
     String? selectedReason;
     final reasons = [
+      l10n?.reportReasonFraud ?? 'Fraud',
       l10n?.chatReportSpam ?? 'Spam',
       l10n?.chatReportHarassment ?? 'Harassment',
       l10n?.chatReportInappropriate ?? 'Inappropriate Content',
@@ -340,7 +341,14 @@ extension _ChatPageMessageMenuMethods on _ChatPageState {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
-          title: Text(l10n?.chatReportMessage ?? 'Report'),
+          scrollable: true,
+          title: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(l10n?.chatReportMessage ?? 'Report'),
+              Text(message.senderId, style: Theme.of(ctx).textTheme.bodySmall),
+            ],
+          ),
           content: RadioGroup<String>(
             groupValue: selectedReason,
             onChanged: (value) => setDialogState(() => selectedReason = value),

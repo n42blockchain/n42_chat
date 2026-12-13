@@ -695,7 +695,12 @@ Future<void> _registerDataSources() async {
 
   // 偏好设置存储（非敏感数据：外观、备注、草稿等）
   getIt.registerLazySingleton<PreferencesDataSource>(
-    () => PreferencesDataSource(),
+    () => PreferencesDataSource(
+      translationOwner: () {
+        final manager = getIt<MatrixClientManager>();
+        return manager.isLoggedIn ? manager.userId : null;
+      },
+    ),
   );
 
   // 待办提醒服务（自带本地通知 + 60s 周期到期检查）

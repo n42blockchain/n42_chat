@@ -100,11 +100,16 @@ class GoogleTranslationService implements ITranslationService {
     required String targetLanguage,
     String? sourceLanguage,
   }) async {
+    final resolve = _storageDataSource.translationOwner;
+    final owner = resolve?.call();
+    bool active() => resolve == null || (owner != null && resolve() == owner);
+
     // 首先检查缓存
     final cachedTranslation = await _storageDataSource.getTranslationCache(
       _generateCacheKey(text),
       targetLanguage,
     );
+    if (!active()) return TranslationResult.error('Session changed');
     if (cachedTranslation != null) {
       return TranslationResult(
         translatedText: cachedTranslation,
@@ -141,12 +146,14 @@ class GoogleTranslationService implements ITranslationService {
               translation['detectedSourceLanguage'] as String?;
 
           // 保存到缓存
+          if (!active()) return TranslationResult.error('Session changed');
           await _storageDataSource.saveTranslationCache(
             _generateCacheKey(text),
             targetLanguage,
             translatedText,
           );
 
+          if (!active()) return TranslationResult.error('Session changed');
           return TranslationResult(
             translatedText: translatedText,
             detectedSourceLanguage: detectedSource ?? sourceLanguage,
@@ -229,12 +236,17 @@ class AiTranslationService implements ITranslationService {
     required String targetLanguage,
     String? sourceLanguage,
   }) async {
+    final resolve = _storageDataSource.translationOwner;
+    final owner = resolve?.call();
+    bool active() => resolve == null || (owner != null && resolve() == owner);
+
     // 检查缓存
     final cacheKey = _generateCacheKey(text);
     final cached = await _storageDataSource.getTranslationCache(
       cacheKey,
       targetLanguage,
     );
+    if (!active()) return TranslationResult.error('Session changed');
     if (cached != null) {
       return TranslationResult(
         translatedText: cached,
@@ -251,6 +263,7 @@ class AiTranslationService implements ITranslationService {
       );
 
       // 保存到缓存
+      if (!active()) return TranslationResult.error('Session changed');
       await _storageDataSource.saveTranslationCache(
         cacheKey,
         targetLanguage,
@@ -259,6 +272,7 @@ class AiTranslationService implements ITranslationService {
 
       final detectedSource = sourceLanguage ?? await detectLanguage(text);
 
+      if (!active()) return TranslationResult.error('Session changed');
       return TranslationResult(
         translatedText: translatedText,
         detectedSourceLanguage: detectedSource,

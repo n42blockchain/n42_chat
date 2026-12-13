@@ -1,3 +1,4 @@
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -12,6 +13,31 @@ class _Preferences extends Mock implements PreferencesDataSource {}
 class _Ai extends Mock implements AiService {}
 
 void main() {
+  test('account changes isolate translations and pending responses', () async {
+    SharedPreferences.setMockInitialValues({});
+    String? owner = 'a';
+    final storage = PreferencesDataSource(translationOwner: () => owner);
+    await storage.saveTranslationSettings(autoTranslate: true);
+    await storage.saveTranslationCache('m', 'es', 'private');
+    final provider = _Ai();
+    when(() => provider.translateMessage(any(), any())).thenAnswer((_) async {
+      owner = 'b';
+      return 'late';
+    });
+    final result = await AiTranslationService(
+      aiService: provider,
+      storageDataSource: storage,
+    ).translate(text: 'fixture', targetLanguage: 'es');
+    expect(result.success, isFalse);
+    expect(await storage.getTranslationSettings(), isNull);
+    expect(await storage.getTranslationCache('m', 'es'), isNull);
+    owner = null;
+    await storage.saveTranslationSettings(autoTranslate: true);
+    expect(await storage.getTranslationSettings(), isNull);
+    owner = 'a';
+    expect(await storage.getTranslationCache('m', 'es'), 'private');
+    expect((await storage.getTranslationSettings())!['autoTranslate'], true);
+  });
   final prefs = _Preferences();
   final ai = _Ai();
   const message = 'private-fixture';

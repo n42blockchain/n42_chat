@@ -2,6 +2,8 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../../l10n/app_localizations.dart';
+import '../../../core/utils/external_url_safety.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/services/url_preview_service.dart';
 import '../../../core/theme/app_colors.dart';
@@ -54,6 +56,12 @@ class _UrlPreviewWidgetState extends State<UrlPreviewWidget> {
 
   Future<void> _loadPreview() async {
     final request = ++_request;
+    final uri = parseSafeExternalUri(widget.url);
+    _previewData = null;
+    if (uri == null || needsLinkReview(uri)) {
+      _isLoading = false;
+      return;
+    }
     setState(() {
       _isLoading = true;
       _hasError = false;
@@ -80,6 +88,14 @@ class _UrlPreviewWidgetState extends State<UrlPreviewWidget> {
 
   @override
   Widget build(BuildContext context) {
+    final uri = parseSafeExternalUri(widget.url);
+    if (uri != null && needsLinkReview(uri)) {
+      return TextButton.icon(
+        icon: const Icon(Icons.warning_amber),
+        label: Text(uri.origin),
+        onPressed: () => _review(uri),
+      );
+    }
     if (_isLoading) {
       return _buildSkeleton(context);
     }
@@ -258,11 +274,37 @@ class _UrlPreviewWidgetState extends State<UrlPreviewWidget> {
     );
   }
 
+  Future<void> _review(Uri uri) async {
+    final request = _request;
+    final s = S.of(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        scrollable: true,
+        title: Text(s?.ui3OpenExternalLinkTitle ?? 'Open external link?'),
+        content: Text(uri.origin),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(s?.commonCancel ?? 'Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(s?.ui3Open ?? 'Open'),
+          ),
+        ],
+      ),
+    );
+    if (mounted && confirmed == true && request == _request) {
+      await _openUrl(widget.url);
+    }
+  }
+
   Future<void> _openUrl(String url) async {
     final uri = Uri.tryParse(url);
     if (uri == null) return;
     if (uri.scheme != 'http' && uri.scheme != 'https') return;
-    if (await canLaunchUrl(uri)) {
+    if (await canLaunchUrl(uri) && mounted && widget.url == url) {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
     }
   }

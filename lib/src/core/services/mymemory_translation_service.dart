@@ -26,12 +26,17 @@ class MyMemoryTranslationService implements ITranslationService {
     required String targetLanguage,
     String? sourceLanguage,
   }) async {
+    final resolve = _storageDataSource.translationOwner;
+    final owner = resolve?.call();
+    bool active() => resolve == null || (owner != null && resolve() == owner);
+
     // Check cache first
     final cacheKey = _generateCacheKey(text);
     final cached = await _storageDataSource.getTranslationCache(
       cacheKey,
       targetLanguage,
     );
+    if (!active()) return TranslationResult.error('Session changed');
     if (cached != null) {
       return TranslationResult(
         translatedText: cached,
@@ -74,6 +79,7 @@ class MyMemoryTranslationService implements ITranslationService {
       }
 
       // Save to cache
+      if (!active()) return TranslationResult.error('Session changed');
       await _storageDataSource.saveTranslationCache(
         cacheKey,
         targetLanguage,
@@ -83,6 +89,7 @@ class MyMemoryTranslationService implements ITranslationService {
       final detectedLang =
           responseData['detectedLanguage']?.toString() ?? source;
 
+      if (!active()) return TranslationResult.error('Session changed');
       return TranslationResult(
         translatedText: translatedText,
         detectedSourceLanguage: detectedLang,

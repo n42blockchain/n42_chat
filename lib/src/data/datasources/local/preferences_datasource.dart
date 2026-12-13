@@ -20,6 +20,18 @@ import '../../../core/utils/preference_write_utils.dart';
 /// 使用 SharedPreferences 存储非敏感数据（外观、备注、草稿等）。
 /// 敏感数据（会话、凭据、账号、生物识别）仍保留在 SecureStorageDataSource 中。
 class PreferencesDataSource {
+  PreferencesDataSource({this.translationOwner});
+
+  final String? Function()? translationOwner;
+
+  String? _translationKey(String base) {
+    final resolve = translationOwner;
+    if (resolve == null) return base;
+    final owner = resolve();
+    if (owner == null || owner.isEmpty) return null;
+    return '${base}_${sha256.convert(utf8.encode(owner))}';
+  }
+
   static const String _keySettings = 'n42_chat_settings';
   static const String _keyContactRemarks = 'n42_chat_contact_remarks';
   static const String _keyAppearanceSettings = 'n42_chat_appearance_settings';
@@ -1593,8 +1605,11 @@ class PreferencesDataSource {
     String translation,
   ) async {
     try {
+      final storageKey = _translationKey(_keyTranslationCache);
+      if (storageKey == null) return;
       final p = await prefs;
-      final data = p.getString(_keyTranslationCache);
+      if (_translationKey(_keyTranslationCache) != storageKey) return;
+      final data = p.getString(storageKey);
       Map<String, dynamic> cache = {};
       if (data != null) {
         cache = jsonDecode(data) as Map<String, dynamic>;
@@ -1611,7 +1626,7 @@ class PreferencesDataSource {
         }
       }
 
-      await p.setString(_keyTranslationCache, jsonEncode(cache));
+      await p.setString(storageKey, jsonEncode(cache));
     } catch (e) {
       prefsLog('Failed to save translation cache - $e');
     }
@@ -1623,8 +1638,11 @@ class PreferencesDataSource {
     String targetLanguage,
   ) async {
     try {
+      final storageKey = _translationKey(_keyTranslationCache);
+      if (storageKey == null) return null;
       final p = await prefs;
-      final data = p.getString(_keyTranslationCache);
+      if (_translationKey(_keyTranslationCache) != storageKey) return null;
+      final data = p.getString(storageKey);
       if (data == null) return null;
 
       final cache = jsonDecode(data) as Map<String, dynamic>;
@@ -1639,8 +1657,11 @@ class PreferencesDataSource {
   /// 获取翻译设置
   Future<Map<String, dynamic>?> getTranslationSettings() async {
     try {
+      final storageKey = _translationKey(_keyTranslationSettings);
+      if (storageKey == null) return null;
       final p = await prefs;
-      final data = p.getString(_keyTranslationSettings);
+      if (_translationKey(_keyTranslationSettings) != storageKey) return null;
+      final data = p.getString(storageKey);
       if (data == null) return null;
       return jsonDecode(data) as Map<String, dynamic>;
     } catch (e) {
@@ -1656,6 +1677,8 @@ class PreferencesDataSource {
     bool? smartReplyTranslate,
   }) async {
     try {
+      final storageKey = _translationKey(_keyTranslationSettings);
+      if (storageKey == null) return;
       final current = await getTranslationSettings() ?? {};
       if (defaultTargetLanguage != null) {
         current['defaultTargetLanguage'] = defaultTargetLanguage;
@@ -1669,7 +1692,8 @@ class PreferencesDataSource {
       current['updatedAt'] = DateTime.now().toIso8601String();
 
       final p = await prefs;
-      await p.setString(_keyTranslationSettings, jsonEncode(current));
+      if (_translationKey(_keyTranslationSettings) != storageKey) return;
+      await p.setString(storageKey, jsonEncode(current));
     } catch (e) {
       prefsLog('Failed to save translation settings - $e');
     }

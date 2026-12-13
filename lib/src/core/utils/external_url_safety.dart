@@ -139,3 +139,9 @@ bool _isPrivateIpInt(int ip) {
   if (a == 100 && b >= 64 && b <= 127) return true; // 100.64.0.0/10
   return false;
 }
+
+/// Only covers destination features visible without sending a network request.
+bool needsLinkReview(Uri uri) =>
+    uri.scheme == 'http' ||
+    uri.host.contains('%') ||
+    uri.host.split('.').any((label) => label.startsWith('xn--'));

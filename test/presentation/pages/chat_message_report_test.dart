@@ -150,7 +150,8 @@ void main() {
       }
       await tester.tap(find.byKey(const ValueKey('message-action-report')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Spam'));
+      expect(find.text('@bob:hs.test'), findsWidgets);
+      await tester.tap(find.text('Fraud'));
       await tester.pump();
       await tester.tap(find.text('Confirm').last);
       await tester.pump();
@@ -160,7 +161,7 @@ void main() {
       ).captured.whereType<ReportMessage>().toList();
       expect(reports, hasLength(1));
       expect(reports.single.messageId, eventId);
-      expect(reports.single.reason, 'Spam');
+      expect(reports.single.reason, 'Fraud');
       expect(reports.single.roomId, roomId);
       expect(reports.single.origin?.isCurrent, isTrue);
       expect(account.active, isTrue);

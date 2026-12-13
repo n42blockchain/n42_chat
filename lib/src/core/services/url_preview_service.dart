@@ -108,7 +108,7 @@ class UrlPreviewService {
 
   Future<UrlPreviewData?> _fetchPreview(String url) async {
     final uri = parseSafeExternalUri(url);
-    if (uri == null) return null;
+    if (uri == null || needsLinkReview(uri)) return null;
 
     try {
       final request = http.Request('GET', uri)..followRedirects = false;
@@ -245,7 +245,7 @@ class UrlPreviewService {
   /// 提取 HTML 中的可见文本，去除标签和脚本
   Future<String?> getPageTextContent(String url) async {
     final uri = parseSafeExternalUri(url);
-    if (uri == null) return null;
+    if (uri == null || needsLinkReview(uri)) return null;
 
     try {
       final request = http.Request('GET', uri)..followRedirects = false;
