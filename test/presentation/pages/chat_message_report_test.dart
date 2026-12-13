@@ -140,25 +140,44 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('Message text stays local'));
-      await tester.longPress(find.text('Message text stays local'));
-      await tester.pumpAndSettle();
-      final more = find.byKey(const ValueKey('message-action-more'));
-      if (more.evaluate().isNotEmpty) {
-        await tester.tap(more);
+      Future<void> selectFraud() async {
+        await tester.ensureVisible(find.text('Message text stays local'));
+        await tester.longPress(find.text('Message text stays local'));
         await tester.pumpAndSettle();
+        final more = find.byKey(const ValueKey('message-action-more'));
+        if (more.evaluate().isNotEmpty) {
+          await tester.tap(more);
+          await tester.pumpAndSettle();
+        }
+        await tester.tap(find.byKey(const ValueKey('message-action-report')));
+        await tester.pumpAndSettle();
+        final dialog = find.byType(AlertDialog);
+        expect(
+          find.descendant(of: dialog, matching: find.text('@bob:hs.test')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: dialog,
+            matching: find.text('Message text stays local'),
+          ),
+          findsNothing,
+        );
+        await tester.tap(find.text('Fraud'));
+        await tester.pump();
       }
-      await tester.tap(find.byKey(const ValueKey('message-action-report')));
+
+      await selectFraud();
+      await tester.tap(find.text('Cancel').last);
       await tester.pumpAndSettle();
-      expect(find.text('@bob:hs.test'), findsWidgets);
-      await tester.tap(find.text('Fraud'));
-      await tester.pump();
+      verifyNever(() => chat.add(any(that: isA<ReportMessage>())));
+      await selectFraud();
       await tester.tap(find.text('Confirm').last);
       await tester.pump();
       verify(() => chat.add(const InitializeChat(roomId))).called(1);
-      final reports = verify(
-        () => chat.add(captureAny()),
-      ).captured.whereType<ReportMessage>().toList();
+      final reports = verify(() => chat.add(captureAny())).captured
+          .whereType<ReportMessage>()
+          .toList();
       expect(reports, hasLength(1));
       expect(reports.single.messageId, eventId);
       expect(reports.single.reason, 'Fraud');

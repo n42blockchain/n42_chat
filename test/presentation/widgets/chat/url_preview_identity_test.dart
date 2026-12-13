@@ -33,6 +33,8 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      expect(await service.getPreview('$origin/private'), isNull);
+      expect(await service.getPageTextContent('$origin/private'), isNull);
       expect(requests, 0);
       await tester.tap(find.text(origin));
       await tester.pumpAndSettle();
