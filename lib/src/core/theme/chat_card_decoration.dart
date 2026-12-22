@@ -33,3 +33,23 @@ BoxDecoration chatCardDecoration(
         : null,
   );
 }
+
+/// V3 `elevCard` 的圆形版本，用于圆形头像 / 入口图标：
+/// 亮色无描边 + `y2 / blur8 / black8%` 阴影，暗色 1px 边框。
+BoxDecoration chatCircleDecoration(BuildContext context, {Color? color}) {
+  final isDark = Theme.of(context).brightness == Brightness.dark;
+  return BoxDecoration(
+    color: color ?? AppColors.surfaceOf(isDark),
+    shape: BoxShape.circle,
+    border: isDark ? Border.all(color: AppColors.dividerOf(isDark)) : null,
+    boxShadow: isDark
+        ? null
+        : [
+            BoxShadow(
+              color: AppColors.cardShadow.withValues(alpha: 0.08),
+              offset: const Offset(0, 2),
+              blurRadius: 8,
+            ),
+          ],
+  );
+}

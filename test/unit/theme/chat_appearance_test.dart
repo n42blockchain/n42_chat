@@ -4,6 +4,7 @@ import 'package:n42_chat/src/core/extensions/context_extension.dart';
 import 'package:n42_chat/src/core/theme/app_colors.dart';
 import 'package:n42_chat/src/core/theme/chat_appearance.dart';
 import 'package:n42_chat/src/core/theme/chat_card_decoration.dart';
+import 'package:n42_chat/src/presentation/widgets/story/story_bar.dart';
 import 'package:n42_chat/src/core/theme/n42_chat_theme.dart';
 import 'package:n42_chat/src/presentation/widgets/common/chat_filter_chip.dart';
 import 'package:n42_chat/src/presentation/widgets/common/n42_app_bar.dart';
@@ -234,5 +235,83 @@ void main() {
       ),
     );
     expect(resolved, accent);
+  });
+
+  testWidgets('StoryBar uses V3 page background and contrast-safe add badge', (
+    tester,
+  ) async {
+    const pageBg = Color(0xFFF5F6F8);
+    const accent = Color(0xFF2E9E5B);
+    final host = ThemeData(
+      scaffoldBackgroundColor: pageBg,
+      colorScheme: const ColorScheme.light(primary: accent),
+    );
+    Color? expectedBadgeColor;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildChatAppearanceTheme(host),
+        home: Builder(
+          builder: (context) {
+            expectedBadgeColor = AppColors.primaryFillOf(context);
+            return Scaffold(
+              body: StoryBar(
+                userStories: const [],
+                myName: 'J',
+                onAddStory: () {},
+              ),
+            );
+          },
+        ),
+      ),
+    );
+
+    final barDecoration =
+        tester
+                .widget<Container>(
+                  find
+                      .descendant(
+                        of: find.byType(StoryBar),
+                        matching: find.byType(Container),
+                      )
+                      .first,
+                )
+                .decoration
+            as BoxDecoration;
+    expect(barDecoration.color, pageBg);
+    expect(barDecoration.border, isNull);
+    expect(
+      tester.widget<Icon>(find.byIcon(Icons.add)).color,
+      expectedBadgeColor,
+    );
+  });
+
+  testWidgets('chatCircleDecoration follows V3 elevCard', (tester) async {
+    for (final brightness in Brightness.values) {
+      final isDark = brightness == Brightness.dark;
+      late BoxDecoration decoration;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Theme(
+            data: ThemeData(brightness: brightness),
+            child: Builder(
+              builder: (context) {
+                decoration = chatCircleDecoration(context);
+                return const SizedBox.shrink();
+              },
+            ),
+          ),
+        ),
+      );
+      expect(decoration.shape, BoxShape.circle);
+      if (isDark) {
+        expect(decoration.border, isNotNull);
+        expect(decoration.boxShadow, isNull);
+      } else {
+        expect(decoration.border, isNull);
+        expect(decoration.boxShadow, hasLength(1));
+        expect(decoration.boxShadow!.single.offset, const Offset(0, 2));
+        expect(decoration.boxShadow!.single.blurRadius, 8);
+      }
+    }
   });
 }
