@@ -15,7 +15,8 @@ class MatrixUtils {
   /// 格式: https://homeserver/_matrix/media/v3/download/server/mediaId
   /// 或缩略图: https://homeserver/_matrix/media/v3/thumbnail/server/mediaId?width=x&height=y&method=crop
   ///
-  /// 对于需要认证的服务器，添加 access_token 参数
+  /// 对于需要认证的服务器，配合 [buildAuthenticatedMediaHeaders] 使用
+  /// Authorization 请求头，不把 access token 放入 URL。
   static String? mxcToHttp(
     String? mxcUrl, {
     required matrix.Client? client,
