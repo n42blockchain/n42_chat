@@ -23,7 +23,7 @@ dependencies:
   # Matrix Protocol - 核心通信协议
   # ============================================
   # Apache 2.0 License - 商业友好
-  # Matrix 15: vodozemac encryption backend and MatrixSdkDatabase
+  # Matrix 16: vodozemac encryption backend and MatrixSdkDatabase
   matrix: ^16.0.1
   # End-to-End Encryption - vodozemac 加密后端（替代 flutter_olm）
   flutter_rust_bridge: 2.13.0

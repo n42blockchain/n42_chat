@@ -496,7 +496,7 @@ N42Chat.initialize(N42ChatConfig(
 | 包名 | 许可证 | 用途 |
 |------|--------|------|
 | matrix | Apache 2.0 | Matrix SDK |
-| flutter_olm | BSD-3 | E2EE 加密库 |
+| flutter_vodozemac | Apache 2.0 | E2EE 加密后端 |
 | flutter_bloc | MIT | 状态管理 |
 | get_it | MIT | 依赖注入 |
 | go_router | BSD-3 | 路由 |
