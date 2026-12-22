@@ -9,6 +9,7 @@ Date: 2026-12-22
 - The recovery archive was created before the cutover and its SHA-256 was verified as `1bc7509bc0fdaf647dc2ee82063ea2805fe92788c379a374bf2e66ff6cc7a61c`.
 - Public federation version, password/token login discovery, Matrix client discovery and LiveKit discovery return successfully.
 - The focused client suite passed 14 tests covering media URL authentication, MatrixRTC token routing and locked/deactivated sync recovery.
+- The full `tool/test_chat_recovery.sh` suite passed 754 tests after the toolchain upgrade.
 - Media helpers keep access tokens out of URLs and only attach an `Authorization` header to the homeserver origin.
 
 ## Compatibility boundary
