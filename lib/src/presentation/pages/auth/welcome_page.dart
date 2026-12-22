@@ -271,7 +271,7 @@ class WelcomePage extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(32, 12, 32, 24),
       decoration: BoxDecoration(
-        color: AppColors.bgOf(isDark),
+        color: context.pageBackground,
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.06),

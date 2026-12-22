@@ -188,7 +188,7 @@ class N42ChatTheme {
     backgroundColor: AppColors.backgroundDark,
     surfaceColor: AppColors.surfaceDark,
     navBarColor: AppColors.navBarDark,
-    bottomNavBarColor: AppColors.bottomNavBarDark,
+    bottomNavBarColor: AppColors.backgroundDark,
     dividerColor: AppColors.dividerDark,
     textPrimaryColor: AppColors.textPrimaryDark,
     textSecondaryColor: AppColors.textSecondaryDark,

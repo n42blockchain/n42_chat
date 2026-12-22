@@ -171,7 +171,7 @@ class _MomentListViewState extends State<_MomentListView> {
           SliverAppBar(
             expandedHeight: 280,
             pinned: true,
-            backgroundColor: context.surfaceColor,
+            backgroundColor: context.navBarColor,
             flexibleSpace: FlexibleSpaceBar(
               background: _buildCoverSection(context, isDark),
             ),

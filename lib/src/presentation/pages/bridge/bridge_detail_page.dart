@@ -188,7 +188,7 @@ class _BridgeDetailPageState extends State<BridgeDetailPage> {
       backgroundColor: context.pageBackground,
       appBar: AppBar(
         title: Text(_info.displayName),
-        backgroundColor: context.surfaceColor,
+        backgroundColor: context.navBarColor,
         foregroundColor: context.textPrimary,
         elevation: 0.5,
       ),
@@ -434,11 +434,7 @@ class _BridgeDetailPageState extends State<BridgeDetailPage> {
         title,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: TextStyle(
-          color: tint,
-          fontSize: 16,
-          height: 1.3,
-        ),
+        style: TextStyle(color: tint, fontSize: 16, height: 1.3),
       ),
       trailing: _isActionInProgress
           ? const SizedBox(

@@ -56,12 +56,12 @@ extension ContextExtension on BuildContext {
   Color get dividerThin =>
       isDarkMode ? AppColors.dividerThinDark : AppColors.dividerThin;
 
-  /// 页面背景（自动深浅）
-  Color get pageBackground =>
-      isDarkMode ? AppColors.backgroundDark : AppColors.background;
+  /// 页面背景：跟随宿主 Theme（主程序 V3 bgBase），保证与导航背景一致。
+  Color get pageBackground => Theme.of(this).scaffoldBackgroundColor;
 
-  /// 导航栏背景（自动深浅）
-  Color get navBarColor => isDarkMode ? AppColors.navBarDark : AppColors.navBar;
+  /// 导航栏背景：与宿主 AppBar 一致（缺省时同页面背景）。
+  Color get navBarColor =>
+      Theme.of(this).appBarTheme.backgroundColor ?? pageBackground;
 
   /// 输入栏背景（自动深浅）
   Color get inputBarColor =>

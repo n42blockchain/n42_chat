@@ -2,6 +2,7 @@ import '../../widgets/common/contact_index_bar.dart';
 import '../../../data/datasources/matrix/message/encrypted_send_guard.dart';
 import '../../widgets/common/friend_request_card.dart';
 import '../../../core/theme/app_dimensions.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -1398,7 +1399,7 @@ class FriendRequestsPageState extends State<FriendRequestsPage> {
     return Scaffold(
       appBar: AppBar(
         title: Text(S.of(context)?.contactNewFriends ?? 'New Friends'),
-        backgroundColor: AppColors.bgOf(isDark),
+        backgroundColor: context.navBarColor,
         foregroundColor: context.textPrimary,
         elevation: 0.5,
       ),
@@ -1626,7 +1627,7 @@ class _GroupListPageState extends State<_GroupListPage> {
       backgroundColor: context.pageBackground,
       appBar: AppBar(
         title: Text(S.of(context)?.commonGroupChat ?? 'Group Chat'),
-        backgroundColor: AppColors.bgOf(isDark),
+        backgroundColor: context.navBarColor,
         foregroundColor: context.textPrimary,
         elevation: 0.5,
         actions: [
@@ -1641,13 +1642,11 @@ class _GroupListPageState extends State<_GroupListPage> {
         bloc: _groupBloc,
         listener: (context, state) {
           if (state.status == GroupStatus.error) {
-            ScaffoldMessenger.of(
-              context,
-            ).showSnackBar(SnackBar(content: Text(state.errorMessage!)));
+            ScaffoldMessenger.of(context)
+                .showSnackBar(SnackBar(content: Text(state.errorMessage!)));
           } else if (state.status == GroupStatus.success) {
-            ScaffoldMessenger.of(
-              context,
-            ).showSnackBar(SnackBar(content: Text(state.successMessage!)));
+            ScaffoldMessenger.of(context)
+                .showSnackBar(SnackBar(content: Text(state.successMessage!)));
           }
         },
         builder: (context, state) {

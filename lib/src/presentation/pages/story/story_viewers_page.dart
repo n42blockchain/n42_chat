@@ -51,7 +51,7 @@ class StoryViewersPage extends StatelessWidget {
           ],
         ),
         centerTitle: true,
-        backgroundColor: context.surfaceColor,
+        backgroundColor: context.navBarColor,
         foregroundColor: context.textPrimary,
         elevation: 0,
       ),

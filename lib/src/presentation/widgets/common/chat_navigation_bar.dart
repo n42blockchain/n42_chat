@@ -45,7 +45,7 @@ class ChatNavigationBar extends StatelessWidget {
     final primary = Theme.of(context).colorScheme.primary;
     final isDark = context.isDarkMode;
     return Material(
-      color: context.surfaceColor,
+      color: context.navBarColor,
       child: DecoratedBox(
         decoration: BoxDecoration(
           border: Border(

@@ -365,7 +365,7 @@ class _MiniAppPageState extends State<MiniAppPage> with WidgetsBindingObserver {
     return Scaffold(
       backgroundColor: context.pageBackground,
       appBar: AppBar(
-        backgroundColor: context.surfaceColor,
+        backgroundColor: context.navBarColor,
         elevation: 0,
         leading: IconButton(
           tooltip: l10n?.commonClose ?? 'Close',

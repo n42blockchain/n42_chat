@@ -147,7 +147,7 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
   @override
   Widget build(BuildContext context) {
     final isDark = context.isDarkMode;
-    final bgColor = AppColors.bgOf(isDark);
+    final bgColor = context.navBarColor;
     final textColor = context.textPrimary;
 
     return Scaffold(
@@ -203,8 +203,7 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
                 content: Text(
-                  S.of(context)?.authPasswordResetSuccess ??
-                      'Password reset successful. Please login with your new password.',
+                  S.of(context)?.authPasswordResetSuccess ?? 'Password reset successful. Please login with your new password.',
                 ),
                 backgroundColor: AppColors.success,
               ),
@@ -364,7 +363,8 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
             onPressed: isLoading ? null : _sendVerificationCode,
             style: ElevatedButton.styleFrom(
               backgroundColor: AppColors.primaryFillOf(context),
-              disabledBackgroundColor: AppColors.primaryOf(context).withValues(alpha: 0.5),
+              disabledBackgroundColor: AppColors.primaryOf(context)
+                  .withValues(alpha: 0.5),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(AppDimensions.radiusM),
               ),
@@ -631,7 +631,8 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
             onPressed: isLoading ? null : _resetPassword,
             style: ElevatedButton.styleFrom(
               backgroundColor: AppColors.primaryFillOf(context),
-              disabledBackgroundColor: AppColors.primaryOf(context).withValues(alpha: 0.5),
+              disabledBackgroundColor: AppColors.primaryOf(context)
+                  .withValues(alpha: 0.5),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(AppDimensions.radiusM),
               ),

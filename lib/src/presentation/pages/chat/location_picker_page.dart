@@ -287,9 +287,9 @@ class _ChatLocationPickerPageState extends State<ChatLocationPickerPage> {
     final isDark = context.isDarkMode;
 
     return Scaffold(
-      backgroundColor: context.surfaceColor,
+      backgroundColor: context.pageBackground,
       appBar: AppBar(
-        backgroundColor: context.surfaceColor,
+        backgroundColor: context.navBarColor,
         elevation: 0,
         leading: IconButton(
           tooltip: S.of(context)?.commonClose ?? 'Close',
@@ -382,8 +382,7 @@ class _ChatLocationPickerPageState extends State<ChatLocationPickerPage> {
                         ),
                         children: [
                           TileLayer(
-                            urlTemplate:
-                                'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                            urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                             userAgentPackageName: 'com.n42.wallet',
                             tileProvider: widget.tileProvider,
                           ),
@@ -636,9 +635,8 @@ class _ChatLocationDetailPageState extends State<ChatLocationDetailPage> {
               child: Row(
                 children: [
                   IconButton(
-                    tooltip: MaterialLocalizations.of(
-                      context,
-                    ).backButtonTooltip,
+                    tooltip: MaterialLocalizations.of(context)
+                        .backButtonTooltip,
                     onPressed: () => Navigator.pop(context),
                     icon: Container(
                       padding: const EdgeInsets.all(8),
@@ -700,7 +698,8 @@ class _ChatLocationDetailPageState extends State<ChatLocationDetailPage> {
                             width: 50,
                             height: 50,
                             decoration: BoxDecoration(
-                              color: AppColors.primaryOf(context).withValues(alpha: 0.1),
+                              color: AppColors.primaryOf(context)
+                                  .withValues(alpha: 0.1),
                               borderRadius: BorderRadius.circular(12),
                             ),
                             child: Icon(
@@ -834,7 +833,7 @@ class _LocationActionButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: AppColors.bgOf(isDark),
+      color: context.pageBackground,
       borderRadius: BorderRadius.circular(12),
       child: InkWell(
         onTap: onTap,

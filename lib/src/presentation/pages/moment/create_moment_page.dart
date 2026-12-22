@@ -125,7 +125,7 @@ class _CreateMomentPageState extends State<CreateMomentPage> {
                 ? s?.videoPublish ?? 'Publish video'
                 : s?.ui3MomentCreateTitle ?? 'Create Moment',
           ),
-          backgroundColor: context.surfaceColor,
+          backgroundColor: context.navBarColor,
           actions: [
             BlocBuilder<MomentBloc, MomentState>(
               buildWhen: (prev, curr) => prev.isPosting != curr.isPosting,

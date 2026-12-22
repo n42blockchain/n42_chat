@@ -111,8 +111,7 @@ class _RegisterPageState extends State<RegisterPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            S.of(context)?.authPleaseAgreeToTerms ??
-                'Please read and agree to the Terms of Service and Privacy Policy',
+            S.of(context)?.authPleaseAgreeToTerms ?? 'Please read and agree to the Terms of Service and Privacy Policy',
           ),
           backgroundColor: AppColors.error,
         ),
@@ -149,8 +148,7 @@ class _RegisterPageState extends State<RegisterPage> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = context.isDarkMode;
-    final bgColor = AppColors.bgOf(isDark);
+    final bgColor = context.navBarColor;
     final textColor = context.textPrimary;
 
     return Scaffold(
@@ -311,8 +309,7 @@ class _RegisterPageState extends State<RegisterPage> {
                 ? const Icon(Icons.check_circle, color: AppColors.success)
                 : IconButton(
                     icon: Icon(Icons.refresh, color: hintColor),
-                    tooltip:
-                        S.of(context)?.a11yCheckServer ?? 'Check server',
+                    tooltip: S.of(context)?.a11yCheckServer ?? 'Check server',
                     onPressed: _checkHomeserver,
                   ),
           ),
@@ -382,8 +379,7 @@ class _RegisterPageState extends State<RegisterPage> {
           ),
         ),
         subtitle: Text(
-          S.of(context)?.ui3AuthAnonymousRegistrationDesc ??
-              'Create an account without binding phone or email. A username will be generated automatically.',
+          S.of(context)?.ui3AuthAnonymousRegistrationDesc ?? 'Create an account without binding phone or email. A username will be generated automatically.',
           style: TextStyle(color: subtitleColor, fontSize: 12, height: 1.4),
         ),
         contentPadding: const EdgeInsets.symmetric(horizontal: 12),
@@ -419,8 +415,7 @@ class _RegisterPageState extends State<RegisterPage> {
           ),
           const SizedBox(height: 6),
           Text(
-            S.of(context)?.ui3AuthAnonymousModeOnDesc ??
-                'The app will create a random Matrix username for you. You can still sign in later with your generated account and password.',
+            S.of(context)?.ui3AuthAnonymousModeOnDesc ?? 'The app will create a random Matrix username for you. You can still sign in later with your generated account and password.',
             style: TextStyle(color: subtitleColor, fontSize: 13, height: 1.4),
           ),
         ],
@@ -701,7 +696,8 @@ class _RegisterPageState extends State<RegisterPage> {
         onPressed: isEnabled ? _onRegister : null,
         style: ElevatedButton.styleFrom(
           backgroundColor: AppColors.primaryFillOf(context),
-          disabledBackgroundColor: AppColors.primaryOf(context).withValues(alpha: 0.5),
+          disabledBackgroundColor: AppColors.primaryOf(context)
+              .withValues(alpha: 0.5),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
           elevation: 0,
         ),

@@ -142,7 +142,7 @@ class _SendTransferPageState extends State<SendTransferPage> {
   @override
   Widget build(BuildContext context) {
     final isDark = context.isDarkMode;
-    final bgColor = AppColors.bgOf(isDark);
+    final bgColor = context.navBarColor;
     final surfaceColor = context.surfaceColor;
     final textColor = context.textPrimary;
     final secondaryTextColor = AppColors.textSecondaryOf(isDark);

@@ -67,7 +67,7 @@ class _MiniAppMarketPageState extends State<MiniAppMarketPage>
     return Scaffold(
       backgroundColor: context.pageBackground,
       appBar: AppBar(
-        backgroundColor: context.surfaceColor,
+        backgroundColor: context.navBarColor,
         elevation: 0,
         title: Text(
           l10n?.miniAppMarketTitle ?? 'Mini Apps',

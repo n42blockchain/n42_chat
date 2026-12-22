@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:n42_chat/src/core/extensions/context_extension.dart';
 import 'package:n42_chat/src/core/theme/chat_appearance.dart';
 import 'package:n42_chat/src/core/theme/chat_card_decoration.dart';
 import 'package:n42_chat/src/core/theme/n42_chat_theme.dart';
@@ -166,5 +167,48 @@ void main() {
     await tester.pumpAndSettle();
     expect(selected, isTrue);
     expect(decorationOfSelected().border, isNull);
+  });
+
+  testWidgets('chat page and navigation background follow host theme', (
+    tester,
+  ) async {
+    const hostBg = Color(0xFFF5F6F8);
+    final host = ThemeData(
+      scaffoldBackgroundColor: hostBg,
+      appBarTheme: const AppBarTheme(backgroundColor: hostBg),
+    );
+    late Color pageBackground;
+    late Color navBarColor;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: host,
+        home: Scaffold(
+          appBar: const N42AppBar(title: 'Messages'),
+          body: Builder(
+            builder: (context) {
+              pageBackground = context.pageBackground;
+              navBarColor = context.navBarColor;
+              return const SizedBox.shrink();
+            },
+          ),
+        ),
+      ),
+    );
+    expect(pageBackground, hostBg);
+    expect(navBarColor, hostBg);
+    expect(tester.widget<AppBar>(find.byType(AppBar)).backgroundColor, hostBg);
+  });
+
+  test('fallback chat theme keeps navigation and page backgrounds equal', () {
+    for (final theme in [
+      N42ChatTheme.wechatLight().toThemeData(),
+      N42ChatTheme.wechatDark().toThemeData(),
+    ]) {
+      expect(theme.appBarTheme.backgroundColor, theme.scaffoldBackgroundColor);
+      expect(
+        theme.bottomNavigationBarTheme.backgroundColor,
+        theme.scaffoldBackgroundColor,
+      );
+    }
   });
 }

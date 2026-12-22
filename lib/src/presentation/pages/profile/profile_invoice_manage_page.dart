@@ -123,7 +123,7 @@ class InvoiceManagePageState extends State<InvoiceManagePage> {
       backgroundColor: context.pageBackground,
       appBar: AppBar(
         title: Text(S.of(context)?.profileMyInvoices ?? 'My Invoices'),
-        backgroundColor: context.surfaceColor,
+        backgroundColor: context.navBarColor,
         actions: [
           TextButton(
             onPressed: _addInvoice,

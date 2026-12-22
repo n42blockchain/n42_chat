@@ -300,13 +300,12 @@ class RingtoneSelectPageState extends State<RingtoneSelectPage> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = context.isDarkMode;
     final s = S.of(context);
 
     return Scaffold(
-      backgroundColor: AppColors.bgOf(isDark),
+      backgroundColor: context.navBarColor,
       appBar: AppBar(
-        backgroundColor: context.surfaceColor,
+        backgroundColor: context.navBarColor,
         elevation: 0,
         leading: IconButton(
           icon: Icon(Icons.arrow_back_rounded, color: context.textPrimary),

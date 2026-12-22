@@ -829,7 +829,7 @@ class N42Chat {
   /// 透出下层页面。
   static Widget _safeRootRoute(BuildContext context, Widget child) {
     return ColoredBox(
-      color: AppColors.bgOf(isDarkMode(context)),
+      color: Theme.of(context).scaffoldBackgroundColor,
       child: SafeArea(child: child),
     );
   }

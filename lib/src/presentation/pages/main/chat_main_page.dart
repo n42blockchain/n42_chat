@@ -311,7 +311,7 @@ class _ChatMainPageState extends State<ChatMainPage> {
 
   @override
   Widget build(BuildContext context) {
-    final bgColor = context.surfaceColor;
+    final bgColor = context.navBarColor;
     final textColor = context.textPrimary;
     final useSplit = ResponsiveUtils.useSplitLayout(context);
 
@@ -471,9 +471,8 @@ class _ChatMainPageState extends State<ChatMainPage> {
                       color: textColor,
                       size: AppDimensions.iconSizeSmall,
                     ),
-                    tooltip: MaterialLocalizations.of(
-                      context,
-                    ).backButtonTooltip,
+                    tooltip: MaterialLocalizations.of(context)
+                        .backButtonTooltip,
                     onPressed: _handleBack,
                   ),
                   title: ChatAccountTitle(title: currentTitle),

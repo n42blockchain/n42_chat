@@ -133,7 +133,7 @@ class _MomentDetailPageState extends State<MomentDetailPage> {
           backgroundColor: context.pageBackground,
           appBar: AppBar(
             title: Text(s?.momentMoment ?? 'Moment'),
-            backgroundColor: context.surfaceColor,
+            backgroundColor: context.navBarColor,
             actions: [
               IconButton(
                 tooltip: s?.reportTitle ?? 'Report',

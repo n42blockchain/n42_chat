@@ -169,7 +169,7 @@ class _NftAvatarPickerPageState extends State<NftAvatarPickerPage>
     return Scaffold(
       backgroundColor: context.pageBackground,
       appBar: AppBar(
-        backgroundColor: context.surfaceColor,
+        backgroundColor: context.navBarColor,
         elevation: 0,
         scrolledUnderElevation: 0,
         leading: IconButton(

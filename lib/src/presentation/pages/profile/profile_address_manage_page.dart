@@ -116,7 +116,7 @@ class AddressManagePageState extends State<AddressManagePage> {
       backgroundColor: context.pageBackground,
       appBar: AppBar(
         title: Text(S.of(context)?.profileMyAddresses ?? 'My Addresses'),
-        backgroundColor: context.surfaceColor,
+        backgroundColor: context.navBarColor,
         actions: [
           TextButton(
             onPressed: _addAddress,

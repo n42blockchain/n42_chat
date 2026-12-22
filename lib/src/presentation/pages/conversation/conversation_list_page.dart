@@ -501,7 +501,7 @@ class _ConversationListPageState extends State<ConversationListPage> {
     return PreferredSize(
       preferredSize: const Size.fromHeight(56),
       child: AppBar(
-        backgroundColor: context.surfaceColor,
+        backgroundColor: context.navBarColor,
         elevation: 0,
         centerTitle: true,
         leading: IconButton(

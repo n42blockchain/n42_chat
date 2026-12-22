@@ -216,7 +216,7 @@ class _LoadingPage extends StatelessWidget {
     final isDark = context.isDarkMode;
 
     return Scaffold(
-      backgroundColor: AppColors.bgOf(isDark),
+      backgroundColor: context.navBarColor,
       body: Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -382,7 +382,7 @@ class _NotInitializedPageState extends State<_NotInitializedPage> {
     }
 
     final isDark = context.isDarkMode;
-    final bgColor = AppColors.bgOf(isDark);
+    final bgColor = context.navBarColor;
     final textColor = AppColors.textPrimaryOf(isDark);
     final subtitleColor = AppColors.textSecondaryOf(isDark);
 
@@ -681,5 +681,8 @@ Widget _wrapChatPresentation(
   }
 
   // SafeArea 本身透明，安全区外的窄条需要铺上聊天背景，避免透出下层页面。
-  return ColoredBox(color: AppColors.bgOf(useDark), child: wrappedChild);
+  return ColoredBox(
+    color: Theme.of(context).scaffoldBackgroundColor,
+    child: wrappedChild,
+  );
 }

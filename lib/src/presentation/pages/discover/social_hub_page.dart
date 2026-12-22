@@ -52,7 +52,7 @@ class _SocialHubView extends StatelessWidget {
       backgroundColor: bgColor,
       appBar: N42AppBar(
         title: l10n?.ui3StoriesAndFun ?? 'Stories & Fun',
-        backgroundColor: context.surfaceColor,
+        backgroundColor: context.navBarColor,
       ),
       body: BlocBuilder<StoryBloc, StoryState>(
         builder: (context, state) {
@@ -247,9 +247,8 @@ class _SocialHubView extends StatelessWidget {
   }
 
   void _openMoments(BuildContext context) {
-    Navigator.of(
-      context,
-    ).push(MaterialPageRoute<void>(builder: (_) => const MomentListPage()));
+    Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (_) => const MomentListPage()));
   }
 
   void _openCreateMoment(BuildContext context) {
@@ -264,9 +263,8 @@ class _SocialHubView extends StatelessWidget {
   }
 
   void _openGames(BuildContext context) {
-    Navigator.of(
-      context,
-    ).push(MaterialPageRoute<void>(builder: (_) => const GameCenterPage()));
+    Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (_) => const GameCenterPage()));
   }
 
   /// 链上社交图谱（关注/粉丝/推荐）。页面/bloc/数据层此前全部就位，但全仓

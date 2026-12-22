@@ -155,7 +155,7 @@ class _MyQRCodePageState extends State<MyQRCodePage> {
   @override
   Widget build(BuildContext context) {
     final isDark = context.isDarkMode;
-    final bgColor = AppColors.bgOf(isDark);
+    final bgColor = context.navBarColor;
     final cardColor = _qrCardColor(ChatColors.of(context));
     final textColor = AppColors.textPrimaryOf(isDark);
     final subtitleColor = AppColors.textSecondaryOf(isDark);

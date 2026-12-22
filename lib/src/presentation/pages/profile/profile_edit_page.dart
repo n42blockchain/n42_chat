@@ -111,7 +111,7 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
           backgroundColor: context.pageBackground,
           appBar: N42AppBar(
             title: S.of(context)?.profilePersonalProfile ?? 'Personal Profile',
-            backgroundColor: context.surfaceColor,
+            backgroundColor: context.navBarColor,
           ),
           body: ListView(
             children: [
@@ -668,9 +668,8 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
                   ),
                   IconButton(
                     icon: const Icon(AppIcons.close),
-                    tooltip: MaterialLocalizations.of(
-                      context,
-                    ).closeButtonTooltip,
+                    tooltip: MaterialLocalizations.of(context)
+                        .closeButtonTooltip,
                     onPressed: () => Navigator.pop(context),
                   ),
                 ],

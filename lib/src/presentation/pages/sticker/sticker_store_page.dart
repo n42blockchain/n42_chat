@@ -236,7 +236,7 @@ class _StickerStorePageState extends State<StickerStorePage>
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
-        backgroundColor: context.surfaceColor,
+        backgroundColor: context.navBarColor,
         actions: [
           IconButton(
             key: const ValueKey('sticker_store_subscriptions'),

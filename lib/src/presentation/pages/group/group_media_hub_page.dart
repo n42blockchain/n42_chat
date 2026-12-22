@@ -56,13 +56,12 @@ class _GroupMediaHubPageState extends State<GroupMediaHubPage>
   @override
   Widget build(BuildContext context) {
     final bgColor = context.pageBackground;
-    final cardColor = context.surfaceColor;
     final textColor = context.textPrimary;
 
     return Scaffold(
       backgroundColor: bgColor,
       appBar: AppBar(
-        backgroundColor: cardColor,
+        backgroundColor: context.navBarColor,
         elevation: 0,
         title: Text(
           S.of(context)?.groupChatFiles ?? 'Chat Files',

@@ -116,7 +116,7 @@ class _VisibilitySelectionPageState extends State<VisibilitySelectionPage> {
     return Scaffold(
       backgroundColor: bgColor,
       appBar: AppBar(
-        backgroundColor: cardColor,
+        backgroundColor: context.navBarColor,
         title: Text(
           widget.title ?? (s?.momentSelectFriends ?? 'Select Friends'),
           style: TextStyle(color: textColor),

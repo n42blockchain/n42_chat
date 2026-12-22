@@ -56,7 +56,7 @@ class _OrdersAndCardsPageState extends State<OrdersAndCardsPage> {
       child: Scaffold(
         backgroundColor: context.pageBackground,
         appBar: AppBar(
-          backgroundColor: context.surfaceColor,
+          backgroundColor: context.navBarColor,
           elevation: 0,
           leading: IconButton(
             icon: Icon(AppIcons.back, color: context.textPrimary, size: 20),
@@ -175,9 +175,8 @@ class _OrdersAndCardsPageState extends State<OrdersAndCardsPage> {
                           width: 44,
                           height: 44,
                           decoration: BoxDecoration(
-                            color: const Color(
-                              0xFFE64340,
-                            ).withValues(alpha: 0.12),
+                            color: const Color(0xFFE64340)
+                                .withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: const Icon(
@@ -249,8 +248,7 @@ class _OrdersAndCardsPageState extends State<OrdersAndCardsPage> {
             ),
             const SizedBox(height: 8),
             Text(
-              S.of(context)?.ui3CardsAndPassesDesc ??
-                  'Wallet cards, coupons, and passes are managed by the main app.',
+              S.of(context)?.ui3CardsAndPassesDesc ?? 'Wallet cards, coupons, and passes are managed by the main app.',
               textAlign: TextAlign.center,
               style: TextStyle(color: context.textSecondary),
             ),
@@ -310,8 +308,7 @@ class _OrdersAndCardsPageState extends State<OrdersAndCardsPage> {
     RedPacketLifecycle.active => S.of(context)?.ui3RedPacketActive ?? 'Active',
     RedPacketLifecycle.completed =>
       S.of(context)?.ui3RedPacketCompleted ?? 'Completed',
-    RedPacketLifecycle.expired =>
-      S.of(context)?.redPacketExpired ?? 'Expired',
+    RedPacketLifecycle.expired => S.of(context)?.redPacketExpired ?? 'Expired',
   };
 
   String _dateLabel(DateTime value) =>

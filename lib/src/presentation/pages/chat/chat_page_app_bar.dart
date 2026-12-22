@@ -108,14 +108,24 @@ extension _ChatPageAppBarMethods on _ChatPageState {
                   child: ChatCatchUpSheet(
                     roomId: widget.conversation.id,
                     userId: _currentUserId,
-                    onShareHistory: getIt.isRegistered<IChatCatchUpRepository>() ? () {
-                      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => HistorySharePage(
-                        roomId: widget.conversation.id,
-                        messages: context.read<ChatBloc>().state.messages,
-                        repository: getIt<IChatCatchUpRepository>(),
-                        conversations: getIt<IConversationRepository>(),
-                      )));
-                    } : null,
+                    onShareHistory: getIt.isRegistered<IChatCatchUpRepository>()
+                        ? () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => HistorySharePage(
+                                  roomId: widget.conversation.id,
+                                  messages: context
+                                      .read<ChatBloc>()
+                                      .state
+                                      .messages,
+                                  repository: getIt<IChatCatchUpRepository>(),
+                                  conversations:
+                                      getIt<IConversationRepository>(),
+                                ),
+                              ),
+                            );
+                          }
+                        : null,
                   ),
                 ),
               );
@@ -152,11 +162,18 @@ extension _ChatPageAppBarMethods on _ChatPageState {
         if (compact)
           PopupMenuButton<VoidCallback>(
             icon: const Icon(Icons.search),
-            tooltip: '${S.of(context)?.commonSearch ?? 'Search'} / ${S.of(context)?.aiAssistant ?? 'AI Assistant'}',
+            tooltip:
+                '${S.of(context)?.commonSearch ?? 'Search'} / ${S.of(context)?.aiAssistant ?? 'AI Assistant'}',
             onSelected: (action) => action(),
             itemBuilder: (context) => [
-              PopupMenuItem(value: _toggleSearch, child: Text(S.of(context)?.commonSearch ?? 'Search')),
-              PopupMenuItem(value: openAi, child: Text(S.of(context)?.aiAssistant ?? 'AI Assistant')),
+              PopupMenuItem(
+                value: _toggleSearch,
+                child: Text(S.of(context)?.commonSearch ?? 'Search'),
+              ),
+              PopupMenuItem(
+                value: openAi,
+                child: Text(S.of(context)?.aiAssistant ?? 'AI Assistant'),
+              ),
             ],
           )
         else ...[
@@ -185,7 +202,7 @@ extension _ChatPageAppBarMethods on _ChatPageState {
   PreferredSizeWidget _buildMultiSelectAppBar() {
     final fgColor = context.textPrimary;
     return AppBar(
-      backgroundColor: context.surfaceColor,
+      backgroundColor: context.navBarColor,
       elevation: 0,
       scrolledUnderElevation: 0,
       leading: IconButton(

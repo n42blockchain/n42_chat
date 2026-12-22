@@ -190,8 +190,7 @@ class _LoginPageState extends State<LoginPage> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = context.isDarkMode;
-    final bgColor = AppColors.bgOf(isDark);
+    final bgColor = context.navBarColor;
     final textColor = context.textPrimary;
 
     return Scaffold(
@@ -466,8 +465,7 @@ class _LoginPageState extends State<LoginPage> {
                 ? const Icon(Icons.check_circle, color: AppColors.success)
                 : IconButton(
                     icon: Icon(Icons.refresh, color: hintColor),
-                    tooltip:
-                        S.of(context)?.a11yCheckServer ?? 'Check server',
+                    tooltip: S.of(context)?.a11yCheckServer ?? 'Check server',
                     onPressed: _checkHomeserver,
                   ),
           ),
