@@ -60,11 +60,6 @@ extension _ChatPageInputMethods on _ChatPageState {
       onEmojiPressed: _onEmojiPressed,
       onMorePressed: _onMorePressed,
       isMorePanelOpen: _showMorePanel,
-      onCameraPressed: () {
-        _hideMorePanel();
-        _takePhoto();
-      },
-      onQuickReplyPressed: _onQuickReplyPressed,
       onCommandPoll: _createPoll,
       onScheduledSend: _scheduleComposerText,
     );
@@ -212,11 +207,9 @@ extension _ChatPageInputMethods on _ChatPageState {
     final seconds = _selfDestructAfter!;
     final label = SelfDestructService.formatDuration(seconds);
     // Orange on its 10% tint is about 2:1; shift it to 4.5:1.
-    final warningText = ChatContrast.onTint(
-      AppColors.warning,
-      [context.pageBackground],
-      dark: context.isDarkMode,
-    );
+    final warningText = ChatContrast.onTint(AppColors.warning, [
+      context.pageBackground,
+    ], dark: context.isDarkMode);
     return Container(
       // The trailing close button supplies the 44pt row height.
       padding: const EdgeInsets.only(
@@ -256,11 +249,9 @@ extension _ChatPageInputMethods on _ChatPageState {
   Future<void> _showSelfDestructTimerPicker() async {
     final l10n = S.of(context);
     // Plain orange is about 2.2:1 on the light sheet surface.
-    final warningOnSurface = ChatContrast.onTint(
-      AppColors.warning,
-      [context.surfaceColor],
-      dark: context.isDarkMode,
-    );
+    final warningOnSurface = ChatContrast.onTint(AppColors.warning, [
+      context.surfaceColor,
+    ], dark: context.isDarkMode);
 
     final result = await showModalBottomSheet<int?>(
       context: context,
@@ -293,7 +284,9 @@ extension _ChatPageInputMethods on _ChatPageState {
               ListTile(
                 leading: Icon(
                   Icons.timer_off_outlined,
-                  color: _selfDestructAfter == null ? AppColors.primaryOf(context) : null,
+                  color: _selfDestructAfter == null
+                      ? AppColors.primaryOf(context)
+                      : null,
                 ),
                 title: Text(l10n?.chatTimerOff ?? 'Off'),
                 trailing: _selfDestructAfter == null
@@ -345,7 +338,11 @@ extension _ChatPageInputMethods on _ChatPageState {
       color: AppColors.primaryOf(context).withValues(alpha: 0.1),
       child: Row(
         children: [
-          Icon(Icons.timer, size: 16, color: AppColors.primaryOnTintOf(context)),
+          Icon(
+            Icons.timer,
+            size: 16,
+            color: AppColors.primaryOnTintOf(context),
+          ),
           const SizedBox(width: AppDimensions.spacingS),
           Expanded(
             child: Text(
@@ -522,6 +519,7 @@ extension _ChatPageInputMethods on _ChatPageState {
         _hideMorePanel();
         _openMiniApps();
       },
+      onQuickReplyPressed: _onQuickReplyPressed,
     );
   }
 
@@ -597,7 +595,8 @@ extension _ChatPageInputMethods on _ChatPageState {
       return;
     }
 
-    if (_currentUserId != ownerUserId || _scheduledOrigin?.isCurrent != true) return;
+    if (_currentUserId != ownerUserId || _scheduledOrigin?.isCurrent != true)
+      return;
     await _scheduleComposerText(scheduledAt);
     if (mounted) _inputFocusNode.requestFocus();
   }
@@ -874,9 +873,8 @@ extension _ChatPageInputMethods on _ChatPageState {
                         CircleAvatar(
                           radius: 18,
                           backgroundColor: isRoomMention
-                              ? AppColors.primaryOf(
-                                  context,
-                                ).withValues(alpha: 0.12)
+                              ? AppColors.primaryOf(context)
+                                    .withValues(alpha: 0.12)
                               : AppColors.placeholderOf(isDark),
                           backgroundImage:
                               !isRoomMention && avatarUrl.isNotEmpty
@@ -946,6 +944,7 @@ extension _ChatPageInputMethods on _ChatPageState {
   }
 
   Future<void> _onQuickReplyPressed() async {
+    if (_showMorePanel) _hideMorePanel();
     if (_isLoadingSmartReplySuggestions) return;
     final authorizationWindow = AiContextWindow();
     _smartReplyAuthorization?.revoke();

@@ -133,6 +133,9 @@ class ChatMorePanel extends StatefulWidget {
   /// Mini Apps 回调
   final VoidCallback? onMiniAppsPressed;
 
+  /// 快捷回复回调
+  final VoidCallback? onQuickReplyPressed;
+
   /// 代码块
   final VoidCallback? onCodePressed;
 
@@ -188,6 +191,7 @@ class ChatMorePanel extends StatefulWidget {
     this.onScheduledPressed,
     this.selfDestructAfter,
     this.onMiniAppsPressed,
+    this.onQuickReplyPressed,
     this.onCodePressed,
     this.onTipPressed,
     this.onWhiteboardPressed,
@@ -356,9 +360,7 @@ class _ChatMorePanelState extends State<ChatMorePanel> {
       // buttons below is painted visibly on the panel background.
       child: Material(
         color: context.inputBarColor,
-        shape: Border(
-          top: BorderSide(color: context.dividerColor, width: 0.5),
-        ),
+        shape: Border(top: BorderSide(color: context.dividerColor, width: 0.5)),
         child: SafeArea(
           top: false,
           child: Column(
@@ -491,6 +493,11 @@ class _ChatMorePanelState extends State<ChatMorePanel> {
         label: S.of(context)?.chatMiniApps ?? 'Apps',
         onTap: widget.onMiniAppsPressed,
         iconColor: Colors.indigo,
+      ),
+      _MoreItem(
+        icon: Icons.flash_on_outlined,
+        label: S.of(context)?.settingsQuickReply ?? 'Quick Reply',
+        onTap: widget.onQuickReplyPressed,
       ),
       // 钱包与应用
       _MoreItem(

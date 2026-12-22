@@ -25,6 +25,7 @@ import 'package:n42_chat/src/domain/entities/message_entity.dart';
 import 'package:n42_chat/src/domain/entities/red_packet_entity.dart';
 import 'package:n42_chat/src/domain/entities/user_entity.dart';
 import 'package:n42_chat/src/core/services/red_packet_service.dart';
+import 'package:n42_chat/src/core/theme/chat_appearance.dart';
 import 'package:n42_chat/src/integration/wallet_bridge.dart';
 import 'package:n42_chat/src/domain/repositories/message_repository.dart';
 import 'package:n42_chat/src/presentation/widgets/chat/transfer_message_widget.dart';
@@ -314,6 +315,8 @@ void main() {
     bool canSendMessages = true,
     List<MessageEntity> messages = const [],
     void Function(_Auth auth)? configureAuth,
+    ThemeData? theme,
+    ConversationType conversationType = ConversationType.direct,
   }) async {
     SharedPreferences.setMockInitialValues({});
     getIt.registerSingleton<PreferencesDataSource>(PreferencesDataSource());
@@ -339,6 +342,7 @@ void main() {
     await tester.binding.setSurfaceSize(const Size(1200, 1600));
     await tester.pumpWidget(
       MaterialApp(
+        theme: theme,
         locale: const Locale('en'),
         localizationsDelegates: S.localizationsDelegates,
         supportedLocales: S.supportedLocales,
@@ -347,8 +351,12 @@ void main() {
             BlocProvider<ChatBloc>.value(value: chat),
             BlocProvider<ContactBloc>.value(value: contacts),
           ],
-          child: const ChatPage(
-            conversation: ConversationEntity(id: _roomId, name: 'Media'),
+          child: ChatPage(
+            conversation: ConversationEntity(
+              id: _roomId,
+              name: 'Media',
+              type: conversationType,
+            ),
           ),
         ),
       ),
@@ -1766,5 +1774,59 @@ void main() {
     expect(endedPolls, hasLength(1));
     expect(endedPolls.single.pollEventId, _pollEventId);
     expect(find.text('Poll ended'), findsOneWidget);
+  });
+
+  testWidgets('group chat app bar actions follow host custom accent', (tester) async {
+    const accent = Color(0xFF2E9E5B);
+    await pumpChat(
+      tester,
+      theme: buildChatAppearanceTheme(
+        ThemeData(colorScheme: const ColorScheme.light(primary: accent)),
+      ),
+      conversationType: ConversationType.group,
+    );
+    final appBar = find.byType(AppBar);
+    for (final icon in <IconData>[
+      Icons.mark_chat_unread_outlined,
+      Icons.forum_outlined,
+      Icons.search,
+      Icons.more_horiz,
+    ]) {
+      final finder = find.descendant(of: appBar, matching: find.byIcon(icon));
+      expect(finder, findsOneWidget, reason: 'missing $icon');
+      expect(tester.widget<Icon>(finder).color, accent, reason: 'color of $icon');
+    }
+  });
+
+  testWidgets('direct chat app bar actions follow host custom accent', (tester) async {
+    const accent = Color(0xFF2E9E5B);
+    await pumpChat(
+      tester,
+      theme: buildChatAppearanceTheme(
+        ThemeData(colorScheme: const ColorScheme.light(primary: accent)),
+      ),
+    );
+    final appBar = find.byType(AppBar);
+    for (final icon in <IconData>[
+      Icons.phone_outlined,
+      Icons.videocam_outlined,
+      Icons.search,
+      Icons.more_horiz,
+    ]) {
+      final finder = find.descendant(of: appBar, matching: find.byIcon(icon));
+      expect(finder, findsOneWidget, reason: 'missing $icon');
+      expect(tester.widget<Icon>(finder).color, accent, reason: 'color of $icon');
+    }
+  });
+
+  testWidgets('more panel keeps quick reply and camera reachable', (tester) async {
+    await pumpChat(tester);
+    await openAttachmentPanel(tester);
+    expect(find.text('Take Photo'), findsOneWidget);
+    final pageView = find.byType(PageView);
+    await tester.fling(pageView, Offset(-tester.getSize(pageView).width * 0.8, 0), 1000);
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Quick Reply'), findsOneWidget);
   });
 }

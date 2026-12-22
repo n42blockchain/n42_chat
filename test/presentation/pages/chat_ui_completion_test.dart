@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'dart:math' as math;
+
 import 'package:n42_chat/src/core/extensions/context_extension.dart';
 import 'package:n42_chat/src/core/theme/app_colors.dart';
 import 'package:flutter/material.dart';
@@ -13,6 +14,7 @@ import 'package:n42_chat/src/presentation/widgets/common/chat_navigation_bar.dar
 import 'package:n42_chat/src/presentation/widgets/common/contact_index_bar.dart';
 import 'package:n42_chat/src/presentation/widgets/common/n42_empty_state.dart';
 import 'package:n42_chat/src/presentation/widgets/common/n42_search_bar.dart';
+
 import 'chat_ux_regression_test.dart' as review;
 
 void main() {
@@ -20,8 +22,7 @@ void main() {
     if (Platform.environment['N42_UX_SCREENSHOTS'] == null) return;
     for (final entry in {
       'UXReview': '/System/Library/Fonts/Supplemental/Arial.ttf',
-      'MaterialIcons':
-          '/opt/homebrew/share/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
+      'MaterialIcons': '/opt/homebrew/share/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
     }.entries) {
       final loader = FontLoader(entry.key);
       loader.addFont(
@@ -202,9 +203,7 @@ void main() {
                 ),
                 bottomNavigationBar: ChatInputBar(
                   showVoiceButton: true,
-                  onQuickReplyPressed: () {},
                   onEmojiPressed: () {},
-                  onCameraPressed: () {},
                   onMorePressed: () {},
                   onSendText: (text) => sent = text,
                 ),
