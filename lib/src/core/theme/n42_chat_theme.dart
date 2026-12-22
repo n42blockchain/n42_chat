@@ -149,7 +149,7 @@ class N42ChatTheme {
     required this.inputBackgroundColor,
     this.avatarRadius = 4.0,
     this.messageBubbleRadius = 4.0,
-    this.cardRadius = 8.0,
+    this.cardRadius = 16.0,
     this.buttonRadius = 12.0,
     this.listItemHeight = 64.0,
     this.avatarSize = 48.0,
@@ -463,12 +463,16 @@ class N42ChatTheme {
         space: 0,
       ),
 
+      // V3 elevCard：亮色无描边 + 阴影，暗色 1px 边框、无阴影。
       cardTheme: CardThemeData(
         color: surfaceColor,
-        elevation: AppDimensions.cardElevation,
+        surfaceTintColor: Colors.transparent,
+        elevation: isDark ? 0 : 2,
+        shadowColor: isDark ? Colors.transparent : AppColors.cardShadow,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppDimensions.cardRadius),
+          side: isDark ? BorderSide(color: dividerColor) : BorderSide.none,
         ),
         clipBehavior: Clip.antiAlias,
       ),

@@ -158,9 +158,8 @@ class _LanguageSettingsPageState extends State<LanguageSettingsPage> {
     final savedLanguage = await storage.getSetting(_languageSettingKey);
     if (savedLanguage != null && mounted) {
       setState(() {
-        _currentLocale = _resolveLanguageOption(
-          _codeToLocale(savedLanguage),
-        ).locale;
+        _currentLocale = _resolveLanguageOption(_codeToLocale(savedLanguage))
+            .locale;
       });
     }
   }
@@ -303,11 +302,10 @@ class _LanguageItem extends StatelessWidget {
         vertical: AppDimensions.spacingXS,
       ),
       decoration: BoxDecoration(
-        color: bgColor,
+        color: isSelected
+            ? AppColors.primaryOf(context).withValues(alpha: 0.12)
+            : bgColor,
         borderRadius: BorderRadius.circular(AppDimensions.radiusL),
-        border: isSelected
-            ? Border.all(color: AppColors.primaryOf(context), width: 2)
-            : null,
       ),
       child: Material(
         color: Colors.transparent,

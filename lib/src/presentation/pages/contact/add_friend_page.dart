@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+
 import '../../blocs/contact/contact_bloc.dart';
 import '../../blocs/contact/contact_event.dart';
 import 'contact_detail_page.dart';
@@ -640,8 +641,7 @@ class _AddFriendPageState extends State<AddFriendPage> {
       builder: (ctx) => AlertDialog(
         title: Text(l10n?.web3NoN42AccountTitle ?? 'No N42 Account'),
         content: Text(
-          l10n?.web3NoN42AccountDesc ??
-              'This wallet address has no N42 account yet. You can share your N42 invite link with them to get started.',
+          l10n?.web3NoN42AccountDesc ?? 'This wallet address has no N42 account yet. You can share your N42 invite link with them to get started.',
         ),
         actions: [
           TextButton(
@@ -706,9 +706,8 @@ class _InputTypeChip extends StatelessWidget {
         vertical: AppDimensions.spacingXS,
       ),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.1),
+        color: color.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(AppDimensions.radiusL),
-        border: Border.all(color: color.withValues(alpha: 0.3)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,

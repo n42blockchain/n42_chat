@@ -199,17 +199,17 @@ abstract class AppDimensions {
   // 浮层 / 卡片
   // ============================================
 
-  /// 卡片默认 elevation（扁平风格）
+  /// 卡片默认 elevation（V3 elevCard：亮色靠阴影分层，暗色靠 1px 边框）
   static const double cardElevation = 0.0;
 
   /// 浮层（dialog / bottomSheet）elevation
   static const double overlayElevation = 4.0;
 
-  /// 卡片圆角（标准）
-  static const double cardRadius = 8.0;
+  /// 卡片圆角（对齐宿主 V3 AppRadius.xl = 16）
+  static const double cardRadius = 16.0;
 
-  /// 弹窗圆角（dialog / bottomSheet 顶角）
-  static const double dialogRadius = 14.0;
+  /// 弹窗圆角（对齐宿主 V3 AppRadius.sheet = 20）
+  static const double dialogRadius = 20.0;
 
   // ============================================
   // 动画时长

@@ -11,6 +11,7 @@ import '../../../core/theme/chat_contrast.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../integration/wallet_bridge.dart';
 import '../../../core/theme/app_dimensions.dart';
+import '../../../core/theme/chat_card_decoration.dart';
 
 /// NFT avatar picker page — Status.im inspired.
 ///
@@ -590,10 +591,10 @@ class _InfoBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
+      decoration: chatCardDecoration(
+        context,
         color: AppColors.primaryOf(context).withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(AppDimensions.radiusL),
-        border: Border.all(color: AppColors.primaryOf(context).withValues(alpha: 0.2)),
+        radius: AppDimensions.radiusL,
       ),
       child: Row(
         children: [
@@ -616,8 +617,7 @@ class _InfoBanner extends StatelessWidget {
                 ),
                 const SizedBox(height: AppDimensions.spacingXS),
                 Text(
-                  l10n?.nftPickerInfoDesc ??
-                      'Bind an NFT you own as your avatar. Anyone can verify ownership on-chain. Displayed with a gold ring across N42.',
+                  l10n?.nftPickerInfoDesc ?? 'Bind an NFT you own as your avatar. Anyone can verify ownership on-chain. Displayed with a gold ring across N42.',
                   style: TextStyle(
                     fontSize: 12,
                     color: context.textSecondary,
@@ -681,9 +681,8 @@ class _ChainSelector extends StatelessWidget {
               decoration: BoxDecoration(
                 color: selected
                     ? AppColors.primaryFillOf(context)
-                    : ChatColors.of(
-                        context,
-                      ).brandSelectedTint(AppColors.primaryOf(context)),
+                    : ChatColors.of(context)
+                          .brandSelectedTint(AppColors.primaryOf(context)),
                 borderRadius: BorderRadius.circular(AppDimensions.radiusM),
                 border: Border.all(
                   color: selected
@@ -799,8 +798,7 @@ class _WalletConnectHint extends StatelessWidget {
           const SizedBox(width: AppDimensions.spacingS),
           Expanded(
             child: Text(
-              l10n?.nftPickerWalletHint ??
-                  'Connect your N42 wallet to automatically discover your NFTs across 236+ chains.',
+              l10n?.nftPickerWalletHint ?? 'Connect your N42 wallet to automatically discover your NFTs across 236+ chains.',
               style: TextStyle(
                 fontSize: 12,
                 color: context.textSecondary,

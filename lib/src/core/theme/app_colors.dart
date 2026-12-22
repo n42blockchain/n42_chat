@@ -277,8 +277,8 @@ abstract class AppColors {
   /// 图片加载占位背景 - 深色
   static const Color placeholderDark = Color(0xFF2A2A2A);
 
-  /// 卡片浅阴影色（elevation 替代——AppBar 边界 / 浮层）
-  static const Color cardShadow = Color(0x0F000000);
+  /// 卡片阴影色（与宿主 AppColorTokens.shadow 同值，配合 alpha 0.08 使用）
+  static const Color cardShadow = Color(0xFF101828);
 
   // ============================================
   // 特殊用途

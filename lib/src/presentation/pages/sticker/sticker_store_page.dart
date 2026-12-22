@@ -360,12 +360,9 @@ class _StickerStorePageState extends State<StickerStorePage>
             ),
             decoration: BoxDecoration(
               color: isSelected
-                  ? AppColors.primaryOf(context).withValues(alpha: 0.1)
+                  ? AppColors.primaryOf(context).withValues(alpha: 0.18)
                   : AppColors.inputBgOf(isDark),
               borderRadius: BorderRadius.circular(AppDimensions.radiusXL),
-              border: isSelected
-                  ? Border.all(color: AppColors.primaryOf(context))
-                  : null,
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -640,8 +637,7 @@ class _StickerStorePageState extends State<StickerStorePage>
             ),
             const SizedBox(height: AppDimensions.spacing),
             Text(
-              S.of(context)?.ui3StickerNoneInstalled ??
-                  'No stickers installed',
+              S.of(context)?.ui3StickerNoneInstalled ?? 'No stickers installed',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(

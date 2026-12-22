@@ -14,6 +14,7 @@ import '../../../core/theme/chat_background_presets.dart';
 import '../../../core/utils/debug_log.dart';
 import '../../../data/datasources/local/preferences_datasource.dart';
 import '../../../core/theme/app_dimensions.dart';
+import '../../../core/theme/chat_card_decoration.dart';
 
 /// 聊天背景设置页
 class ChatBackgroundPage extends StatefulWidget {
@@ -276,12 +277,7 @@ class _ChatBackgroundPageState extends State<ChatBackgroundPage> {
           decoration: (decoration ?? BoxDecoration(color: context.surfaceColor))
               .copyWith(
                 borderRadius: BorderRadius.circular(AppDimensions.radiusL),
-                border: Border.all(
-                  color: isImage
-                      ? AppColors.primaryOf(context)
-                      : context.dividerColor,
-                  width: isImage ? 2 : 1,
-                ),
+                boxShadow: chatCardDecoration(context).boxShadow,
               ),
           child: Center(
             child: Container(
@@ -314,6 +310,14 @@ class _ChatBackgroundPageState extends State<ChatBackgroundPage> {
                       fontSize: 15,
                     ),
                   ),
+                  if (isImage) ...[
+                    const SizedBox(width: AppDimensions.spacingS),
+                    const Icon(
+                      Icons.check_circle_rounded,
+                      size: 20,
+                      color: Colors.white,
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -332,20 +336,28 @@ class _ChatBackgroundPageState extends State<ChatBackgroundPage> {
       borderRadius: BorderRadius.circular(AppDimensions.radiusL),
       child: Ink(
         height: 80,
-        decoration: BoxDecoration(
+        decoration: chatCardDecoration(
+          context,
           color: context.surfaceColor,
-          borderRadius: BorderRadius.circular(AppDimensions.radiusL),
-          border: Border.all(
-            color: isSelected
-                ? AppColors.primaryOf(context)
-                : context.dividerColor,
-            width: isSelected ? 2 : 1,
-          ),
+          radius: AppDimensions.radiusL,
         ),
         child: Center(
-          child: Text(
-            S.of(context)?.defaultBackground ?? 'Default',
-            style: TextStyle(color: context.textPrimary, fontSize: 15),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                S.of(context)?.defaultBackground ?? 'Default',
+                style: TextStyle(color: context.textPrimary, fontSize: 15),
+              ),
+              if (isSelected) ...[
+                const SizedBox(width: AppDimensions.spacingS),
+                Icon(
+                  Icons.check_circle_rounded,
+                  size: 20,
+                  color: AppColors.primaryOf(context),
+                ),
+              ],
+            ],
           ),
         ),
       ),
@@ -373,12 +385,6 @@ class _ChatBackgroundPageState extends State<ChatBackgroundPage> {
               decoration: BoxDecoration(
                 color: entry.value,
                 borderRadius: BorderRadius.circular(AppDimensions.radiusL),
-                border: Border.all(
-                  color: isSelected
-                      ? AppColors.primaryOf(context)
-                      : Colors.transparent,
-                  width: isSelected ? 2 : 0,
-                ),
               ),
               child: isSelected
                   ? const Center(
@@ -421,12 +427,6 @@ class _ChatBackgroundPageState extends State<ChatBackgroundPage> {
                   end: Alignment.bottomRight,
                 ),
                 borderRadius: BorderRadius.circular(AppDimensions.radiusL),
-                border: Border.all(
-                  color: isSelected
-                      ? AppColors.primaryOf(context)
-                      : Colors.transparent,
-                  width: isSelected ? 2 : 0,
-                ),
               ),
               child: isSelected
                   ? const Center(

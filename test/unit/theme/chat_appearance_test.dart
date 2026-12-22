@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:n42_chat/src/core/theme/chat_appearance.dart';
+import 'package:n42_chat/src/core/theme/chat_card_decoration.dart';
+import 'package:n42_chat/src/core/theme/n42_chat_theme.dart';
 
 class _NonlinearScaler extends TextScaler {
   const _NonlinearScaler();
@@ -42,5 +44,71 @@ void main() {
     const scaler = ChatPreferenceTextScaler(_NonlinearScaler(), 1.12);
     expect(scaler.scale(17), 51 * 1.12);
     expect(scaler.scale(28), 56 * 1.12);
+  });
+
+  testWidgets(
+    'V3 elevCard: light cards have shadow without outline; dark uses border',
+    (tester) async {
+      for (final brightness in Brightness.values) {
+        final isDark = brightness == Brightness.dark;
+        final host = ThemeData(brightness: brightness);
+        final chat = buildChatAppearanceTheme(host);
+        final cardShape = chat.cardTheme.shape! as RoundedRectangleBorder;
+        expect(cardShape.borderRadius, BorderRadius.circular(16));
+        expect(
+          cardShape.side,
+          isDark ? isNot(BorderSide.none) : BorderSide.none,
+        );
+        expect(chat.cardTheme.elevation, isDark ? 0 : 2);
+        expect(
+          chat.cardTheme.shadowColor,
+          isDark ? Colors.transparent : const Color(0xFF101828),
+        );
+        expect(
+          (chat.dialogTheme.shape! as RoundedRectangleBorder).borderRadius,
+          BorderRadius.circular(20),
+        );
+        expect(
+          (chat.bottomSheetTheme.shape! as RoundedRectangleBorder).borderRadius,
+          const BorderRadius.vertical(top: Radius.circular(20)),
+        );
+
+        late BoxDecoration decoration;
+        await tester.pumpWidget(
+          Theme(
+            data: chat,
+            child: Builder(
+              builder: (context) {
+                decoration = chatCardDecoration(context);
+                return const SizedBox.shrink();
+              },
+            ),
+          ),
+        );
+        expect(decoration.borderRadius, BorderRadius.circular(16));
+        if (isDark) {
+          expect(decoration.border, isNotNull);
+          expect(decoration.boxShadow, isNull);
+        } else {
+          expect(decoration.border, isNull);
+          expect(decoration.boxShadow, hasLength(1));
+          expect(decoration.boxShadow!.single.offset, const Offset(0, 2));
+          expect(decoration.boxShadow!.single.blurRadius, 8);
+        }
+      }
+    },
+  );
+
+  test('fallback chat theme uses V3 card and dialog radii', () {
+    final theme = N42ChatTheme.wechatLight().toThemeData();
+    expect(theme.cardTheme.shape, isA<RoundedRectangleBorder>());
+    expect(
+      (theme.cardTheme.shape! as RoundedRectangleBorder).borderRadius,
+      BorderRadius.circular(16),
+    );
+    expect(
+      (theme.dialogTheme.shape! as RoundedRectangleBorder).borderRadius,
+      BorderRadius.circular(20),
+    );
   });
 }
