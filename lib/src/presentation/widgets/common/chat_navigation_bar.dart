@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_dimensions.dart';
@@ -42,16 +43,27 @@ class ChatNavigationBar extends StatelessWidget {
       Icons.person,
     ];
     final primary = Theme.of(context).colorScheme.primary;
+    final isDark = context.isDarkMode;
     return Material(
       color: context.surfaceColor,
       child: DecoratedBox(
         decoration: BoxDecoration(
           border: Border(
             top: BorderSide(
-              color: context.dividerColor,
+              color: context.dividerColor.withAlpha(80),
               width: AppDimensions.dividerThickness,
             ),
           ),
+          // V3 底部导航：与宿主 buildBottomNavBar 同款轻阴影，替代硬分隔线。
+          boxShadow: [
+            BoxShadow(
+              color: isDark
+                  ? Colors.black.withAlpha(60)
+                  : Colors.black.withAlpha(12),
+              blurRadius: 16,
+              offset: const Offset(0, -4),
+            ),
+          ],
         ),
         child: SafeArea(
           top: false,
@@ -92,15 +104,16 @@ class ChatNavigationBar extends StatelessWidget {
                             AnimatedContainer(
                               duration: AppDimensions.animationFast,
                               padding: const EdgeInsets.symmetric(
-                                horizontal: AppDimensions.spacing,
+                                horizontal: AppDimensions.spacingS,
                                 vertical: AppDimensions.spacingXS,
                               ),
+                              // V3 底部导航选中态：8pt 圆角 + 22/255 品牌淡底。
                               decoration: BoxDecoration(
                                 color: selected
-                                    ? primary.withValues(alpha: .12)
+                                    ? primary.withAlpha(22)
                                     : Colors.transparent,
                                 borderRadius: BorderRadius.circular(
-                                  AppDimensions.radiusFull,
+                                  AppDimensions.radiusM,
                                 ),
                               ),
                               child: Badge(

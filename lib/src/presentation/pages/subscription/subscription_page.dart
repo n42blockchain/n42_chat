@@ -8,6 +8,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/chat_contrast.dart';
 import '../../../domain/entities/subscription_entity.dart';
 import '../../../core/theme/app_dimensions.dart';
+import '../../widgets/common/chat_filter_chip.dart';
 
 /// 订阅页：我的订阅 + 可用计划 + 创建计划
 class SubscriptionPage extends StatefulWidget {
@@ -415,14 +416,14 @@ class _SubscriptionPageState extends State<SubscriptionPage> {
                   spacing: AppDimensions.spacingS,
                   children: [
                     Text(l10n?.ui3PlanPeriod ?? 'Period:'),
-                    ChoiceChip(
-                      label: Text(l10n?.ui3Monthly ?? 'Monthly'),
+                    ChatFilterChip(
+                      label: l10n?.ui3Monthly ?? 'Monthly',
                       selected: period == SubscriptionPeriod.monthly,
                       onSelected: (_) =>
                           setLocal(() => period = SubscriptionPeriod.monthly),
                     ),
-                    ChoiceChip(
-                      label: Text(l10n?.ui3Yearly ?? 'Yearly'),
+                    ChatFilterChip(
+                      label: l10n?.ui3Yearly ?? 'Yearly',
                       selected: period == SubscriptionPeriod.yearly,
                       onSelected: (_) =>
                           setLocal(() => period = SubscriptionPeriod.yearly),

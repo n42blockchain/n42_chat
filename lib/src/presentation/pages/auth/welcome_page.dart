@@ -209,8 +209,8 @@ class WelcomePage extends StatelessWidget {
             key: const ValueKey<String>('chat_welcome_register'),
             onPressed: onRegister,
             style: OutlinedButton.styleFrom(
-              foregroundColor: AppColors.primaryOf(context),
-              side: BorderSide(color: AppColors.primaryOf(context), width: 1.5),
+              foregroundColor: context.textPrimary,
+              side: BorderSide(color: context.dividerColor),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(25),
               ),

@@ -6,6 +6,7 @@ import 'package:n42_chat/l10n/app_localizations.dart';
 import 'package:n42_chat/src/core/di/injection.dart';
 import 'package:n42_chat/src/data/datasources/matrix/matrix_client_manager.dart';
 import 'package:n42_chat/src/presentation/pages/profile/profile_invoice_manage_page.dart';
+import 'package:n42_chat/src/presentation/widgets/common/chat_filter_chip.dart';
 
 class _ClientManager extends Mock implements MatrixClientManager {}
 
@@ -22,12 +23,10 @@ void main() {
     when(() => manager.client).thenReturn(client);
     when(client.isLogged).thenReturn(true);
     when(() => client.userID).thenReturn('@alice:hs.test');
-    when(
-      () => client.getAccountData('@alice:hs.test', 'n42.user.invoices'),
-    ).thenAnswer((_) async => {'invoices': <Map<String, dynamic>>[]});
-    when(
-      () => client.setAccountData(any(), any(), any()),
-    ).thenAnswer((_) async {});
+    when(() => client.getAccountData('@alice:hs.test', 'n42.user.invoices'))
+        .thenAnswer((_) async => {'invoices': <Map<String, dynamic>>[]});
+    when(() => client.setAccountData(any(), any(), any()))
+        .thenAnswer((_) async {});
     getIt.registerSingleton<MatrixClientManager>(manager);
   });
 
@@ -53,7 +52,7 @@ void main() {
     expect(find.text(l10n.profileNoInvoice), findsOneWidget);
     await tester.tap(find.text(l10n.profileAddNew));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ChoiceChip, l10n.profileCompany));
+    await tester.tap(find.widgetWithText(ChatFilterChip, l10n.profileCompany));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text(l10n.commonSave));
@@ -100,15 +99,14 @@ void main() {
   testWidgets('loads existing invoice, edits it, and persists the change', (
     tester,
   ) async {
-    when(
-      () => client.getAccountData('@alice:hs.test', 'n42.user.invoices'),
-    ).thenAnswer(
-      (_) async => {
-        'invoices': [
-          {'type': 'personal', 'title': 'Alice', 'isDefault': true},
-        ],
-      },
-    );
+    when(() => client.getAccountData('@alice:hs.test', 'n42.user.invoices'))
+        .thenAnswer(
+          (_) async => {
+            'invoices': [
+              {'type': 'personal', 'title': 'Alice', 'isDefault': true},
+            ],
+          },
+        );
     final l10n = await open(tester);
 
     expect(find.text('Alice'), findsOneWidget);
@@ -143,15 +141,14 @@ void main() {
   testWidgets('delete confirmation keeps or removes the saved invoice', (
     tester,
   ) async {
-    when(
-      () => client.getAccountData('@alice:hs.test', 'n42.user.invoices'),
-    ).thenAnswer(
-      (_) async => {
-        'invoices': [
-          {'type': 'personal', 'title': 'Alice', 'isDefault': false},
-        ],
-      },
-    );
+    when(() => client.getAccountData('@alice:hs.test', 'n42.user.invoices'))
+        .thenAnswer(
+          (_) async => {
+            'invoices': [
+              {'type': 'personal', 'title': 'Alice', 'isDefault': false},
+            ],
+          },
+        );
     final l10n = await open(tester);
 
     await tester.tap(find.text(l10n.commonDelete));

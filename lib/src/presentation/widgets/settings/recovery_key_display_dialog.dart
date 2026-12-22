@@ -72,8 +72,7 @@ class RecoveryKeyDisplayDialog extends StatelessWidget {
                   const SizedBox(width: AppDimensions.spacingS),
                   Expanded(
                     child: Text(
-                      l10n?.ui3RecoveryKeyStoreWarning ??
-                          'Store this key safely. It is the only way to recover your encrypted messages if you lose access to all devices.',
+                      l10n?.ui3RecoveryKeyStoreWarning ?? 'Store this key safely. It is the only way to recover your encrypted messages if you lose access to all devices.',
                       style: TextStyle(
                         fontSize: 12,
                         // Orange shade that reads at 4.5:1 on the 10% tint.
@@ -122,8 +121,8 @@ class RecoveryKeyDisplayDialog extends StatelessWidget {
                     icon: const Icon(Icons.copy, size: 18),
                     label: Text(l10n?.chatCopy ?? 'Copy'),
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: AppColors.primaryOnTintOf(context),
-                      side: BorderSide(color: AppColors.primaryOf(context)),
+                      foregroundColor: context.textPrimary,
+                      side: BorderSide(color: context.dividerColor),
                     ),
                   ),
                 ),
@@ -134,8 +133,8 @@ class RecoveryKeyDisplayDialog extends StatelessWidget {
                     icon: const Icon(Icons.save_alt, size: 18),
                     label: Text(l10n?.commonSave ?? 'Save'),
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: AppColors.primaryOnTintOf(context),
-                      side: BorderSide(color: AppColors.primaryOf(context)),
+                      foregroundColor: context.textPrimary,
+                      side: BorderSide(color: context.dividerColor),
                     ),
                   ),
                 ),

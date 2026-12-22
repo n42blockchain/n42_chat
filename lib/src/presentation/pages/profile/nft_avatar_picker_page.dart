@@ -564,10 +564,10 @@ class _NftPreview extends StatelessWidget {
           icon: const Icon(Icons.check_circle_outline, size: 18),
           label: Text(l10n?.nftPickerUseAsAvatar ?? 'Use as Avatar'),
           style: OutlinedButton.styleFrom(
-            foregroundColor: AppColors.primaryOf(context),
-            side: BorderSide(color: AppColors.primaryOf(context)),
+            foregroundColor: context.textPrimary,
+            side: BorderSide(color: context.dividerColor),
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(AppDimensions.radiusM),
             ),
             padding: const EdgeInsets.symmetric(
               horizontal: AppDimensions.spacingL,

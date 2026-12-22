@@ -7,6 +7,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/chat_contrast.dart';
 import '../../../data/datasources/matrix/matrix_client_manager.dart';
 import '../../../core/utils/debug_log.dart';
+import '../../widgets/common/chat_filter_chip.dart';
 
 class InvoiceManagePage extends StatefulWidget {
   const InvoiceManagePage({super.key});
@@ -499,15 +500,15 @@ class _InvoiceEditorDialogState extends State<_InvoiceEditorDialog> {
                 runSpacing: 8,
                 children: [
                   Text('${s?.profileInvoiceType ?? 'Invoice Type'}: '),
-                  ChoiceChip(
-                    label: Text(s?.profilePersonal ?? 'Personal'),
+                  ChatFilterChip(
+                    label: s?.profilePersonal ?? 'Personal',
                     selected: _type == 'personal',
                     onSelected: (selected) {
                       if (selected) setDialogState(() => _type = 'personal');
                     },
                   ),
-                  ChoiceChip(
-                    label: Text(s?.profileCompany ?? 'Company'),
+                  ChatFilterChip(
+                    label: s?.profileCompany ?? 'Company',
                     selected: _type == 'company',
                     onSelected: (selected) {
                       if (selected) setDialogState(() => _type = 'company');

@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:n42_chat/src/core/theme/chat_appearance.dart';
 import 'package:n42_chat/src/core/theme/chat_card_decoration.dart';
 import 'package:n42_chat/src/core/theme/n42_chat_theme.dart';
+import 'package:n42_chat/src/presentation/widgets/common/chat_filter_chip.dart';
+import 'package:n42_chat/src/presentation/widgets/common/n42_app_bar.dart';
 
 class _NonlinearScaler extends TextScaler {
   const _NonlinearScaler();
@@ -110,5 +112,59 @@ void main() {
       (theme.dialogTheme.shape! as RoundedRectangleBorder).borderRadius,
       BorderRadius.circular(20),
     );
+  });
+
+  testWidgets('N42AppBar has no bottom divider by default (V3 elevFlat)', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(appBar: N42AppBar(title: 'Add Friend')),
+      ),
+    );
+    expect(tester.widget<AppBar>(find.byType(AppBar)).bottom, isNull);
+  });
+
+  testWidgets('ChatFilterChip is a borderless filled 72x44 pill', (
+    tester,
+  ) async {
+    var selected = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (context, setState) => ChatFilterChip(
+              label: 'All',
+              selected: selected,
+              onSelected: (value) => setState(() => selected = value),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final size = tester.getSize(find.byType(ChatFilterChip));
+    expect(size.width, greaterThanOrEqualTo(72));
+    expect(size.height, greaterThanOrEqualTo(44));
+    expect(find.byIcon(Icons.check), findsNothing);
+
+    BoxDecoration decorationOfSelected() =>
+        tester
+                .widget<Ink>(
+                  find.descendant(
+                    of: find.byType(ChatFilterChip),
+                    matching: find.byType(Ink),
+                  ),
+                )
+                .decoration
+            as BoxDecoration;
+
+    expect(decorationOfSelected().border, isNull);
+    expect(decorationOfSelected().borderRadius, BorderRadius.circular(999));
+
+    await tester.tap(find.text('All'));
+    await tester.pumpAndSettle();
+    expect(selected, isTrue);
+    expect(decorationOfSelected().border, isNull);
   });
 }

@@ -371,7 +371,8 @@ class _SecuritySettingsPageState extends State<SecuritySettingsPage>
                       (_isBiometricAvailable || _isBiometricEnabled))
                   ? _onBiometricToggle
                   : null,
-              activeTrackColor: AppColors.primaryOf(context).withValues(alpha: 0.5),
+              activeTrackColor: AppColors.primaryOf(context)
+                  .withValues(alpha: 0.5),
               activeThumbColor: AppColors.primaryOf(context),
             ),
             onTap:
@@ -421,8 +422,7 @@ class _SecuritySettingsPageState extends State<SecuritySettingsPage>
                 style: TextStyle(color: context.textPrimary),
               ),
               subtitle: Text(
-                l10n?.authPasskeyRegisterHint ??
-                    'Register a passkey for this account. Standalone passkey sign-in will be enabled later.',
+                l10n?.authPasskeyRegisterHint ?? 'Register a passkey for this account. Standalone passkey sign-in will be enabled later.',
                 style: TextStyle(color: context.textSecondary),
               ),
             )
@@ -501,9 +501,7 @@ class _SecuritySettingsPageState extends State<SecuritySettingsPage>
     if (userId == null || accessToken == null || homeserver == null) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(l10n?.profileNotLoggedIn ?? 'Not logged in'),
-          ),
+          SnackBar(content: Text(l10n?.profileNotLoggedIn ?? 'Not logged in')),
         );
       }
       return;
@@ -527,9 +525,7 @@ class _SecuritySettingsPageState extends State<SecuritySettingsPage>
                     'Passkey registration requires server support',
               ),
               // Darkened orange so the white label reaches 4.5:1.
-              backgroundColor: ChatContrast.fillForWhiteText(
-                AppColors.warning,
-              ),
+              backgroundColor: ChatContrast.fillForWhiteText(AppColors.warning),
             ),
           );
         }
@@ -1064,8 +1060,7 @@ class _SecuritySettingsPageState extends State<SecuritySettingsPage>
     if (diff.inMinutes < 5) return S.of(context)?.settingsJustNow ?? 'Just now';
     final l10n = S.of(context);
     if (diff.inHours < 1) {
-      return l10n?.momentMinutesAgo(diff.inMinutes) ??
-          '${diff.inMinutes}m ago';
+      return l10n?.momentMinutesAgo(diff.inMinutes) ?? '${diff.inMinutes}m ago';
     }
     if (diff.inDays < 1) {
       return l10n?.momentHoursAgo(diff.inHours) ?? '${diff.inHours}h ago';
@@ -1357,9 +1352,8 @@ class _SecuritySettingsPageState extends State<SecuritySettingsPage>
   }
 
   void _showDeletionFeedback(String message) {
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<String?> _chooseDeletionStage(
@@ -1488,9 +1482,8 @@ class _SecuritySettingsPageState extends State<SecuritySettingsPage>
       );
       DeletionCleanupStatus result;
       if (recorded) {
-        result = await MatrixPendingDeletionRetry(
-          _pendingDeletionStore,
-        ).retry(entry, originalSession: flow);
+        result = await MatrixPendingDeletionRetry(_pendingDeletionStore)
+            .retry(entry, originalSession: flow);
       } else if (flow != null &&
           flow.isOriginalGeneration &&
           flow.confirmedDeletion?.userId == entry.userId &&
@@ -1609,8 +1602,7 @@ class _SecuritySettingsPageState extends State<SecuritySettingsPage>
       builder: (ctx) => AlertDialog(
         title: Text(S.of(context)?.settingsBackupKeyTitle ?? 'Backup Keys'),
         content: Text(
-          S.of(context)?.settingsBackupKeyMessage ??
-              'Create a new key backup? This will help you restore encrypted messages on a new device.',
+          S.of(context)?.settingsBackupKeyMessage ?? 'Create a new key backup? This will help you restore encrypted messages on a new device.',
         ),
         actions: [
           TextButton(
@@ -1684,8 +1676,7 @@ class _SecuritySettingsPageState extends State<SecuritySettingsPage>
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              S.of(context)?.settingsRecoveryKeySaveWarning ??
-                  'Please save this recovery key in a safe place. You will need it to restore your encrypted messages on a new device.',
+              S.of(context)?.settingsRecoveryKeySaveWarning ?? 'Please save this recovery key in a safe place. You will need it to restore your encrypted messages on a new device.',
               style: const TextStyle(fontSize: 14),
             ),
             const SizedBox(height: 16),
@@ -1735,24 +1726,21 @@ class _SecuritySettingsPageState extends State<SecuritySettingsPage>
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                S.of(context)?.settingsRestoreKeyMessage ??
-                    'Enter your recovery password or recovery key to restore encrypted messages.',
+                S.of(context)?.settingsRestoreKeyMessage ?? 'Enter your recovery password or recovery key to restore encrypted messages.',
                 style: const TextStyle(fontSize: 14),
               ),
               const SizedBox(height: 12),
               Row(
                 children: [
-                  ChoiceChip(
-                    label: Text(
-                      S.of(context)?.settingsRecoveryKey ?? 'Recovery Key',
-                    ),
+                  ChatFilterChip(
+                    label: S.of(context)?.settingsRecoveryKey ?? 'Recovery Key',
                     selected: isRecoveryKey,
                     onSelected: (v) =>
                         setDialogState(() => isRecoveryKey = true),
                   ),
                   const SizedBox(width: 8),
-                  ChoiceChip(
-                    label: Text(S.of(context)?.settingsPassword ?? 'Password'),
+                  ChatFilterChip(
+                    label: S.of(context)?.settingsPassword ?? 'Password',
                     selected: !isRecoveryKey,
                     onSelected: (v) =>
                         setDialogState(() => isRecoveryKey = false),
@@ -1851,8 +1839,7 @@ class _SecuritySettingsPageState extends State<SecuritySettingsPage>
       builder: (ctx) => AlertDialog(
         title: Text(S.of(context)?.settingsExportKeyTitle ?? 'Export Keys'),
         content: Text(
-          S.of(context)?.settingsExportKeyMessage ??
-              'The exported key file contains all your encryption keys. Please keep it safe.',
+          S.of(context)?.settingsExportKeyMessage ?? 'The exported key file contains all your encryption keys. Please keep it safe.',
         ),
         actions: [
           TextButton(
@@ -2481,8 +2468,7 @@ class _SecuritySettingsPageState extends State<SecuritySettingsPage>
           S.of(context)?.settingsResetEncryptionTitle ?? 'Reset Encryption',
         ),
         content: Text(
-          S.of(context)?.settingsResetEncryptionWarning ??
-              'Warning: This will delete all your encryption keys. You will not be able to decrypt previous encrypted messages. This action cannot be undone.',
+          S.of(context)?.settingsResetEncryptionWarning ?? 'Warning: This will delete all your encryption keys. You will not be able to decrypt previous encrypted messages. This action cannot be undone.',
         ),
         actions: [
           TextButton(

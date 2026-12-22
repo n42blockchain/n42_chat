@@ -6,6 +6,7 @@ import '../../../domain/services/chat_catch_up.dart';
 import '../../blocs/chat/chat_bloc.dart';
 import '../../blocs/chat/chat_event.dart';
 import '../../blocs/chat/chat_state.dart';
+import '../../widgets/common/chat_filter_chip.dart';
 
 class ChatCatchUpSheet extends StatefulWidget {
   final String roomId;
@@ -47,12 +48,12 @@ class _ChatCatchUpSheetState extends State<ChatCatchUpSheet> {
               spacing: 8,
               children: CatchUpFilter.values
                   .map(
-                    (filter) => ChoiceChip(
-                      label: Text(switch (filter) {
+                    (filter) => ChatFilterChip(
+                      label: switch (filter) {
                         CatchUpFilter.pinned => l10n.chatCatchUpPinned,
                         CatchUpFilter.mentions => l10n.chatCatchUpMentions,
                         CatchUpFilter.replies => l10n.chatCatchUpReplies,
-                      }),
+                      },
                       selected: filter == _filter,
                       onSelected: (_) => setState(() => _filter = filter),
                     ),

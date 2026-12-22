@@ -523,8 +523,8 @@ class _StickerStorePageState extends State<StickerStorePage>
                   OutlinedButton(
                     onPressed: () => _openCustomPack(pack.id),
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: AppColors.primaryOnTintOf(context),
-                      side: BorderSide(color: AppColors.primaryOf(context)),
+                      foregroundColor: context.textPrimary,
+                      side: BorderSide(color: context.dividerColor),
                     ),
                     child: Text(S.of(context)?.ui3StickerManage ?? 'Manage'),
                   )
@@ -533,9 +533,9 @@ class _StickerStorePageState extends State<StickerStorePage>
                   OutlinedButton(
                     onPressed: () => _uninstallPack(pack),
                     style: OutlinedButton.styleFrom(
-                      // Colors.grey label was 2.7:1 on the card.
-                      foregroundColor: context.textSupporting,
-                      side: const BorderSide(color: Colors.grey),
+                      // V3 Secondary：中性描边 + textSecondary 文字。
+                      foregroundColor: context.textSecondary,
+                      side: BorderSide(color: context.dividerColor),
                     ),
                     child: Text(S.of(context)?.commonRemove ?? 'Remove'),
                   )

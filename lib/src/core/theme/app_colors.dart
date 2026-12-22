@@ -119,6 +119,15 @@ abstract class AppColors {
   /// 细分割线 - 深色
   static const Color dividerThinDark = Color(0xFF38383A);
 
+  /// 选中胶囊未选底色（与宿主 V3 AppColorTokens.disabledBg 一致）
+  static const Color disabledBg = Color(0xFFEDEFF2);
+
+  /// 选中胶囊未选底色 - 深色
+  static const Color disabledBgDark = Color(0xFF373739);
+
+  static Color disabledBgOf(bool isDark) =>
+      isDark ? disabledBgDark : disabledBg;
+
   // ============================================
   // 文字颜色
   // ============================================

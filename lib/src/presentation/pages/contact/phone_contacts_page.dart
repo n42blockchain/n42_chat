@@ -160,8 +160,7 @@ class _PhoneContactsPageState extends State<PhoneContactsPage> {
             ),
             const SizedBox(height: AppDimensions.spacingM),
             Text(
-              S.of(context)?.ui3ContactsPermissionMessage ??
-                  'To find friends from your contacts, please allow access to your contacts.',
+              S.of(context)?.ui3ContactsPermissionMessage ?? 'To find friends from your contacts, please allow access to your contacts.',
               textAlign: TextAlign.center,
               maxLines: 3,
               overflow: TextOverflow.ellipsis,
@@ -245,8 +244,7 @@ class _PhoneContactsPageState extends State<PhoneContactsPage> {
             ),
             const SizedBox(height: AppDimensions.spacingM),
             Text(
-              S.of(context)?.ui3NoContactMatchesMessage ??
-                  'None of your contacts are using this app yet. Invite them to join!',
+              S.of(context)?.ui3NoContactMatchesMessage ?? 'None of your contacts are using this app yet. Invite them to join!',
               textAlign: TextAlign.center,
               maxLines: 3,
               overflow: TextOverflow.ellipsis,
@@ -291,9 +289,9 @@ class _PhoneContactsPageState extends State<PhoneContactsPage> {
               const SizedBox(width: AppDimensions.spacingS),
               Flexible(
                 child: Text(
-                  S.of(context)?.ui3FoundContactMatches(
-                        _matchedContacts.length,
-                      ) ??
+                  S
+                          .of(context)
+                          ?.ui3FoundContactMatches(_matchedContacts.length) ??
                       'Found ${_matchedContacts.length} matches from your contacts',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -391,8 +389,8 @@ class _PhoneContactsPageState extends State<PhoneContactsPage> {
       trailing: OutlinedButton(
         onPressed: () => _startDirectChat(match.matrixUserId),
         style: OutlinedButton.styleFrom(
-          foregroundColor: AppColors.primaryOf(context),
-          side: BorderSide(color: AppColors.primaryOf(context)),
+          foregroundColor: context.textPrimary,
+          side: BorderSide(color: context.dividerColor),
           padding: const EdgeInsets.symmetric(
             horizontal: AppDimensions.spacing,
           ),

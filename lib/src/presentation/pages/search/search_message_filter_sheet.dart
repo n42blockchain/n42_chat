@@ -6,6 +6,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../domain/entities/message_entity.dart';
 import '../../../domain/entities/search_result_entity.dart';
 import '../../../core/theme/app_dimensions.dart';
+import '../../widgets/common/chat_filter_chip.dart';
 
 Future<MessageSearchFilter?> showMessageSearchFilterSheet(
   BuildContext context, {
@@ -171,12 +172,10 @@ class _SearchMessageFilterSheetState extends State<_SearchMessageFilterSheet> {
                     runSpacing: 8,
                     children: _RelativeDateFilter.values.map((value) {
                       final selected = value == _relativeDate;
-                      return ChoiceChip(
-                        label: Text(
-                          value == _RelativeDateFilter.anytime
-                              ? l10n?.ui3AnyTime ?? value.label
-                              : value.label,
-                        ),
+                      return ChatFilterChip(
+                        label: value == _RelativeDateFilter.anytime
+                            ? l10n?.ui3AnyTime ?? value.label
+                            : value.label,
                         selected: selected,
                         onSelected: (_) =>
                             setState(() => _relativeDate = value),
@@ -221,8 +220,8 @@ class _SearchMessageFilterSheetState extends State<_SearchMessageFilterSheet> {
   }
 
   Widget _buildTypeChip(BuildContext context, MessageType? type, String label) {
-    return ChoiceChip(
-      label: Text(label),
+    return ChatFilterChip(
+      label: label,
       selected: _messageType == type,
       onSelected: (_) => setState(() => _messageType = type),
     );

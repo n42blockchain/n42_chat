@@ -1,6 +1,7 @@
 /// 通用组件导出文件
 library;
 
+export 'chat_filter_chip.dart';
 export 'n42_app_bar.dart';
 export 'n42_avatar.dart';
 export 'n42_badge.dart';
