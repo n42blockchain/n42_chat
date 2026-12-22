@@ -7060,7 +7060,7 @@ class SUk extends S {
       other: '$count облікового запису',
       many: '$count облікових записів',
       few: '$count облікові записи',
-      one: '$count обліковий запис',
+      one: '1 обліковий запис',
     );
     return '$_temp0';
   }
@@ -7073,7 +7073,7 @@ class SUk extends S {
       other: '$count пристрою',
       many: '$count пристроїв',
       few: '$count пристрої',
-      one: '$count пристрій',
+      one: '1 пристрій',
     );
     return '$_temp0';
   }

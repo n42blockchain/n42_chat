@@ -7059,7 +7059,7 @@ class SRu extends S {
       other: '$count аккаунта',
       many: '$count аккаунтов',
       few: '$count аккаунта',
-      one: '$count аккаунт',
+      one: '1 аккаунт',
     );
     return '$_temp0';
   }
@@ -7072,7 +7072,7 @@ class SRu extends S {
       other: '$count устройства',
       many: '$count устройств',
       few: '$count устройства',
-      one: '$count устройство',
+      one: '1 устройство',
     );
     return '$_temp0';
   }
