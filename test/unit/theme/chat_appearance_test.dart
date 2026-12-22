@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:n42_chat/src/core/extensions/context_extension.dart';
+import 'package:n42_chat/src/core/theme/app_colors.dart';
 import 'package:n42_chat/src/core/theme/chat_appearance.dart';
 import 'package:n42_chat/src/core/theme/chat_card_decoration.dart';
 import 'package:n42_chat/src/core/theme/n42_chat_theme.dart';
@@ -210,5 +211,28 @@ void main() {
         theme.scaffoldBackgroundColor,
       );
     }
+  });
+
+  testWidgets('chat accent actions follow host custom accent color', (
+    tester,
+  ) async {
+    const accent = Color(0xFF2E9E5B);
+    final host = ThemeData(
+      colorScheme: const ColorScheme.light(primary: accent),
+    );
+    final chat = buildChatAppearanceTheme(host);
+    late Color resolved;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: chat,
+        home: Builder(
+          builder: (context) {
+            resolved = AppColors.primaryOf(context);
+            return const SizedBox.shrink();
+          },
+        ),
+      ),
+    );
+    expect(resolved, accent);
   });
 }

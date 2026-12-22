@@ -529,7 +529,7 @@ class _ConversationListPageState extends State<ConversationListPage> {
                     IconButton(
                       icon: Icon(
                         Icons.notifications_outlined,
-                        color: context.textPrimary,
+                        color: AppColors.primaryOf(context),
                       ),
                       tooltip:
                           S.of(context)?.onChainNotificationsTitle ??
@@ -580,7 +580,10 @@ class _ConversationListPageState extends State<ConversationListPage> {
               },
             ),
           IconButton(
-            icon: Icon(Icons.add_circle_outline, color: context.textPrimary),
+            icon: Icon(
+              Icons.add_circle_outline,
+              color: AppColors.primaryOf(context),
+            ),
             tooltip: S.of(context)?.commonAdd ?? 'New chat',
             onPressed: widget.onAddPressed ?? _showAddMenu,
           ),

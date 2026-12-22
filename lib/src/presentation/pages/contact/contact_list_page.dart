@@ -111,7 +111,7 @@ class _ContactListPageState extends State<ContactListPage> {
                 IconButton(
                   icon: Icon(
                     Icons.person_add_outlined,
-                    color: context.textPrimary,
+                    color: AppColors.primaryOf(context),
                   ),
                   tooltip: S.of(context)?.commonAddFriend ?? 'Add Friend',
                   onPressed: _showAddContactDialog,

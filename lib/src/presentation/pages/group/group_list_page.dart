@@ -43,7 +43,7 @@ class _GroupListPageState extends State<GroupListPage> {
         title: S.of(context)?.commonGroupChat ?? 'Group Chat',
         actions: [
           IconButton(
-            icon: Icon(Icons.add, color: context.textPrimary),
+            icon: Icon(Icons.add, color: AppColors.primaryOf(context)),
             tooltip: S.of(context)?.commonCreateGroup ?? 'Create Group',
             onPressed: () => _navigateToCreateGroup(),
           ),

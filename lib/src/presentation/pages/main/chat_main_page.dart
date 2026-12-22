@@ -8,6 +8,7 @@ import '../../../core/di/injection.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/services/chat_lock_service.dart';
 import '../../../core/services/on_chain_notification_service.dart';
+import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_dimensions.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/app_text_styles.dart';
@@ -384,7 +385,7 @@ class _ChatMainPageState extends State<ChatMainPage> {
                       key: const ValueKey<String>('chat_add_menu'),
                       icon: Icon(
                         Icons.add_circle_outline,
-                        color: textColor,
+                        color: AppColors.primaryOf(ctx),
                         size: AppDimensions.iconSizeAppBar,
                       ),
                       tooltip: S.of(ctx)?.commonAdd ?? 'Add',
@@ -396,7 +397,7 @@ class _ChatMainPageState extends State<ChatMainPage> {
                   IconButton(
                     icon: Icon(
                       Icons.person_add_outlined,
-                      color: textColor,
+                      color: AppColors.primaryOf(context),
                       size: AppDimensions.iconSizeAppBar,
                     ),
                     tooltip: S.of(context)?.mainAddFriends ?? 'Add Friends',
@@ -484,7 +485,7 @@ class _ChatMainPageState extends State<ChatMainPage> {
                           key: const ValueKey<String>('chat_add_menu'),
                           icon: Icon(
                             Icons.add_circle_outline,
-                            color: textColor,
+                            color: AppColors.primaryOf(ctx),
                             size: AppDimensions.iconSizeSmall,
                           ),
                           tooltip: S.of(ctx)?.commonAdd ?? 'Add',
@@ -495,7 +496,7 @@ class _ChatMainPageState extends State<ChatMainPage> {
                       IconButton(
                         icon: Icon(
                           Icons.person_add_outlined,
-                          color: textColor,
+                          color: AppColors.primaryOf(context),
                           size: AppDimensions.iconSizeSmall,
                         ),
                         tooltip: S.of(context)?.mainAddFriends ?? 'Add Friends',
