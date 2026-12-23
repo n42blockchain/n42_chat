@@ -25,7 +25,8 @@ extension _ChatPageMoreFeaturesMethods on _ChatPageState {
                     width: 44,
                     height: 44,
                     decoration: BoxDecoration(
-                      color: AppColors.primaryOf(context).withValues(alpha: 0.1),
+                      color: AppColors.primaryOf(context)
+                          .withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(
                         AppDimensions.radiusM,
                       ),
@@ -199,8 +200,7 @@ extension _ChatPageMoreFeaturesMethods on _ChatPageState {
               'Share Real-time Location',
         ),
         content: Text(
-          S.of(context)?.chatRealTimeLocationShareMessage ??
-              'After sharing, the other party can see your real-time location for 1 hour.',
+          S.of(context)?.chatRealTimeLocationShareMessage ?? 'After sharing, the other party can see your real-time location for 1 hour.',
         ),
         actions: [
           TextButton(
@@ -390,11 +390,12 @@ extension _ChatPageMoreFeaturesMethods on _ChatPageState {
     final controller = TextEditingController();
     final bridge = getIt<IWalletBridge>();
     final formKey = GlobalKey<FormState>();
-    try {
-      return await showDialog<String>(
-        context: context,
-        builder: (dialogContext) {
-          return AlertDialog(
+    return showDialog<String>(
+      context: context,
+      builder: (dialogContext) {
+        return DialogControllerScope(
+          controllers: [controller],
+          child: AlertDialog(
             title: Text(S.of(context)!.transferEnterValidAddress),
             content: Form(
               key: formKey,
@@ -425,12 +426,10 @@ extension _ChatPageMoreFeaturesMethods on _ChatPageState {
                 child: Text(S.of(context)!.commonConfirm),
               ),
             ],
-          );
-        },
-      );
-    } finally {
-      controller.dispose();
-    }
+          ),
+        );
+      },
+    );
   }
 
   /// 打赏：经钱包桥真实转账 + 发 n42.tip 渐变气泡（回填链上 txHash）
@@ -1333,8 +1332,7 @@ extension _ChatPageMoreFeaturesMethods on _ChatPageState {
       builder: (ctx) => AlertDialog(
         title: Text(S.of(context)?.chatEndPollTitle ?? 'End Poll'),
         content: Text(
-          S.of(context)?.chatEndPollConfirmMessage ??
-              'Are you sure you want to end this poll? Voting will be closed after ending.',
+          S.of(context)?.chatEndPollConfirmMessage ?? 'Are you sure you want to end this poll? Voting will be closed after ending.',
         ),
         actions: [
           TextButton(

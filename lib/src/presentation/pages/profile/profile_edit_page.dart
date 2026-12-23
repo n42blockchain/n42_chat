@@ -531,38 +531,43 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
     }
   }
 
+  Future<String?> _showProfileTextDialog({
+    required String title,
+    required String? currentValue,
+    required String hintText,
+    String? description,
+    String? examplePrefix,
+    String? exampleFallback,
+    int maxLength = 50,
+    int maxLines = 1,
+    bool hideCounter = false,
+    bool outlined = false,
+  }) {
+    return showDialog<String>(
+      context: context,
+      builder: (_) => _ProfileTextInputDialog(
+        title: title,
+        initialText: currentValue ?? '',
+        hintText: hintText,
+        description: description,
+        examplePrefix: examplePrefix,
+        exampleFallback: exampleFallback,
+        maxLength: maxLength,
+        maxLines: maxLines,
+        hideCounter: hideCounter,
+        outlined: outlined,
+      ),
+    );
+  }
+
   Future<void> _editDisplayName(String? currentName) async {
-    final controller = TextEditingController(text: currentName);
-    String? result;
-    try {
-      result = await showDialog<String>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: Text(S.of(context)?.profileChangeName ?? 'Change Name'),
-          content: TextField(
-            controller: controller,
-            autofocus: true,
-            maxLength: 20,
-            decoration: InputDecoration(
-              hintText: S.of(context)?.profileEnterNickname ?? 'Enter nickname',
-              counterText: '',
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: Text(S.of(context)?.commonCancel ?? 'Cancel'),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(context, controller.text),
-              child: Text(S.of(context)?.commonConfirm ?? 'Confirm'),
-            ),
-          ],
-        ),
-      );
-    } finally {
-      controller.dispose();
-    }
+    final result = await _showProfileTextDialog(
+      title: S.of(context)?.profileChangeName ?? 'Change Name',
+      currentValue: currentName,
+      hintText: S.of(context)?.profileEnterNickname ?? 'Enter nickname',
+      maxLength: 20,
+      hideCounter: true,
+    );
 
     if (result != null && result.isNotEmpty && result != currentName) {
       final nextDisplayName = result;
@@ -816,65 +821,20 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
   }
 
   Future<void> _editPokeText(String? currentPokeText) async {
-    final controller = TextEditingController(text: currentPokeText);
-    String? result;
-    try {
-      result = await showDialog<String>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: Text(S.of(context)?.profileSetPoke ?? 'Set Poke'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                S.of(context)?.profileFriendPokedMe ?? 'Friend poked me',
-                style: const TextStyle(
-                  color: AppColors.textSecondary,
-                  fontSize: 14,
-                ),
-              ),
-              const SizedBox(height: AppDimensions.spacingS),
-              TextField(
-                controller: controller,
-                autofocus: true,
-                maxLength: 50,
-                decoration: InputDecoration(
-                  hintText:
-                      S.of(context)?.profileEnterPokeSuffixHint ??
-                      'Enter poke suffix, e.g.: on the shoulder',
-                  border: const OutlineInputBorder(),
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: AppDimensions.spacingM,
-                    vertical: 10,
-                  ),
-                ),
-              ),
-              const SizedBox(height: AppDimensions.spacingS),
-              Text(
-                '${S.of(context)?.profileExample ?? 'Example'}: ${S.of(context)?.profileFriendPokedMe ?? 'Friend poked me'}${controller.text.isNotEmpty ? controller.text : (S.of(context)?.profileOnTheShoulder ?? " on the shoulder")}',
-                style: const TextStyle(
-                  color: AppColors.textTertiary,
-                  fontSize: 12,
-                ),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: Text(S.of(context)?.commonCancel ?? 'Cancel'),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(context, controller.text),
-              child: Text(S.of(context)?.commonConfirm ?? 'Confirm'),
-            ),
-          ],
-        ),
-      );
-    } finally {
-      controller.dispose();
-    }
+    final result = await _showProfileTextDialog(
+      title: S.of(context)?.profileSetPoke ?? 'Set Poke',
+      currentValue: currentPokeText,
+      hintText:
+          S.of(context)?.profileEnterPokeSuffixHint ??
+          'Enter poke suffix, e.g.: on the shoulder',
+      description: S.of(context)?.profileFriendPokedMe ?? 'Friend poked me',
+      examplePrefix:
+          '${S.of(context)?.profileExample ?? 'Example'}: '
+          '${S.of(context)?.profileFriendPokedMe ?? 'Friend poked me'}',
+      exampleFallback:
+          S.of(context)?.profileOnTheShoulder ?? ' on the shoulder',
+      outlined: true,
+    );
 
     if (result != null && mounted) {
       _dispatchProfileOperation(
@@ -890,39 +850,14 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
   }
 
   Future<void> _editSignature(String? currentSignature) async {
-    final controller = TextEditingController(text: currentSignature);
-    String? result;
-    try {
-      result = await showDialog<String>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: Text(S.of(context)?.profileEditSignature ?? 'Edit Signature'),
-          content: TextField(
-            controller: controller,
-            autofocus: true,
-            maxLength: 50,
-            maxLines: 3,
-            decoration: InputDecoration(
-              hintText:
-                  S.of(context)?.profileIntroduceYourself ??
-                  'A sentence to introduce yourself',
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: Text(S.of(context)?.commonCancel ?? 'Cancel'),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(context, controller.text),
-              child: Text(S.of(context)?.commonConfirm ?? 'Confirm'),
-            ),
-          ],
-        ),
-      );
-    } finally {
-      controller.dispose();
-    }
+    final result = await _showProfileTextDialog(
+      title: S.of(context)?.profileEditSignature ?? 'Edit Signature',
+      currentValue: currentSignature,
+      hintText:
+          S.of(context)?.profileIntroduceYourself ??
+          'A sentence to introduce yourself',
+      maxLines: 3,
+    );
 
     if (result != null && result != currentSignature && mounted) {
       _dispatchProfileOperation(
@@ -1048,6 +983,120 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
     await Navigator.of(
       context,
     ).push(MaterialPageRoute<void>(builder: (context) => const N42BeanPage()));
+  }
+}
+
+/// 个人资料文本输入弹窗。
+///
+/// TextEditingController 由弹窗自身 State 持有并在 dispose 时释放，
+/// 避免 showDialog 返回后、退出动画尚未结束时就释放 controller 导致
+/// TextField 重建时抛 "A TextEditingController was used after being disposed"
+/// 并连锁触发 InheritedElement 依赖断言失败。
+class _ProfileTextInputDialog extends StatefulWidget {
+  const _ProfileTextInputDialog({
+    required this.title,
+    required this.initialText,
+    required this.hintText,
+    this.description,
+    this.examplePrefix,
+    this.exampleFallback,
+    this.maxLength = 50,
+    this.maxLines = 1,
+    this.hideCounter = false,
+    this.outlined = false,
+  });
+
+  final String title;
+  final String initialText;
+  final String hintText;
+  final String? description;
+  final String? examplePrefix;
+  final String? exampleFallback;
+  final int maxLength;
+  final int maxLines;
+  final bool hideCounter;
+  final bool outlined;
+
+  @override
+  State<_ProfileTextInputDialog> createState() =>
+      _ProfileTextInputDialogState();
+}
+
+class _ProfileTextInputDialogState extends State<_ProfileTextInputDialog> {
+  late final TextEditingController _controller = TextEditingController(
+    text: widget.initialText,
+  );
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(widget.title),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (widget.description != null) ...[
+              Text(
+                widget.description!,
+                style: const TextStyle(
+                  color: AppColors.textSecondary,
+                  fontSize: 14,
+                ),
+              ),
+              const SizedBox(height: AppDimensions.spacingS),
+            ],
+            TextField(
+              controller: _controller,
+              autofocus: true,
+              maxLength: widget.maxLength,
+              maxLines: widget.maxLines,
+              decoration: InputDecoration(
+                hintText: widget.hintText,
+                border: widget.outlined ? const OutlineInputBorder() : null,
+                counterText: widget.hideCounter ? '' : null,
+                contentPadding: widget.outlined
+                    ? const EdgeInsets.symmetric(
+                        horizontal: AppDimensions.spacingM,
+                        vertical: 10,
+                      )
+                    : null,
+              ),
+            ),
+            if (widget.examplePrefix != null) ...[
+              const SizedBox(height: AppDimensions.spacingS),
+              ValueListenableBuilder<TextEditingValue>(
+                valueListenable: _controller,
+                builder: (context, value, _) => Text(
+                  '${widget.examplePrefix}'
+                  '${value.text.isEmpty ? (widget.exampleFallback ?? '') : value.text}',
+                  style: const TextStyle(
+                    color: AppColors.textTertiary,
+                    fontSize: 12,
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(S.of(context)?.commonCancel ?? 'Cancel'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.pop(context, _controller.text),
+          child: Text(S.of(context)?.commonConfirm ?? 'Confirm'),
+        ),
+      ],
+    );
   }
 }
 

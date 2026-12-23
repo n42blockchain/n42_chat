@@ -2,6 +2,7 @@
 library;
 
 export 'chat_filter_chip.dart';
+export 'dialog_controller_scope.dart';
 export 'n42_app_bar.dart';
 export 'n42_avatar.dart';
 export 'n42_badge.dart';

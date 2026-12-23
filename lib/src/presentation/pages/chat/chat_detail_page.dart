@@ -30,6 +30,7 @@ import '../../blocs/chat/chat_bloc.dart';
 import '../../blocs/contact/contact_bloc.dart';
 import '../../blocs/contact/contact_state.dart';
 import '../../blocs/storage/storage_management_bloc.dart';
+import '../../widgets/common/common_widgets.dart';
 import '../../widgets/common/n42_avatar.dart';
 import '../../widgets/common/n42_tap_area.dart';
 import '../contact/contact_detail_page.dart';
@@ -308,12 +309,13 @@ class _ChatDetailPageState extends State<ChatDetailPage> {
     final confirmController = TextEditingController();
     final l10n = S.of(context);
 
-    try {
-      return await showDialog<String>(
-        context: context,
-        builder: (ctx) {
-          String? error;
-          return StatefulBuilder(
+    return showDialog<String>(
+      context: context,
+      builder: (ctx) {
+        String? error;
+        return DialogControllerScope(
+          controllers: [pinController, confirmController],
+          child: StatefulBuilder(
             builder: (ctx, setDialogState) => AlertDialog(
               title: Text(l10n?.chatLockPinSetTitle ?? 'Set PIN'),
               content: Column(
@@ -368,27 +370,25 @@ class _ChatDetailPageState extends State<ChatDetailPage> {
                 ),
               ],
             ),
-          );
-        },
-      );
-    } finally {
-      pinController.dispose();
-      confirmController.dispose();
-    }
+          ),
+        );
+      },
+    );
   }
 
   Future<bool> _showVerifyPinDialog() async {
     final pinController = TextEditingController();
     final l10n = S.of(context);
 
-    try {
-      final result = await showDialog<bool>(
-        context: context,
-        builder: (ctx) {
-          String? error;
-          // Blocks a second verify (and a second pop) while one is running.
-          var verifying = false;
-          return StatefulBuilder(
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (ctx) {
+        String? error;
+        // Blocks a second verify (and a second pop) while one is running.
+        var verifying = false;
+        return DialogControllerScope(
+          controllers: [pinController],
+          child: StatefulBuilder(
             builder: (ctx, setDialogState) => AlertDialog(
               title: Text(l10n?.chatLockPinTitle ?? 'Enter PIN'),
               content: TextField(
@@ -450,13 +450,11 @@ class _ChatDetailPageState extends State<ChatDetailPage> {
                 ),
               ],
             ),
-          );
-        },
-      );
-      return result ?? false;
-    } finally {
-      pinController.dispose();
-    }
+          ),
+        );
+      },
+    );
+    return result ?? false;
   }
 
   @override
@@ -663,10 +661,11 @@ class _ChatDetailPageState extends State<ChatDetailPage> {
     final controller = TextEditingController(text: _groupName);
 
     String? newName;
-    try {
-      newName = await showDialog<String>(
-        context: context,
-        builder: (context) => AlertDialog(
+    newName = await showDialog<String>(
+      context: context,
+      builder: (context) => DialogControllerScope(
+        controllers: [controller],
+        child: AlertDialog(
           backgroundColor: context.surfaceColor,
           title: Text(
             S.of(context)?.chatGroupName ?? 'Group Name',
@@ -695,10 +694,8 @@ class _ChatDetailPageState extends State<ChatDetailPage> {
             ),
           ],
         ),
-      );
-    } finally {
-      controller.dispose();
-    }
+      ),
+    );
 
     if (newName != null && newName.isNotEmpty && newName != _groupName) {
       await _updateGroupName(newName);
@@ -936,7 +933,9 @@ class _ChatDetailPageState extends State<ChatDetailPage> {
                 ),
                 _buildDivider(dividerColor),
                 _buildMenuItem(
-                  title: S.of(context)?.scheduledMessagesTitle ?? 'Scheduled messages',
+                  title:
+                      S.of(context)?.scheduledMessagesTitle ??
+                      'Scheduled messages',
                   textColor: textColor,
                   secondaryTextColor: secondaryTextColor,
                   onTap: () => _openScheduledMessages(),
@@ -1511,10 +1510,11 @@ class _ChatDetailPageState extends State<ChatDetailPage> {
     final controller = TextEditingController(text: _myNickname);
 
     String? newNickname;
-    try {
-      newNickname = await showDialog<String>(
-        context: context,
-        builder: (ctx) => AlertDialog(
+    newNickname = await showDialog<String>(
+      context: context,
+      builder: (ctx) => DialogControllerScope(
+        controllers: [controller],
+        child: AlertDialog(
           backgroundColor: context.surfaceColor,
           title: Text(
             S.of(context)?.chatEditNickname ?? 'Edit Nickname',
@@ -1547,10 +1547,8 @@ class _ChatDetailPageState extends State<ChatDetailPage> {
             ),
           ],
         ),
-      );
-    } finally {
-      controller.dispose();
-    }
+      ),
+    );
 
     if (newNickname != null && newNickname.isNotEmpty && mounted) {
       try {
@@ -1793,7 +1791,10 @@ class _ChatDetailPageState extends State<ChatDetailPage> {
         ),
       ),
     );
-    if (mounted && origin?.isCurrent == true && result != null && result.roomId == widget.conversation.id) {
+    if (mounted &&
+        origin?.isCurrent == true &&
+        result != null &&
+        result.roomId == widget.conversation.id) {
       Navigator.of(context).pop(result);
     }
   }
@@ -1846,8 +1847,10 @@ class _ChatDetailPageState extends State<ChatDetailPage> {
           TextButton(
             onPressed: () async {
               Navigator.of(ctx).pop();
-              if ((widget.onClearHistory == null && widget.onClearHistoryAsync == null) ||
-                  (widget.canClearHistory != null && !widget.canClearHistory!())) {
+              if ((widget.onClearHistory == null &&
+                      widget.onClearHistoryAsync == null) ||
+                  (widget.canClearHistory != null &&
+                      !widget.canClearHistory!())) {
                 return;
               }
               var success = false;
@@ -1859,13 +1862,18 @@ class _ChatDetailPageState extends State<ChatDetailPage> {
                   success = true;
                 }
               } catch (_) {}
-              if (!mounted || (widget.canClearHistory != null && !widget.canClearHistory!())) return;
+              if (!mounted ||
+                  (widget.canClearHistory != null &&
+                      !widget.canClearHistory!()))
+                return;
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
                   content: Text(
                     success
-                        ? (S.of(context)?.commonChatHistoryCleared ?? 'Chat history cleared')
-                        : (S.of(context)?.commonFailedToSave ?? 'Failed to save'),
+                        ? (S.of(context)?.commonChatHistoryCleared ??
+                              'Chat history cleared')
+                        : (S.of(context)?.commonFailedToSave ??
+                              'Failed to save'),
                   ),
                   duration: const Duration(seconds: 1),
                 ),

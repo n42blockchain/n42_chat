@@ -576,10 +576,11 @@ class _SecuritySettingsPageState extends State<SecuritySettingsPage>
     final l10n = S.of(context);
     final defaultName = l10n?.ui3PasskeyDefaultName ?? 'My Passkey';
     final controller = TextEditingController(text: defaultName);
-    try {
-      return await showDialog<String>(
-        context: context,
-        builder: (ctx) => AlertDialog(
+    return showDialog<String>(
+      context: context,
+      builder: (ctx) => DialogControllerScope(
+        controllers: [controller],
+        child: AlertDialog(
           title: Text(l10n?.authPasskeyNameYours ?? 'Name your Passkey'),
           content: TextField(
             controller: controller,
@@ -603,10 +604,8 @@ class _SecuritySettingsPageState extends State<SecuritySettingsPage>
             ),
           ],
         ),
-      );
-    } finally {
-      controller.dispose();
-    }
+      ),
+    );
   }
 
   Future<void> _deletePasskey(PasskeyCredential passkey) async {

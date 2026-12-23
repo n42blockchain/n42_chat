@@ -189,9 +189,7 @@ class _PrivacySettingsPageState extends State<PrivacySettingsPage> {
                     children: [
                       _buildSwitchTile(
                         title: l10n?.ui3HidePhoneNumber ?? 'Hide Phone Number',
-                        subtitle:
-                            l10n?.ui3HidePhoneNumberDesc ??
-                            'Mask any bound phone number in profile-level surfaces on this device',
+                        subtitle: l10n?.ui3HidePhoneNumberDesc ?? 'Mask any bound phone number in profile-level surfaces on this device',
                         icon: Icons.phone_disabled_outlined,
                         value: _settings.hidePhoneNumber,
                         onChanged: (value) => _updateSettings(
@@ -204,9 +202,7 @@ class _PrivacySettingsPageState extends State<PrivacySettingsPage> {
                         title:
                             l10n?.ui3EncryptNewChatsByDefault ??
                             'Encrypt New Chats By Default',
-                        subtitle:
-                            l10n?.ui3EncryptNewChatsByDefaultDesc ??
-                            'Start new direct chats and private rooms with E2EE enabled',
+                        subtitle: l10n?.ui3EncryptNewChatsByDefaultDesc ?? 'Start new direct chats and private rooms with E2EE enabled',
                         icon: Icons.enhanced_encryption_outlined,
                         value: _settings.defaultEncryptNewChats,
                         onChanged: (value) => _updateSettings(
@@ -217,9 +213,7 @@ class _PrivacySettingsPageState extends State<PrivacySettingsPage> {
                       _buildDivider(isDark),
                       _buildSwitchTile(
                         title: l10n?.ui3PrivateChatMode ?? 'Private Chat Mode',
-                        subtitle:
-                            l10n?.ui3PrivateChatModeDesc ??
-                            'Temporarily enable screenshot blocking when viewing private or encrypted chats',
+                        subtitle: l10n?.ui3PrivateChatModeDesc ?? 'Temporarily enable screenshot blocking when viewing private or encrypted chats',
                         icon: Icons.lock_person_outlined,
                         value: _settings.privateChatMode,
                         onChanged: (value) => _updateSettings(
@@ -232,9 +226,7 @@ class _PrivacySettingsPageState extends State<PrivacySettingsPage> {
                         title:
                             l10n?.ui3DefaultSelfDestructTimer ??
                             'Default Auto-Destruct Timer',
-                        subtitle:
-                            l10n?.ui3DefaultSelfDestructTimerDesc ??
-                            'Apply a default self-destruct timer to newly sent messages',
+                        subtitle: l10n?.ui3DefaultSelfDestructTimerDesc ?? 'Apply a default self-destruct timer to newly sent messages',
                         icon: Icons.timer_outlined,
                         value: _formatSelfDestructDuration(
                           _settings.defaultSelfDestructSeconds,
@@ -258,9 +250,7 @@ class _PrivacySettingsPageState extends State<PrivacySettingsPage> {
                     children: [
                       _buildSwitchTile(
                         title: l10n?.ui3LinkPreviews ?? 'Link Previews',
-                        subtitle:
-                            l10n?.ui3LinkPreviewsDesc ??
-                            'Fetch titles, descriptions, and thumbnails when messages contain URLs',
+                        subtitle: l10n?.ui3LinkPreviewsDesc ?? 'Fetch titles, descriptions, and thumbnails when messages contain URLs',
                         icon: Icons.link_outlined,
                         value: _settings.showLinkPreviews,
                         onChanged: (value) => _updateSettings(
@@ -273,9 +263,7 @@ class _PrivacySettingsPageState extends State<PrivacySettingsPage> {
                         title:
                             l10n?.ui3IpAddressProtection ??
                             'IP Address Protection',
-                        subtitle:
-                            l10n?.ui3IpAddressProtectionDesc ??
-                            'Route Matrix and link-preview requests through your configured HTTP privacy proxy when available',
+                        subtitle: l10n?.ui3IpAddressProtectionDesc ?? 'Route Matrix and link-preview requests through your configured HTTP privacy proxy when available',
                         icon: Icons.shield_outlined,
                         value: _settings.protectIpAddress,
                         onChanged: (value) => _updateSettings(
@@ -288,9 +276,7 @@ class _PrivacySettingsPageState extends State<PrivacySettingsPage> {
                         title:
                             l10n?.ui3UseTorProxy ??
                             'Use Tor / Privoxy HTTP Proxy',
-                        subtitle:
-                            l10n?.ui3UseTorProxyDesc ??
-                            'Use a local HTTP proxy endpoint such as Privoxy on 127.0.0.1:8118. Native SOCKS5 Tor routing is not supported here.',
+                        subtitle: l10n?.ui3UseTorProxyDesc ?? 'Use a local HTTP proxy endpoint such as Privoxy on 127.0.0.1:8118. Native SOCKS5 Tor routing is not supported here.',
                         icon: Icons.travel_explore_outlined,
                         value: _settings.useTor,
                         onChanged: (value) => _updateSettings(
@@ -306,9 +292,7 @@ class _PrivacySettingsPageState extends State<PrivacySettingsPage> {
                       _buildDivider(isDark),
                       _buildSwitchTile(
                         title: l10n?.ui3CustomProxy ?? 'Custom Proxy',
-                        subtitle:
-                            l10n?.ui3CustomProxyDesc ??
-                            'Use a custom HTTP or HTTPS proxy for Matrix traffic and link previews',
+                        subtitle: l10n?.ui3CustomProxyDesc ?? 'Use a custom HTTP or HTTPS proxy for Matrix traffic and link previews',
                         icon: Icons.route_outlined,
                         value: _settings.proxyEnabled,
                         onChanged: (value) async {
@@ -826,10 +810,11 @@ class _PrivacySettingsPageState extends State<PrivacySettingsPage> {
 
   Future<String?> _showProxyUrlEditor(String initialValue) async {
     final controller = TextEditingController(text: initialValue);
-    try {
-      return await showDialog<String>(
-        context: context,
-        builder: (ctx) => AlertDialog(
+    return showDialog<String>(
+      context: context,
+      builder: (ctx) => DialogControllerScope(
+        controllers: [controller],
+        child: AlertDialog(
           title: Text(S.of(context)?.ui3ProxyEndpoint ?? 'Proxy Endpoint'),
           content: TextField(
             controller: controller,
@@ -853,10 +838,8 @@ class _PrivacySettingsPageState extends State<PrivacySettingsPage> {
             ),
           ],
         ),
-      );
-    } finally {
-      controller.dispose();
-    }
+      ),
+    );
   }
 
   Future<void> _saveProxyUrl(
@@ -887,9 +870,8 @@ class _PrivacySettingsPageState extends State<PrivacySettingsPage> {
     final error = PrivacySecuritySummaryHelper.validateCustomProxyUrl(trimmed);
     if (error != null) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(error)));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(error)));
       }
       return;
     }

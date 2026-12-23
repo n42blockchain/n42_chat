@@ -7,6 +7,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../data/datasources/matrix/matrix_client_manager.dart';
 import '../../../core/utils/debug_log.dart';
 import '../../../core/theme/app_dimensions.dart';
+import '../../widgets/common/common_widgets.dart';
 
 class AddressManagePage extends StatefulWidget {
   const AddressManagePage({super.key});
@@ -397,10 +398,16 @@ class AddressManagePageState extends State<AddressManagePage> {
     bool isDefault = address?.isDefault ?? false;
 
     final s = S.of(context);
-    try {
-      return await showDialog<AddressItem>(
-        context: context,
-        builder: (dialogContext) => StatefulBuilder(
+    return showDialog<AddressItem>(
+      context: context,
+      builder: (dialogContext) => DialogControllerScope(
+        controllers: [
+          nameController,
+          phoneController,
+          regionController,
+          detailController,
+        ],
+        child: StatefulBuilder(
           builder: (dialogContext, setDialogState) => AlertDialog(
             title: Text(
               address == null
@@ -505,13 +512,8 @@ class AddressManagePageState extends State<AddressManagePage> {
             ],
           ),
         ),
-      );
-    } finally {
-      nameController.dispose();
-      phoneController.dispose();
-      regionController.dispose();
-      detailController.dispose();
-    }
+      ),
+    );
   }
 }
 

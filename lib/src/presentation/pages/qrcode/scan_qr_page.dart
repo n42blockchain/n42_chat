@@ -20,6 +20,7 @@ import '../../helpers/mini_app_launcher_helper.dart';
 import '../contact/contact_detail_page.dart';
 import 'my_qrcode_page.dart';
 import '../../../core/utils/debug_log.dart';
+import '../../widgets/common/common_widgets.dart';
 
 /// Scan QR page
 class ScanQRPage extends StatefulWidget {
@@ -312,13 +313,14 @@ class _ScanQRPageState extends State<ScanQRPage> with WidgetsBindingObserver {
     );
     String? amountToPay;
 
-    try {
-      amountToPay = await showModalBottomSheet<String>(
-        context: context,
-        backgroundColor: context.surfaceColor,
-        builder: (ctx) {
-          String? amountError;
-          return StatefulBuilder(
+    amountToPay = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: context.surfaceColor,
+      builder: (ctx) {
+        String? amountError;
+        return DialogControllerScope(
+          controllers: [amountController],
+          child: StatefulBuilder(
             builder: (ctx, setSheetState) {
               final amountLine = payment.hasAmount
                   ? '${payment.amount} ${selected?.symbol ?? payment.token}'
@@ -450,12 +452,10 @@ class _ScanQRPageState extends State<ScanQRPage> with WidgetsBindingObserver {
                 ),
               );
             },
-          );
-        },
-      );
-    } finally {
-      amountController.dispose();
-    }
+          ),
+        );
+      },
+    );
 
     if (!mounted || amountToPay == null || selected == null) return false;
 
@@ -552,9 +552,7 @@ class _ScanQRPageState extends State<ScanQRPage> with WidgetsBindingObserver {
       );
     } catch (e) {
       if (!mounted) return false;
-      _showError(
-        '${S.of(context)?.blocPaymentFailed ?? 'Payment failed'}: $e',
-      );
+      _showError('${S.of(context)?.blocPaymentFailed ?? 'Payment failed'}: $e');
     }
     return false;
   }
@@ -691,10 +689,7 @@ class _ScanQRPageState extends State<ScanQRPage> with WidgetsBindingObserver {
         actions: [
           TextButton(
             key: const ValueKey('scan_gallery_button'),
-            onPressed:
-                _isCheckingPermission ||
-                    _isProcessing ||
-                    _isPickingImage
+            onPressed: _isCheckingPermission || _isProcessing || _isPickingImage
                 ? null
                 : _pickQrImage,
             style: TextButton.styleFrom(
@@ -744,7 +739,9 @@ class _ScanQRPageState extends State<ScanQRPage> with WidgetsBindingObserver {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             CircularProgressIndicator(
-              valueColor: AlwaysStoppedAnimation<Color>(AppColors.primaryOf(context)),
+              valueColor: AlwaysStoppedAnimation<Color>(
+                AppColors.primaryOf(context),
+              ),
             ),
             const SizedBox(height: 16),
             Text(
@@ -947,7 +944,9 @@ class _ScanQRPageState extends State<ScanQRPage> with WidgetsBindingObserver {
             color: Colors.black54,
             child: Center(
               child: CircularProgressIndicator(
-                valueColor: AlwaysStoppedAnimation<Color>(AppColors.primaryOf(context)),
+                valueColor: AlwaysStoppedAnimation<Color>(
+                  AppColors.primaryOf(context),
+                ),
               ),
             ),
           ),
