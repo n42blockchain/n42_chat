@@ -148,7 +148,8 @@ void main() {
 
     final size = tester.getSize(find.byType(ChatFilterChip));
     expect(size.width, greaterThanOrEqualTo(72));
-    expect(size.height, greaterThanOrEqualTo(44));
+    expect(size.width, lessThan(120));
+    expect(size.height, 44);
     expect(find.byIcon(Icons.check), findsNothing);
 
     BoxDecoration decorationOfSelected() =>

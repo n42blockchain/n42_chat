@@ -6,7 +6,9 @@ import '../../../core/theme/app_colors.dart';
 import '../../../domain/entities/message_entity.dart';
 import '../../../domain/entities/search_result_entity.dart';
 import '../../../core/theme/app_dimensions.dart';
+import '../../../core/theme/app_text_styles.dart';
 import '../../widgets/common/chat_filter_chip.dart';
+import '../../widgets/common/common_widgets.dart';
 
 Future<MessageSearchFilter?> showMessageSearchFilterSheet(
   BuildContext context, {
@@ -15,7 +17,13 @@ Future<MessageSearchFilter?> showMessageSearchFilterSheet(
   return showModalBottomSheet<MessageSearchFilter?>(
     context: context,
     isScrollControlled: true,
+    // 全局 BottomSheetTheme 开启了拖拽横杠；透明背景上它会变成一条
+    // 悬在搜索栏上的黑色横杠，这里显式关闭并限制弹窗高度。
+    showDragHandle: false,
     backgroundColor: Colors.transparent,
+    constraints: BoxConstraints(
+      maxHeight: MediaQuery.of(context).size.height * 0.72,
+    ),
     builder: (sheetContext) {
       return _SearchMessageFilterSheet(currentFilter: currentFilter);
     },
@@ -66,11 +74,12 @@ class _SearchMessageFilterSheetState extends State<_SearchMessageFilterSheet> {
       padding: EdgeInsets.only(
         bottom: MediaQuery.of(context).viewInsets.bottom,
       ),
-      child: Container(
-        decoration: BoxDecoration(
-          color: context.surfaceColor,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
+      child: Material(
+        color: context.surfaceColor,
+        borderRadius: const BorderRadius.vertical(
+          top: Radius.circular(AppDimensions.dialogRadius),
         ),
+        clipBehavior: Clip.antiAlias,
         child: SafeArea(
           top: false,
           child: SingleChildScrollView(
@@ -85,15 +94,16 @@ class _SearchMessageFilterSheetState extends State<_SearchMessageFilterSheet> {
                       Expanded(
                         child: Text(
                           l10n?.ui3MessageFilters ?? 'Message Filters',
-                          style: TextStyle(
-                            fontSize: 17,
-                            fontWeight: FontWeight.w600,
+                          style: AppTextStyles.headlineSmall.copyWith(
                             color: context.textPrimary,
                           ),
                         ),
                       ),
                       TextButton(
                         onPressed: _clearAll,
+                        style: TextButton.styleFrom(
+                          foregroundColor: AppColors.primaryOf(context),
+                        ),
                         child: Text(l10n?.commonClear ?? 'Clear'),
                       ),
                     ],
@@ -101,18 +111,41 @@ class _SearchMessageFilterSheetState extends State<_SearchMessageFilterSheet> {
                   const SizedBox(height: AppDimensions.spacingM),
                   TextField(
                     controller: _senderController,
+                    cursorColor: Theme.of(context).colorScheme.primary,
                     decoration: InputDecoration(
                       labelText: l10n?.ui3SenderUserId ?? 'Sender User ID',
                       hintText: '@alice:example.com',
-                      border: const OutlineInputBorder(),
-                      prefixIcon: const Icon(Icons.alternate_email),
+                      labelStyle: TextStyle(color: context.textSecondary),
+                      prefixIcon: Icon(
+                        Icons.alternate_email,
+                        color: AppColors.primaryOnTintOf(context),
+                      ),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(
+                          AppDimensions.radiusM,
+                        ),
+                        borderSide: BorderSide(color: context.dividerColor),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(
+                          AppDimensions.radiusM,
+                        ),
+                        borderSide: BorderSide(color: context.dividerColor),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(
+                          AppDimensions.radiusM,
+                        ),
+                        borderSide: BorderSide(
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
+                      ),
                     ),
                   ),
                   const SizedBox(height: 14),
                   Text(
                     l10n?.ui3FilterType ?? 'Type',
-                    style: TextStyle(
-                      fontSize: 13,
+                    style: AppTextStyles.bodySmall.copyWith(
                       color: context.textSecondary,
                     ),
                   ),
@@ -161,8 +194,7 @@ class _SearchMessageFilterSheetState extends State<_SearchMessageFilterSheet> {
                   const SizedBox(height: 14),
                   Text(
                     l10n?.ui3FilterTime ?? 'Time',
-                    style: TextStyle(
-                      fontSize: 13,
+                    style: AppTextStyles.bodySmall.copyWith(
                       color: context.textSecondary,
                     ),
                   ),
@@ -185,30 +217,33 @@ class _SearchMessageFilterSheetState extends State<_SearchMessageFilterSheet> {
                   const SizedBox(height: AppDimensions.spacingS),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: Text(l10n?.ui3OnlyMyMessages ?? 'Only my messages'),
+                    activeColor: AppColors.primaryFillOf(context),
+                    title: Text(
+                      l10n?.ui3OnlyMyMessages ?? 'Only my messages',
+                      style: AppTextStyles.bodyMedium.copyWith(
+                        color: context.textPrimary,
+                      ),
+                    ),
                     value: _onlyFromMe,
                     onChanged: (value) => setState(() => _onlyFromMe = value),
                   ),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: Text(l10n?.ui3MediaOnly ?? 'Media only'),
+                    activeColor: AppColors.primaryFillOf(context),
+                    title: Text(
+                      l10n?.ui3MediaOnly ?? 'Media only',
+                      style: AppTextStyles.bodyMedium.copyWith(
+                        color: context.textPrimary,
+                      ),
+                    ),
                     value: _hasMediaOnly,
                     onChanged: (value) => setState(() => _hasMediaOnly = value),
                   ),
                   const SizedBox(height: AppDimensions.spacingS),
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.primaryFillOf(context),
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                      ),
-                      onPressed: _apply,
-                      child: Text(
-                        l10n?.ui3Apply ?? 'Apply',
-                        style: const TextStyle(color: Colors.white),
-                      ),
-                    ),
+                  N42Button.primary(
+                    text: l10n?.ui3Apply ?? 'Apply',
+                    onPressed: _apply,
+                    expanded: true,
                   ),
                 ],
               ),

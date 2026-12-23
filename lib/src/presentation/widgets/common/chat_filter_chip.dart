@@ -45,24 +45,33 @@ class ChatFilterChip extends StatelessWidget {
           borderRadius: radius,
           child: Ink(
             decoration: BoxDecoration(color: background, borderRadius: radius),
+            // Center/Align would expand to the Wrap's maxWidth and turn every
+            // chip into a full-width pill; a min-width Row keeps chips compact.
             child: ConstrainedBox(
               constraints: const BoxConstraints(
                 minWidth: minChipWidth,
                 minHeight: AppDimensions.buttonHeight,
+                maxHeight: AppDimensions.buttonHeight,
               ),
               child: Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: AppDimensions.spacingS,
                 ),
-                child: Center(
-                  child: Text(
-                    label,
-                    textAlign: TextAlign.center,
-                    style: AppTextStyles.bodyMedium.copyWith(
-                      color: foreground,
-                      fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      label,
+                      textAlign: TextAlign.center,
+                      style: AppTextStyles.bodyMedium.copyWith(
+                        color: foreground,
+                        fontWeight: selected
+                            ? FontWeight.w600
+                            : FontWeight.w500,
+                      ),
                     ),
-                  ),
+                  ],
                 ),
               ),
             ),

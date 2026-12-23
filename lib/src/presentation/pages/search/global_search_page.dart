@@ -5,6 +5,7 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_icons.dart';
+import '../../../core/theme/app_text_styles.dart';
 import '../../../domain/entities/search_result_entity.dart';
 import '../../blocs/search/search_bloc.dart';
 import '../../blocs/search/search_event.dart';
@@ -81,7 +82,11 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
       body: BlocBuilder<SearchBloc, SearchState>(
         builder: (context, state) {
           if (state is SearchLoading) {
-            return const Center(child: CircularProgressIndicator());
+            return Center(
+              child: CircularProgressIndicator(
+                color: AppColors.primaryOf(context),
+              ),
+            );
           }
 
           if (state is SearchLoaded) {
@@ -110,77 +115,42 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
   }
 
   Widget _buildSearchBar() {
+    final accent = AppColors.primaryOf(context);
     return Container(
       padding: const EdgeInsets.symmetric(
         horizontal: AppDimensions.spacingS,
         vertical: AppDimensions.spacingS,
       ),
-      color: context.surfaceColor,
+      color: context.navBarColor,
       child: Row(
         children: [
-          // 返回按钮
+          // 工具性返回保持中性色
           IconButton(
             icon: Icon(AppIcons.back, color: context.textPrimary),
             tooltip: MaterialLocalizations.of(context).backButtonTooltip,
             onPressed: () => Navigator.pop(context),
           ),
 
-          // 搜索框
+          // V3 搜索框：8pt 圆角 + 中性描边，聚焦时品牌色描边
           Expanded(
-            child: Container(
-              // 44pt min keeps the clear button a full tap target and lets
-              // 130% text grow instead of clipping.
-              constraints: const BoxConstraints(minHeight: 44),
-              decoration: BoxDecoration(
-                color: context.pageBackground,
-                borderRadius: BorderRadius.circular(22),
-              ),
-              child: TextField(
-                key: const ValueKey<String>('chat_global_search_input'),
-                controller: _searchController,
-                focusNode: _focusNode,
-                decoration: InputDecoration(
-                  hintText:
-                      S.of(context)?.searchPlaceholder ??
-                      'Search contacts, groups, messages',
-                  hintStyle: TextStyle(
-                    fontSize: 14,
-                    color: context.textSecondary,
-                  ),
-                  prefixIcon: Icon(
-                    Icons.search,
-                    size: 20,
-                    color: context.textSecondary,
-                  ),
-                  suffixIcon: _searchController.text.isNotEmpty
-                      ? IconButton(
-                          icon: const Icon(Icons.close, size: 18),
-                          tooltip: S.of(context)?.commonClear ?? 'Clear',
-                          onPressed: _clearSearch,
-                        )
-                      : null,
-                  border: InputBorder.none,
-                  contentPadding: const EdgeInsets.symmetric(
-                    vertical: AppDimensions.spacingS,
-                  ),
-                ),
-                style: TextStyle(fontSize: 14, color: context.textPrimary),
-                onChanged: _onSearch,
-              ),
+            child: N42SearchBar(
+              controller: _searchController,
+              focusNode: _focusNode,
+              hintText:
+                  S.of(context)?.searchPlaceholder ??
+                  'Search contacts, groups, messages',
+              onChanged: _onSearch,
+              onClear: _clearSearch,
+              showCancelButton: false,
             ),
           ),
 
-          const SizedBox(width: AppDimensions.spacingS),
+          const SizedBox(width: AppDimensions.spacingXS),
           IconButton(
             icon: Stack(
               clipBehavior: Clip.none,
               children: [
-                Icon(
-                  Icons.tune,
-                  color: _messageFilter == null
-                      ? context.textPrimary
-                      : AppColors.primaryOf(context),
-                ),
+                Icon(Icons.tune, color: accent),
                 if (_messageFilter != null)
                   Positioned(
                     right: -2,
@@ -189,7 +159,7 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
                       width: 8,
                       height: 8,
                       decoration: BoxDecoration(
-                        color: AppColors.primaryOf(context),
+                        color: AppColors.primaryFillOf(context),
                         shape: BoxShape.circle,
                       ),
                     ),
@@ -227,9 +197,7 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
           children: [
             Text(
               S.of(context)?.searchHistory ?? 'Search History',
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w500,
+              style: AppTextStyles.bodyMedium.copyWith(
                 color: context.textSecondary,
               ),
             ),
@@ -246,9 +214,12 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
                   confirmText: s?.searchClearHistory ?? 'Clear',
                   isDanger: true,
                 );
-                if (!confirmed || !mounted || bloc.isClosed ||
+                if (!confirmed ||
+                    !mounted ||
+                    bloc.isClosed ||
                     !identical(bloc, context.read<SearchBloc>()) ||
-                    revision != bloc.contextRevision) return;
+                    revision != bloc.contextRevision)
+                  return;
                 bloc.add(const ClearSearchHistory());
               },
               child: Text(S.of(context)?.searchClearHistory ?? 'Clear'),
@@ -260,25 +231,67 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
           spacing: 8,
           runSpacing: 8,
           children: state.recentSearches.map((query) {
-            return GestureDetector(
-              onTap: () {
-                _searchController.text = query;
-                _onSearch(query);
-              },
-              child: Chip(
-                label: Text(query),
-                deleteIcon: const Icon(Icons.close, size: 16),
-                onDeleted: () {
-                  context.read<SearchBloc>().add(
-                    DeleteSearchHistoryItem(query),
-                  );
-                },
-                backgroundColor: context.surfaceColor,
-              ),
-            );
+            return _buildHistoryChip(query);
           }).toList(),
         ),
       ],
+    );
+  }
+
+  Widget _buildHistoryChip(String query) {
+    final radius = BorderRadius.circular(AppDimensions.radiusFull);
+    return Material(
+      color: AppColors.disabledBgOf(context.isDarkMode),
+      borderRadius: radius,
+      child: InkWell(
+        borderRadius: radius,
+        onTap: () {
+          _searchController.text = query;
+          _onSearch(query);
+        },
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            minWidth: ChatFilterChip.minChipWidth,
+            minHeight: AppDimensions.buttonHeight,
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppDimensions.spacingS,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  query,
+                  style: AppTextStyles.bodyMedium.copyWith(
+                    color: context.textPrimary,
+                  ),
+                ),
+                const SizedBox(width: AppDimensions.spacingXS),
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(
+                    minWidth: 24,
+                    minHeight: 24,
+                  ),
+                  icon: Icon(
+                    Icons.close,
+                    size: 16,
+                    color: context.textSecondary,
+                  ),
+                  tooltip: S.of(context)?.commonDelete ?? 'Delete',
+                  onPressed: () {
+                    context.read<SearchBloc>().add(
+                      DeleteSearchHistoryItem(query),
+                    );
+                  },
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -303,9 +316,11 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
             child: Align(
               alignment: Alignment.centerLeft,
               child: Text(
-                S.of(context)?.ui3MessageFiltersActive(
-                      state.results.messageFilter!.activeCount,
-                    ) ??
+                S
+                        .of(context)
+                        ?.ui3MessageFiltersActive(
+                          state.results.messageFilter!.activeCount,
+                        ) ??
                     'Message filters active: ${state.results.messageFilter!.activeCount}',
                 style: TextStyle(fontSize: 12, color: context.textSecondary),
               ),
@@ -320,11 +335,14 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
 
   Widget _buildTypeSelector(SearchLoaded state) {
     return Container(
-      height: 44,
-      color: context.surfaceColor,
+      height: AppDimensions.buttonHeight + 8,
+      color: context.navBarColor,
       child: ListView(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: AppDimensions.spacing),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppDimensions.screenPaddingH,
+          vertical: 4,
+        ),
         children: [
           _buildTypeChip(
             S.of(context)?.searchAllResults ?? 'All',
@@ -361,60 +379,14 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
     SearchResultType selectedType,
     int count,
   ) {
-    final isSelected = type == selectedType;
-
-    // The whole 44pt-tall strip cell is the hit area, not just the pill.
-    return Semantics(
-      button: true,
-      selected: isSelected,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () {
+    return Padding(
+      padding: const EdgeInsets.only(right: AppDimensions.spacingS),
+      child: ChatFilterChip(
+        label: count > 0 ? '$label ($count)' : label,
+        selected: type == selectedType,
+        onSelected: (_) {
           context.read<SearchBloc>().add(ChangeSearchType(type));
         },
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppDimensions.spacingXS,
-            vertical: 6,
-          ),
-          child: Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppDimensions.spacing,
-              vertical: 6,
-            ),
-            decoration: BoxDecoration(
-              color: isSelected
-                  ? AppColors.primaryFillOf(context)
-                  : context.pageBackground,
-              borderRadius: BorderRadius.circular(AppDimensions.radiusXL),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: isSelected
-                        ? FontWeight.w600
-                        : FontWeight.normal,
-                    color: isSelected ? Colors.white : context.textPrimary,
-                  ),
-                ),
-                if (count > 0) ...[
-                  const SizedBox(width: AppDimensions.spacingXS),
-                  Text(
-                    '($count)',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: isSelected ? Colors.white : context.textSecondary,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ),
       ),
     );
   }

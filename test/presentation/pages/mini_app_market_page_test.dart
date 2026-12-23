@@ -108,4 +108,25 @@ void main() {
 
     expect(find.text('Coming soon'), findsWidgets);
   });
+
+  testWidgets(
+    'tapping undeployed apps shows feedback instead of doing nothing',
+    (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(home: MiniAppMarketPage(roomId: '!room:server')),
+      );
+      await tester.pumpAndSettle();
+
+      // Featured card
+      await tester.tap(find.text('N42 Bridge').first);
+      await tester.pumpAndSettle();
+      expect(find.byType(SnackBar), findsOneWidget);
+      expect(find.text('N42 Bridge coming soon'), findsOneWidget);
+
+      // Regular list item
+      await tester.tap(find.text('N42 Swap').last);
+      await tester.pumpAndSettle();
+      expect(find.text('N42 Swap coming soon'), findsOneWidget);
+    },
+  );
 }

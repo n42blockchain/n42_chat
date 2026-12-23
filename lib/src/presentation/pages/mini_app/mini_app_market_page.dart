@@ -159,10 +159,7 @@ class _MiniAppMarketPageState extends State<MiniAppMarketPage> {
           const SizedBox(height: AppDimensions.spacingM),
         ],
         ...apps.map(
-          (app) => _AppListTile(
-            app: app,
-            onTap: app.isAvailable ? () => _openApp(app) : null,
-          ),
+          (app) => _AppListTile(app: app, onTap: () => _openApp(app)),
         ),
       ],
     );
@@ -189,9 +186,7 @@ class _MiniAppMarketPageState extends State<MiniAppMarketPage> {
                 const SizedBox(width: AppDimensions.spacingM),
             itemBuilder: (context, index) => _FeaturedCard(
               app: featured[index],
-              onTap: featured[index].isAvailable
-                  ? () => _openApp(featured[index])
-                  : null,
+              onTap: () => _openApp(featured[index]),
             ),
           ),
         ),
@@ -200,6 +195,19 @@ class _MiniAppMarketPageState extends State<MiniAppMarketPage> {
   }
 
   void _openApp(MiniAppEntity app) {
+    if (!app.isAvailable) {
+      final s = S.of(context);
+      final messenger = ScaffoldMessenger.of(context);
+      messenger.hideCurrentSnackBar();
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            s?.commonFeatureComingSoon(app.name) ?? '${app.name} coming soon',
+          ),
+        ),
+      );
+      return;
+    }
     unawaited(
       MiniAppLauncherHelper.openApp<void>(
         context,
@@ -326,12 +334,14 @@ class _AppListTile extends StatelessWidget {
                       ],
                     ),
                   ),
-                  const SizedBox(width: AppDimensions.spacingS),
-                  Icon(
-                    AppIcons.chevron,
-                    size: AppDimensions.iconSizeSmall,
-                    color: context.textTertiary,
-                  ),
+                  if (app.isAvailable) ...[
+                    const SizedBox(width: AppDimensions.spacingS),
+                    Icon(
+                      AppIcons.chevron,
+                      size: AppDimensions.iconSizeSmall,
+                      color: context.textTertiary,
+                    ),
+                  ],
                 ],
               ),
             ),
