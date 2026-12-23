@@ -3,11 +3,29 @@ import 'package:flutter/material.dart';
 import 'package:n42_chat/src/domain/entities/mini_app_entity.dart';
 import 'package:n42_chat/src/presentation/helpers/mini_app_launcher_helper.dart';
 
+MiniAppEntity _availableBuiltIn() {
+  final app = BuiltInMiniApps.all.first;
+  return MiniAppEntity(
+    id: app.id,
+    name: app.name,
+    description: app.description,
+    url: app.url,
+    iconUrl: app.iconUrl,
+    category: app.category,
+    permissions: app.permissions,
+    isBuiltIn: app.isBuiltIn,
+    isFeatured: app.isFeatured,
+    isAvailable: true,
+    developer: app.developer,
+    userCount: app.userCount,
+  );
+}
+
 void main() {
   testWidgets(
     'external entry displays registered provider and can be cancelled before opening',
     (tester) async {
-      final app = BuiltInMiniApps.all.first;
+      final app = _availableBuiltIn();
       await tester.pumpWidget(
         MaterialApp(
           home: Builder(

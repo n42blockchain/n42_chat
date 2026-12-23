@@ -10,7 +10,20 @@ import 'package:n42_chat/src/domain/entities/mini_app_entity.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  final app = BuiltInMiniApps.all.first;
+  final app = MiniAppEntity(
+    id: BuiltInMiniApps.all.first.id,
+    name: BuiltInMiniApps.all.first.name,
+    description: BuiltInMiniApps.all.first.description,
+    url: BuiltInMiniApps.all.first.url,
+    iconUrl: BuiltInMiniApps.all.first.iconUrl,
+    category: BuiltInMiniApps.all.first.category,
+    permissions: BuiltInMiniApps.all.first.permissions,
+    isBuiltIn: true,
+    isFeatured: true,
+    isAvailable: true,
+    developer: BuiltInMiniApps.all.first.developer,
+    userCount: BuiltInMiniApps.all.first.userCount,
+  );
   late SimpleKeyPair key;
   late String publicKey;
   late DateTime now;
@@ -100,6 +113,13 @@ void main() {
       throwsA(isA<MiniAppSecurityException>()),
     );
   });
+  test('unavailable built-in apps are blocked before launch', () {
+    expect(
+      service.blockedReason(BuiltInMiniApps.all.first),
+      'This Mini App is coming soon.',
+    );
+  });
+
   test(
     'unconfigured host allows bundled base but not unsigned business links',
     () async {
@@ -124,7 +144,9 @@ void main() {
       );
       expect(service.blockedReason(app), contains('Update'));
       await service.acceptPolicy(
-        await sign(policy(revision: 3, denied: [MiniAppSecurityService.sdkVersion])),
+        await sign(
+          policy(revision: 3, denied: [MiniAppSecurityService.sdkVersion]),
+        ),
       );
       expect(service.blockedReason(app), contains('Update'));
       await service.acceptPolicy(

@@ -21,4 +21,12 @@ void main() {
       );
     },
   );
+
+  testWidgets('marks undeployed built-in apps as coming soon', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(home: MiniAppMarketPage(roomId: '!room:server')),
+    );
+
+    expect(find.text('Coming soon'), findsWidgets);
+  });
 }

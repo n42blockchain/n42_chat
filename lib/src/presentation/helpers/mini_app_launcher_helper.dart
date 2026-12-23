@@ -53,6 +53,7 @@ class MiniAppLauncherHelper {
             getIt<IAuthRepository>(),
           )
         : null;
+    if (!app.isAvailable) return null;
     if (initialUrl != null) {
       final registered = findBuiltInAppById(app.id);
       if (registered == null || registered.url != app.url) return null;

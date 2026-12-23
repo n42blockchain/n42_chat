@@ -20,6 +20,24 @@ MiniAppEntity _buildApp(String url) {
   );
 }
 
+MiniAppEntity _availableBuiltIn() {
+  final app = BuiltInMiniApps.all.first;
+  return MiniAppEntity(
+    id: app.id,
+    name: app.name,
+    description: app.description,
+    url: app.url,
+    iconUrl: app.iconUrl,
+    category: app.category,
+    permissions: app.permissions,
+    isBuiltIn: app.isBuiltIn,
+    isFeatured: app.isFeatured,
+    isAvailable: true,
+    developer: app.developer,
+    userCount: app.userCount,
+  );
+}
+
 class _DelayedPolicy extends MiniAppSecurityService {
   final ready = Completer<void>();
   @override
@@ -40,7 +58,7 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           home: MiniAppPage(
-            app: BuiltInMiniApps.all.first,
+            app: _availableBuiltIn(),
             roomId: '',
             origin: AccountActionOrigin(Object(), () => current),
           ),
@@ -65,7 +83,7 @@ void main() {
         localizationsDelegates: S.localizationsDelegates,
         supportedLocales: S.supportedLocales,
         locale: const Locale('en'),
-        home: MiniAppPage(app: BuiltInMiniApps.all.first, roomId: ''),
+        home: MiniAppPage(app: _availableBuiltIn(), roomId: ''),
       ),
     );
     await tester.pumpAndSettle();
@@ -109,7 +127,7 @@ void main() {
   testWidgets(
     'unsigned business launch shows recovery message before creating WebView',
     (tester) async {
-      final app = BuiltInMiniApps.all.first;
+      final app = _availableBuiltIn();
       await tester.pumpWidget(
         MaterialApp(
           localizationsDelegates: S.localizationsDelegates,

@@ -61,6 +61,9 @@ class MiniAppEntity extends Equatable {
   /// 是否推荐展示
   final bool isFeatured;
 
+  /// 是否已部署并可加载
+  final bool isAvailable;
+
   /// 开发者名称
   final String? developer;
 
@@ -77,6 +80,7 @@ class MiniAppEntity extends Equatable {
     this.permissions = const [],
     this.isBuiltIn = false,
     this.isFeatured = false,
+    this.isAvailable = true,
     this.developer,
     this.userCount,
   });
@@ -102,6 +106,7 @@ class BuiltInMiniApps {
         MiniAppPermission.walletTransaction,
       ],
       isBuiltIn: true,
+      isAvailable: false,
       isFeatured: true,
       developer: 'N42 Foundation',
       userCount: 50000,
@@ -118,6 +123,7 @@ class BuiltInMiniApps {
         MiniAppPermission.walletTransaction,
       ],
       isBuiltIn: true,
+      isAvailable: false,
       isFeatured: true,
       developer: 'N42 Foundation',
       userCount: 32000,
@@ -134,6 +140,7 @@ class BuiltInMiniApps {
         MiniAppPermission.walletBalance,
       ],
       isBuiltIn: true,
+      isAvailable: false,
       developer: 'N42 Foundation',
       userCount: 18000,
     ),
@@ -150,6 +157,7 @@ class BuiltInMiniApps {
         MiniAppPermission.walletTransaction,
       ],
       isBuiltIn: true,
+      isAvailable: false,
       isFeatured: true,
       developer: 'N42 Commerce',
       userCount: 22000,
@@ -167,6 +175,7 @@ class BuiltInMiniApps {
         MiniAppPermission.walletTransaction,
       ],
       isBuiltIn: true,
+      isAvailable: false,
       developer: 'N42 Commerce',
       userCount: 9000,
     ),
@@ -182,6 +191,7 @@ class BuiltInMiniApps {
         MiniAppPermission.walletBalance,
       ],
       isBuiltIn: true,
+      isAvailable: false,
       developer: 'N42 Foundation',
       userCount: 41000,
     ),
@@ -194,6 +204,7 @@ class BuiltInMiniApps {
       category: MiniAppCategory.finance,
       permissions: [],
       isBuiltIn: true,
+      isAvailable: false,
       developer: 'N42 Foundation',
     ),
   ];

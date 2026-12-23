@@ -171,7 +171,7 @@ class _MiniAppMarketPageState extends State<MiniAppMarketPage>
           (app) => _AppListTile(
             app: app,
             isDark: isDark,
-            onTap: () => _openApp(app),
+            onTap: app.isAvailable ? () => _openApp(app) : null,
           ),
         ),
       ],
@@ -202,7 +202,9 @@ class _MiniAppMarketPageState extends State<MiniAppMarketPage>
             itemBuilder: (context, index) => _FeaturedCard(
               app: featured[index],
               isDark: isDark,
-              onTap: () => _openApp(featured[index]),
+              onTap: featured[index].isAvailable
+                  ? () => _openApp(featured[index])
+                  : null,
             ),
           ),
         ),
@@ -228,7 +230,7 @@ class _MiniAppMarketPageState extends State<MiniAppMarketPage>
 class _AppListTile extends StatelessWidget {
   final MiniAppEntity app;
   final bool isDark;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   const _AppListTile({
     required this.app,
@@ -319,6 +321,17 @@ class _AppListTile extends StatelessWidget {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
+                    if (!app.isAvailable) ...[
+                      const SizedBox(height: AppDimensions.spacingXS),
+                      Text(
+                        'Coming soon',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: context.textSecondary,
+                          fontStyle: FontStyle.italic,
+                        ),
+                      ),
+                    ],
                     if (app.userCount != null) ...[
                       const SizedBox(height: AppDimensions.spacingXS),
                       Text(
@@ -354,7 +367,7 @@ class _AppListTile extends StatelessWidget {
 class _FeaturedCard extends StatelessWidget {
   final MiniAppEntity app;
   final bool isDark;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   const _FeaturedCard({
     required this.app,
@@ -367,7 +380,9 @@ class _FeaturedCard extends StatelessWidget {
     return Container(
       width: 120,
       decoration: BoxDecoration(
-        color: context.surfaceColor,
+        color: app.isAvailable
+            ? context.surfaceColor
+            : context.surfaceColor.withValues(alpha: 0.6),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: context.dividerColor, width: 0.5),
       ),

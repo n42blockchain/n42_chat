@@ -158,6 +158,7 @@ class MiniAppSecurityService {
   }
 
   String? blockedReason(MiniAppEntity app) {
+    if (!app.isAvailable) return 'This Mini App is coming soon.';
     if (_disposed) return 'Mini App session ended. Please reopen it.';
     final registered = BuiltInMiniApps.all.where((item) => item.id == app.id);
     if (registered.isEmpty ||

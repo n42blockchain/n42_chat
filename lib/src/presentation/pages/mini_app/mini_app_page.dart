@@ -169,6 +169,13 @@ class _MiniAppPageState extends State<MiniAppPage> with WidgetsBindingObserver {
     if (_initializing) return;
     _initializing = true;
     try {
+      if (!widget.app.isAvailable) {
+        setState(() {
+          _isLoading = false;
+          _errorMessage = 'This Mini App is coming soon.';
+        });
+        return;
+      }
       var initialUri = _resolveInitialUri();
       if (initialUri == null) {
         setState(() {
