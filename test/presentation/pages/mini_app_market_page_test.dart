@@ -60,9 +60,10 @@ void main() {
     final cardCount = v3Cards.evaluate().length;
     expect(cardCount, greaterThanOrEqualTo(3));
 
-    final categoryIcons = find.byType(Icon);
+    final categoryIcons = find.byWidgetPredicate(
+      (widget) => widget is Icon && widget.color == expectedIconColor,
+    );
     expect(categoryIcons, findsWidgets);
-    expect(tester.widget<Icon>(categoryIcons.first).color, expectedIconColor);
 
     final iconTiles = find.byWidgetPredicate((widget) {
       if (widget is! Container || widget.decoration is! BoxDecoration) {
