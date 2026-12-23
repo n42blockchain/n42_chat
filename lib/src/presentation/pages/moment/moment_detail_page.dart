@@ -137,12 +137,18 @@ class _MomentDetailPageState extends State<MomentDetailPage> {
             actions: [
               IconButton(
                 tooltip: s?.reportTitle ?? 'Report',
-                icon: const Icon(Icons.flag_outlined),
+                icon: Icon(
+                  Icons.flag_outlined,
+                  color: AppColors.primaryOf(context),
+                ),
                 onPressed: () =>
                     showMomentReportDialog(context, moment: moment),
               ),
               IconButton(
-                icon: const Icon(Icons.share_outlined),
+                icon: Icon(
+                  Icons.share_outlined,
+                  color: AppColors.primaryOf(context),
+                ),
                 tooltip: s?.commonShare ?? 'Share',
                 onPressed: () => MomentForwardSheet.show(context, moment),
               ),

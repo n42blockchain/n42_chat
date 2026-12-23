@@ -4,13 +4,15 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_dimensions.dart';
+import '../../../core/theme/app_text_styles.dart';
+import '../../../core/theme/chat_card_decoration.dart';
 import '../../../core/utils/room_metadata_utils.dart';
 import '../../../domain/entities/space_entity.dart';
 import '../../blocs/space/space_bloc.dart';
 import '../../blocs/space/space_event.dart';
 import '../../blocs/space/space_state.dart';
 import '../../widgets/common/common_widgets.dart';
-import '../../../core/theme/app_dimensions.dart';
 
 /// 创建 Space 页面
 class SpaceCreatePage extends StatefulWidget {
@@ -37,8 +39,6 @@ class _SpaceCreatePageState extends State<SpaceCreatePage> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = context.isDarkMode;
-
     return BlocListener<SpaceBloc, SpaceState>(
       listenWhen: (prev, curr) =>
           curr.operationSuccess != null &&
@@ -63,11 +63,10 @@ class _SpaceCreatePageState extends State<SpaceCreatePage> {
               // 社区名称
               TextFormField(
                 controller: _nameCtrl,
-                decoration: InputDecoration(
-                  labelText: S.of(context)?.spacesName ?? 'Community Name',
-                  hintText:
-                      S.of(context)?.spacesNameHint ?? 'e.g. Crypto Traders',
-                  border: const OutlineInputBorder(),
+                decoration: _v3InputDecoration(
+                  context,
+                  label: S.of(context)?.spacesName ?? 'Community Name',
+                  hint: S.of(context)?.spacesNameHint ?? 'e.g. Crypto Traders',
                 ),
                 validator: (v) {
                   if (v == null || v.trim().isEmpty) {
@@ -84,22 +83,22 @@ class _SpaceCreatePageState extends State<SpaceCreatePage> {
               TextFormField(
                 controller: _descCtrl,
                 maxLines: 3,
-                decoration: InputDecoration(
-                  labelText: S.of(context)?.spacesDescription ?? 'Description',
-                  hintText:
+                decoration: _v3InputDecoration(
+                  context,
+                  label: S.of(context)?.spacesDescription ?? 'Description',
+                  hint:
                       S.of(context)?.spacesDescriptionHint ??
                       'What is this community about?',
-                  border: const OutlineInputBorder(),
                 ),
               ),
               const SizedBox(height: AppDimensions.spacing),
 
               TextFormField(
                 controller: _tagsCtrl,
-                decoration: InputDecoration(
-                  labelText: S.of(context)?.contactTags ?? 'Tags',
-                  hintText: '#defi #trading #n42',
-                  border: const OutlineInputBorder(),
+                decoration: _v3InputDecoration(
+                  context,
+                  label: S.of(context)?.contactTags ?? 'Tags',
+                  hint: '#defi #trading #n42',
                 ),
               ),
               const SizedBox(height: AppDimensions.spacingXL),
@@ -107,9 +106,8 @@ class _SpaceCreatePageState extends State<SpaceCreatePage> {
               // 类型选择
               Text(
                 S.of(context)?.spacesType ?? 'Community Type',
-                style: TextStyle(
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textSecondaryOf(isDark),
+                style: AppTextStyles.headlineSmall.copyWith(
+                  color: context.textPrimary,
                 ),
               ),
               const SizedBox(height: AppDimensions.spacingS),
@@ -123,18 +121,10 @@ class _SpaceCreatePageState extends State<SpaceCreatePage> {
               // 提交按钮
               BlocBuilder<SpaceBloc, SpaceState>(
                 buildWhen: (p, c) => p.isOperating != c.isOperating,
-                builder: (context, state) => FilledButton(
-                  onPressed: state.isOperating ? null : _submit,
-                  child: state.isOperating
-                      ? const SizedBox(
-                          width: AppDimensions.spacingL,
-                          height: 20,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.white,
-                          ),
-                        )
-                      : Text(S.of(context)?.spacesCreate ?? 'Create Community'),
+                builder: (context, state) => N42Button.primary(
+                  text: S.of(context)?.spacesCreate ?? 'Create Community',
+                  isLoading: state.isOperating,
+                  onPressed: _submit,
                 ),
               ),
             ],
@@ -214,54 +204,76 @@ class _TypeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final accent = AppColors.primaryOf(context);
+    final iconColor = AppColors.primaryOnTintOf(context);
     return Semantics(
       button: true,
       selected: selected,
-      child: GestureDetector(
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
-          padding: const EdgeInsets.all(AppDimensions.spacing),
-          decoration: BoxDecoration(
-            color: selected
-                ? AppColors.primaryOf(context).withValues(alpha: 0.1)
-                : context.surfaceColor,
-            border: Border.all(
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(AppDimensions.cardRadius),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(AppDimensions.cardRadius),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 150),
+            padding: const EdgeInsets.all(AppDimensions.spacing),
+            decoration: chatCardDecoration(
+              context,
               color: selected
-                  ? AppColors.primaryOf(context)
-                  : Colors.transparent,
-              width: 2,
+                  ? Color.alphaBlend(
+                      accent.withValues(alpha: 0.08),
+                      context.surfaceColor,
+                    )
+                  : context.surfaceColor,
             ),
-            borderRadius: BorderRadius.circular(AppDimensions.radiusL),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(
-                icon,
-                color: selected
-                    ? AppColors.primaryOf(context)
-                    : context.textSecondary,
-              ),
-              const SizedBox(height: AppDimensions.spacingS),
-              Text(
-                title,
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  color: selected
-                      ? AppColors.primaryOf(context)
-                      : context.textPrimary,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(icon, color: selected ? iconColor : context.textSecondary),
+                const SizedBox(height: AppDimensions.spacingS),
+                Text(
+                  title,
+                  style: AppTextStyles.bodyMedium.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: selected ? iconColor : context.textPrimary,
+                  ),
                 ),
-              ),
-              const SizedBox(height: AppDimensions.spacingXS),
-              Text(
-                subtitle,
-                style: TextStyle(fontSize: 12, color: context.textSecondary),
-              ),
-            ],
+                const SizedBox(height: AppDimensions.spacingXS),
+                Text(
+                  subtitle,
+                  style: AppTextStyles.bodySmall.copyWith(
+                    color: context.textSecondary,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
     );
   }
+}
+
+/// V3 AppTextField 风格：8pt 圆角 + 中性描边，聚焦时品牌描边。
+InputDecoration _v3InputDecoration(
+  BuildContext context, {
+  required String label,
+  required String hint,
+}) {
+  final radius = BorderRadius.circular(AppDimensions.radiusM);
+  final side = BorderSide(color: context.dividerColor);
+  final focusedSide = BorderSide(color: AppColors.primaryOf(context));
+  return InputDecoration(
+    labelText: label,
+    hintText: hint,
+    filled: true,
+    fillColor: AppColors.inputBgOf(context.isDarkMode),
+    border: OutlineInputBorder(borderRadius: radius, borderSide: side),
+    enabledBorder: OutlineInputBorder(borderRadius: radius, borderSide: side),
+    focusedBorder: OutlineInputBorder(
+      borderRadius: radius,
+      borderSide: focusedSide,
+    ),
+  );
 }

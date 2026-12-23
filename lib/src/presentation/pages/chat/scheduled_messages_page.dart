@@ -917,7 +917,10 @@ class _ScheduledMessagesPageState extends State<ScheduledMessagesPage> {
         actions: [
           IconButton(
             key: const ValueKey('scheduled-recovery-import'),
-            icon: const Icon(Icons.file_open_outlined),
+            icon: Icon(
+              Icons.file_open_outlined,
+              color: AppColors.primaryOf(context),
+            ),
             tooltip:
                 (S.of(context)?.scheduledRecoveryImport ??
                 'Import recovery copy'),
@@ -925,7 +928,7 @@ class _ScheduledMessagesPageState extends State<ScheduledMessagesPage> {
           ),
           IconButton(
             key: const ValueKey('scheduled-recovery-history'),
-            icon: const Icon(Icons.history),
+            icon: Icon(Icons.history, color: AppColors.primaryOf(context)),
             tooltip:
                 S.of(context)?.scheduledRecoveryCopies ?? 'Recovery copies',
             onPressed: _savingRecovery ? null : _openRecoveryCopies,

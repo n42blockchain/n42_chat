@@ -159,7 +159,10 @@ class _SetUsernamePageState extends State<SetUsernamePage> {
                     height: 20,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                : Text(s?.commonSave ?? 'Save'),
+                : Text(
+                    s?.commonSave ?? 'Save',
+                    style: TextStyle(color: AppColors.primaryOf(context)),
+                  ),
           ),
         ],
       ),
@@ -213,8 +216,7 @@ class _SetUsernamePageState extends State<SetUsernamePage> {
             ),
             const SizedBox(height: AppDimensions.spacingS),
             Text(
-              s?.usernameInvalid ??
-                  '3-30 characters, lowercase letters, numbers, underscore. Must start with a letter.',
+              s?.usernameInvalid ?? '3-30 characters, lowercase letters, numbers, underscore. Must start with a letter.',
               style: TextStyle(
                 fontSize: 12,
                 height: 1.4,

@@ -120,7 +120,10 @@ class AddressManagePageState extends State<AddressManagePage> {
         actions: [
           TextButton(
             onPressed: _addAddress,
-            child: Text(S.of(context)?.profileAddNew ?? 'Add New'),
+            child: Text(
+              S.of(context)?.profileAddNew ?? 'Add New',
+              style: TextStyle(color: AppColors.primaryOf(context)),
+            ),
           ),
         ],
       ),

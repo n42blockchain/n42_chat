@@ -7,6 +7,7 @@ import '../../../core/di/injection.dart';
 import '../../../core/encryption/e2ee_manager.dart';
 import '../../../core/encryption/key_backup_service.dart';
 import '../../../core/extensions/context_extension.dart';
+import '../../../core/theme/app_colors.dart';
 import '../../../core/services/username_service.dart';
 import '../../../data/datasources/matrix/matrix_auth_datasource.dart';
 import '../../../data/datasources/matrix/matrix_client_manager.dart';
@@ -186,9 +187,8 @@ class _SystemAccountsPageState extends State<SystemAccountsPage> {
       return;
     }
 
-    await Navigator.of(
-      context,
-    ).push(MaterialPageRoute<void>(builder: (_) => const SetUsernamePage()));
+    await Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (_) => const SetUsernamePage()));
     if (!mounted) {
       return;
     }
@@ -271,7 +271,10 @@ class _SystemAccountsPageState extends State<SystemAccountsPage> {
         actions: [
           IconButton(
             onPressed: _isLoading ? null : _loadSummary,
-            icon: const Icon(Icons.refresh_rounded),
+            icon: Icon(
+              Icons.refresh_rounded,
+              color: AppColors.primaryOf(context),
+            ),
             tooltip: l10n?.a11yRefresh ?? 'Refresh',
           ),
         ],
@@ -342,9 +345,7 @@ class _SystemAccountsPageState extends State<SystemAccountsPage> {
                   icon: Icons.hub_outlined,
                   iconColor: Colors.deepPurple,
                   title: l10n?.ui3ConnectedAccounts ?? 'Connected Accounts',
-                  subtitle:
-                      l10n?.ui3ConnectedAccountsDesc ??
-                      'Telegram, WhatsApp, Discord, and API bridge integrations',
+                  subtitle: l10n?.ui3ConnectedAccountsDesc ?? 'Telegram, WhatsApp, Discord, and API bridge integrations',
                   onTap: _isLoading ? null : _openBridges,
                 ),
               ],

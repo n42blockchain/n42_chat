@@ -185,7 +185,7 @@ class _MyQRCodePageState extends State<MyQRCodePage> {
         centerTitle: true,
         actions: [
           IconButton(
-            icon: Icon(AppIcons.more, color: textColor),
+            icon: Icon(AppIcons.more, color: AppColors.primaryOf(context)),
             tooltip: MaterialLocalizations.of(context).moreButtonTooltip,
             onPressed: _showMoreOptions,
           ),

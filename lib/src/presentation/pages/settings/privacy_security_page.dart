@@ -8,6 +8,7 @@ import '../../../core/di/injection.dart';
 import '../../../core/encryption/e2ee_manager.dart';
 import '../../../core/encryption/key_backup_service.dart';
 import '../../../core/extensions/context_extension.dart';
+import '../../../core/theme/app_colors.dart';
 import '../../../core/services/screenshot_protection_service.dart';
 import '../../../core/services/username_service.dart';
 import '../../../data/datasources/local/preferences_datasource.dart';
@@ -240,9 +241,8 @@ class _PrivacySecurityPageState extends State<PrivacySecurityPage> {
       return;
     }
 
-    await Navigator.of(
-      context,
-    ).push(MaterialPageRoute<void>(builder: (_) => const SetUsernamePage()));
+    await Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (_) => const SetUsernamePage()));
     if (!mounted) {
       return;
     }
@@ -268,7 +268,7 @@ class _PrivacySecurityPageState extends State<PrivacySecurityPage> {
           IconButton(
             onPressed: _isLoading ? null : _loadSummary,
             tooltip: l10n?.a11yRefresh ?? 'Refresh',
-            icon: const Icon(Icons.refresh),
+            icon: Icon(Icons.refresh, color: AppColors.primaryOf(context)),
           ),
         ],
       ),

@@ -127,7 +127,10 @@ class InvoiceManagePageState extends State<InvoiceManagePage> {
         actions: [
           TextButton(
             onPressed: _addInvoice,
-            child: Text(S.of(context)?.profileAddNew ?? 'Add New'),
+            child: Text(
+              S.of(context)?.profileAddNew ?? 'Add New',
+              style: TextStyle(color: AppColors.primaryOf(context)),
+            ),
           ),
         ],
       ),

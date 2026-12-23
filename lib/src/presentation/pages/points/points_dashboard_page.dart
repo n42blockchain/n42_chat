@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+
 import '../../../../l10n/app_localizations.dart';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/extensions/context_extension.dart';
@@ -65,7 +67,10 @@ class _PointsDashboardPageState extends State<PointsDashboardPage> {
           if (widget.isAdmin)
             IconButton(
               tooltip: S.of(context)?.commonSettings ?? 'Settings',
-              icon: const Icon(Icons.settings_outlined),
+              icon: Icon(
+                Icons.settings_outlined,
+                color: AppColors.primaryOf(context),
+              ),
               onPressed: () => _navigateToAdmin(),
             ),
         ],
@@ -639,8 +644,8 @@ class _ActionButton extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 14),
           child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
               Icon(icon, size: 20, color: AppColors.primaryOf(context)),
               const SizedBox(width: AppDimensions.spacingS),
               Text(

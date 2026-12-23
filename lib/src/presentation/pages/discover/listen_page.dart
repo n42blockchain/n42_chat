@@ -11,6 +11,9 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../core/di/injection.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_dimensions.dart';
+import '../../../core/theme/app_text_styles.dart';
+import '../../../core/theme/chat_card_decoration.dart';
 import '../../../core/utils/matrix_utils.dart' as mx_utils;
 import '../../../data/datasources/matrix/matrix_client_manager.dart';
 import '../../../domain/entities/story_entity.dart';
@@ -265,14 +268,43 @@ class _ListenPageState extends State<ListenPage> {
         children: [
           _buildControls(context),
           if (_error != null)
-            MaterialBanner(
-              content: Text(_error!),
-              actions: [
-                TextButton(
-                  onPressed: _refresh,
-                  child: Text(S.of(context)?.commonRetry ?? 'Retry'),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppDimensions.screenPaddingH,
+                AppDimensions.spacingS,
+                AppDimensions.screenPaddingH,
+                0,
+              ),
+              child: DecoratedBox(
+                decoration: chatCardDecoration(context, elevated: false),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppDimensions.spacingM,
+                    vertical: AppDimensions.spacingXS,
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.error_outline,
+                        color: AppColors.errorTextOf(context),
+                      ),
+                      const SizedBox(width: AppDimensions.spacingS),
+                      Expanded(
+                        child: Text(
+                          _error!,
+                          style: AppTextStyles.bodySmall.copyWith(
+                            color: AppColors.errorTextOf(context),
+                          ),
+                        ),
+                      ),
+                      N42Button.text(
+                        text: S.of(context)?.commonRetry ?? 'Retry',
+                        onPressed: _refresh,
+                      ),
+                    ],
+                  ),
                 ),
-              ],
+              ),
             ),
           Expanded(child: _buildFeed(context)),
           if (_current != null) _buildNowPlaying(context),
@@ -282,56 +314,52 @@ class _ListenPageState extends State<ListenPage> {
   }
 
   Widget _buildControls(BuildContext context) {
-    return Material(
-      color: context.surfaceColor,
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: context.pageBackground,
+        border: Border(
+          bottom: BorderSide(
+            color: context.dividerThin,
+            width: AppDimensions.dividerThickness,
+          ),
+        ),
+      ),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+        padding: const EdgeInsets.fromLTRB(
+          AppDimensions.screenPaddingH,
+          AppDimensions.spacingS,
+          AppDimensions.screenPaddingH,
+          AppDimensions.spacingM,
+        ),
         child: Column(
           children: [
-            TextField(
+            N42SearchBar(
               controller: _searchController,
+              hintText:
+                  S.of(context)?.ui3SearchMusicHint ??
+                  'Search songs, artists, or friends',
               onChanged: (value) => setState(() => _query = value),
-              decoration: InputDecoration(
-                hintText:
-                    S.of(context)?.ui3SearchMusicHint ??
-                    'Search songs, artists, or friends',
-                prefixIcon: const Icon(Icons.search),
-                suffixIcon: _query.isEmpty
-                    ? null
-                    : IconButton(
-                        onPressed: () {
-                          _searchController.clear();
-                          setState(() => _query = '');
-                        },
-                        tooltip: S.of(context)?.commonClear ?? 'Clear',
-                        icon: const Icon(Icons.close),
-                      ),
-                filled: true,
-                fillColor: context.pageBackground,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide.none,
-                ),
-              ),
+              showCancelButton: false,
             ),
-            const SizedBox(height: 8),
-            SegmentedButton<bool>(
-              segments: [
-                ButtonSegment(
-                  value: false,
-                  label: Text(S.of(context)?.ui3ForYou ?? 'For You'),
-                ),
-                ButtonSegment(
-                  value: true,
-                  label: Text(S.of(context)?.ui3Liked ?? 'Liked'),
-                  icon: const Icon(Icons.favorite_outline, size: 18),
-                ),
-              ],
-              selected: {_favoritesOnly},
-              onSelectionChanged: (value) {
-                setState(() => _favoritesOnly = value.first);
-              },
-              showSelectedIcon: false,
+            const SizedBox(height: AppDimensions.spacingS),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Wrap(
+                spacing: AppDimensions.spacingS,
+                runSpacing: AppDimensions.spacingS,
+                children: [
+                  ChatFilterChip(
+                    label: S.of(context)?.ui3ForYou ?? 'For You',
+                    selected: !_favoritesOnly,
+                    onSelected: (_) => setState(() => _favoritesOnly = false),
+                  ),
+                  ChatFilterChip(
+                    label: S.of(context)?.ui3Liked ?? 'Liked',
+                    selected: _favoritesOnly,
+                    onSelected: (_) => setState(() => _favoritesOnly = true),
+                  ),
+                ],
+              ),
             ),
           ],
         ),
@@ -340,111 +368,141 @@ class _ListenPageState extends State<ListenPage> {
   }
 
   Widget _buildFeed(BuildContext context) {
-    if (_loading) return const Center(child: CircularProgressIndicator());
+    if (_loading) return const N42Loading();
     final tracks = _visibleTracks;
     if (tracks.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.headphones, size: 60, color: context.textSecondary),
-              const SizedBox(height: 14),
-              Text(
-                _favoritesOnly
-                    ? S.of(context)?.ui3NoLikedMusic ?? 'No liked music yet'
-                    : S.of(context)?.ui3NoMusicStories ??
-                          'No music Stories yet',
-                style: TextStyle(
-                  color: context.textPrimary,
-                  fontWeight: FontWeight.w600,
-                  fontSize: 17,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                _favoritesOnly
-                    ? S.of(context)?.ui3LikedMusicHint ??
-                          'Tap the heart beside a song to keep it here.'
-                    : S.of(context)?.ui3MusicStoriesHint ??
-                          'Music shared in Stories will appear here.',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: context.textSecondary),
-              ),
-            ],
-          ),
-        ),
+      return N42EmptyState(
+        icon: Icons.headphones,
+        iconSize: 56,
+        title: _favoritesOnly
+            ? S.of(context)?.ui3NoLikedMusic ?? 'No liked music yet'
+            : S.of(context)?.ui3NoMusicStories ?? 'No music Stories yet',
+        description: _favoritesOnly
+            ? S.of(context)?.ui3LikedMusicHint ??
+                  'Tap the heart beside a song to keep it here.'
+            : S.of(context)?.ui3MusicStoriesHint ??
+                  'Music shared in Stories will appear here.',
       );
     }
 
     return RefreshIndicator(
+      color: AppColors.primaryOf(context),
       onRefresh: _refresh,
       child: ListView.separated(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.symmetric(vertical: 8),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppDimensions.screenPaddingH,
+          vertical: AppDimensions.spacingS,
+        ),
         itemCount: tracks.length,
         separatorBuilder: (_, _) =>
-            Divider(height: 1, indent: 76, color: context.dividerColor),
-        itemBuilder: (context, index) {
-          final track = tracks[index];
-          final selected = _current?.story.id == track.story.id;
-          final liked = _favorites.contains(track.story.id);
-          return ListTile(
-            key: ValueKey('listen-${track.story.id}'),
-            leading: Stack(
-              alignment: Alignment.center,
+            const SizedBox(height: AppDimensions.spacingS),
+        itemBuilder: (context, index) =>
+            _buildTrackCard(context, tracks[index]),
+      ),
+    );
+  }
+
+  Widget _buildTrackCard(BuildContext context, _ListenTrack track) {
+    final selected = _current?.story.id == track.story.id;
+    final liked = _favorites.contains(track.story.id);
+    final radius = BorderRadius.circular(AppDimensions.cardRadius);
+    final cardColor = selected
+        ? Color.alphaBlend(
+            AppColors.primaryOf(context).withValues(alpha: 0.08),
+            context.surfaceColor,
+          )
+        : context.surfaceColor;
+
+    return DecoratedBox(
+      decoration: chatCardDecoration(context, color: cardColor),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: radius,
+        child: InkWell(
+          borderRadius: radius,
+          onTap: () => _play(track),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppDimensions.spacingM,
+              vertical: AppDimensions.spacingS,
+            ),
+            child: Row(
               children: [
-                N42Avatar(
-                  name: track.story.userName,
-                  imageUrl: track.story.userAvatarUrl,
-                  size: 48,
+                Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    N42Avatar(
+                      name: track.story.userName,
+                      imageUrl: track.story.userAvatarUrl,
+                      size: 48,
+                    ),
+                    Container(
+                      width: 48,
+                      height: 48,
+                      decoration: BoxDecoration(
+                        color: AppColors.primaryFillOf(context)
+                            .withValues(alpha: 0.72),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        selected && _playing ? Icons.pause : Icons.play_arrow,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ],
                 ),
-                Container(
-                  width: 48,
-                  height: 48,
-                  decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: 0.3),
-                    shape: BoxShape.circle,
+                const SizedBox(width: AppDimensions.spacingM),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        track.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTextStyles.bodyMedium.copyWith(
+                          color: selected
+                              ? AppColors.primaryOnTintOf(context)
+                              : context.textPrimary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: AppDimensions.spacingXS),
+                      Text(
+                        S
+                                .of(context)
+                                ?.ui3SharedBy(
+                                  track.artist,
+                                  track.story.userName,
+                                ) ??
+                            '${track.artist} · shared by ${track.story.userName}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTextStyles.bodySmall.copyWith(
+                          color: context.textSecondary,
+                        ),
+                      ),
+                    ],
                   ),
-                  child: Icon(
-                    selected && _playing ? Icons.pause : Icons.play_arrow,
-                    color: Colors.white,
+                ),
+                IconButton(
+                  key: ValueKey('listen-favorite-${track.story.id}'),
+                  tooltip: liked
+                      ? S.of(context)?.momentUnlike ?? 'Unlike'
+                      : S.of(context)?.momentLike ?? 'Like',
+                  onPressed: () => _toggleFavorite(track),
+                  icon: Icon(
+                    liked ? Icons.favorite : Icons.favorite_border,
+                    color: liked
+                        ? AppColors.primaryFillOf(context)
+                        : context.textTertiary,
                   ),
                 ),
               ],
             ),
-            title: Text(
-              track.title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: selected
-                    ? AppColors.primaryOf(context)
-                    : context.textPrimary,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            subtitle: Text(
-              S.of(context)?.ui3SharedBy(track.artist, track.story.userName) ??
-                  '${track.artist} · shared by ${track.story.userName}',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            trailing: IconButton(
-              key: ValueKey('listen-favorite-${track.story.id}'),
-              tooltip: liked
-                  ? S.of(context)?.momentUnlike ?? 'Unlike'
-                  : S.of(context)?.momentLike ?? 'Like',
-              onPressed: () => _toggleFavorite(track),
-              icon: Icon(
-                liked ? Icons.favorite : Icons.favorite_border,
-                color: liked ? Colors.redAccent : context.textSecondary,
-              ),
-            ),
-            onTap: () => _play(track),
-          );
-        },
+          ),
+        ),
       ),
     );
   }
@@ -457,69 +515,103 @@ class _ListenPageState extends State<ListenPage> {
     final value = _position.inMilliseconds.clamp(0, max.toInt()).toDouble();
     return Material(
       color: context.surfaceColor,
-      elevation: 8,
-      child: SafeArea(
-        top: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Slider(
-              value: value,
-              max: max,
-              onChanged: _duration == Duration.zero
-                  ? null
-                  : (milliseconds) => _player.seek(
-                      Duration(milliseconds: milliseconds.round()),
-                    ),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border(
+            top: BorderSide(
+              color: context.dividerColor.withAlpha(80),
+              width: AppDimensions.dividerThickness,
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 8, 8),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          track.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontWeight: FontWeight.w600),
-                        ),
-                        Text(
-                          track.artist,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: context.textSecondary,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  IconButton(
-                    onPressed: _playPrevious,
-                    tooltip:
-                        S.of(context)?.a11yPreviousTrack ?? 'Previous track',
-                    icon: const Icon(Icons.skip_previous),
-                  ),
-                  IconButton.filled(
-                    onPressed: () => _play(track),
-                    tooltip: _playing
-                        ? S.of(context)?.a11yPause ?? 'Pause'
-                        : S.of(context)?.a11yPlay ?? 'Play',
-                    icon: Icon(_playing ? Icons.pause : Icons.play_arrow),
-                  ),
-                  IconButton(
-                    onPressed: _playNext,
-                    tooltip: S.of(context)?.a11yNextTrack ?? 'Next track',
-                    icon: const Icon(Icons.skip_next),
-                  ),
-                ],
-              ),
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: context.isDarkMode
+                  ? Colors.black.withAlpha(60)
+                  : Colors.black.withAlpha(12),
+              blurRadius: 16,
+              offset: const Offset(0, -4),
             ),
           ],
+        ),
+        child: SafeArea(
+          top: false,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Slider(
+                value: value,
+                max: max,
+                activeColor: AppColors.primaryOf(context),
+                inactiveColor: context.dividerColor,
+                thumbColor: AppColors.primaryFillOf(context),
+                onChanged: _duration == Duration.zero
+                    ? null
+                    : (milliseconds) => _player.seek(
+                        Duration(milliseconds: milliseconds.round()),
+                      ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppDimensions.screenPaddingH,
+                  0,
+                  AppDimensions.spacingS,
+                  AppDimensions.spacingS,
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            track.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTextStyles.bodyMedium.copyWith(
+                              color: context.textPrimary,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          Text(
+                            track.artist,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTextStyles.bodySmall.copyWith(
+                              color: context.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: _playPrevious,
+                      color: context.textPrimary,
+                      tooltip:
+                          S.of(context)?.a11yPreviousTrack ?? 'Previous track',
+                      icon: const Icon(Icons.skip_previous),
+                    ),
+                    IconButton.filled(
+                      onPressed: () => _play(track),
+                      style: IconButton.styleFrom(
+                        backgroundColor: AppColors.primaryFillOf(context),
+                        foregroundColor: Colors.white,
+                      ),
+                      tooltip: _playing
+                          ? S.of(context)?.a11yPause ?? 'Pause'
+                          : S.of(context)?.a11yPlay ?? 'Play',
+                      icon: Icon(_playing ? Icons.pause : Icons.play_arrow),
+                    ),
+                    IconButton(
+                      onPressed: _playNext,
+                      color: context.textPrimary,
+                      tooltip: S.of(context)?.a11yNextTrack ?? 'Next track',
+                      icon: const Icon(Icons.skip_next),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

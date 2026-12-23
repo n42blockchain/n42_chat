@@ -74,7 +74,7 @@ class _OrdersAndCardsPageState extends State<OrdersAndCardsPage> {
           actions: [
             IconButton(
               tooltip: S.of(context)?.redPacketHistory ?? 'Red Packet History',
-              icon: const Icon(Icons.history),
+              icon: Icon(Icons.history, color: AppColors.primaryOf(context)),
               onPressed: () {
                 final userId = widget.userId ?? N42Chat.currentUser?.userId;
                 if (userId == null || userId.isEmpty) {

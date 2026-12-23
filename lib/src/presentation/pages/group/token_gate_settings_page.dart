@@ -123,7 +123,10 @@ class _TokenGateSettingsPageState extends State<TokenGateSettingsPage> {
                       height: 20,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : Text(s?.commonSave ?? 'Save'),
+                  : Text(
+                      s?.commonSave ?? 'Save',
+                      style: TextStyle(color: AppColors.primaryOf(context)),
+                    ),
             ),
           ],
         ),

@@ -297,7 +297,10 @@ class _ContactListPageState extends State<ContactListPage> {
                         ),
                         if (index < contacts.length - 1)
                           Padding(
-                            padding: const EdgeInsets.only(left: 72),
+                            padding: const EdgeInsets.only(
+                              left: 72,
+                              right: AppDimensions.buttonHeight,
+                            ),
                             child: Divider(
                               height: 1,
                               color: context.dividerColor,
@@ -426,10 +429,9 @@ class _ContactListPageState extends State<ContactListPage> {
   }
 
   Widget _buildFunctionEntries(ContactState state, bool isDark) {
-    final surfaceColor = context.surfaceColor;
-
-    return Container(
-      color: surfaceColor,
+    // Keep the same right inset as contact tiles so the white background
+    // aligns across the whole list and leaves a uniform index-bar gutter.
+    return Padding(
       padding: const EdgeInsets.only(right: AppDimensions.buttonHeight),
       child: Column(
         children: [
@@ -453,7 +455,7 @@ class _ContactListPageState extends State<ContactListPage> {
 
           _buildItemDivider(isDark),
           Container(
-            color: surfaceColor,
+            color: context.surfaceColor,
             child: Column(
               children: [
                 // 群聊
@@ -1632,7 +1634,7 @@ class _GroupListPageState extends State<_GroupListPage> {
         elevation: 0.5,
         actions: [
           IconButton(
-            icon: const Icon(Icons.add),
+            icon: Icon(Icons.add, color: AppColors.primaryOf(context)),
             tooltip: S.of(context)?.commonCreateGroup ?? 'Create Group',
             onPressed: _navigateToCreateGroup,
           ),

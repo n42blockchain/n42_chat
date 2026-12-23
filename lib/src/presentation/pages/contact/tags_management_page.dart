@@ -1,4 +1,5 @@
 import 'dart:convert';
+
 import 'tag_contacts_page.dart';
 import '../../../core/di/injection.dart';
 import '../../../core/services/friend_details_store.dart';
@@ -276,7 +277,7 @@ class _TagsManagementPageState extends State<TagsManagementPage> {
         actions: [
           IconButton(
             tooltip: S.of(context)?.contactCreateTag ?? 'Create Tag',
-            icon: const Icon(Icons.add),
+            icon: Icon(Icons.add, color: AppColors.primaryOf(context)),
             onPressed: _isLoading || _isSaving ? null : _createTag,
           ),
           if (widget.selectMode)

@@ -99,7 +99,7 @@ class _BridgeListPageState extends State<BridgeListPage> {
           if (!_isLoading)
             IconButton(
               tooltip: S.of(context)?.a11yRefresh ?? 'Refresh',
-              icon: const Icon(Icons.refresh),
+              icon: Icon(Icons.refresh, color: AppColors.primaryOf(context)),
               onPressed: _refreshBridges,
             ),
         ],

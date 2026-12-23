@@ -208,8 +208,7 @@ class _QuickRepliesPageState extends State<QuickRepliesPage> {
       builder: (ctx) => AlertDialog(
         title: Text(l10n?.ui3ResetToDefaults ?? 'Reset to Defaults'),
         content: Text(
-          l10n?.ui3ResetQuickRepliesMessage ??
-              'This will remove all custom quick replies and restore defaults. Continue?',
+          l10n?.ui3ResetQuickRepliesMessage ?? 'This will remove all custom quick replies and restore defaults. Continue?',
         ),
         actions: [
           TextButton(
@@ -247,11 +246,12 @@ class _QuickRepliesPageState extends State<QuickRepliesPage> {
         onBackPressed: () => Navigator.pop(context),
         actions: [
           IconButton(
-            icon: const Icon(Icons.add),
+            icon: Icon(Icons.add, color: AppColors.primaryOf(context)),
             onPressed: _isSaving ? null : _addReply,
             tooltip: l10n?.settingsAddQuickReply ?? 'Add',
           ),
           PopupMenuButton<String>(
+            icon: Icon(Icons.more_vert, color: AppColors.primaryOf(context)),
             enabled: !_isSaving,
             onSelected: (value) {
               if (value == 'reset') {

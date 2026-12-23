@@ -242,7 +242,7 @@ class _StickerStorePageState extends State<StickerStorePage>
             key: const ValueKey('sticker_store_subscriptions'),
             tooltip:
                 S.of(context)?.stickerSubscriptions ?? 'Sticker subscriptions',
-            icon: const Icon(Icons.sync),
+            icon: Icon(Icons.sync, color: AppColors.primaryOf(context)),
             onPressed: () async {
               await Navigator.of(context).push<void>(
                 MaterialPageRoute<void>(
@@ -255,18 +255,27 @@ class _StickerStorePageState extends State<StickerStorePage>
           IconButton(
             key: const ValueKey('sticker_store_import'),
             tooltip: S.of(context)?.stickerImportTitle ?? 'Import sticker pack',
-            icon: const Icon(Icons.file_download_outlined),
+            icon: Icon(
+              Icons.file_download_outlined,
+              color: AppColors.primaryOf(context),
+            ),
             onPressed: _openImport,
           ),
           IconButton(
             tooltip: S.of(context)?.ui3StickerNewPack ?? 'New sticker pack',
-            icon: const Icon(Icons.create_new_folder_outlined),
+            icon: Icon(
+              Icons.create_new_folder_outlined,
+              color: AppColors.primaryOf(context),
+            ),
             onPressed: _createPack,
           ),
           if (getIt<AiStickerService>().isAvailable)
             IconButton(
               tooltip: S.of(context)?.ui3StickerAiSticker ?? 'AI Sticker',
-              icon: const Icon(Icons.auto_awesome),
+              icon: Icon(
+                Icons.auto_awesome,
+                color: AppColors.primaryOf(context),
+              ),
               onPressed: _openAiGenerate,
             ),
         ],
