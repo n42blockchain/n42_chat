@@ -12,10 +12,14 @@ import '../../../core/utils/debug_log.dart';
 /// 角色通过 power_levels 映射：host=100, speaker=50, listener=0。
 class MatrixVoiceRoomDataSource {
   final MatrixClientManager _clientManager;
+  final matrix.Client? Function()? _clientProvider;
 
-  MatrixVoiceRoomDataSource(this._clientManager);
+  MatrixVoiceRoomDataSource(
+    this._clientManager, {
+    matrix.Client? Function()? clientProvider,
+  }) : _clientProvider = clientProvider;
 
-  matrix.Client? get _client => _clientManager.client;
+  matrix.Client? get _client => _clientProvider?.call() ?? _clientManager.client;
 
   static const String _roomType = 'n42.voice_room';
   static const String _stateEventType = 'n42.voice_room';
@@ -53,7 +57,11 @@ class MatrixVoiceRoomDataSource {
                 'scheduled_at': scheduledAt.millisecondsSinceEpoch,
             },
           ),
-          // 设置 power levels: 创建者=100, 默认=0
+          // 设置 power levels: 创建者隐式拥有 100 级权限，默认=0
+          // Matrix 规范禁止在 createRoom 的初始 m.room.power_levels.users
+          // 中显式列出创建者；Synapse 会返回
+          // M_INVALID_PARAM: creator user IDs are not allowed in the `users` field，
+          // 且已创建的房间不会回滚，从而留下无名称的"Empty chat"残留房间。
           matrix.StateEvent(
             type: 'm.room.power_levels',
             stateKey: '',
@@ -65,7 +73,6 @@ class MatrixVoiceRoomDataSource {
               'kick': 50,
               'ban': 50,
               'redact': 50,
-              'users': {creatorId: 100},
             },
           ),
         ],
@@ -103,14 +110,37 @@ class MatrixVoiceRoomDataSource {
 
     final rooms = <VoiceRoomEntity>[];
     for (final room in _client!.rooms) {
-      if (_isVoiceRoom(room)) {
-        final entity = await _mapRoomToVoiceRoom(room);
-        if (entity != null && entity.isLive) {
-          rooms.add(entity);
-        }
+      if (!_isVoiceRoom(room)) continue;
+      // 创建失败时 Synapse 可能留下无名称的半成品房间，不应展示在活跃列表中。
+      if (!_hasRoomName(room)) {
+        unawaited(_cleanupOrphanVoiceRoom(room));
+        continue;
+      }
+      final entity = await _mapRoomToVoiceRoom(room);
+      if (entity != null && entity.isLive) {
+        rooms.add(entity);
       }
     }
     return rooms;
+  }
+
+  /// 房间是否设置了名称或规范别名
+  bool _hasRoomName(matrix.Room room) {
+    final name = room.getState('m.room.name')?.content['name'];
+    if (name is String && name.trim().isNotEmpty) return true;
+    final alias = room.getState('m.room.canonical_alias')?.content['alias'];
+    return alias is String && alias.trim().isNotEmpty;
+  }
+
+  /// 结束自己创建的无名称残留语音房间，避免持续污染列表
+  Future<void> _cleanupOrphanVoiceRoom(matrix.Room room) async {
+    if (room.getState('m.room.create')?.senderId != _client?.userID) return;
+    try {
+      await endVoiceRoom(room.id);
+      debugLog('MatrixVoiceRoomDataSource: Cleaned up orphan voice room ${room.id}');
+    } catch (e) {
+      debugLog('MatrixVoiceRoomDataSource: Failed to clean up orphan voice room: $e');
+    }
   }
 
   /// 监听语音房间列表变化
