@@ -14,6 +14,29 @@ import '../../blocs/voice_room/voice_room_bloc.dart';
 import '../../blocs/voice_room/voice_room_event.dart';
 import '../../blocs/voice_room/voice_room_state.dart';
 import '../../../core/theme/app_dimensions.dart';
+import 'voice_room_page.dart';
+
+/// 打开语音房间详情并加入房间。
+///
+/// 列表页可能由 GoRouter 打开，也可能由 Discover 通过 Navigator.push 打开；
+/// 两种情况分别使用对应导航方式，避免在无 GoRouter 的上下文中调用 context.push。
+void _openVoiceRoom(BuildContext context, String roomId) {
+  if (GoRouter.maybeOf(context) != null) {
+    context.push(Routes.voiceRoomPath(roomId));
+    return;
+  }
+  Navigator.of(context).push<void>(
+    MaterialPageRoute<void>(
+      builder: (_) => BlocProvider<VoiceRoomBloc>(
+        create: (_) => VoiceRoomBloc(
+          repository: getIt<IVoiceRoomRepository>(),
+          voiceRoomService: getIt<VoiceRoomService>(),
+        )..add(JoinVoiceRoom(roomId)),
+        child: VoiceRoomPage(roomId: roomId),
+      ),
+    ),
+  );
+}
 
 /// 活跃语音房间列表页
 class VoiceRoomListPage extends StatelessWidget {
@@ -146,7 +169,7 @@ class _CreateVoiceRoomDialogState extends State<_CreateVoiceRoomDialog> {
           final parentContext = widget.parentContext;
           if (!parentContext.mounted) return;
           Navigator.of(context).pop();
-          parentContext.push(Routes.voiceRoomPath(state.room!.roomId));
+          _openVoiceRoom(parentContext, state.room!.roomId);
           return;
         }
 
@@ -255,9 +278,7 @@ class _VoiceRoomCard extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: AppDimensions.spacingM),
       child: InkWell(
         borderRadius: BorderRadius.circular(AppDimensions.radiusL),
-        onTap: () {
-          context.push(Routes.voiceRoomPath(room.roomId));
-        },
+        onTap: () => _openVoiceRoom(context, room.roomId),
         child: Padding(
           padding: const EdgeInsets.all(AppDimensions.spacing),
           child: Column(

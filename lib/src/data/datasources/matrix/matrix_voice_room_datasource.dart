@@ -25,6 +25,9 @@ class MatrixVoiceRoomDataSource {
   static const String _stateEventType = 'n42.voice_room';
   static const String _handRaiseEventType = 'n42.voice_room.hand_raise';
 
+  /// 避免每次 /sync 都重复尝试结束同一个残留房间
+  final Set<String> _orphanCleanupAttempted = <String>{};
+
   /// 创建语音房间
   ///
   /// 创建成功后直接从已知参数构造实体返回，不依赖本地 Matrix 缓存同步，
@@ -113,7 +116,9 @@ class MatrixVoiceRoomDataSource {
       if (!_isVoiceRoom(room)) continue;
       // 创建失败时 Synapse 可能留下无名称的半成品房间，不应展示在活跃列表中。
       if (!_hasRoomName(room)) {
-        unawaited(_cleanupOrphanVoiceRoom(room));
+        if (_orphanCleanupAttempted.add(room.id)) {
+          unawaited(_cleanupOrphanVoiceRoom(room));
+        }
         continue;
       }
       final entity = await _mapRoomToVoiceRoom(room);
@@ -134,6 +139,7 @@ class MatrixVoiceRoomDataSource {
 
   /// 结束自己创建的无名称残留语音房间，避免持续污染列表
   Future<void> _cleanupOrphanVoiceRoom(matrix.Room room) async {
+    if (room.getState(_stateEventType)?.content['status'] == 'ended') return;
     if (room.getState('m.room.create')?.senderId != _client?.userID) return;
     try {
       await endVoiceRoom(room.id);

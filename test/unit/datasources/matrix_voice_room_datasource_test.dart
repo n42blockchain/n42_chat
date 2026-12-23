@@ -108,6 +108,7 @@ void main() {
           });
 
       final rooms = await dataSource.getActiveVoiceRooms();
+      await dataSource.getActiveVoiceRooms();
 
       expect(rooms, isEmpty);
       verify(

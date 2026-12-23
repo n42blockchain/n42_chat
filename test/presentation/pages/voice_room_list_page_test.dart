@@ -7,13 +7,17 @@ import 'package:n42_chat/src/core/di/injection.dart';
 import 'package:n42_chat/src/domain/entities/voice_room_entity.dart';
 import 'package:n42_chat/src/domain/repositories/voice_room_repository.dart';
 import 'package:n42_chat/src/presentation/pages/voice_room/voice_room_list_page.dart';
+import 'package:n42_chat/src/presentation/pages/voice_room/voice_room_page.dart';
 import 'package:n42_chat/src/services/voip/voice_room_service.dart';
 
 class MockVoiceRoomRepository extends Mock implements IVoiceRoomRepository {}
 
 class MockVoiceRoomService extends Mock implements VoiceRoomService {}
 
-VoiceRoomEntity _makeRoom({String roomId = '!voice:server', String name = 'Room'}) {
+VoiceRoomEntity _makeRoom({
+  String roomId = '!voice:server',
+  String name = 'Room',
+}) {
   return VoiceRoomEntity(
     roomId: roomId,
     name: name,
@@ -36,11 +40,11 @@ void main() {
       ..registerSingleton<IVoiceRoomRepository>(mockRepo)
       ..registerSingleton<VoiceRoomService>(mockService);
 
-    when(() => mockRepo.getActiveVoiceRooms()).thenAnswer((_) async => const []);
+    when(() => mockRepo.getActiveVoiceRooms())
+        .thenAnswer((_) async => const []);
     when(() => mockRepo.watchActiveVoiceRooms())
         .thenAnswer((_) => const Stream.empty());
-    when(() => mockService.stateStream)
-        .thenAnswer((_) => const Stream.empty());
+    when(() => mockService.stateStream).thenAnswer((_) => const Stream.empty());
     when(() => mockService.isMuted).thenReturn(true);
     when(() => mockService.myRole).thenReturn(VoiceRoomRole.listener);
   });
@@ -58,9 +62,8 @@ void main() {
         ),
         GoRoute(
           path: '/voice-rooms/:roomId',
-          builder: (context, state) => Text(
-            'Joined ${state.pathParameters['roomId']}',
-          ),
+          builder: (context, state) =>
+              Text('Joined ${state.pathParameters['roomId']}'),
         ),
       ],
     );
@@ -75,7 +78,10 @@ void main() {
 
   testWidgets('create dialog keeps input open on failure', (tester) async {
     when(
-      () => mockRepo.createVoiceRoom(name: any(named: 'name'), topic: any(named: 'topic')),
+      () => mockRepo.createVoiceRoom(
+        name: any(named: 'name'),
+        topic: any(named: 'topic'),
+      ),
     ).thenAnswer((_) async => null);
 
     await tester.pumpWidget(buildApp());
@@ -106,7 +112,10 @@ void main() {
     final room = _makeRoom(roomId: roomId, name: 'Weekly sync');
 
     when(
-      () => mockRepo.createVoiceRoom(name: any(named: 'name'), topic: any(named: 'topic')),
+      () => mockRepo.createVoiceRoom(
+        name: any(named: 'name'),
+        topic: any(named: 'topic'),
+      ),
     ).thenAnswer((_) async => room);
     when(() => mockService.joinRoom(roomId)).thenAnswer((_) async => true);
     when(() => mockRepo.getVoiceRoom(roomId)).thenAnswer((_) async => room);
@@ -127,5 +136,65 @@ void main() {
 
     expect(find.text('Create Voice Room'), findsNothing);
     expect(find.text('Joined $roomId'), findsOneWidget);
+  });
+
+  Widget buildNavigatorApp(List<VoiceRoomEntity> rooms) {
+    when(() => mockRepo.getActiveVoiceRooms()).thenAnswer((_) async => rooms);
+    return MaterialApp(
+      localizationsDelegates: S.localizationsDelegates,
+      supportedLocales: S.supportedLocales,
+      locale: const Locale('en'),
+      home: const VoiceRoomListPage(),
+    );
+  }
+
+  testWidgets('tapping Join opens voice room page without GoRouter', (
+    tester,
+  ) async {
+    const roomId = '!voice-nav:server';
+    final room = _makeRoom(roomId: roomId, name: 'Navigator Room');
+    when(() => mockService.joinRoom(roomId)).thenAnswer((_) async => true);
+    when(() => mockRepo.getVoiceRoom(roomId)).thenAnswer((_) async => room);
+
+    await tester.pumpWidget(buildNavigatorApp([room]));
+    await tester.pump();
+    await tester.pump();
+
+    await tester.tap(find.text('Join'));
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.byType(VoiceRoomPage), findsOneWidget);
+    verify(() => mockService.joinRoom(roomId)).called(1);
+  });
+
+  testWidgets('creating a room opens voice room page without GoRouter', (
+    tester,
+  ) async {
+    const roomId = '!voice-created-nav:server';
+    final room = _makeRoom(roomId: roomId, name: 'New Room');
+    when(
+      () => mockRepo.createVoiceRoom(
+        name: any(named: 'name'),
+        topic: any(named: 'topic'),
+      ),
+    ).thenAnswer((_) async => room);
+    when(() => mockService.joinRoom(roomId)).thenAnswer((_) async => true);
+    when(() => mockRepo.getVoiceRoom(roomId)).thenAnswer((_) async => room);
+
+    await tester.pumpWidget(buildNavigatorApp(const []));
+    await tester.pump();
+    await tester.pump();
+
+    await tester.tap(find.byType(FloatingActionButton));
+    await tester.pump();
+    await tester.enterText(find.byType(TextField).at(0), 'New Room');
+    await tester.tap(find.byType(FilledButton));
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.byType(VoiceRoomPage), findsOneWidget);
+    // 创建成功后 BLoC 自动加入一次，进入房间页时路由再触发一次加入。
+    verify(() => mockService.joinRoom(roomId)).called(2);
   });
 }
