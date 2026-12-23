@@ -159,7 +159,8 @@ class _N42SearchBarState extends State<N42SearchBar> {
     final bgColor = widget.backgroundColor ?? AppColors.inputBgOf(isDark);
     final tertiary = context.textSupporting;
 
-    final radius = BorderRadius.circular(AppDimensions.radiusXL);
+    // V3 AppTextField：8pt 圆角 + 中性描边，聚焦时品牌描边。
+    final radius = BorderRadius.circular(AppDimensions.radiusM);
     return Row(
       children: [
         Expanded(
@@ -170,7 +171,7 @@ class _N42SearchBarState extends State<N42SearchBar> {
               side: BorderSide(
                 color: _isFocused
                     ? Theme.of(context).colorScheme.primary
-                    : Colors.transparent,
+                    : context.dividerColor,
               ),
             ),
             clipBehavior: Clip.antiAlias,

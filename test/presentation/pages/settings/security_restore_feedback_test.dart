@@ -7,6 +7,7 @@ import 'package:n42_chat/l10n/app_localizations.dart';
 import 'package:n42_chat/src/core/encryption/e2ee_manager.dart';
 import 'package:n42_chat/src/core/encryption/key_backup_service.dart';
 import 'package:n42_chat/src/presentation/pages/settings/security_settings_page.dart';
+import 'package:n42_chat/src/presentation/widgets/common/chat_filter_chip.dart';
 
 class _Manager extends Mock implements E2EEManager {}
 
@@ -59,16 +60,14 @@ void main() {
       testWidgets('restore reports actual count $count (recovery: $recovery)', (
         tester,
       ) async {
-        when(
-          () => manager.unlockWithRecoveryKey(any()),
-        ).thenAnswer((_) async => count);
-        when(
-          () => manager.unlockWithPassphrase(any()),
-        ).thenAnswer((_) async => count);
+        when(() => manager.unlockWithRecoveryKey(any()))
+            .thenAnswer((_) async => count);
+        when(() => manager.unlockWithPassphrase(any()))
+            .thenAnswer((_) async => count);
         final l10n = await open(tester);
         if (!recovery) {
           await tester.tap(
-            find.widgetWithText(ChoiceChip, l10n.settingsPassword),
+            find.widgetWithText(ChatFilterChip, l10n.settingsPassword),
           );
           await tester.pumpAndSettle();
         }
@@ -97,9 +96,8 @@ void main() {
   }
 
   testWidgets('restore failure never reports success', (tester) async {
-    when(
-      () => manager.unlockWithRecoveryKey(any()),
-    ).thenThrow(E2EEException('backup unavailable'));
+    when(() => manager.unlockWithRecoveryKey(any()))
+        .thenThrow(E2EEException('backup unavailable'));
     final l10n = await open(tester);
     await tester.enterText(find.byType(TextField), 'fixture');
     await tester.tap(find.widgetWithText(TextButton, l10n.settingsRestore));
@@ -171,9 +169,8 @@ void main() {
     tester,
   ) async {
     when(() => manager.createRecoveryKey()).thenAnswer((_) async => null);
-    when(
-      () => backup.backupAllKeys(),
-    ).thenThrow(StateError('backup unavailable'));
+    when(() => backup.backupAllKeys())
+        .thenThrow(StateError('backup unavailable'));
     final l10n = await open(tester, restore: false);
     await tester.scrollUntilVisible(
       find.text(l10n.settingsBackupEncryptionKeys),

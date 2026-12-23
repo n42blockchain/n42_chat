@@ -5,9 +5,13 @@ import 'package:flutter/material.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_dimensions.dart';
+import '../../../core/theme/app_icons.dart';
+import '../../../core/theme/app_text_styles.dart';
+import '../../../core/theme/chat_card_decoration.dart';
 import '../../../domain/entities/mini_app_entity.dart';
 import '../../helpers/mini_app_launcher_helper.dart';
-import '../../../core/theme/app_dimensions.dart';
+import '../../widgets/common/common_widgets.dart';
 
 /// Mini App 市场页面
 ///
@@ -28,107 +32,93 @@ class MiniAppMarketPage extends StatefulWidget {
   State<MiniAppMarketPage> createState() => _MiniAppMarketPageState();
 }
 
-class _MiniAppMarketPageState extends State<MiniAppMarketPage>
-    with SingleTickerProviderStateMixin {
-  late TabController _tabController;
+class _MiniAppMarketPageState extends State<MiniAppMarketPage> {
   final _searchController = TextEditingController();
+  MiniAppCategory? _category;
   String _searchQuery = '';
-
-  static final List<MiniAppCategory?> _categories = [
-    null, // All
-    ...MiniAppCategory.values,
-  ];
 
   @override
   void initState() {
     super.initState();
-    final initialIndex = widget.initialCategory == null
-        ? 0
-        : _categories.indexOf(widget.initialCategory);
-    _tabController = TabController(
-      length: _categories.length,
-      vsync: this,
-      initialIndex: initialIndex < 0 ? 0 : initialIndex,
-    );
+    _category = widget.initialCategory;
   }
 
   @override
   void dispose() {
-    _tabController.dispose();
     _searchController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final l10n = S.of(context);
 
     return Scaffold(
       backgroundColor: context.pageBackground,
-      appBar: AppBar(
-        backgroundColor: context.surfaceColor,
-        elevation: 0,
-        title: Text(
-          l10n?.miniAppMarketTitle ?? 'Mini Apps',
-          style: TextStyle(
-            color: context.textPrimary,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        bottom: TabBar(
-          controller: _tabController,
-          isScrollable: true,
-          tabAlignment: TabAlignment.start,
-          indicatorColor: AppColors.primaryOf(context),
-          labelColor: AppColors.primaryOnTintOf(context),
-          unselectedLabelColor: context.textSecondary,
-          tabs: [
-            Tab(text: l10n?.miniAppCategoryAll ?? 'All'),
-            ...MiniAppCategory.values.map((c) => Tab(text: c.label)),
-          ],
-        ),
-      ),
+      appBar: N42AppBar(title: l10n?.miniAppMarketTitle ?? 'Mini Apps'),
       body: Column(
         children: [
-          // 搜索栏
+          _buildCategoryBar(l10n),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-            child: TextField(
+            padding: const EdgeInsets.fromLTRB(
+              AppDimensions.screenPaddingH,
+              AppDimensions.spacingS,
+              AppDimensions.screenPaddingH,
+              AppDimensions.spacingXS,
+            ),
+            child: N42SearchBar(
               controller: _searchController,
-              decoration: InputDecoration(
-                hintText: l10n?.miniAppSearch ?? 'Search apps...',
-                prefixIcon: Icon(
-                  Icons.search,
-                  color: AppColors.primaryOf(context),
-                ),
-                filled: true,
-                fillColor: context.surfaceColor,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(AppDimensions.radiusL),
-                  borderSide: BorderSide.none,
-                ),
-                contentPadding: const EdgeInsets.symmetric(vertical: 10),
-              ),
+              hintText: l10n?.miniAppSearch ?? 'Search apps...',
               onChanged: (v) => setState(() => _searchQuery = v.trim()),
+              showCancelButton: false,
             ),
           ),
-          // Featured Banner（仅 All 标签展示）
-          TabBarView(
-            controller: _tabController,
-            children: _categories.map((category) {
-              return _buildAppList(category, isDark, l10n);
-            }).toList(),
-          ).expanded(),
+          Expanded(child: _buildAppList(l10n)),
         ],
       ),
     );
   }
 
-  Widget _buildAppList(MiniAppCategory? category, bool isDark, S? l10n) {
-    var apps = category == null
+  Widget _buildCategoryBar(S? l10n) {
+    final categories = <MiniAppCategory?>[null, ...MiniAppCategory.values];
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: context.pageBackground,
+        border: Border(
+          bottom: BorderSide(
+            color: context.dividerThin,
+            width: AppDimensions.dividerThickness,
+          ),
+        ),
+      ),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppDimensions.screenPaddingH,
+          vertical: AppDimensions.spacingS,
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: AppDimensions.spacingS,
+          children: [
+            for (final category in categories)
+              ChatFilterChip(
+                label: category == null
+                    ? l10n?.miniAppCategoryAll ?? 'All'
+                    : category.label,
+                selected: _category == category,
+                onSelected: (_) => setState(() => _category = category),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildAppList(S? l10n) {
+    var apps = _category == null
         ? BuiltInMiniApps.all
-        : BuiltInMiniApps.byCategory(category);
+        : BuiltInMiniApps.byCategory(_category!);
 
     if (_searchQuery.isNotEmpty) {
       final q = _searchQuery.toLowerCase();
@@ -142,26 +132,27 @@ class _MiniAppMarketPageState extends State<MiniAppMarketPage>
     }
 
     if (apps.isEmpty) {
-      return Center(
-        child: Text(
-          l10n?.miniAppNoResults ?? 'No apps found',
-          style: TextStyle(color: context.textSecondary),
-        ),
+      return N42EmptyState(
+        icon: Icons.search_off,
+        title: l10n?.miniAppNoResults ?? 'No apps found',
       );
     }
 
     return ListView(
-      padding: const EdgeInsets.all(AppDimensions.spacing),
+      padding: const EdgeInsets.fromLTRB(
+        AppDimensions.screenPaddingH,
+        AppDimensions.spacingS,
+        AppDimensions.screenPaddingH,
+        AppDimensions.spacingL,
+      ),
       children: [
         // Featured section (only on All tab)
-        if (category == null && _searchQuery.isEmpty) ...[
-          _buildFeaturedSection(isDark, l10n),
+        if (_category == null && _searchQuery.isEmpty) ...[
+          _buildFeaturedSection(l10n),
           const SizedBox(height: AppDimensions.spacingL),
           Text(
             l10n?.miniAppAllApps ?? 'All Apps',
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w600,
+            style: AppTextStyles.headlineSmall.copyWith(
               color: context.textPrimary,
             ),
           ),
@@ -170,7 +161,6 @@ class _MiniAppMarketPageState extends State<MiniAppMarketPage>
         ...apps.map(
           (app) => _AppListTile(
             app: app,
-            isDark: isDark,
             onTap: app.isAvailable ? () => _openApp(app) : null,
           ),
         ),
@@ -178,22 +168,20 @@ class _MiniAppMarketPageState extends State<MiniAppMarketPage>
     );
   }
 
-  Widget _buildFeaturedSection(bool isDark, S? l10n) {
+  Widget _buildFeaturedSection(S? l10n) {
     final featured = BuiltInMiniApps.featured;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           l10n?.miniAppFeatured ?? 'Featured',
-          style: TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w600,
+          style: AppTextStyles.headlineSmall.copyWith(
             color: context.textPrimary,
           ),
         ),
         const SizedBox(height: AppDimensions.spacingM),
         SizedBox(
-          height: 130,
+          height: 132,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             itemCount: featured.length,
@@ -201,7 +189,6 @@ class _MiniAppMarketPageState extends State<MiniAppMarketPage>
                 const SizedBox(width: AppDimensions.spacingM),
             itemBuilder: (context, index) => _FeaturedCard(
               app: featured[index],
-              isDark: isDark,
               onTap: featured[index].isAvailable
                   ? () => _openApp(featured[index])
                   : null,
@@ -229,129 +216,125 @@ class _MiniAppMarketPageState extends State<MiniAppMarketPage>
 
 class _AppListTile extends StatelessWidget {
   final MiniAppEntity app;
-  final bool isDark;
   final VoidCallback? onTap;
 
-  const _AppListTile({
-    required this.app,
-    required this.isDark,
-    required this.onTap,
-  });
+  const _AppListTile({required this.app, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
     final l10n = S.of(context);
     final users = _formatCount(app.userCount ?? 0);
-    return Card(
-      margin: const EdgeInsets.only(bottom: AppDimensions.spacingS),
-      color: context.surfaceColor,
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppDimensions.radiusL),
-      ),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(AppDimensions.radiusL),
-        child: Padding(
-          padding: const EdgeInsets.all(AppDimensions.spacingM),
-          child: Row(
-            children: [
-              // App 图标
-              Container(
-                width: 52,
-                height: 52,
-                decoration: BoxDecoration(
-                  color: _categoryColor(app.category).withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(AppDimensions.radiusL),
-                ),
-                child: Icon(
-                  _categoryIcon(app.category),
-                  color: _categoryColor(app.category),
-                  size: 28,
-                ),
-              ),
-              const SizedBox(width: AppDimensions.spacingM),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
+    final radius = BorderRadius.circular(AppDimensions.cardRadius);
+    final accent = AppColors.primaryOf(context);
+    final iconColor = AppColors.primaryOnTintOf(context);
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppDimensions.spacingS),
+      child: DecoratedBox(
+        decoration: chatCardDecoration(context),
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: radius,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: radius,
+            child: Padding(
+              padding: const EdgeInsets.all(AppDimensions.spacingM),
+              child: Row(
+                children: [
+                  Container(
+                    width: 52,
+                    height: 52,
+                    decoration: BoxDecoration(
+                      color: accent.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(
+                        AppDimensions.radiusL,
+                      ),
+                    ),
+                    child: Icon(
+                      _categoryIcon(app.category),
+                      color: iconColor,
+                      size: 28,
+                    ),
+                  ),
+                  const SizedBox(width: AppDimensions.spacingM),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Expanded(
-                          child: Text(
-                            app.name,
-                            style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.textPrimaryOf(isDark),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                app.name,
+                                style: AppTextStyles.bodyMedium.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                  color: context.textPrimary,
+                                ),
+                              ),
                             ),
-                          ),
+                            if (app.isBuiltIn)
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: accent.withValues(alpha: 0.1),
+                                  borderRadius: BorderRadius.circular(
+                                    AppDimensions.radiusS,
+                                  ),
+                                ),
+                                child: Text(
+                                  l10n?.ui3MiniAppOfficial ?? 'Official',
+                                  style: AppTextStyles.caption.copyWith(
+                                    color: iconColor,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                          ],
                         ),
-                        if (app.isBuiltIn)
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: AppColors.primaryOf(context)
-                                  .withValues(alpha: 0.1),
-                              borderRadius: BorderRadius.circular(
-                                AppDimensions.radiusS,
-                              ),
-                            ),
-                            child: Text(
-                              l10n?.ui3MiniAppOfficial ?? 'Official',
-                              style: TextStyle(
-                                fontSize: 10,
-                                color: AppColors.primaryOnTintOf(context),
-                                fontWeight: FontWeight.w600,
-                              ),
+                        const SizedBox(height: AppDimensions.spacingXS),
+                        Text(
+                          app.description,
+                          style: AppTextStyles.bodySmall.copyWith(
+                            color: context.textSecondary,
+                          ),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        if (!app.isAvailable) ...[
+                          const SizedBox(height: AppDimensions.spacingXS),
+                          Text(
+                            'Coming soon',
+                            style: AppTextStyles.caption.copyWith(
+                              color: context.textSecondary,
+                              fontStyle: FontStyle.italic,
                             ),
                           ),
+                        ],
+                        if (app.userCount != null) ...[
+                          const SizedBox(height: AppDimensions.spacingXS),
+                          Text(
+                            l10n?.ui3MiniAppUserCount(users) ?? '$users users',
+                            style: AppTextStyles.caption.copyWith(
+                              color: context.textSecondary,
+                            ),
+                          ),
+                        ],
                       ],
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      app.description,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: context.textSecondary,
-                      ),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    if (!app.isAvailable) ...[
-                      const SizedBox(height: AppDimensions.spacingXS),
-                      Text(
-                        'Coming soon',
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: context.textSecondary,
-                          fontStyle: FontStyle.italic,
-                        ),
-                      ),
-                    ],
-                    if (app.userCount != null) ...[
-                      const SizedBox(height: AppDimensions.spacingXS),
-                      Text(
-                        l10n?.ui3MiniAppUserCount(users) ?? '$users users',
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: context.textSecondary,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
+                  ),
+                  const SizedBox(width: AppDimensions.spacingS),
+                  Icon(
+                    AppIcons.chevron,
+                    size: AppDimensions.iconSizeSmall,
+                    color: context.textTertiary,
+                  ),
+                ],
               ),
-              const SizedBox(width: AppDimensions.spacingS),
-              Icon(
-                Icons.arrow_forward_ios,
-                size: 14,
-                color: context.textSecondary,
-              ),
-            ],
+            ),
           ),
         ),
       ),
@@ -366,69 +349,63 @@ class _AppListTile extends StatelessWidget {
 
 class _FeaturedCard extends StatelessWidget {
   final MiniAppEntity app;
-  final bool isDark;
   final VoidCallback? onTap;
 
-  const _FeaturedCard({
-    required this.app,
-    required this.isDark,
-    required this.onTap,
-  });
+  const _FeaturedCard({required this.app, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: 120,
-      decoration: BoxDecoration(
-        color: app.isAvailable
-            ? context.surfaceColor
-            : context.surfaceColor.withValues(alpha: 0.6),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: context.dividerColor, width: 0.5),
-      ),
-      // Ink on a transparent Material so the pressed state shows on the card.
-      child: Material(
-        type: MaterialType.transparency,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(14),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Container(
-                width: 56,
-                height: 56,
-                decoration: BoxDecoration(
-                  color: _categoryColor(app.category).withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(14),
+    final radius = BorderRadius.circular(AppDimensions.cardRadius);
+    final accent = AppColors.primaryOf(context);
+    final iconColor = AppColors.primaryOnTintOf(context);
+
+    return SizedBox(
+      width: 128,
+      child: DecoratedBox(
+        decoration: chatCardDecoration(context),
+        // Ink on a transparent Material so the pressed state shows on the card.
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: radius,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: radius,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Container(
+                  width: 52,
+                  height: 52,
+                  decoration: BoxDecoration(
+                    color: accent.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(AppDimensions.radiusL),
+                  ),
+                  child: Icon(
+                    _categoryIcon(app.category),
+                    color: iconColor,
+                    size: 28,
+                  ),
                 ),
-                child: Icon(
-                  _categoryIcon(app.category),
-                  color: _categoryColor(app.category),
-                  size: 30,
+                const SizedBox(height: AppDimensions.spacingS),
+                Text(
+                  app.name,
+                  textAlign: TextAlign.center,
+                  style: AppTextStyles.bodyMedium.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: context.textPrimary,
+                  ),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                 ),
-              ),
-              const SizedBox(height: AppDimensions.spacingS),
-              Text(
-                app.name,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: context.textPrimary,
+                const SizedBox(height: AppDimensions.spacingXS),
+                Text(
+                  app.category.label,
+                  style: AppTextStyles.caption.copyWith(
+                    color: context.textSecondary,
+                  ),
                 ),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
-              const SizedBox(height: 2),
-              Text(
-                app.category.label,
-                style: TextStyle(
-                  fontSize: 10,
-                  color: AppColors.textSecondaryOf(isDark),
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -440,16 +417,6 @@ class _FeaturedCard extends StatelessWidget {
 // Helpers
 // ─────────────────────────────────────────────────────────────────────────────
 
-Color _categoryColor(MiniAppCategory category) => switch (category) {
-  MiniAppCategory.defi => Colors.blue,
-  MiniAppCategory.nft => Colors.deepPurple,
-  MiniAppCategory.commerce => Colors.amber,
-  MiniAppCategory.games => Colors.orange,
-  MiniAppCategory.tools => Colors.teal,
-  MiniAppCategory.social => Colors.pink,
-  MiniAppCategory.finance => Colors.green,
-};
-
 IconData _categoryIcon(MiniAppCategory category) => switch (category) {
   MiniAppCategory.defi => Icons.swap_horiz_rounded,
   MiniAppCategory.nft => Icons.image_outlined,
@@ -459,7 +426,3 @@ IconData _categoryIcon(MiniAppCategory category) => switch (category) {
   MiniAppCategory.social => Icons.people_outlined,
   MiniAppCategory.finance => Icons.account_balance_wallet_outlined,
 };
-
-extension on Widget {
-  Widget expanded() => Expanded(child: this);
-}

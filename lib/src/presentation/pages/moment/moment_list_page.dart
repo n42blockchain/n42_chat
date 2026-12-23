@@ -171,7 +171,7 @@ class _MomentListViewState extends State<_MomentListView> {
           SliverAppBar(
             expandedHeight: 280,
             pinned: true,
-            backgroundColor: context.surfaceColor,
+            backgroundColor: context.navBarColor,
             flexibleSpace: FlexibleSpaceBar(
               background: _buildCoverSection(context, isDark),
             ),
@@ -185,7 +185,10 @@ class _MomentListViewState extends State<_MomentListView> {
             actions: [
               if (!_isUserMode)
                 IconButton(
-                  icon: const Icon(Icons.video_collection_outlined),
+                  icon: Icon(
+                    Icons.video_collection_outlined,
+                    color: AppColors.primaryOf(context),
+                  ),
                   tooltip: s?.ui3MomentVideos ?? 'Videos',
                   onPressed: () => Navigator.of(context).push(
                     MaterialPageRoute<void>(
@@ -195,7 +198,10 @@ class _MomentListViewState extends State<_MomentListView> {
                 ),
               if (!_isUserMode)
                 IconButton(
-                  icon: const Icon(Icons.camera_alt_outlined),
+                  icon: Icon(
+                    Icons.camera_alt_outlined,
+                    color: AppColors.primaryOf(context),
+                  ),
                   tooltip: s?.ui3MomentCreateTitle ?? 'Create Moment',
                   onPressed: () => _openCreateMoment(context),
                 ),

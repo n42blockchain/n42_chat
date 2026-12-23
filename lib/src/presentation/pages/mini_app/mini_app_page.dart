@@ -372,7 +372,7 @@ class _MiniAppPageState extends State<MiniAppPage> with WidgetsBindingObserver {
     return Scaffold(
       backgroundColor: context.pageBackground,
       appBar: AppBar(
-        backgroundColor: context.surfaceColor,
+        backgroundColor: context.navBarColor,
         elevation: 0,
         leading: IconButton(
           tooltip: l10n?.commonClose ?? 'Close',
@@ -429,7 +429,11 @@ class _MiniAppPageState extends State<MiniAppPage> with WidgetsBindingObserver {
           if (!_expired)
             IconButton(
               tooltip: l10n?.a11yRefresh ?? 'Refresh',
-              icon: const Icon(Icons.refresh, size: 20),
+              icon: Icon(
+                Icons.refresh,
+                size: 20,
+                color: AppColors.primaryOf(context),
+              ),
               onPressed: _retryLoad,
             ),
         ],

@@ -127,7 +127,7 @@ class _GroupSettingsPageState extends State<GroupSettingsPage> {
         title: S.of(context)?.groupProfile ?? 'Group Info',
         actions: [
           IconButton(
-            icon: const Icon(Icons.more_horiz),
+            icon: Icon(Icons.more_horiz, color: AppColors.primaryOf(context)),
             tooltip: S.of(context)?.commonMore ?? 'More',
             onPressed: () => _showMoreOptions(group),
           ),
@@ -822,8 +822,7 @@ class _GroupSettingsPageState extends State<GroupSettingsPage> {
           S.of(context)?.commonClearChatHistory ?? 'Clear Chat History',
         ),
         content: Text(
-          S.of(context)?.groupConfirmClearChatHistory ??
-              'Are you sure you want to clear chat history? This action cannot be undone.',
+          S.of(context)?.groupConfirmClearChatHistory ?? 'Are you sure you want to clear chat history? This action cannot be undone.',
         ),
         actions: [
           TextButton(

@@ -27,7 +27,11 @@ class ChatFolderManagementPage extends StatelessWidget {
         title: l10n?.chatFolderManagement ?? 'Manage Folders',
         actions: [
           IconButton(
-            icon: const Icon(Icons.add, size: 22),
+            icon: Icon(
+              Icons.add,
+              size: 22,
+              color: AppColors.primaryOf(context),
+            ),
             tooltip: l10n?.chatFolderCreate ?? 'Create Folder',
             onPressed: () => _showCreateDialog(context, l10n),
           ),

@@ -236,13 +236,13 @@ class _StickerStorePageState extends State<StickerStorePage>
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
-        backgroundColor: context.surfaceColor,
+        backgroundColor: context.navBarColor,
         actions: [
           IconButton(
             key: const ValueKey('sticker_store_subscriptions'),
             tooltip:
                 S.of(context)?.stickerSubscriptions ?? 'Sticker subscriptions',
-            icon: const Icon(Icons.sync),
+            icon: Icon(Icons.sync, color: AppColors.primaryOf(context)),
             onPressed: () async {
               await Navigator.of(context).push<void>(
                 MaterialPageRoute<void>(
@@ -255,18 +255,27 @@ class _StickerStorePageState extends State<StickerStorePage>
           IconButton(
             key: const ValueKey('sticker_store_import'),
             tooltip: S.of(context)?.stickerImportTitle ?? 'Import sticker pack',
-            icon: const Icon(Icons.file_download_outlined),
+            icon: Icon(
+              Icons.file_download_outlined,
+              color: AppColors.primaryOf(context),
+            ),
             onPressed: _openImport,
           ),
           IconButton(
             tooltip: S.of(context)?.ui3StickerNewPack ?? 'New sticker pack',
-            icon: const Icon(Icons.create_new_folder_outlined),
+            icon: Icon(
+              Icons.create_new_folder_outlined,
+              color: AppColors.primaryOf(context),
+            ),
             onPressed: _createPack,
           ),
           if (getIt<AiStickerService>().isAvailable)
             IconButton(
               tooltip: S.of(context)?.ui3StickerAiSticker ?? 'AI Sticker',
-              icon: const Icon(Icons.auto_awesome),
+              icon: Icon(
+                Icons.auto_awesome,
+                color: AppColors.primaryOf(context),
+              ),
               onPressed: _openAiGenerate,
             ),
         ],
@@ -360,12 +369,9 @@ class _StickerStorePageState extends State<StickerStorePage>
             ),
             decoration: BoxDecoration(
               color: isSelected
-                  ? AppColors.primaryOf(context).withValues(alpha: 0.1)
+                  ? AppColors.primaryOf(context).withValues(alpha: 0.18)
                   : AppColors.inputBgOf(isDark),
               borderRadius: BorderRadius.circular(AppDimensions.radiusXL),
-              border: isSelected
-                  ? Border.all(color: AppColors.primaryOf(context))
-                  : null,
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -526,8 +532,8 @@ class _StickerStorePageState extends State<StickerStorePage>
                   OutlinedButton(
                     onPressed: () => _openCustomPack(pack.id),
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: AppColors.primaryOnTintOf(context),
-                      side: BorderSide(color: AppColors.primaryOf(context)),
+                      foregroundColor: context.textPrimary,
+                      side: BorderSide(color: context.dividerColor),
                     ),
                     child: Text(S.of(context)?.ui3StickerManage ?? 'Manage'),
                   )
@@ -536,9 +542,9 @@ class _StickerStorePageState extends State<StickerStorePage>
                   OutlinedButton(
                     onPressed: () => _uninstallPack(pack),
                     style: OutlinedButton.styleFrom(
-                      // Colors.grey label was 2.7:1 on the card.
-                      foregroundColor: context.textSupporting,
-                      side: const BorderSide(color: Colors.grey),
+                      // V3 Secondary：中性描边 + textSecondary 文字。
+                      foregroundColor: context.textSecondary,
+                      side: BorderSide(color: context.dividerColor),
                     ),
                     child: Text(S.of(context)?.commonRemove ?? 'Remove'),
                   )
@@ -640,8 +646,7 @@ class _StickerStorePageState extends State<StickerStorePage>
             ),
             const SizedBox(height: AppDimensions.spacing),
             Text(
-              S.of(context)?.ui3StickerNoneInstalled ??
-                  'No stickers installed',
+              S.of(context)?.ui3StickerNoneInstalled ?? 'No stickers installed',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(

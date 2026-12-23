@@ -46,7 +46,7 @@ class _StorageManagementView extends StatelessWidget {
     return Scaffold(
       backgroundColor: context.pageBackground,
       appBar: AppBar(
-        backgroundColor: context.surfaceColor,
+        backgroundColor: context.navBarColor,
         elevation: 0,
         scrolledUnderElevation: 0,
         title: Text(
@@ -324,10 +324,8 @@ class _StorageWarningBanner extends StatelessWidget {
           Expanded(
             child: Text(
               isCritical
-                  ? S.of(context)?.storageWarningCritical ??
-                        'Storage is critically low. Please clean up to free space.'
-                  : S.of(context)?.storageWarningHigh ??
-                        'Storage usage is high. Consider cleaning up old files.',
+                  ? S.of(context)?.storageWarningCritical ?? 'Storage is critically low. Please clean up to free space.'
+                  : S.of(context)?.storageWarningHigh ?? 'Storage usage is high. Consider cleaning up old files.',
               maxLines: 3,
               overflow: TextOverflow.ellipsis,
               // Orange/red text on its own 10% tint is below 4.5:1; the
@@ -682,9 +680,7 @@ class _StorageSettingsSection extends StatelessWidget {
               items: [30, 60, 90, 180, 365].map((days) {
                 return DropdownMenuItem(
                   value: days,
-                  child: Text(
-                    S.of(context)?.storageDays(days) ?? '$days days',
-                  ),
+                  child: Text(S.of(context)?.storageDays(days) ?? '$days days'),
                 );
               }).toList(),
               onChanged: (days) {

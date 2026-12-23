@@ -10,8 +10,14 @@ import 'package:mocktail/mocktail.dart';
 import 'package:n42_chat/l10n/app_localizations.dart';
 import 'package:n42_chat/src/presentation/blocs/moment/moment_bloc.dart';
 import 'package:n42_chat/src/presentation/blocs/moment/moment_state.dart';
+import 'package:n42_chat/src/core/theme/app_colors.dart';
 import 'package:n42_chat/src/core/theme/app_icons.dart';
+import 'package:n42_chat/src/core/theme/chat_appearance.dart';
+import 'package:n42_chat/src/presentation/blocs/story/story_bloc.dart';
+import 'package:n42_chat/src/presentation/blocs/story/story_event.dart';
+import 'package:n42_chat/src/presentation/blocs/story/story_state.dart';
 import 'package:n42_chat/src/presentation/pages/discover/discover_page.dart';
+import 'package:n42_chat/src/presentation/pages/discover/social_hub_page.dart';
 import 'package:n42_chat/src/presentation/pages/discover/channel_discover_page.dart';
 import 'package:n42_chat/src/presentation/pages/discover/listen_page.dart';
 import 'package:n42_chat/src/presentation/pages/discover/nearby_page.dart';
@@ -57,9 +63,8 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final repository = _Moments();
     when(() => repository.getMoments(limit: 50)).thenAnswer((_) async => []);
-    when(
-      () => repository.watchMoments(),
-    ).thenAnswer((_) => const Stream.empty());
+    when(() => repository.watchMoments())
+        .thenAnswer((_) => const Stream.empty());
     getIt.registerSingleton<IMomentRepository>(repository);
   });
   tearDown(() async {
@@ -274,4 +279,139 @@ void main() {
       expect(chevronIcons, findsNWidgets(14));
     });
   });
+
+  group('SocialHubPage V3 styling', () {
+    const actionIcons = [
+      Icons.add_circle_outline,
+      Icons.auto_awesome,
+      Icons.photo_library_outlined,
+      Icons.camera_alt_outlined,
+      Icons.sports_esports_outlined,
+      Icons.face_retouching_natural,
+      Icons.hub_outlined,
+    ];
+
+    Future<void> pumpHub(
+      WidgetTester tester, {
+      required ThemeData hostTheme,
+    }) async {
+      useTallViewport(tester);
+      getIt.registerSingleton<StoryBloc>(_FakeStoryBloc());
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: S.localizationsDelegates,
+          supportedLocales: S.supportedLocales,
+          locale: const Locale('en'),
+          theme: buildChatAppearanceTheme(hostTheme),
+          home: const SocialHubPage(),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('light cards use V3 elevCard and host accent icons', (
+      tester,
+    ) async {
+      const accent = Color(0xFF2E9E5B);
+      await pumpHub(
+        tester,
+        hostTheme: ThemeData(
+          colorScheme: const ColorScheme.light(primary: accent),
+        ),
+      );
+
+      final context = tester.element(find.byType(SocialHubPage));
+      final expectedIconColor = AppColors.primaryOnTintOf(context);
+      final expectedTint = AppColors.primaryOf(context).withValues(alpha: 0.1);
+
+      for (final icon in actionIcons) {
+        expect(tester.widget<Icon>(find.byIcon(icon)).color, expectedIconColor);
+      }
+
+      final v3Cards = find.byWidgetPredicate((widget) {
+        if (widget is! DecoratedBox || widget.decoration is! BoxDecoration) {
+          return false;
+        }
+        final decoration = widget.decoration as BoxDecoration;
+        return decoration.borderRadius == BorderRadius.circular(16) &&
+            decoration.border == null &&
+            decoration.boxShadow?.length == 1 &&
+            decoration.boxShadow!.single.offset == const Offset(0, 2) &&
+            decoration.boxShadow!.single.blurRadius == 8;
+      });
+      // 1 hero card + 7 action cards
+      expect(v3Cards, findsNWidgets(8));
+
+      final iconTiles = find.byWidgetPredicate((widget) {
+        if (widget is! Container || widget.decoration is! BoxDecoration) {
+          return false;
+        }
+        final decoration = widget.decoration as BoxDecoration;
+        return decoration.color == expectedTint;
+      });
+      expect(iconTiles, findsNWidgets(actionIcons.length));
+    });
+
+    testWidgets('dark cards use bordered elevCard without shadow', (
+      tester,
+    ) async {
+      await pumpHub(tester, hostTheme: ThemeData(brightness: Brightness.dark));
+
+      final darkCards = find.byWidgetPredicate((widget) {
+        if (widget is! DecoratedBox || widget.decoration is! BoxDecoration) {
+          return false;
+        }
+        final decoration = widget.decoration as BoxDecoration;
+        return decoration.borderRadius == BorderRadius.circular(16) &&
+            decoration.border != null &&
+            decoration.boxShadow == null;
+      });
+      // 1 hero card + 7 action cards
+      expect(darkCards, findsNWidgets(8));
+    });
+
+    testWidgets('compact layout survives 130% text scale on 320pt', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(640, 1600);
+      tester.view.devicePixelRatio = 2;
+      addTearDown(tester.view.reset);
+      getIt.registerSingleton<StoryBloc>(_FakeStoryBloc());
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: S.localizationsDelegates,
+          supportedLocales: S.supportedLocales,
+          locale: const Locale('en'),
+          theme: buildChatAppearanceTheme(
+            ThemeData(
+              colorScheme: const ColorScheme.light(primary: Color(0xFF2E9E5B)),
+            ),
+          ),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: TextScaler.linear(1.3)),
+            child: child!,
+          ),
+          home: const SocialHubPage(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Story Camera'), findsOneWidget);
+    });
+  });
+}
+
+class _FakeStoryBloc extends Mock implements StoryBloc {
+  @override
+  StoryState get state => const StoryState();
+
+  @override
+  Stream<StoryState> get stream => const Stream.empty();
+
+  @override
+  void add(StoryEvent event) {}
+
+  @override
+  Future<void> close() async {}
 }

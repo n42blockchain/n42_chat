@@ -21,8 +21,11 @@ import '../../../core/utils/debug_log.dart';
 typedef VoiceRecordCallback = void Function(String path, Duration duration);
 
 /// 录音状态回调
-typedef RecordingStateCallback =
-    void Function(bool isRecording, bool isCancelled, Duration duration);
+typedef RecordingStateCallback = void Function(
+  bool isRecording,
+  bool isCancelled,
+  Duration duration,
+);
 
 class _MarkdownFormatAction {
   final String prefix;
@@ -112,8 +115,7 @@ const List<_MarkdownFormatAction> _formatActions = [
     label: '| |',
   ),
   _MarkdownFormatAction(
-    prefix:
-        '\n### Meeting Notes\n- Date: \n- Attendees: \n- Agenda:\n  - \n- Notes:\n- Action Items:\n  - [ ] \n',
+    prefix: '\n### Meeting Notes\n- Date: \n- Attendees: \n- Agenda:\n  - \n- Notes:\n- Action Items:\n  - [ ] \n',
     tooltip: 'Meeting template',
     icon: Icons.calendar_today_outlined,
   ),
@@ -150,12 +152,6 @@ class ChatInputBar extends StatefulWidget {
   /// 更多按钮点击回调
   final VoidCallback? onMorePressed;
 
-  /// 输入框为空时显示的相机快捷入口
-  final VoidCallback? onCameraPressed;
-
-  /// 快捷回复按钮点击回调
-  final VoidCallback? onQuickReplyPressed;
-
   /// 定时发送回调（长按发送按钮触发）
   final void Function(DateTime scheduledAt)? onScheduledSend;
 
@@ -179,9 +175,6 @@ class ChatInputBar extends StatefulWidget {
 
   /// 附件扩展面板是否已打开；打开时附件按钮切换为键盘入口。
   final bool isMorePanelOpen;
-
-  /// 是否显示快捷回复按钮
-  final bool showQuickReplyButton;
 
   /// 是否禁用
   final bool enabled;
@@ -210,8 +203,6 @@ class ChatInputBar extends StatefulWidget {
     this.onVoicePressed,
     this.onEmojiPressed,
     this.onMorePressed,
-    this.onCameraPressed,
-    this.onQuickReplyPressed,
     this.onScheduledSend,
     this.onChanged,
     this.onFocusChanged,
@@ -220,7 +211,6 @@ class ChatInputBar extends StatefulWidget {
     this.showEmojiButton = true,
     this.showMoreButton = true,
     this.isMorePanelOpen = false,
-    this.showQuickReplyButton = true,
     this.enabled = true,
     this.maxLines = 5,
     this.controller,
@@ -414,8 +404,7 @@ class ChatInputBarState extends State<ChatInputBar> {
               'Microphone Permission Required',
         ),
         content: Text(
-          l10n?.chatMicrophonePermissionDeniedPermanent ??
-              'Microphone permission has been denied. Please enable it in system settings to use voice messages.',
+          l10n?.chatMicrophonePermissionDeniedPermanent ?? 'Microphone permission has been denied. Please enable it in system settings to use voice messages.',
         ),
         actions: [
           TextButton(
@@ -641,28 +630,12 @@ class ChatInputBarState extends State<ChatInputBar> {
                         : _buildTextField(isDark),
                   ),
 
-                  // 快捷回复
-                  if (widget.showQuickReplyButton)
-                    _buildIconButton(
-                      icon: Icons.flash_on_outlined,
-                      onPressed: widget.onQuickReplyPressed,
-                      semanticLabel: A11yL10n.of(context).quickReply,
-                    ),
-
                   // 表情
                   if (widget.showEmojiButton)
                     _buildIconButton(
                       icon: Icons.emoji_emotions_outlined,
                       onPressed: widget.onEmojiPressed,
                       semanticLabel: A11yL10n.of(context).emoji,
-                    ),
-
-                  // 与主流聊天应用一致：无文本时保留相机快捷入口。
-                  if (!_hasText && widget.onCameraPressed != null)
-                    _buildIconButton(
-                      icon: Icons.camera_alt_outlined,
-                      onPressed: widget.onCameraPressed,
-                      semanticLabel: S.of(context)?.commonTakePhoto ?? 'Camera',
                     ),
 
                   // 附件/更多 或 发送
@@ -917,7 +890,9 @@ class ChatInputBarState extends State<ChatInputBar> {
           borderRadius: BorderRadius.circular(4),
           border: _isRecording
               ? Border.all(
-                  color: _cancelRecording ? AppColors.error : AppColors.primaryOf(context),
+                  color: _cancelRecording
+                      ? AppColors.error
+                      : AppColors.primaryOf(context),
                   width: 1,
                 )
               : null,

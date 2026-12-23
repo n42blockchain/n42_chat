@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+
 import '../../blocs/contact/contact_bloc.dart';
 import '../../blocs/contact/contact_event.dart';
 import 'contact_detail_page.dart';
@@ -8,6 +9,7 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../core/di/injection.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/chat_card_decoration.dart';
 import '../../../core/theme/chat_colors.dart';
 import '../../../core/theme/chat_contrast.dart';
 import '../../../core/theme/app_icons.dart';
@@ -402,12 +404,6 @@ class _AddFriendPageState extends State<AddFriendPage> {
                     Expanded(
                       child: Container(
                         constraints: const BoxConstraints(minHeight: 44),
-                        decoration: BoxDecoration(
-                          color: ChatColors.of(context).recessedFill,
-                          borderRadius: BorderRadius.circular(
-                            AppDimensions.radiusM,
-                          ),
-                        ),
                         child: TextField(
                           controller: _searchController,
                           focusNode: _focusNode,
@@ -424,7 +420,33 @@ class _AddFriendPageState extends State<AddFriendPage> {
                               size: 20,
                               color: context.textTertiary,
                             ),
-                            border: InputBorder.none,
+                            // V3 AppTextField：中性描边 + 聚焦品牌描边，8pt 圆角。
+                            filled: true,
+                            fillColor: ChatColors.of(context).recessedFill,
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(
+                                AppDimensions.radiusM,
+                              ),
+                              borderSide: BorderSide(
+                                color: AppColors.dividerOf(isDark),
+                              ),
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(
+                                AppDimensions.radiusM,
+                              ),
+                              borderSide: BorderSide(
+                                color: AppColors.primaryOf(context),
+                              ),
+                            ),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(
+                                AppDimensions.radiusM,
+                              ),
+                              borderSide: BorderSide(
+                                color: AppColors.dividerOf(isDark),
+                              ),
+                            ),
                             contentPadding: const EdgeInsets.symmetric(
                               horizontal: AppDimensions.spacing,
                               vertical: AppDimensions.spacingM,
@@ -622,8 +644,8 @@ class _AddFriendPageState extends State<AddFriendPage> {
       trailing: OutlinedButton(
         onPressed: () => _openUserProfile(userId),
         style: OutlinedButton.styleFrom(
-          foregroundColor: AppColors.primaryOf(context),
-          side: BorderSide(color: AppColors.primaryOf(context)),
+          foregroundColor: context.textPrimary,
+          side: BorderSide(color: context.dividerColor),
           padding: const EdgeInsets.symmetric(
             horizontal: AppDimensions.spacing,
           ),
@@ -640,8 +662,7 @@ class _AddFriendPageState extends State<AddFriendPage> {
       builder: (ctx) => AlertDialog(
         title: Text(l10n?.web3NoN42AccountTitle ?? 'No N42 Account'),
         content: Text(
-          l10n?.web3NoN42AccountDesc ??
-              'This wallet address has no N42 account yet. You can share your N42 invite link with them to get started.',
+          l10n?.web3NoN42AccountDesc ?? 'This wallet address has no N42 account yet. You can share your N42 invite link with them to get started.',
         ),
         actions: [
           TextButton(
@@ -706,9 +727,8 @@ class _InputTypeChip extends StatelessWidget {
         vertical: AppDimensions.spacingXS,
       ),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.1),
+        color: color.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(AppDimensions.radiusL),
-        border: Border.all(color: color.withValues(alpha: 0.3)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -840,11 +860,7 @@ class _MethodCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        color: context.surfaceColor,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: AppColors.dividerOf(isDark)),
-      ),
+      decoration: chatCardDecoration(context),
       child: Row(
         children: [
           Container(

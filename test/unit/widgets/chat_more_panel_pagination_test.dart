@@ -47,6 +47,7 @@ void main() {
       onSelfDestructTimerPressed: noop,
       onScheduledPressed: noop,
       onMiniAppsPressed: noop,
+      onQuickReplyPressed: noop,
       onCodePressed: noop,
       onTipPressed: noop,
       onWhiteboardPressed: noop,
@@ -127,6 +128,7 @@ void main() {
       'Whiteboard',
       'Video note',
       'AI',
+      'Quick Reply',
     ];
     final missing = all.where((l) => !labels.contains(l)).toList();
     expect(missing, isEmpty, reason: '以下条目在任何页都找不到（被分页逻辑丢弃）：$missing');
@@ -172,7 +174,9 @@ void main() {
 
     await tester.pumpWidget(wrap(panel));
     await tester.pumpAndSettle();
-    final tiles = find.bySemanticsLabel(RegExp(r'^Recent (photo|video)(?:$|\n)'));
+    final tiles = find.bySemanticsLabel(
+      RegExp(r'^Recent (photo|video)(?:$|\n)'),
+    );
     expect(tiles, findsNWidgets(2));
 
     await tester.tap(tiles.at(1));

@@ -6,7 +6,10 @@ import 'package:get_it/get_it.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_dimensions.dart';
 import '../../../core/theme/app_icons.dart';
+import '../../../core/theme/app_text_styles.dart';
+import '../../../core/theme/chat_card_decoration.dart';
 import '../../../data/datasources/matrix/matrix_client_manager.dart';
 import '../../../domain/entities/space_entity.dart';
 import '../../blocs/space/space_bloc.dart';
@@ -15,7 +18,6 @@ import '../../blocs/space/space_state.dart';
 import '../../widgets/common/common_widgets.dart';
 import 'space_create_page.dart';
 import 'space_detail_page.dart';
-import '../../../core/theme/app_dimensions.dart';
 
 /// 社区/Space 列表页面
 ///
@@ -42,21 +44,19 @@ class _SpaceListView extends StatefulWidget {
   State<_SpaceListView> createState() => _SpaceListViewState();
 }
 
-class _SpaceListViewState extends State<_SpaceListView>
-    with SingleTickerProviderStateMixin {
-  late TabController _tabController;
+class _SpaceListViewState extends State<_SpaceListView> {
   final _searchController = TextEditingController();
+  int _tabIndex = 0;
 
   @override
-  void initState() {
-    super.initState();
-    _tabController = TabController(length: 2, vsync: this);
-    _tabController.addListener(_onTabChanged);
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
   }
 
-  void _onTabChanged() {
-    // 切换到 Discover 标签时，如果还没有结果，触发加载
-    if (_tabController.index == 1 && !_tabController.indexIsChanging) {
+  void _selectTab(int index) {
+    setState(() => _tabIndex = index);
+    if (index == 1) {
       final bloc = context.read<SpaceBloc>();
       if (bloc.state.publicSpaces.isEmpty && !bloc.state.isDiscovering) {
         bloc.add(const DiscoverPublicSpaces());
@@ -65,15 +65,9 @@ class _SpaceListViewState extends State<_SpaceListView>
   }
 
   @override
-  void dispose() {
-    _tabController.removeListener(_onTabChanged);
-    _tabController.dispose();
-    _searchController.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
+    final l10n = S.of(context);
+
     return BlocListener<SpaceBloc, SpaceState>(
       listenWhen: (prev, curr) =>
           curr.errorMessage != null && prev.errorMessage != curr.errorMessage ||
@@ -90,60 +84,72 @@ class _SpaceListViewState extends State<_SpaceListView>
           context.read<SpaceBloc>().add(const ClearSpaceError());
         }
         if (state.operationSuccess != null) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(state.operationSuccess!)));
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(state.operationSuccess!)));
           context.read<SpaceBloc>().add(const ClearSpaceError());
         }
       },
       child: Scaffold(
         backgroundColor: context.pageBackground,
         appBar: N42AppBar(
-          title: S.of(context)?.spacesTitle ?? 'Communities',
+          title: l10n?.spacesTitle ?? 'Communities',
           showBackButton: true,
           onBackPressed: () => Navigator.pop(context),
           actions: [
             IconButton(
-              icon: const Icon(Icons.add),
-              tooltip: S.of(context)?.spacesCreate ?? 'Create Community',
+              icon: Icon(Icons.add, color: AppColors.primaryOf(context)),
+              tooltip: l10n?.spacesCreate ?? 'Create Community',
               onPressed: () => _showCreateSpacePage(context),
             ),
           ],
         ),
         body: Column(
           children: [
-            Container(
-              color: context.surfaceColor,
-              child: TabBar(
-                controller: _tabController,
-                labelColor: AppColors.primaryOf(context),
-                unselectedLabelColor: context.textSecondary,
-                indicatorColor: AppColors.primaryOf(context),
-                tabs: [
-                  Tab(text: S.of(context)?.spacesJoined ?? 'Joined'),
-                  Tab(text: S.of(context)?.spacesDiscover ?? 'Discover'),
-                ],
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: context.pageBackground,
+                border: Border(
+                  bottom: BorderSide(
+                    color: context.dividerThin,
+                    width: AppDimensions.dividerThickness,
+                  ),
+                ),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppDimensions.screenPaddingH,
+                  vertical: AppDimensions.spacingS,
+                ),
+                child: Row(
+                  children: [
+                    ChatFilterChip(
+                      label: l10n?.spacesJoined ?? 'Joined',
+                      selected: _tabIndex == 0,
+                      onSelected: (_) => _selectTab(0),
+                    ),
+                    const SizedBox(width: AppDimensions.spacingS),
+                    ChatFilterChip(
+                      label: l10n?.spacesDiscover ?? 'Discover',
+                      selected: _tabIndex == 1,
+                      onSelected: (_) => _selectTab(1),
+                    ),
+                  ],
+                ),
               ),
             ),
             Expanded(
-              child: TabBarView(
-                controller: _tabController,
-                children: [
-                  _JoinedSpacesTab(
-                    onExplore: () => _tabController.animateTo(1),
-                  ),
-                  _DiscoverSpacesTab(
-                    searchController: _searchController,
-                    onSearch: (query) {
-                      context.read<SpaceBloc>().add(
-                        DiscoverPublicSpaces(
-                          searchQuery: query.isEmpty ? null : query,
-                        ),
-                      );
-                    },
-                  ),
-                ],
-              ),
+              child: _tabIndex == 0
+                  ? _JoinedSpacesTab(onExplore: () => _selectTab(1))
+                  : _DiscoverSpacesTab(
+                      searchController: _searchController,
+                      onSearch: (query) {
+                        context.read<SpaceBloc>().add(
+                          DiscoverPublicSpaces(
+                            searchQuery: query.isEmpty ? null : query,
+                          ),
+                        );
+                      },
+                    ),
             ),
           ],
         ),
@@ -179,24 +185,31 @@ class _JoinedSpacesTab extends StatelessWidget {
           prev.joinedSpaces != curr.joinedSpaces || prev.status != curr.status,
       builder: (context, state) {
         if (state.isLoading) {
-          return const Center(child: CircularProgressIndicator());
+          return const N42Loading();
         }
 
         if (state.joinedSpaces.isEmpty) {
-          return _EmptySpaceView(
+          return N42EmptyState(
             icon: Icons.groups_outlined,
-            message:
-                S.of(context)?.spacesNoJoined ?? 'No communities joined yet',
-            actionLabel: S.of(context)?.spacesExplore ?? 'Explore Communities',
-            onAction: onExplore,
+            iconSize: 56,
+            title: S.of(context)?.spacesNoJoined ?? 'No communities joined yet',
+            buttonText: S.of(context)?.spacesExplore ?? 'Explore Communities',
+            onButtonPressed: onExplore,
           );
         }
 
         return RefreshIndicator(
+          color: AppColors.primaryOf(context),
           onRefresh: () async {
             context.read<SpaceBloc>().add(const LoadJoinedSpaces());
           },
           child: ListView.builder(
+            padding: const EdgeInsets.fromLTRB(
+              AppDimensions.screenPaddingH,
+              AppDimensions.spacingS,
+              AppDimensions.screenPaddingH,
+              AppDimensions.spacingL,
+            ),
             itemCount: state.joinedSpaces.length,
             itemBuilder: (context, index) => _SpaceListItem(
               space: state.joinedSpaces[index],
@@ -233,46 +246,36 @@ class _DiscoverSpacesTab extends StatelessWidget {
           children: [
             Padding(
               padding: const EdgeInsets.symmetric(
-                horizontal: AppDimensions.spacing,
+                horizontal: AppDimensions.screenPaddingH,
                 vertical: AppDimensions.spacingS,
               ),
-              child: TextField(
+              child: N42SearchBar(
                 controller: searchController,
+                hintText:
+                    S.of(context)?.spacesSearch ?? 'Search communities...',
                 onSubmitted: onSearch,
-                decoration: InputDecoration(
-                  hintText:
-                      S.of(context)?.spacesSearch ?? 'Search communities...',
-                  prefixIcon: const Icon(Icons.search),
-                  suffixIcon: searchController.text.isNotEmpty
-                      ? IconButton(
-                          icon: const Icon(Icons.clear),
-                          tooltip: S.of(context)?.commonClear ?? 'Clear',
-                          onPressed: () {
-                            searchController.clear();
-                            onSearch('');
-                          },
-                        )
-                      : null,
-                  filled: true,
-                  fillColor: context.surfaceColor,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(AppDimensions.radiusL),
-                    borderSide: BorderSide.none,
-                  ),
-                ),
+                onClear: () => onSearch(''),
+                showCancelButton: false,
               ),
             ),
             Expanded(
               child: state.isDiscovering
-                  ? const Center(child: CircularProgressIndicator())
+                  ? const N42Loading()
                   : state.publicSpaces.isEmpty
-                  ? _EmptySpaceView(
+                  ? N42EmptyState(
                       icon: Icons.explore_outlined,
-                      message:
+                      iconSize: 56,
+                      title:
                           S.of(context)?.spacesNoPublic ??
                           'No public communities found',
                     )
                   : ListView.builder(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppDimensions.screenPaddingH,
+                        AppDimensions.spacingXS,
+                        AppDimensions.screenPaddingH,
+                        AppDimensions.spacingL,
+                      ),
                       itemCount: state.publicSpaces.length,
                       itemBuilder: (context, index) => _SpaceListItem(
                         space: state.publicSpaces[index],
@@ -299,106 +302,144 @@ class _SpaceListItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = S.of(context);
     final accessToken = MatrixClientManager.instance.client?.accessToken;
     final headers = <String, String>{};
     if (accessToken != null) {
       headers['Authorization'] = 'Bearer $accessToken';
     }
+    final radius = BorderRadius.circular(AppDimensions.cardRadius);
 
-    return ListTile(
-      contentPadding: const EdgeInsets.symmetric(
-        horizontal: AppDimensions.spacing,
-        vertical: AppDimensions.spacingXS,
-      ),
-      leading: Container(
-        width: 48,
-        height: 48,
-        decoration: BoxDecoration(
-          color: AppColorPalettes.getAvatarColor(space.name),
-          borderRadius: BorderRadius.circular(AppDimensions.radiusL),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: space.avatarUrl != null
-            ? CachedNetworkImage(
-                imageUrl: space.avatarUrl!,
-                fit: BoxFit.cover,
-                httpHeaders: headers,
-                errorWidget: (_, _, _) => _buildInitialIcon(),
-              )
-            : _buildInitialIcon(),
-      ),
-      title: Text(
-        space.name,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(
-          fontWeight: FontWeight.w600,
-          color: context.textPrimary,
-        ),
-      ),
-      subtitle: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (space.description != null)
-            Text(
-              space.description!,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 13, color: context.textSecondary),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppDimensions.spacingS),
+      child: DecoratedBox(
+        decoration: chatCardDecoration(context),
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: radius,
+          child: InkWell(
+            borderRadius: radius,
+            onTap: () {
+              final bloc = context.read<SpaceBloc>();
+              Navigator.push<void>(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => BlocProvider.value(
+                    value: bloc,
+                    child: SpaceDetailPage(spaceId: space.id),
+                  ),
+                ),
+              ).then((_) {
+                // 返回后刷新列表
+                if (context.mounted) {
+                  context.read<SpaceBloc>().add(const LoadJoinedSpaces());
+                }
+              });
+            },
+            child: Padding(
+              padding: const EdgeInsets.all(AppDimensions.spacingM),
+              child: Row(
+                children: [
+                  Container(
+                    width: 48,
+                    height: 48,
+                    decoration: BoxDecoration(
+                      color: AppColorPalettes.getAvatarColor(space.name),
+                      borderRadius: BorderRadius.circular(
+                        AppDimensions.radiusL,
+                      ),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: space.avatarUrl != null
+                        ? CachedNetworkImage(
+                            imageUrl: space.avatarUrl!,
+                            fit: BoxFit.cover,
+                            httpHeaders: headers,
+                            errorWidget: (_, _, _) => _buildInitialIcon(),
+                          )
+                        : _buildInitialIcon(),
+                  ),
+                  const SizedBox(width: AppDimensions.spacingM),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          space.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTextStyles.bodyMedium.copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: context.textPrimary,
+                          ),
+                        ),
+                        if (space.description != null) ...[
+                          const SizedBox(height: AppDimensions.spacingXS),
+                          Text(
+                            space.description!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTextStyles.bodySmall.copyWith(
+                              color: context.textSecondary,
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: AppDimensions.spacingXS),
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.people_outline,
+                              size: 14,
+                              color: context.textSupporting,
+                            ),
+                            const SizedBox(width: AppDimensions.spacingXS),
+                            Text(
+                              '${space.memberCount}',
+                              style: AppTextStyles.caption.copyWith(
+                                color: context.textSupporting,
+                              ),
+                            ),
+                            const SizedBox(width: AppDimensions.spacingM),
+                            Icon(
+                              Icons.tag,
+                              size: 14,
+                              color: context.textSupporting,
+                            ),
+                            const SizedBox(width: AppDimensions.spacingXS),
+                            Text(
+                              l10n?.spacesChannelsCount(space.channelCount) ??
+                                  '${space.channelCount} channels',
+                              style: AppTextStyles.caption.copyWith(
+                                color: context.textSupporting,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: AppDimensions.spacingS),
+                  if (showJoinButton && !space.isJoined)
+                    BlocBuilder<SpaceBloc, SpaceState>(
+                      buildWhen: (p, c) => p.isOperating != c.isOperating,
+                      builder: (context, state) => N42Button.primary(
+                        text: l10n?.spacesJoin ?? 'Join',
+                        onPressed: state.isOperating
+                            ? null
+                            : () => context.read<SpaceBloc>().add(
+                                JoinSpace(space.id),
+                              ),
+                        expanded: false,
+                      ),
+                    )
+                  else
+                    Icon(AppIcons.chevron, color: context.textSecondary),
+                ],
+              ),
             ),
-          const SizedBox(height: 2),
-          Row(
-            children: [
-              Icon(
-                Icons.people_outline,
-                size: 14,
-                color: context.textSupporting,
-              ),
-              const SizedBox(width: AppDimensions.spacingXS),
-              Text(
-                '${space.memberCount}',
-                style: TextStyle(fontSize: 12, color: context.textSupporting),
-              ),
-              const SizedBox(width: AppDimensions.spacingM),
-              Icon(Icons.tag, size: 14, color: context.textSupporting),
-              const SizedBox(width: AppDimensions.spacingXS),
-              Text(
-                S.of(context)?.spacesChannelsCount(space.channelCount) ??
-                    '${space.channelCount} channels',
-                style: TextStyle(fontSize: 12, color: context.textSupporting),
-              ),
-            ],
           ),
-        ],
+        ),
       ),
-      trailing: showJoinButton && !space.isJoined
-          ? BlocBuilder<SpaceBloc, SpaceState>(
-              buildWhen: (p, c) => p.isOperating != c.isOperating,
-              builder: (context, state) => TextButton(
-                onPressed: state.isOperating
-                    ? null
-                    : () => context.read<SpaceBloc>().add(JoinSpace(space.id)),
-                child: Text(S.of(context)?.spacesJoin ?? 'Join'),
-              ),
-            )
-          : Icon(AppIcons.chevron, color: context.textSecondary),
-      onTap: () {
-        final bloc = context.read<SpaceBloc>();
-        Navigator.push<void>(
-          context,
-          MaterialPageRoute(
-            builder: (_) => BlocProvider.value(
-              value: bloc,
-              child: SpaceDetailPage(spaceId: space.id),
-            ),
-          ),
-        ).then((_) {
-          // 返回后刷新列表
-          if (context.mounted) {
-            context.read<SpaceBloc>().add(const LoadJoinedSpaces());
-          }
-        });
-      },
     );
   }
 
@@ -411,46 +452,6 @@ class _SpaceListItem extends StatelessWidget {
           fontSize: 20,
           fontWeight: FontWeight.bold,
         ),
-      ),
-    );
-  }
-}
-
-// ──────────────────────────────────────────────────────────────
-// 空状态视图
-// ──────────────────────────────────────────────────────────────
-
-class _EmptySpaceView extends StatelessWidget {
-  final IconData icon;
-  final String message;
-  final String? actionLabel;
-  final VoidCallback? onAction;
-
-  const _EmptySpaceView({
-    required this.icon,
-    required this.message,
-    this.actionLabel,
-    this.onAction,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(icon, size: 64, color: context.dividerColor),
-          const SizedBox(height: AppDimensions.spacing),
-          Text(message, style: TextStyle(color: context.textSecondary)),
-          if (actionLabel != null && onAction != null) ...[
-            const SizedBox(height: AppDimensions.spacing),
-            OutlinedButton.icon(
-              onPressed: onAction,
-              icon: const Icon(Icons.explore),
-              label: Text(actionLabel!),
-            ),
-          ],
-        ],
       ),
     );
   }

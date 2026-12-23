@@ -140,7 +140,7 @@ class _PdfViewerPageState extends State<PdfViewerPage> {
           if (widget.filePath != null)
             IconButton(
               tooltip: S.of(context)?.commonShare ?? 'Share',
-              icon: const Icon(Icons.share),
+              icon: Icon(Icons.share, color: AppColors.primaryOf(context)),
               onPressed: _sharePdf,
             ),
         ],

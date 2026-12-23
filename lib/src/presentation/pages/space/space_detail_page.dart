@@ -75,9 +75,8 @@ class _SpaceDetailPageState extends State<SpaceDetailPage> {
           context.read<SpaceBloc>().add(const ClearSpaceError());
         }
         if (state.operationSuccess != null) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(state.operationSuccess!)));
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(state.operationSuccess!)));
           if (_pendingNavigationAction != null) {
             _pendingNavigationAction = null;
             Navigator.of(context).maybePop();
@@ -219,9 +218,8 @@ class _SpaceDetailScaffold extends StatelessWidget {
                           padding: EdgeInsets.zero,
                           materialTapTargetSize:
                               MaterialTapTargetSize.shrinkWrap,
-                          backgroundColor: ChatColors.of(
-                            context,
-                          ).brandTintStrong(AppColors.primaryOf(context)),
+                          backgroundColor: ChatColors.of(context)
+                              .brandTintStrong(AppColors.primaryOf(context)),
                         ),
                       )
                       .toList(),
@@ -332,7 +330,8 @@ class _SpaceDetailScaffold extends StatelessWidget {
     return SliverAppBar(
       expandedHeight: 200,
       pinned: true,
-      backgroundColor: ChatColors.of(context).brandHeaderBg(AppColors.primaryOf(context)),
+      backgroundColor: context.navBarColor,
+      foregroundColor: context.textPrimary,
       actions: [
         // 治理提案入口：GovernanceBloc/三页面/数据层此前全部就位，但全仓
         // 零导航入口（附录 C 误标 ✅，2026-08-15 复核发现）——在此接线。
@@ -343,7 +342,10 @@ class _SpaceDetailScaffold extends StatelessWidget {
           IconButton(
             // 与 ProposalsListPage 的 AppBar 同款硬编码（governance 尚无 l10n key）
             tooltip: S.of(context)?.a11yGovernance ?? 'Governance',
-            icon: const Icon(Icons.how_to_vote_outlined),
+            icon: Icon(
+              Icons.how_to_vote_outlined,
+              color: AppColors.primaryOf(context),
+            ),
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
                 builder: (_) => BlocProvider(
@@ -355,6 +357,7 @@ class _SpaceDetailScaffold extends StatelessWidget {
           ),
         if (_isAdmin)
           PopupMenuButton<String>(
+            icon: Icon(Icons.more_vert, color: AppColors.primaryOf(context)),
             onSelected: (action) => _handleAdminAction(context, action),
             itemBuilder: (_) => [
               PopupMenuItem(
@@ -1301,9 +1304,9 @@ class _MembersBottomSheet extends StatelessWidget {
                             ?.spacesKickMemberTitle(_memberName(member)) ??
                         'Kick ${_memberName(member)}',
                     content:
-                        S.of(context)?.ui3KickMemberConfirm(
-                          _memberName(member),
-                        ) ??
+                        S
+                            .of(context)
+                            ?.ui3KickMemberConfirm(_memberName(member)) ??
                         '${_memberName(member)} will be removed from this '
                             'community.',
                     isDanger: true,
@@ -1338,9 +1341,9 @@ class _MembersBottomSheet extends StatelessWidget {
                             ?.spacesBanMemberTitle(_memberName(member)) ??
                         'Ban ${_memberName(member)}',
                     content:
-                        S.of(context)?.ui3BanMemberConfirm(
-                          _memberName(member),
-                        ) ??
+                        S
+                            .of(context)
+                            ?.ui3BanMemberConfirm(_memberName(member)) ??
                         '${_memberName(member)} will be removed and cannot '
                             'rejoin.',
                     isDanger: true,

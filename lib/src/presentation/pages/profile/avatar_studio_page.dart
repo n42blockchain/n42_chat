@@ -50,9 +50,8 @@ class _AvatarStudioPageState extends State<AvatarStudioPage> {
             _pendingSuccessMessage = null;
           });
           if (successMessage != null && successMessage.isNotEmpty) {
-            ScaffoldMessenger.of(
-              context,
-            ).showSnackBar(SnackBar(content: Text(successMessage)));
+            ScaffoldMessenger.of(context)
+                .showSnackBar(SnackBar(content: Text(successMessage)));
           }
         } else if (state.status == AuthStatus.error) {
           final error =
@@ -63,7 +62,10 @@ class _AvatarStudioPageState extends State<AvatarStudioPage> {
             _pendingSuccessMessage = null;
           });
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(error), backgroundColor: AppColors.errorFill),
+            SnackBar(
+              content: Text(error),
+              backgroundColor: AppColors.errorFill,
+            ),
           );
         }
       },
@@ -74,7 +76,7 @@ class _AvatarStudioPageState extends State<AvatarStudioPage> {
           backgroundColor: backgroundColor,
           appBar: N42AppBar(
             title: S.of(context)?.ui3ProfileAvatarStudio ?? 'Avatar Studio',
-            backgroundColor: context.surfaceColor,
+            backgroundColor: context.navBarColor,
           ),
           body: ListView(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
@@ -199,8 +201,7 @@ class _AvatarStudioPageState extends State<AvatarStudioPage> {
           ),
           const SizedBox(height: 6),
           Text(
-            S.of(context)?.ui3AvatarStylesDesc ??
-                'Reuse one decoration selector for profile and avatar entry points.',
+            S.of(context)?.ui3AvatarStylesDesc ?? 'Reuse one decoration selector for profile and avatar entry points.',
             style: TextStyle(fontSize: 13, color: context.textSecondary),
           ),
           const SizedBox(height: AppDimensions.spacing),
@@ -404,7 +405,9 @@ class _DecorationCard extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
-              color: isSelected ? AppColors.primaryOf(context) : context.dividerColor,
+              color: isSelected
+                  ? AppColors.primaryOf(context)
+                  : context.dividerColor,
               width: isSelected ? 2 : 1,
             ),
           ),

@@ -115,7 +115,7 @@ class _CommonGroupsPageState extends State<CommonGroupsPage> {
     return Scaffold(
       backgroundColor: bgColor,
       appBar: AppBar(
-        backgroundColor: cardColor,
+        backgroundColor: context.navBarColor,
         elevation: 0,
         title: Text(
           S.of(context)?.contactCommonGroups ?? 'Groups in common',

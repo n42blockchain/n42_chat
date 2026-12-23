@@ -140,7 +140,7 @@ class _LiveLocationViewState extends State<_LiveLocationView> {
     return Scaffold(
       backgroundColor: context.pageBackground,
       appBar: AppBar(
-        backgroundColor: context.surfaceColor,
+        backgroundColor: context.navBarColor,
         elevation: 0,
         title: Text(
           S.of(context)?.liveLocation ?? 'Live Location',

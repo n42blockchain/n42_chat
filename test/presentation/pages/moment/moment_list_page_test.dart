@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:n42_chat/l10n/app_localizations.dart';
 import 'package:n42_chat/src/core/di/injection.dart';
+import 'package:n42_chat/src/core/theme/chat_appearance.dart';
 import 'package:n42_chat/src/domain/entities/moment_entity.dart';
 import 'package:n42_chat/src/presentation/blocs/contact/contact_bloc.dart';
 import 'package:n42_chat/src/presentation/blocs/contact/contact_state.dart';
@@ -218,5 +219,38 @@ void main() {
     expect(find.byType(MomentDetailPage), findsOneWidget);
     expect(find.text('hello'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Moments app bar actions follow host custom accent', (
+    tester,
+  ) async {
+    const accent = Color(0xFF2E9E5B);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildChatAppearanceTheme(
+          ThemeData(colorScheme: const ColorScheme.light(primary: accent)),
+        ),
+        localizationsDelegates: S.localizationsDelegates,
+        supportedLocales: S.supportedLocales,
+        locale: const Locale('en'),
+        home: BlocProvider<ContactBloc>.value(
+          value: mockContactBloc,
+          child: const MomentListPage(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    for (final icon in <IconData>[
+      Icons.video_collection_outlined,
+      Icons.camera_alt_outlined,
+    ]) {
+      final finder = find.byIcon(icon);
+      expect(finder, findsOneWidget, reason: 'missing $icon');
+      expect(
+        tester.widget<Icon>(finder).color,
+        accent,
+        reason: 'color of $icon',
+      );
+    }
   });
 }

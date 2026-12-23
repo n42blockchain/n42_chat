@@ -7,6 +7,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/chat_contrast.dart';
 import '../../../data/datasources/matrix/matrix_client_manager.dart';
 import '../../../core/utils/debug_log.dart';
+import '../../widgets/common/chat_filter_chip.dart';
 
 class InvoiceManagePage extends StatefulWidget {
   const InvoiceManagePage({super.key});
@@ -122,11 +123,14 @@ class InvoiceManagePageState extends State<InvoiceManagePage> {
       backgroundColor: context.pageBackground,
       appBar: AppBar(
         title: Text(S.of(context)?.profileMyInvoices ?? 'My Invoices'),
-        backgroundColor: context.surfaceColor,
+        backgroundColor: context.navBarColor,
         actions: [
           TextButton(
             onPressed: _addInvoice,
-            child: Text(S.of(context)?.profileAddNew ?? 'Add New'),
+            child: Text(
+              S.of(context)?.profileAddNew ?? 'Add New',
+              style: TextStyle(color: AppColors.primaryOf(context)),
+            ),
           ),
         ],
       ),
@@ -499,15 +503,15 @@ class _InvoiceEditorDialogState extends State<_InvoiceEditorDialog> {
                 runSpacing: 8,
                 children: [
                   Text('${s?.profileInvoiceType ?? 'Invoice Type'}: '),
-                  ChoiceChip(
-                    label: Text(s?.profilePersonal ?? 'Personal'),
+                  ChatFilterChip(
+                    label: s?.profilePersonal ?? 'Personal',
                     selected: _type == 'personal',
                     onSelected: (selected) {
                       if (selected) setDialogState(() => _type = 'personal');
                     },
                   ),
-                  ChoiceChip(
-                    label: Text(s?.profileCompany ?? 'Company'),
+                  ChatFilterChip(
+                    label: s?.profileCompany ?? 'Company',
                     selected: _type == 'company',
                     onSelected: (selected) {
                       if (selected) setDialogState(() => _type = 'company');

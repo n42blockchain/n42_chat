@@ -18,6 +18,7 @@ extension _ChatPageAppBarMethods on _ChatPageState {
 
     final hasAi = getIt.isRegistered<IAiRepository>();
     final compact = hasAi && MediaQuery.sizeOf(context).width < 360;
+    final accent = AppColors.primaryOf(context);
     void openAi() {
       if (_inputController.text.trim().isNotEmpty) {
         _showAiRewriteBar();
@@ -97,7 +98,7 @@ extension _ChatPageAppBarMethods on _ChatPageState {
       actions: [
         if (widget.conversation.isGroup)
           IconButton(
-            icon: const Icon(Icons.mark_chat_unread_outlined),
+            icon: Icon(Icons.mark_chat_unread_outlined, color: accent),
             tooltip: S.of(context)!.chatCatchUp,
             onPressed: () async {
               final id = await showModalBottomSheet<String>(
@@ -108,14 +109,24 @@ extension _ChatPageAppBarMethods on _ChatPageState {
                   child: ChatCatchUpSheet(
                     roomId: widget.conversation.id,
                     userId: _currentUserId,
-                    onShareHistory: getIt.isRegistered<IChatCatchUpRepository>() ? () {
-                      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => HistorySharePage(
-                        roomId: widget.conversation.id,
-                        messages: context.read<ChatBloc>().state.messages,
-                        repository: getIt<IChatCatchUpRepository>(),
-                        conversations: getIt<IConversationRepository>(),
-                      )));
-                    } : null,
+                    onShareHistory: getIt.isRegistered<IChatCatchUpRepository>()
+                        ? () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => HistorySharePage(
+                                  roomId: widget.conversation.id,
+                                  messages: context
+                                      .read<ChatBloc>()
+                                      .state
+                                      .messages,
+                                  repository: getIt<IChatCatchUpRepository>(),
+                                  conversations:
+                                      getIt<IConversationRepository>(),
+                                ),
+                              ),
+                            );
+                          }
+                        : null,
                   ),
                 ),
               );
@@ -125,12 +136,12 @@ extension _ChatPageAppBarMethods on _ChatPageState {
         // 私聊显示通话按钮
         if (!widget.conversation.isGroup) ...[
           IconButton(
-            icon: const Icon(Icons.phone_outlined),
+            icon: Icon(Icons.phone_outlined, color: accent),
             onPressed: _startVoiceCall,
             tooltip: S.of(context)?.commonVoiceCall ?? 'Voice Call',
           ),
           IconButton(
-            icon: const Icon(Icons.videocam_outlined),
+            icon: Icon(Icons.videocam_outlined, color: accent),
             onPressed: _startVideoCall,
             tooltip: S.of(context)?.chatVideoCall ?? 'Video Call',
           ),
@@ -138,7 +149,7 @@ extension _ChatPageAppBarMethods on _ChatPageState {
         // 群聊：话题按钮（如果有子频道）
         if (widget.conversation.isGroup)
           IconButton(
-            icon: const Icon(Icons.forum_outlined),
+            icon: Icon(Icons.forum_outlined, color: accent),
             tooltip: S.of(context)?.groupTopics ?? 'Topics',
             onPressed: () {
               Navigator.of(context).push(
@@ -151,29 +162,36 @@ extension _ChatPageAppBarMethods on _ChatPageState {
           ),
         if (compact)
           PopupMenuButton<VoidCallback>(
-            icon: const Icon(Icons.search),
-            tooltip: '${S.of(context)?.commonSearch ?? 'Search'} / ${S.of(context)?.aiAssistant ?? 'AI Assistant'}',
+            icon: Icon(Icons.search, color: accent),
+            tooltip:
+                '${S.of(context)?.commonSearch ?? 'Search'} / ${S.of(context)?.aiAssistant ?? 'AI Assistant'}',
             onSelected: (action) => action(),
             itemBuilder: (context) => [
-              PopupMenuItem(value: _toggleSearch, child: Text(S.of(context)?.commonSearch ?? 'Search')),
-              PopupMenuItem(value: openAi, child: Text(S.of(context)?.aiAssistant ?? 'AI Assistant')),
+              PopupMenuItem(
+                value: _toggleSearch,
+                child: Text(S.of(context)?.commonSearch ?? 'Search'),
+              ),
+              PopupMenuItem(
+                value: openAi,
+                child: Text(S.of(context)?.aiAssistant ?? 'AI Assistant'),
+              ),
             ],
           )
         else ...[
           if (hasAi)
             IconButton(
-              icon: const Icon(Icons.auto_awesome_outlined),
+              icon: Icon(Icons.auto_awesome_outlined, color: accent),
               onPressed: openAi,
               tooltip: S.of(context)?.aiAssistant ?? 'AI Assistant',
             ),
           IconButton(
-            icon: const Icon(Icons.search),
+            icon: Icon(Icons.search, color: accent),
             onPressed: _toggleSearch,
             tooltip: S.of(context)?.commonSearch ?? 'Search',
           ),
         ],
         IconButton(
-          icon: const Icon(Icons.more_horiz),
+          icon: Icon(Icons.more_horiz, color: accent),
           onPressed: widget.onMorePressed ?? _openChatSettings,
           tooltip: S.of(context)?.commonMore ?? 'More',
         ),
@@ -185,7 +203,7 @@ extension _ChatPageAppBarMethods on _ChatPageState {
   PreferredSizeWidget _buildMultiSelectAppBar() {
     final fgColor = context.textPrimary;
     return AppBar(
-      backgroundColor: context.surfaceColor,
+      backgroundColor: context.navBarColor,
       elevation: 0,
       scrolledUnderElevation: 0,
       leading: IconButton(
@@ -209,7 +227,7 @@ extension _ChatPageAppBarMethods on _ChatPageState {
           child: Text(
             S.of(context)?.chatSelectAll ?? 'Select All',
             style: AppTextStyles.bodySmall.copyWith(
-              color: AppColors.primaryOnTintOf(context),
+              color: AppColors.primaryOf(context),
             ),
           ),
         ),

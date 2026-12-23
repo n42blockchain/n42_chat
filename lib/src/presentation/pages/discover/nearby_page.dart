@@ -106,8 +106,7 @@ class _NearbyPageState extends State<NearbyPage> {
     final l10n = S.of(context);
     if (!await Geolocator.isLocationServiceEnabled()) {
       throw Exception(
-        l10n?.ui3LocationServicesOff ??
-            'Location Services are turned off',
+        l10n?.ui3LocationServicesOff ?? 'Location Services are turned off',
       );
     }
 
@@ -117,8 +116,7 @@ class _NearbyPageState extends State<NearbyPage> {
     }
     if (permission == LocationPermission.denied) {
       throw Exception(
-        l10n?.ui3LocationPermissionDenied ??
-            'Location permission was denied',
+        l10n?.ui3LocationPermissionDenied ?? 'Location permission was denied',
       );
     }
     if (permission == LocationPermission.deniedForever) {
@@ -149,7 +147,7 @@ class _NearbyPageState extends State<NearbyPage> {
             IconButton(
               tooltip: S.of(context)?.ui3Refresh ?? 'Refresh',
               onPressed: _loading ? null : _enableAndLoad,
-              icon: const Icon(Icons.refresh),
+              icon: Icon(Icons.refresh, color: AppColors.primaryOf(context)),
             ),
         ],
       ),

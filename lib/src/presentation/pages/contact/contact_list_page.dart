@@ -2,6 +2,7 @@ import '../../widgets/common/contact_index_bar.dart';
 import '../../../data/datasources/matrix/message/encrypted_send_guard.dart';
 import '../../widgets/common/friend_request_card.dart';
 import '../../../core/theme/app_dimensions.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -110,7 +111,7 @@ class _ContactListPageState extends State<ContactListPage> {
                 IconButton(
                   icon: Icon(
                     Icons.person_add_outlined,
-                    color: context.textPrimary,
+                    color: AppColors.primaryOf(context),
                   ),
                   tooltip: S.of(context)?.commonAddFriend ?? 'Add Friend',
                   onPressed: _showAddContactDialog,
@@ -296,7 +297,10 @@ class _ContactListPageState extends State<ContactListPage> {
                         ),
                         if (index < contacts.length - 1)
                           Padding(
-                            padding: const EdgeInsets.only(left: 72),
+                            padding: const EdgeInsets.only(
+                              left: 72,
+                              right: AppDimensions.buttonHeight,
+                            ),
                             child: Divider(
                               height: 1,
                               color: context.dividerColor,
@@ -425,10 +429,9 @@ class _ContactListPageState extends State<ContactListPage> {
   }
 
   Widget _buildFunctionEntries(ContactState state, bool isDark) {
-    final surfaceColor = context.surfaceColor;
-
-    return Container(
-      color: surfaceColor,
+    // Keep the same right inset as contact tiles so the white background
+    // aligns across the whole list and leaves a uniform index-bar gutter.
+    return Padding(
       padding: const EdgeInsets.only(right: AppDimensions.buttonHeight),
       child: Column(
         children: [
@@ -452,7 +455,7 @@ class _ContactListPageState extends State<ContactListPage> {
 
           _buildItemDivider(isDark),
           Container(
-            color: surfaceColor,
+            color: context.surfaceColor,
             child: Column(
               children: [
                 // 群聊
@@ -1398,7 +1401,7 @@ class FriendRequestsPageState extends State<FriendRequestsPage> {
     return Scaffold(
       appBar: AppBar(
         title: Text(S.of(context)?.contactNewFriends ?? 'New Friends'),
-        backgroundColor: AppColors.bgOf(isDark),
+        backgroundColor: context.navBarColor,
         foregroundColor: context.textPrimary,
         elevation: 0.5,
       ),
@@ -1626,12 +1629,12 @@ class _GroupListPageState extends State<_GroupListPage> {
       backgroundColor: context.pageBackground,
       appBar: AppBar(
         title: Text(S.of(context)?.commonGroupChat ?? 'Group Chat'),
-        backgroundColor: AppColors.bgOf(isDark),
+        backgroundColor: context.navBarColor,
         foregroundColor: context.textPrimary,
         elevation: 0.5,
         actions: [
           IconButton(
-            icon: const Icon(Icons.add),
+            icon: Icon(Icons.add, color: AppColors.primaryOf(context)),
             tooltip: S.of(context)?.commonCreateGroup ?? 'Create Group',
             onPressed: _navigateToCreateGroup,
           ),
@@ -1641,13 +1644,11 @@ class _GroupListPageState extends State<_GroupListPage> {
         bloc: _groupBloc,
         listener: (context, state) {
           if (state.status == GroupStatus.error) {
-            ScaffoldMessenger.of(
-              context,
-            ).showSnackBar(SnackBar(content: Text(state.errorMessage!)));
+            ScaffoldMessenger.of(context)
+                .showSnackBar(SnackBar(content: Text(state.errorMessage!)));
           } else if (state.status == GroupStatus.success) {
-            ScaffoldMessenger.of(
-              context,
-            ).showSnackBar(SnackBar(content: Text(state.successMessage!)));
+            ScaffoldMessenger.of(context)
+                .showSnackBar(SnackBar(content: Text(state.successMessage!)));
           }
         },
         builder: (context, state) {

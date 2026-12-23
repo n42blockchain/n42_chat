@@ -9,6 +9,7 @@ import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../domain/entities/contact_entity.dart';
 import '../../blocs/contact/contact_bloc.dart';
+import '../../widgets/common/chat_filter_chip.dart';
 import '../../widgets/common/n42_avatar.dart';
 import '../contact/tags_management_page.dart';
 import '../../../core/utils/debug_log.dart';
@@ -115,7 +116,7 @@ class _VisibilitySelectionPageState extends State<VisibilitySelectionPage> {
     return Scaffold(
       backgroundColor: bgColor,
       appBar: AppBar(
-        backgroundColor: cardColor,
+        backgroundColor: context.navBarColor,
         title: Text(
           widget.title ?? (s?.momentSelectFriends ?? 'Select Friends'),
           style: TextStyle(color: textColor),
@@ -175,20 +176,10 @@ class _VisibilitySelectionPageState extends State<VisibilitySelectionPage> {
                           tag.contactIds.every(
                             (id) => _selectedIds.contains(id),
                           );
-                      return FilterChip(
-                        label: Text(
-                          '${tag.name} (${tag.contactIds.length})',
-                          style: TextStyle(
-                            color: allSelected ? Colors.white : textColor,
-                            fontSize: 13,
-                          ),
-                        ),
+                      return ChatFilterChip(
+                        label: '${tag.name} (${tag.contactIds.length})',
                         selected: allSelected,
                         onSelected: (_) => _toggleTag(tag),
-                        // Fill shade keeps the white label at 4.5:1.
-                        selectedColor: AppColors.primaryFillOf(context),
-                        backgroundColor: AppColors.inputBgOf(isDark),
-                        checkmarkColor: Colors.white,
                       );
                     }).toList(),
                   ),

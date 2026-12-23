@@ -153,12 +153,20 @@ class _AiAssistantViewState extends State<_AiAssistantView> {
             title: assistantName,
             actions: [
               IconButton(
-                icon: const Icon(Icons.settings_outlined, size: 22),
+                icon: Icon(
+                  Icons.settings_outlined,
+                  size: 22,
+                  color: AppColors.primaryOf(context),
+                ),
                 tooltip: l10n?.aiAssistantSettings ?? 'AI Settings',
                 onPressed: () => _openSettings(context),
               ),
               IconButton(
-                icon: const Icon(Icons.delete_outline, size: 22),
+                icon: Icon(
+                  Icons.delete_outline,
+                  size: 22,
+                  color: AppColors.errorTextOf(context),
+                ),
                 tooltip: l10n?.aiAssistantClearHistory ?? 'Clear chat history',
                 onPressed: () => _confirmClearHistory(context, l10n),
               ),

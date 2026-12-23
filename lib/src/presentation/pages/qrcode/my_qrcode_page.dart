@@ -155,7 +155,7 @@ class _MyQRCodePageState extends State<MyQRCodePage> {
   @override
   Widget build(BuildContext context) {
     final isDark = context.isDarkMode;
-    final bgColor = AppColors.bgOf(isDark);
+    final bgColor = context.navBarColor;
     final cardColor = _qrCardColor(ChatColors.of(context));
     final textColor = AppColors.textPrimaryOf(isDark);
     final subtitleColor = AppColors.textSecondaryOf(isDark);
@@ -185,7 +185,7 @@ class _MyQRCodePageState extends State<MyQRCodePage> {
         centerTitle: true,
         actions: [
           IconButton(
-            icon: Icon(AppIcons.more, color: textColor),
+            icon: Icon(AppIcons.more, color: AppColors.primaryOf(context)),
             tooltip: MaterialLocalizations.of(context).moreButtonTooltip,
             onPressed: _showMoreOptions,
           ),

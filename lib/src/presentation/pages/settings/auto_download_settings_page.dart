@@ -9,6 +9,7 @@ import '../../../core/theme/app_icons.dart';
 import '../../../core/utils/debug_log.dart';
 import '../../../data/datasources/local/preferences_datasource.dart';
 import '../../../core/theme/app_dimensions.dart';
+import '../../../core/theme/chat_card_decoration.dart';
 
 /// 自动下载设置页
 class AutoDownloadSettingsPage extends StatefulWidget {
@@ -137,7 +138,7 @@ class _AutoDownloadSettingsPageState extends State<AutoDownloadSettingsPage> {
     return Scaffold(
       backgroundColor: context.pageBackground,
       appBar: AppBar(
-        backgroundColor: context.surfaceColor,
+        backgroundColor: context.navBarColor,
         elevation: 0,
         scrolledUnderElevation: 0,
         title: Text(
@@ -242,9 +243,7 @@ class _AutoDownloadSettingsPageState extends State<AutoDownloadSettingsPage> {
                   title:
                       S.of(context)?.ui3RoamingUsesMobileData ??
                       'Roaming uses Mobile Data rules',
-                  message:
-                      S.of(context)?.ui3RoamingUsesMobileDataDesc ??
-                      'Dedicated roaming detection is not available yet, so roaming currently follows the Mobile Data auto-download settings.',
+                  message: S.of(context)?.ui3RoamingUsesMobileDataDesc ?? 'Dedicated roaming detection is not available yet, so roaming currently follows the Mobile Data auto-download settings.',
                 ),
               ],
             ),
@@ -315,10 +314,11 @@ class _AutoDownloadSettingsPageState extends State<AutoDownloadSettingsPage> {
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: AppDimensions.spacing),
       padding: const EdgeInsets.all(AppDimensions.spacing),
-      decoration: BoxDecoration(
-        color: ChatColors.of(context).brandBannerTint(AppColors.primaryOf(context)),
-        borderRadius: BorderRadius.circular(AppDimensions.radiusXL),
-        border: Border.all(color: AppColors.primaryOf(context).withValues(alpha: 0.2)),
+      decoration: chatCardDecoration(
+        context,
+        color: ChatColors.of(context)
+            .brandBannerTint(AppColors.primaryOf(context)),
+        radius: AppDimensions.radiusXL,
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,

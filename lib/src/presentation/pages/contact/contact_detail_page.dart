@@ -345,7 +345,7 @@ class _ContactDetailPageState extends State<ContactDetailPage> {
         ),
         actions: [
           IconButton(
-            icon: Icon(Icons.more_horiz, color: textColor),
+            icon: Icon(Icons.more_horiz, color: AppColors.primaryOf(context)),
             tooltip: S.of(context)?.commonMore ?? 'More',
             onPressed: () => _openSettings(),
           ),

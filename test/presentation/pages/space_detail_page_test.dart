@@ -6,13 +6,19 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:n42_chat/l10n/app_localizations.dart';
 import 'package:n42_chat/src/core/di/injection.dart';
+import 'package:n42_chat/src/core/extensions/context_extension.dart';
+import 'package:n42_chat/src/core/theme/app_colors.dart';
 import 'package:n42_chat/src/domain/entities/group_entity.dart';
 import 'package:n42_chat/src/domain/entities/space_entity.dart';
+import 'package:n42_chat/src/domain/repositories/governance_repository.dart';
 import 'package:n42_chat/src/domain/repositories/space_repository.dart';
+import 'package:n42_chat/src/presentation/blocs/governance/governance_bloc.dart';
 import 'package:n42_chat/src/presentation/blocs/space/space_bloc.dart';
 import 'package:n42_chat/src/presentation/pages/space/space_detail_page.dart';
 
 class _SpaceRepository extends Mock implements ISpaceRepository {}
+
+class _GovernanceRepository extends Mock implements IGovernanceRepository {}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -58,18 +64,14 @@ void main() {
     );
     pendingDetail = null;
 
-    when(
-      () => repository.watchJoinedSpaces(),
-    ).thenAnswer((_) => const Stream<List<SpaceEntity>>.empty());
-    when(
-      () => repository.getSpaceDetail(spaceId),
-    ).thenAnswer((_) async => space);
-    when(
-      () => repository.getSpaceMembers(spaceId),
-    ).thenAnswer((_) async => const <GroupMember>[]);
-    when(
-      () => repository.getJoinedSpaces(),
-    ).thenAnswer((_) async => [space.copyWith(isJoined: true)]);
+    when(() => repository.watchJoinedSpaces())
+        .thenAnswer((_) => const Stream<List<SpaceEntity>>.empty());
+    when(() => repository.getSpaceDetail(spaceId))
+        .thenAnswer((_) async => space);
+    when(() => repository.getSpaceMembers(spaceId))
+        .thenAnswer((_) async => const <GroupMember>[]);
+    when(() => repository.getJoinedSpaces())
+        .thenAnswer((_) async => [space.copyWith(isJoined: true)]);
     when(() => repository.joinSpace(spaceId)).thenAnswer((_) async {});
     when(() => repository.leaveSpace(spaceId)).thenAnswer((_) async {});
 
@@ -85,7 +87,8 @@ void main() {
     await getIt.reset();
   });
 
-  Widget buildPage() => MaterialApp(
+  Widget buildPage({ThemeData? theme}) => MaterialApp(
+    theme: theme,
     localizationsDelegates: S.localizationsDelegates,
     supportedLocales: S.supportedLocales,
     home: BlocProvider.value(
@@ -105,9 +108,8 @@ void main() {
     tester,
   ) async {
     pendingDetail = Completer<SpaceEntity?>();
-    when(
-      () => repository.getSpaceDetail(spaceId),
-    ).thenAnswer((_) => pendingDetail!.future);
+    when(() => repository.getSpaceDetail(spaceId))
+        .thenAnswer((_) => pendingDetail!.future);
 
     await tester.pumpWidget(buildPage());
     await tester.pump();
@@ -124,9 +126,8 @@ void main() {
   testWidgets('shows a not-found state when the repository has no Space', (
     tester,
   ) async {
-    when(
-      () => repository.getSpaceDetail(spaceId),
-    ).thenAnswer((_) async => null);
+    when(() => repository.getSpaceDetail(spaceId))
+        .thenAnswer((_) async => null);
 
     await tester.pumpWidget(buildPage());
     await flushBlocEvents(tester);
@@ -212,9 +213,8 @@ void main() {
       ),
     );
     space = space.copyWith(memberCount: members.length);
-    when(
-      () => repository.getSpaceMembers(spaceId),
-    ).thenAnswer((_) async => members);
+    when(() => repository.getSpaceMembers(spaceId))
+        .thenAnswer((_) async => members);
 
     await tester.pumpWidget(buildPage());
     await flushBlocEvents(tester);
@@ -242,6 +242,41 @@ void main() {
     expect(find.text('Owner'), findsOneWidget);
     expect(find.text('Admin'), findsOneWidget);
     expect(find.text('@member0:example.invalid'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('header actions follow host accent and nav background', (
+    tester,
+  ) async {
+    final governance = GovernanceBloc(repository: _GovernanceRepository());
+    getIt.registerSingleton<GovernanceBloc>(governance);
+    addTearDown(() async {
+      await getIt.unregister<GovernanceBloc>();
+      await governance.close();
+    });
+
+    const seed = Color(0xFF00B341);
+    await tester.pumpWidget(
+      buildPage(
+        theme: ThemeData(
+          useMaterial3: true,
+          colorScheme: ColorScheme.light(primary: seed),
+        ),
+      ),
+    );
+    await flushBlocEvents(tester);
+
+    final context = tester.element(find.byType(SpaceDetailPage));
+    final accent = AppColors.primaryOf(context);
+    expect(accent, seed);
+    expect(
+      tester.widget<SliverAppBar>(find.byType(SliverAppBar)).backgroundColor,
+      context.navBarColor,
+    );
+    expect(
+      tester.widget<Icon>(find.byIcon(Icons.how_to_vote_outlined)).color,
+      accent,
+    );
     expect(tester.takeException(), isNull);
   });
 }

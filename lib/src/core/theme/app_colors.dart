@@ -119,6 +119,15 @@ abstract class AppColors {
   /// 细分割线 - 深色
   static const Color dividerThinDark = Color(0xFF38383A);
 
+  /// 选中胶囊未选底色（与宿主 V3 AppColorTokens.disabledBg 一致）
+  static const Color disabledBg = Color(0xFFEDEFF2);
+
+  /// 选中胶囊未选底色 - 深色
+  static const Color disabledBgDark = Color(0xFF373739);
+
+  static Color disabledBgOf(bool isDark) =>
+      isDark ? disabledBgDark : disabledBg;
+
   // ============================================
   // 文字颜色
   // ============================================
@@ -277,8 +286,8 @@ abstract class AppColors {
   /// 图片加载占位背景 - 深色
   static const Color placeholderDark = Color(0xFF2A2A2A);
 
-  /// 卡片浅阴影色（elevation 替代——AppBar 边界 / 浮层）
-  static const Color cardShadow = Color(0x0F000000);
+  /// 卡片阴影色（与宿主 AppColorTokens.shadow 同值，配合 alpha 0.08 使用）
+  static const Color cardShadow = Color(0xFF101828);
 
   // ============================================
   // 特殊用途

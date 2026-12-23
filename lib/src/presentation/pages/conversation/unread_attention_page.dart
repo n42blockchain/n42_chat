@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../l10n/app_localizations.dart';
+import '../../../core/theme/app_colors.dart';
 import '../../../domain/entities/conversation_entity.dart';
 import '../../../domain/repositories/chat_catch_up_repository.dart';
 
@@ -67,7 +68,7 @@ class _UnreadAttentionPageState extends State<UnreadAttentionPage> {
         actions: [
           IconButton(
             onPressed: _loading ? null : _scan,
-            icon: const Icon(Icons.refresh),
+            icon: Icon(Icons.refresh, color: AppColors.primaryOf(context)),
             tooltip: l.chatScanAgain,
           ),
         ],

@@ -48,12 +48,12 @@ class _FavoriteListView extends StatelessWidget {
         title: S.of(context)?.commonFavorites ?? 'Favorites',
         actions: [
           IconButton(
-            icon: const Icon(Icons.search),
+            icon: Icon(Icons.search, color: AppColors.primaryOf(context)),
             tooltip: S.of(context)?.commonSearch ?? 'Search',
             onPressed: () => _showSearch(context),
           ),
           IconButton(
-            icon: const Icon(Icons.add),
+            icon: Icon(Icons.add, color: AppColors.primaryOf(context)),
             tooltip: S.of(context)?.commonAdd ?? 'Add',
             onPressed: () => _showAddOptions(context),
           ),
@@ -820,8 +820,7 @@ class _FavoriteLinkDialogState extends State<_FavoriteLinkDialog> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            widget.l10n?.chatPleaseEnterValidLink ??
-                'Please enter a valid URL',
+            widget.l10n?.chatPleaseEnterValidLink ?? 'Please enter a valid URL',
           ),
         ),
       );

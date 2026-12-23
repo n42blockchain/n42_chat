@@ -5,7 +5,6 @@ import '../../../core/di/injection.dart';
 import '../../../domain/repositories/group_repository.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/extensions/context_extension.dart';
-import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../data/datasources/matrix/matrix_client_manager.dart';
 import '../../../n42_chat.dart';
@@ -226,7 +225,6 @@ class _ChannelDiscoverPageState extends State<ChannelDiscoverPage> {
       ChannelCategory.social: l10n?.ui3CategorySocial ?? 'Social',
     };
     return SizedBox(
-      // 48 (was 40) so the padded ChoiceChip keeps its 48pt hit height.
       height: 48,
       child: ListView(
         scrollDirection: Axis.horizontal,
@@ -235,17 +233,10 @@ class _ChannelDiscoverPageState extends State<ChannelDiscoverPage> {
           final selected = _selectedCategory == entry.key;
           return Padding(
             padding: const EdgeInsets.only(right: 8),
-            child: ChoiceChip(
-              label: Text(entry.value),
+            child: ChatFilterChip(
+              label: entry.value,
               selected: selected,
               onSelected: (_) => setState(() => _selectedCategory = entry.key),
-              selectedColor: AppColors.primaryFillOf(context),
-              labelStyle: TextStyle(
-                color: selected ? Colors.white : context.textPrimary,
-                fontSize: 13,
-              ),
-              backgroundColor: context.surfaceColor,
-              side: BorderSide.none,
             ),
           );
         }).toList(),
@@ -275,8 +266,7 @@ class _ChannelDiscoverPageState extends State<ChannelDiscoverPage> {
     if (channels.isEmpty) {
       return _DirectoryMessage(
         icon: Icons.campaign_outlined,
-        message:
-            l10n?.ui3NoPublicChannels ?? 'No public channels found',
+        message: l10n?.ui3NoPublicChannels ?? 'No public channels found',
         onRetry: _loadChannels,
       );
     }

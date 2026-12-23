@@ -1,5 +1,6 @@
 import '../../../domain/repositories/chat_catch_up_repository.dart';
 import 'unread_attention_page.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -331,25 +332,34 @@ class _ConversationListPageState extends State<ConversationListPage> {
                 padding: const EdgeInsetsDirectional.only(
                   end: AppDimensions.spacingS,
                 ),
-                child: ChoiceChip(
+                child: ChatFilterChip(
                   key: ValueKey('conversation_filter_${filter.name}'),
-                  label: Text(switch (filter) {
+                  label: switch (filter) {
                     ConversationFilter.all => l10n.commonAll,
                     ConversationFilter.unread => l10n.chatFilterUnread,
                     ConversationFilter.groups => l10n.searchGroups,
                     ConversationFilter.mentions => l10n.chatUnreadAttention,
-                  }),
+                  },
                   selected: _filter == filter,
                   onSelected: (_) {
-                    if (filter == ConversationFilter.mentions && getIt.isRegistered<IChatCatchUpRepository>()) {
-                      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => UnreadAttentionPage(
-                        repository: getIt<IChatCatchUpRepository>(),
-                        conversations: context.read<ConversationBloc>().state.conversations,
-                        onOpen: (room) => _onConversationTap(room),
-                      )));
-                    } else { setState(() => _filter = filter); }
+                    if (filter == ConversationFilter.mentions &&
+                        getIt.isRegistered<IChatCatchUpRepository>()) {
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => UnreadAttentionPage(
+                            repository: getIt<IChatCatchUpRepository>(),
+                            conversations: context
+                                .read<ConversationBloc>()
+                                .state
+                                .conversations,
+                            onOpen: (room) => _onConversationTap(room),
+                          ),
+                        ),
+                      );
+                    } else {
+                      setState(() => _filter = filter);
+                    }
                   },
-                  materialTapTargetSize: MaterialTapTargetSize.padded,
                 ),
               ),
             )
@@ -491,7 +501,7 @@ class _ConversationListPageState extends State<ConversationListPage> {
     return PreferredSize(
       preferredSize: const Size.fromHeight(56),
       child: AppBar(
-        backgroundColor: context.surfaceColor,
+        backgroundColor: context.navBarColor,
         elevation: 0,
         centerTitle: true,
         leading: IconButton(
@@ -519,7 +529,7 @@ class _ConversationListPageState extends State<ConversationListPage> {
                     IconButton(
                       icon: Icon(
                         Icons.notifications_outlined,
-                        color: context.textPrimary,
+                        color: AppColors.primaryOf(context),
                       ),
                       tooltip:
                           S.of(context)?.onChainNotificationsTitle ??
@@ -570,7 +580,10 @@ class _ConversationListPageState extends State<ConversationListPage> {
               },
             ),
           IconButton(
-            icon: Icon(Icons.add_circle_outline, color: context.textPrimary),
+            icon: Icon(
+              Icons.add_circle_outline,
+              color: AppColors.primaryOf(context),
+            ),
             tooltip: S.of(context)?.commonAdd ?? 'New chat',
             onPressed: widget.onAddPressed ?? _showAddMenu,
           ),

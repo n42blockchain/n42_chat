@@ -92,14 +92,14 @@ class _BridgeListPageState extends State<BridgeListPage> {
       backgroundColor: context.pageBackground,
       appBar: AppBar(
         title: const Text('Connected Accounts'),
-        backgroundColor: context.surfaceColor,
+        backgroundColor: context.navBarColor,
         foregroundColor: context.textPrimary,
         elevation: 0.5,
         actions: [
           if (!_isLoading)
             IconButton(
               tooltip: S.of(context)?.a11yRefresh ?? 'Refresh',
-              icon: const Icon(Icons.refresh),
+              icon: Icon(Icons.refresh, color: AppColors.primaryOf(context)),
               onPressed: _refreshBridges,
             ),
         ],

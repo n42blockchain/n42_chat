@@ -148,7 +148,7 @@ class _GroupFilesPageState extends State<GroupFilesPage>
     return Scaffold(
       backgroundColor: bgColor,
       appBar: AppBar(
-        backgroundColor: cardColor,
+        backgroundColor: context.navBarColor,
         elevation: 0,
         title: Text(
           S.of(context)?.groupFiles ?? 'Group Files',

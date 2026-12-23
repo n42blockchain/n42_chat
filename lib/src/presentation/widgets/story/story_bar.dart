@@ -1,11 +1,14 @@
 import 'dart:math' as math;
+
 import '../../../core/theme/app_dimensions.dart';
 import '../../../core/theme/app_text_styles.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/chat_card_decoration.dart';
 import '../../../domain/entities/story_entity.dart';
 import '../common/n42_tap_area.dart';
 import 'story_ring.dart';
@@ -73,16 +76,15 @@ class StoryBar extends StatelessWidget {
     this.onAddStory,
     this.height = 100,
     this.avatarSize = 56,
-    this.horizontalPadding = 12,
-    this.itemSpacing = 12,
+    this.horizontalPadding = 16,
+    this.itemSpacing = 16,
   });
 
   @override
   Widget build(BuildContext context) {
     final labelHeight =
-        MediaQuery.textScalerOf(
-          context,
-        ).scale(AppTextStyles.captionSmall.fontSize!) *
+        MediaQuery.textScalerOf(context)
+            .scale(AppTextStyles.captionSmall.fontSize!) *
         AppTextStyles.captionSmall.height!;
     final itemHeight =
         avatarSize +
@@ -96,12 +98,7 @@ class StoryBar extends StatelessWidget {
     );
     return Container(
       height: effectiveHeight,
-      decoration: BoxDecoration(
-        color: context.surfaceColor,
-        border: Border(
-          bottom: BorderSide(color: context.dividerColor, width: 0.5),
-        ),
-      ),
+      decoration: BoxDecoration(color: context.pageBackground),
       child: ListView.builder(
         scrollDirection: Axis.horizontal,
         padding: EdgeInsets.symmetric(
@@ -171,18 +168,20 @@ class StoryBar extends StatelessWidget {
                           child: Container(
                             width: 22,
                             height: 22,
-                            decoration: BoxDecoration(
-                              color: AppColors.primaryOf(context),
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: context.surfaceColor,
-                                width: 2,
-                              ),
-                            ),
-                            child: const Icon(
+                            decoration:
+                                chatCircleDecoration(
+                                  context,
+                                  color: context.surfaceColor,
+                                ).copyWith(
+                                  border: Border.all(
+                                    color: context.pageBackground,
+                                    width: 2,
+                                  ),
+                                ),
+                            child: Icon(
                               Icons.add,
                               size: 14,
-                              color: Colors.white,
+                              color: AppColors.primaryFillOf(context),
                             ),
                           ),
                         ),
@@ -203,7 +202,8 @@ class StoryBar extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
               style: AppTextStyles.captionSmall.copyWith(
-                color: context.textSecondary,
+                color: context.textPrimary,
+                fontWeight: FontWeight.w500,
               ),
             ),
           ),
@@ -280,10 +280,7 @@ class _MyStoryAvatar extends StatelessWidget {
     return Container(
       width: size,
       height: size,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        border: Border.all(color: context.dividerColor, width: 2),
-      ),
+      decoration: chatCircleDecoration(context),
       child: ClipOval(
         child: imageUrl != null && imageUrl!.isNotEmpty
             ? Image.network(

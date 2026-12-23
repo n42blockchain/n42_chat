@@ -37,7 +37,7 @@ class N42AppBar extends StatelessWidget implements PreferredSizeWidget {
   /// 前景色（标题、图标颜色）
   final Color? foregroundColor;
 
-  /// 底部分割线
+  /// 底部分割线（V3 elevFlat：AppBar 不画分割线，靠 surface 与 page 背景分层）
   final bool showDivider;
 
   /// 海拔
@@ -61,7 +61,7 @@ class N42AppBar extends StatelessWidget implements PreferredSizeWidget {
     this.actions,
     this.backgroundColor,
     this.foregroundColor,
-    this.showDivider = true,
+    this.showDivider = false,
     this.elevation = 0,
     this.centerTitle = true,
     this.leadingWidth,
@@ -88,20 +88,16 @@ class N42AppBar extends StatelessWidget implements PreferredSizeWidget {
       titleSpacing: titleSpacing,
       leadingWidth: leadingWidth,
       automaticallyImplyLeading: showBackButton,
-      systemOverlayStyle: systemOverlayStyle ??
-          (isDark
-              ? SystemUiOverlayStyle.light
-              : SystemUiOverlayStyle.dark),
+      systemOverlayStyle:
+          systemOverlayStyle ??
+          (isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark),
       leading: _buildLeading(context, fgColor),
       title: _buildTitle(fgColor),
       actions: actions,
       bottom: showDivider
           ? PreferredSize(
               preferredSize: const Size.fromHeight(0.5),
-              child: Container(
-                height: 0.5,
-                color: context.dividerColor,
-              ),
+              child: Container(height: 0.5, color: context.dividerColor),
             )
           : null,
     );
@@ -110,7 +106,8 @@ class N42AppBar extends StatelessWidget implements PreferredSizeWidget {
   Widget? _buildLeading(BuildContext context, Color fgColor) {
     if (leading != null) return leading;
 
-    if (showBackButton && (onBackPressed != null || Navigator.of(context).canPop())) {
+    if (showBackButton &&
+        (onBackPressed != null || Navigator.of(context).canPop())) {
       return IconButton(
         icon: Icon(
           AppIcons.back,
@@ -173,7 +170,8 @@ class N42SliverAppBar extends StatelessWidget {
       expandedHeight: expandedHeight,
       elevation: 0,
       scrolledUnderElevation: 0,
-      title: titleWidget ??
+      title:
+          titleWidget ??
           (title != null
               ? Text(
                   title!,
@@ -187,4 +185,3 @@ class N42SliverAppBar extends StatelessWidget {
     );
   }
 }
-

@@ -283,48 +283,91 @@ class _ScheduledMessagesPageState extends State<ScheduledMessagesPage> {
     final owner = _ownerUserId;
     if (owner == null || !mounted || _origin?.isCurrent != true) return;
     final copies = await _preferences.getScheduledRecoveryCopies(
-      ownerUserId: owner, isCurrent: () => mounted && _origin?.isCurrent == true,
+      ownerUserId: owner,
+      isCurrent: () => mounted && _origin?.isCurrent == true,
     );
-    if (!mounted || _origin?.isCurrent != true ||
-        owner != await _messages.getCurrentUserId() || !mounted || _origin?.isCurrent != true) {
+    if (!mounted ||
+        _origin?.isCurrent != true ||
+        owner != await _messages.getCurrentUserId() ||
+        !mounted ||
+        _origin?.isCurrent != true) {
       return;
     }
     final matching = copies.where((copy) => copy.isIntact && copy.raw == raw);
     if (matching.length != 1) throw StateError('Recovery copy changed');
     final report = ScheduledRecoveryInspection.inspect(matching.single);
-    final route = DialogRoute<ScheduledRecoveryEntry>(context: context, builder: (context) => Dialog.fullscreen(
-      child: Scaffold(
-        appBar: AppBar(title: Text(S.of(context)?.chatDetails ?? 'Details'),
-          leading: IconButton(icon: const Icon(Icons.close),
-            tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
-            onPressed: () => Navigator.pop(context))),
-        body: Column(children: [
-          Padding(padding: const EdgeInsets.all(16), child: Text(
-            S.of(context)?.scheduledRecoveryCopyHint ?? 'Saved on this device without changing or sending messages. Preview shows up to 8,000 characters.')),
-          if (report.documentIssue != null) Padding(padding: const EdgeInsets.all(16),
-            child: Text(S.of(context)?.commonLoadFailed ?? 'Failed to load')),
-          Expanded(child: ListView.builder(itemCount: report.entries.length,
-            itemBuilder: (context, index) {
-              final entry = report.entries[index];
-              return ListTile(key: ValueKey('scheduled-recovery-entry-$index'),
-                leading: Icon(entry.issue == null ? Icons.description_outlined : Icons.error_outline),
-                title: entry.draft == null
-                    ? Text(S.of(context)?.commonLoadFailed ?? 'Failed to load')
-                    : SelectableText(String.fromCharCodes(entry.draft!.text.runes.take(8000))),
-                subtitle: Text(entry.roomId),
-                trailing: report.documentIssue == null && entry.issue == null &&
-                    entry.roomId == widget.roomId && entry.draft?.type == MessageType.text &&
-                    entry.draft!.text.trim().isNotEmpty
-                    ? IconButton(key: ValueKey('scheduled-recovery-edit-$index'),
-                        icon: const Icon(Icons.edit_outlined),
-                        tooltip: S.of(context)?.commonEdit ?? 'Edit',
-                        onPressed: () => Navigator.pop(context, entry))
-                    : null,
-              );
-            })),
-        ]),
+    final route = DialogRoute<ScheduledRecoveryEntry>(
+      context: context,
+      builder: (context) => Dialog.fullscreen(
+        child: Scaffold(
+          appBar: AppBar(
+            title: Text(S.of(context)?.chatDetails ?? 'Details'),
+            leading: IconButton(
+              icon: const Icon(Icons.close),
+              tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+              onPressed: () => Navigator.pop(context),
+            ),
+          ),
+          body: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Text(
+                  S.of(context)?.scheduledRecoveryCopyHint ?? 'Saved on this device without changing or sending messages. Preview shows up to 8,000 characters.',
+                ),
+              ),
+              if (report.documentIssue != null)
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Text(
+                    S.of(context)?.commonLoadFailed ?? 'Failed to load',
+                  ),
+                ),
+              Expanded(
+                child: ListView.builder(
+                  itemCount: report.entries.length,
+                  itemBuilder: (context, index) {
+                    final entry = report.entries[index];
+                    return ListTile(
+                      key: ValueKey('scheduled-recovery-entry-$index'),
+                      leading: Icon(
+                        entry.issue == null
+                            ? Icons.description_outlined
+                            : Icons.error_outline,
+                      ),
+                      title: entry.draft == null
+                          ? Text(
+                              S.of(context)?.commonLoadFailed ??
+                                  'Failed to load',
+                            )
+                          : SelectableText(
+                              String.fromCharCodes(
+                                entry.draft!.text.runes.take(8000),
+                              ),
+                            ),
+                      subtitle: Text(entry.roomId),
+                      trailing:
+                          report.documentIssue == null &&
+                              entry.issue == null &&
+                              entry.roomId == widget.roomId &&
+                              entry.draft?.type == MessageType.text &&
+                              entry.draft!.text.trim().isNotEmpty
+                          ? IconButton(
+                              key: ValueKey('scheduled-recovery-edit-$index'),
+                              icon: const Icon(Icons.edit_outlined),
+                              tooltip: S.of(context)?.commonEdit ?? 'Edit',
+                              onPressed: () => Navigator.pop(context, entry),
+                            )
+                          : null,
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
-    ));
+    );
     _recoveryRoute = route;
     final selected = await Navigator.of(context).push(route);
     if (identical(_recoveryRoute, route)) _recoveryRoute = null;
@@ -333,38 +376,81 @@ class _ScheduledMessagesPageState extends State<ScheduledMessagesPage> {
     }
   }
 
-  Future<void> _confirmComposerRecovery(String raw, ScheduledRecoveryEntry entry) async {
+  Future<void> _confirmComposerRecovery(
+    String raw,
+    ScheduledRecoveryEntry entry,
+  ) async {
     final owner = _ownerUserId;
     final draft = entry.draft;
-    if (owner == null || draft == null || entry.roomId != widget.roomId ||
-        draft.type != MessageType.text || !mounted || _origin?.isCurrent != true) { return; }
-    final route = DialogRoute<bool>(context: context, builder: (context) => AlertDialog(
-      scrollable: true,
-      title: Text(S.of(context)?.commonEdit ?? 'Edit'),
-      content: Text(S.of(context)?.scheduledRecoveryComposerHint ??
-        'Append text to the current draft for review. Nothing is sent. Attachments, mentions and timers are not restored. Check whether this message was already delivered.'),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(context, false), child: Text(S.of(context)?.commonCancel ?? 'Cancel')),
-        TextButton(key: const ValueKey('scheduled-recovery-composer-confirm'),
-          onPressed: () => Navigator.pop(context, true), child: Text(S.of(context)?.commonConfirm ?? 'Confirm')),
-      ],
-    ));
+    if (owner == null ||
+        draft == null ||
+        entry.roomId != widget.roomId ||
+        draft.type != MessageType.text ||
+        !mounted ||
+        _origin?.isCurrent != true) {
+      return;
+    }
+    final route = DialogRoute<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        scrollable: true,
+        title: Text(S.of(context)?.commonEdit ?? 'Edit'),
+        content: Text(
+          S.of(context)?.scheduledRecoveryComposerHint ?? 'Append text to the current draft for review. Nothing is sent. Attachments, mentions and timers are not restored. Check whether this message was already delivered.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(S.of(context)?.commonCancel ?? 'Cancel'),
+          ),
+          TextButton(
+            key: const ValueKey('scheduled-recovery-composer-confirm'),
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(S.of(context)?.commonConfirm ?? 'Confirm'),
+          ),
+        ],
+      ),
+    );
     _recoveryRoute = route;
     final confirmed = await Navigator.of(context).push(route);
     if (identical(_recoveryRoute, route)) _recoveryRoute = null;
-    if (!mounted || confirmed != true || _origin?.isCurrent != true ||
-        owner != await _messages.getCurrentUserId() || !mounted || _origin?.isCurrent != true) { return; }
-    final copies = await _preferences.getScheduledRecoveryCopies(ownerUserId: owner,
-      isCurrent: () => mounted && _origin?.isCurrent == true);
+    if (!mounted ||
+        confirmed != true ||
+        _origin?.isCurrent != true ||
+        owner != await _messages.getCurrentUserId() ||
+        !mounted ||
+        _origin?.isCurrent != true) {
+      return;
+    }
+    final copies = await _preferences.getScheduledRecoveryCopies(
+      ownerUserId: owner,
+      isCurrent: () => mounted && _origin?.isCurrent == true,
+    );
     if (!mounted || _origin?.isCurrent != true) return;
     final matches = copies.where((copy) => copy.isIntact && copy.raw == raw);
     if (matches.length != 1) throw StateError('Recovery copy changed');
     final report = ScheduledRecoveryInspection.inspect(matches.single);
-    final records = report.entries.where((item) => item.roomId == entry.roomId && item.index == entry.index);
-    if (report.documentIssue != null || records.length != 1 ||
-        records.single.issue != null || records.single.draft != draft) { throw StateError('Recovery record changed'); }
-    if (owner != await _messages.getCurrentUserId() || !mounted || _origin?.isCurrent != true) { return; }
-    Navigator.of(context).pop(RecoveredComposerText(ownerUserId: owner, roomId: entry.roomId, text: draft.text));
+    final records = report.entries.where(
+      (item) => item.roomId == entry.roomId && item.index == entry.index,
+    );
+    if (report.documentIssue != null ||
+        records.length != 1 ||
+        records.single.issue != null ||
+        records.single.draft != draft) {
+      throw StateError('Recovery record changed');
+    }
+    if (owner != await _messages.getCurrentUserId() ||
+        !mounted ||
+        _origin?.isCurrent != true) {
+      return;
+    }
+    Navigator.of(context).pop(
+      RecoveredComposerText(
+        ownerUserId: owner,
+        roomId: entry.roomId,
+        text: draft.text,
+      ),
+    );
   }
 
   Future<void> _confirmRecoveryAction(String raw, {bool export = false}) async {
@@ -461,7 +547,10 @@ class _ScheduledMessagesPageState extends State<ScheduledMessagesPage> {
   }
 
   Future<Uint8List?> _pickRecoveryFile() async {
-    final file = await FilePicker.pickFile(type: FileType.custom, allowedExtensions: ['json']);
+    final file = await FilePicker.pickFile(
+      type: FileType.custom,
+      allowedExtensions: ['json'],
+    );
     if (file == null || !mounted || _origin?.isCurrent != true) return null;
     final size = file.lengthSync();
     if (size != null && size > ScheduledRecoveryCopy.maxImportBytes) {
@@ -486,42 +575,78 @@ class _ScheduledMessagesPageState extends State<ScheduledMessagesPage> {
       bool current() => mounted && _origin?.isCurrent == true;
       if (!current() || owner == null || owner.isEmpty) return;
       final bytes = await (widget.recoveryFilePicker ?? _pickRecoveryFile)();
-      if (!current() || bytes == null || owner != await _messages.getCurrentUserId() || !current()) return;
+      if (!current() ||
+          bytes == null ||
+          owner != await _messages.getCurrentUserId() ||
+          !current())
+        return;
       if (!mounted) return;
-      final copy = ScheduledRecoveryCopy.fromExportBytes(bytes, ownerUserId: owner);
+      final copy = ScheduledRecoveryCopy.fromExportBytes(
+        bytes,
+        ownerUserId: owner,
+      );
       final route = DialogRoute<bool>(
         context: context,
         builder: (context) => AlertDialog(
           scrollable: true,
-          title: Text((S.of(context)?.scheduledRecoveryImport ?? 'Import recovery copy')),
-          content: SizedBox(width: double.maxFinite, child: Column(
-            mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text((S.of(context)?.scheduledRecoveryImportHint ?? 'Save this preview as a recovery copy only. No messages will be scheduled or sent. Attachments are not included. The file author is not verified.')),
-              const SizedBox(height: 16),
-              SelectableText(String.fromCharCodes(copy.raw!.runes.take(8000))),
-            ],
-          )),
+          title: Text(
+            (S.of(context)?.scheduledRecoveryImport ?? 'Import recovery copy'),
+          ),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  (S.of(context)?.scheduledRecoveryImportHint ??
+                      'Save this preview as a recovery copy only. No messages will be scheduled or sent. Attachments are not included. The file author is not verified.'),
+                ),
+                const SizedBox(height: 16),
+                SelectableText(
+                  String.fromCharCodes(copy.raw!.runes.take(8000)),
+                ),
+              ],
+            ),
+          ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(context, false), child: Text((S.of(context)?.commonCancel ?? 'Cancel'))),
-            TextButton(key: const ValueKey('scheduled-recovery-import-confirm'),
-              onPressed: () => Navigator.pop(context, true), child: Text((S.of(context)?.commonConfirm ?? 'Confirm'))),
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: Text((S.of(context)?.commonCancel ?? 'Cancel')),
+            ),
+            TextButton(
+              key: const ValueKey('scheduled-recovery-import-confirm'),
+              onPressed: () => Navigator.pop(context, true),
+              child: Text((S.of(context)?.commonConfirm ?? 'Confirm')),
+            ),
           ],
         ),
       );
       _recoveryRoute = route;
       final confirmed = await Navigator.of(context).push(route);
       if (identical(_recoveryRoute, route)) _recoveryRoute = null;
-      if (!current() || confirmed != true || owner != await _messages.getCurrentUserId() || !current()) return;
+      if (!current() ||
+          confirmed != true ||
+          owner != await _messages.getCurrentUserId() ||
+          !current())
+        return;
       await _preferences.importScheduledRecoveryCopy(
-        bytes: copy.exportBytes(owner), ownerUserId: owner, isCurrent: current,
+        bytes: copy.exportBytes(owner),
+        ownerUserId: owner,
+        isCurrent: current,
       );
       if (current()) {
         await _showRecoveryPreview(copy.raw!);
       }
     } catch (_) {
       if (mounted && _origin?.isCurrent == true) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text((S.of(context)?.commonFailedToSave ?? 'Failed to save'))));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              (S.of(context)?.commonFailedToSave ?? 'Failed to save'),
+            ),
+          ),
+        );
       }
     } finally {
       if (mounted) setState(() => _savingRecovery = false);
@@ -775,7 +900,7 @@ class _ScheduledMessagesPageState extends State<ScheduledMessagesPage> {
     return Scaffold(
       backgroundColor: context.pageBackground,
       appBar: AppBar(
-        backgroundColor: context.surfaceColor,
+        backgroundColor: context.navBarColor,
         elevation: 0,
         scrolledUnderElevation: 0,
         title: Text(
@@ -792,13 +917,18 @@ class _ScheduledMessagesPageState extends State<ScheduledMessagesPage> {
         actions: [
           IconButton(
             key: const ValueKey('scheduled-recovery-import'),
-            icon: const Icon(Icons.file_open_outlined),
-            tooltip: (S.of(context)?.scheduledRecoveryImport ?? 'Import recovery copy'),
+            icon: Icon(
+              Icons.file_open_outlined,
+              color: AppColors.primaryOf(context),
+            ),
+            tooltip:
+                (S.of(context)?.scheduledRecoveryImport ??
+                'Import recovery copy'),
             onPressed: _savingRecovery ? null : _importRecoveryCopy,
           ),
           IconButton(
             key: const ValueKey('scheduled-recovery-history'),
-            icon: const Icon(Icons.history),
+            icon: Icon(Icons.history, color: AppColors.primaryOf(context)),
             tooltip:
                 S.of(context)?.scheduledRecoveryCopies ?? 'Recovery copies',
             onPressed: _savingRecovery ? null : _openRecoveryCopies,

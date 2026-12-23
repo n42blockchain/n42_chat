@@ -79,8 +79,7 @@ class _CustomStickerPackPageState extends State<CustomStickerPackPage> {
       await _load();
       if (!mounted) return;
       _snack(
-        S.of(context)?.ui3StickerAddedCount(added) ??
-            'Added $added sticker(s)',
+        S.of(context)?.ui3StickerAddedCount(added) ?? 'Added $added sticker(s)',
       );
     } catch (e) {
       if (!mounted) return;
@@ -230,7 +229,10 @@ class _CustomStickerPackPageState extends State<CustomStickerPackPage> {
             IconButton(
               key: const ValueKey('sticker_pack_publish'),
               tooltip: s?.commonShare ?? 'Share',
-              icon: const Icon(Icons.share_outlined),
+              icon: Icon(
+                Icons.share_outlined,
+                color: AppColors.primaryOf(context),
+              ),
               onPressed: pack == null || _busy
                   ? null
                   : () => Navigator.of(context).push<void>(
@@ -242,12 +244,18 @@ class _CustomStickerPackPageState extends State<CustomStickerPackPage> {
             ),
             IconButton(
               tooltip: s?.ui3StickerRenamePack ?? 'Rename pack',
-              icon: const Icon(Icons.edit_outlined),
+              icon: Icon(
+                Icons.edit_outlined,
+                color: AppColors.primaryOf(context),
+              ),
               onPressed: pack == null ? null : _rename,
             ),
             IconButton(
               tooltip: s?.ui3StickerDeletePack ?? 'Delete pack',
-              icon: const Icon(Icons.delete_outline),
+              icon: Icon(
+                Icons.delete_outline,
+                color: AppColors.errorTextOf(context),
+              ),
               onPressed: pack == null ? null : _deletePack,
             ),
           ],

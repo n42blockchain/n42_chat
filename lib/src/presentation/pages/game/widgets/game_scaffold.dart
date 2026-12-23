@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../../l10n/app_localizations.dart';
+import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_dimensions.dart';
 import '../../../../core/theme/chat_contrast.dart';
 
@@ -29,11 +30,11 @@ class GameScaffold extends StatelessWidget {
     final l10n = S.of(context);
     final theme = Theme.of(context);
     // Orange shade that reaches 4.5:1 on its 15% tint over the app bar.
-    final scoreColor = ChatContrast.onTint(
-      Colors.orange,
-      [theme.appBarTheme.backgroundColor ?? theme.colorScheme.surface],
-      dark: theme.brightness == Brightness.dark,
-    );
+    final scoreColor = ChatContrast.onTint(Colors.orange, [
+      theme.appBarTheme.backgroundColor ?? theme.colorScheme.surface,
+    ], dark: theme.brightness == Brightness.dark);
+
+    final accent = AppColors.primaryOf(context);
 
     return Scaffold(
       appBar: AppBar(
@@ -70,13 +71,16 @@ class GameScaffold extends StatelessWidget {
         actions: [
           if (onRestart != null)
             IconButton(
-              icon: const Icon(Icons.refresh),
+              icon: Icon(Icons.refresh, color: accent),
               tooltip: l10n?.a11yRefresh ?? 'Refresh',
               onPressed: onRestart,
             ),
           if (onPause != null)
             IconButton(
-              icon: Icon(isPaused ? Icons.play_arrow : Icons.pause),
+              icon: Icon(
+                isPaused ? Icons.play_arrow : Icons.pause,
+                color: accent,
+              ),
               tooltip: isPaused
                   ? (l10n?.a11yPlay ?? 'Play')
                   : (l10n?.a11yPause ?? 'Pause'),

@@ -85,7 +85,7 @@ class _RoomStorageDetailPageState extends State<RoomStorageDetailPage>
     return Scaffold(
       backgroundColor: context.pageBackground,
       appBar: AppBar(
-        backgroundColor: context.surfaceColor,
+        backgroundColor: context.navBarColor,
         elevation: 0,
         scrolledUnderElevation: 0,
         title: Text(
