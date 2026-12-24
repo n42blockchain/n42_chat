@@ -7079,9 +7079,6 @@ class SAr extends S {
   String get ui3AuthWalletUnavailable => 'المحفظة غير متاحة';
 
   @override
-  String get ui3ProfileSubscriptions => 'الاشتراكات';
-
-  @override
   String get ui3ProfileBuySellCrypto => 'شراء / بيع العملات المشفرة';
 
   @override
@@ -7322,72 +7319,6 @@ class SAr extends S {
   @override
   String get ui3WalletManagedInMainApp =>
       'تتم إدارة المحفظة من التطبيق الرئيسي';
-
-  @override
-  String ui3CreatorPlans(Object name) {
-    return '$name · الخطط';
-  }
-
-  @override
-  String get ui3NewPlan => 'خطة جديدة';
-
-  @override
-  String get ui3MySubscriptions => 'اشتراكاتي';
-
-  @override
-  String get ui3AvailablePlans => 'الخطط المتاحة';
-
-  @override
-  String get ui3NoPlansYet =>
-      'لا توجد خطط بعد · اضغط \"خطة جديدة\" لإنشاء واحدة';
-
-  @override
-  String ui3DaysLeft(Object days) {
-    return 'متبقٍ $days يوم';
-  }
-
-  @override
-  String get ui3SubscriptionCancelled => 'ملغى';
-
-  @override
-  String get ui3AutoRenewOn => 'التجديد التلقائي: مفعّل';
-
-  @override
-  String get ui3AutoRenewOff => 'التجديد التلقائي: متوقف';
-
-  @override
-  String get ui3CancelSubscriptionTitle => 'إلغاء الاشتراك؟';
-
-  @override
-  String ui3CancelSubscriptionConfirm(Object name) {
-    return 'سيظل اشتراكك في $name نشطًا حتى انتهاء صلاحيته ولن يتم تجديده.';
-  }
-
-  @override
-  String get ui3Subscribe => 'اشتراك';
-
-  @override
-  String ui3SubscribedTo(Object name) {
-    return 'تم الاشتراك في $name';
-  }
-
-  @override
-  String get ui3PlanPriceLabel => 'السعر (مثل 9.9 USDT)';
-
-  @override
-  String get ui3PlanDescriptionLabel => 'الوصف (اختياري)';
-
-  @override
-  String get ui3PlanBenefitsLabel => 'المزايا (مفصولة بفواصل)';
-
-  @override
-  String get ui3PlanPeriod => 'المدة:';
-
-  @override
-  String get ui3Monthly => 'شهريًا';
-
-  @override
-  String get ui3Yearly => 'سنويًا';
 
   @override
   String get ui3SaveRemarkFailed => 'تعذّر حفظ الملاحظة';

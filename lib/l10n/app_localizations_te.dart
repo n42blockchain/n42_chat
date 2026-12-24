@@ -7159,9 +7159,6 @@ class STe extends S {
   String get ui3AuthWalletUnavailable => 'వాలెట్ అందుబాటులో లేదు';
 
   @override
-  String get ui3ProfileSubscriptions => 'సబ్‌స్క్రిప్షన్‌లు';
-
-  @override
   String get ui3ProfileBuySellCrypto => 'క్రిప్టో కొనండి / అమ్మండి';
 
   @override
@@ -7406,72 +7403,6 @@ class STe extends S {
   @override
   String get ui3WalletManagedInMainApp =>
       'వాలెట్ ప్రధాన యాప్‌లో నిర్వహించబడుతుంది';
-
-  @override
-  String ui3CreatorPlans(Object name) {
-    return '$name · ప్లాన్‌లు';
-  }
-
-  @override
-  String get ui3NewPlan => 'కొత్త ప్లాన్';
-
-  @override
-  String get ui3MySubscriptions => 'నా సబ్‌స్క్రిప్షన్‌లు';
-
-  @override
-  String get ui3AvailablePlans => 'అందుబాటులో ఉన్న ప్లాన్‌లు';
-
-  @override
-  String get ui3NoPlansYet =>
-      'ఇంకా ప్లాన్‌లు లేవు · సృష్టించడానికి \"కొత్త ప్లాన్\" నొక్కండి';
-
-  @override
-  String ui3DaysLeft(Object days) {
-    return '$days రోజులు మిగిలి ఉన్నాయి';
-  }
-
-  @override
-  String get ui3SubscriptionCancelled => 'రద్దు చేయబడింది';
-
-  @override
-  String get ui3AutoRenewOn => 'ఆటో-రెన్యూ: ఆన్';
-
-  @override
-  String get ui3AutoRenewOff => 'ఆటో-రెన్యూ: ఆఫ్';
-
-  @override
-  String get ui3CancelSubscriptionTitle => 'సబ్‌స్క్రిప్షన్ రద్దు చేయాలా?';
-
-  @override
-  String ui3CancelSubscriptionConfirm(Object name) {
-    return '$nameకు మీ సబ్‌స్క్రిప్షన్ గడువు ముగిసే వరకు సక్రియంగా ఉంటుంది, పునరుద్ధరించబడదు.';
-  }
-
-  @override
-  String get ui3Subscribe => 'సబ్‌స్క్రైబ్ చేయండి';
-
-  @override
-  String ui3SubscribedTo(Object name) {
-    return '$nameకు సబ్‌స్క్రైబ్ అయ్యారు';
-  }
-
-  @override
-  String get ui3PlanPriceLabel => 'ధర (ఉదా. 9.9 USDT)';
-
-  @override
-  String get ui3PlanDescriptionLabel => 'వివరణ (ఐచ్ఛికం)';
-
-  @override
-  String get ui3PlanBenefitsLabel => 'ప్రయోజనాలు (కామాలతో వేరు చేయండి)';
-
-  @override
-  String get ui3PlanPeriod => 'వ్యవధి:';
-
-  @override
-  String get ui3Monthly => 'నెలవారీ';
-
-  @override
-  String get ui3Yearly => 'వార్షిక';
 
   @override
   String get ui3SaveRemarkFailed => 'గమనికను సేవ్ చేయడం విఫలమైంది';

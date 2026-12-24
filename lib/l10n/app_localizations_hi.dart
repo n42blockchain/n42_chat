@@ -7104,9 +7104,6 @@ class SHi extends S {
   String get ui3AuthWalletUnavailable => 'वॉलेट उपलब्ध नहीं है';
 
   @override
-  String get ui3ProfileSubscriptions => 'सदस्यताएं';
-
-  @override
   String get ui3ProfileBuySellCrypto => 'क्रिप्टो खरीदें / बेचें';
 
   @override
@@ -7349,72 +7346,6 @@ class SHi extends S {
 
   @override
   String get ui3WalletManagedInMainApp => 'वॉलेट मुख्य ऐप में प्रबंधित होता है';
-
-  @override
-  String ui3CreatorPlans(Object name) {
-    return '$name · प्लान';
-  }
-
-  @override
-  String get ui3NewPlan => 'नया प्लान';
-
-  @override
-  String get ui3MySubscriptions => 'मेरी सदस्यताएं';
-
-  @override
-  String get ui3AvailablePlans => 'उपलब्ध प्लान';
-
-  @override
-  String get ui3NoPlansYet =>
-      'अभी कोई प्लान नहीं · बनाने के लिए \"नया प्लान\" टैप करें';
-
-  @override
-  String ui3DaysLeft(Object days) {
-    return '$days दिन शेष';
-  }
-
-  @override
-  String get ui3SubscriptionCancelled => 'रद्द';
-
-  @override
-  String get ui3AutoRenewOn => 'ऑटो-रिन्यू: चालू';
-
-  @override
-  String get ui3AutoRenewOff => 'ऑटो-रिन्यू: बंद';
-
-  @override
-  String get ui3CancelSubscriptionTitle => 'सदस्यता रद्द करें?';
-
-  @override
-  String ui3CancelSubscriptionConfirm(Object name) {
-    return '$name की आपकी सदस्यता समाप्ति तक सक्रिय रहेगी और नवीनीकृत नहीं होगी।';
-  }
-
-  @override
-  String get ui3Subscribe => 'सदस्यता लें';
-
-  @override
-  String ui3SubscribedTo(Object name) {
-    return '$name की सदस्यता ली गई';
-  }
-
-  @override
-  String get ui3PlanPriceLabel => 'मूल्य (जैसे 9.9 USDT)';
-
-  @override
-  String get ui3PlanDescriptionLabel => 'विवरण (वैकल्पिक)';
-
-  @override
-  String get ui3PlanBenefitsLabel => 'लाभ (अल्पविराम से अलग करें)';
-
-  @override
-  String get ui3PlanPeriod => 'अवधि:';
-
-  @override
-  String get ui3Monthly => 'मासिक';
-
-  @override
-  String get ui3Yearly => 'वार्षिक';
 
   @override
   String get ui3SaveRemarkFailed => 'टिप्पणी सहेजी नहीं जा सकी';

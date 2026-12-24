@@ -21,7 +21,6 @@ import '../../../n42_chat.dart';
 import '../../blocs/auth/auth_bloc.dart';
 import '../../widgets/common/common_widgets.dart';
 import '../favorite/favorite_list_page.dart';
-import '../subscription/subscription_page.dart';
 import '../fiat_ramp/fiat_ramp_page.dart';
 import '../settings/local_llm_settings_page.dart';
 import '../ai/ai_assistant_page.dart';
@@ -230,19 +229,6 @@ class _ProfilePageState extends State<ProfilePage> {
                 iconColor: primaryColor,
                 title: S.of(context)?.profileStickers ?? 'Stickers',
                 onTap: () => _openStickers(context),
-              ),
-              _buildDivider(context),
-              _buildMenuItem(
-                context,
-                icon: Icons.workspace_premium_outlined,
-                iconColor: primaryColor,
-                title:
-                    S.of(context)?.ui3ProfileSubscriptions ?? 'Subscriptions',
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const SubscriptionPage(),
-                  ),
-                ),
               ),
               // Fiat on/off-ramp is Android-only: Apple App Review rejects
               // in-app crypto buying/selling flows on iOS/iPadOS.

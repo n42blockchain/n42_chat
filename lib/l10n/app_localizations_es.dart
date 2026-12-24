@@ -7166,9 +7166,6 @@ class SEs extends S {
   String get ui3AuthWalletUnavailable => 'La billetera no está disponible';
 
   @override
-  String get ui3ProfileSubscriptions => 'Suscripciones';
-
-  @override
   String get ui3ProfileBuySellCrypto => 'Comprar / vender cripto';
 
   @override
@@ -7415,72 +7412,6 @@ class SEs extends S {
   @override
   String get ui3WalletManagedInMainApp =>
       'La billetera se gestiona en la app principal';
-
-  @override
-  String ui3CreatorPlans(Object name) {
-    return '$name · Planes';
-  }
-
-  @override
-  String get ui3NewPlan => 'Nuevo plan';
-
-  @override
-  String get ui3MySubscriptions => 'Mis suscripciones';
-
-  @override
-  String get ui3AvailablePlans => 'Planes disponibles';
-
-  @override
-  String get ui3NoPlansYet =>
-      'Aún no hay planes · toca «Nuevo plan» para crear uno';
-
-  @override
-  String ui3DaysLeft(Object days) {
-    return 'Quedan $days d';
-  }
-
-  @override
-  String get ui3SubscriptionCancelled => 'Cancelada';
-
-  @override
-  String get ui3AutoRenewOn => 'Renovación automática: activada';
-
-  @override
-  String get ui3AutoRenewOff => 'Renovación automática: desactivada';
-
-  @override
-  String get ui3CancelSubscriptionTitle => '¿Cancelar la suscripción?';
-
-  @override
-  String ui3CancelSubscriptionConfirm(Object name) {
-    return 'Tu suscripción a $name seguirá activa hasta que caduque y no se renovará.';
-  }
-
-  @override
-  String get ui3Subscribe => 'Suscribirse';
-
-  @override
-  String ui3SubscribedTo(Object name) {
-    return 'Te suscribiste a $name';
-  }
-
-  @override
-  String get ui3PlanPriceLabel => 'Precio (p. ej., 9.9 USDT)';
-
-  @override
-  String get ui3PlanDescriptionLabel => 'Descripción (opcional)';
-
-  @override
-  String get ui3PlanBenefitsLabel => 'Beneficios (separados por comas)';
-
-  @override
-  String get ui3PlanPeriod => 'Periodo:';
-
-  @override
-  String get ui3Monthly => 'Mensual';
-
-  @override
-  String get ui3Yearly => 'Anual';
 
   @override
   String get ui3SaveRemarkFailed => 'No se pudo guardar la nota';

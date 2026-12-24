@@ -7150,9 +7150,6 @@ class SSw extends S {
   String get ui3AuthWalletUnavailable => 'Pochi haipatikani';
 
   @override
-  String get ui3ProfileSubscriptions => 'Usajili';
-
-  @override
   String get ui3ProfileBuySellCrypto => 'Nunua / Uza kripto';
 
   @override
@@ -7399,72 +7396,6 @@ class SSw extends S {
   @override
   String get ui3WalletManagedInMainApp =>
       'Pochi inasimamiwa kwenye programu kuu';
-
-  @override
-  String ui3CreatorPlans(Object name) {
-    return '$name · Mipango';
-  }
-
-  @override
-  String get ui3NewPlan => 'Mpango mpya';
-
-  @override
-  String get ui3MySubscriptions => 'Usajili wangu';
-
-  @override
-  String get ui3AvailablePlans => 'Mipango inayopatikana';
-
-  @override
-  String get ui3NoPlansYet =>
-      'Bado hakuna mipango · gusa \"Mpango mpya\" ili kuunda';
-
-  @override
-  String ui3DaysLeft(Object days) {
-    return 'Zimebaki siku $days';
-  }
-
-  @override
-  String get ui3SubscriptionCancelled => 'Umeghairiwa';
-
-  @override
-  String get ui3AutoRenewOn => 'Kusasisha kiotomatiki: kumewashwa';
-
-  @override
-  String get ui3AutoRenewOff => 'Kusasisha kiotomatiki: kumezimwa';
-
-  @override
-  String get ui3CancelSubscriptionTitle => 'Ungependa kughairi usajili?';
-
-  @override
-  String ui3CancelSubscriptionConfirm(Object name) {
-    return 'Usajili wako wa $name utaendelea kuwa hai hadi utakapoisha na hautasasishwa.';
-  }
-
-  @override
-  String get ui3Subscribe => 'Jisajili';
-
-  @override
-  String ui3SubscribedTo(Object name) {
-    return 'Umejisajili kwa $name';
-  }
-
-  @override
-  String get ui3PlanPriceLabel => 'Bei (mf. 9.9 USDT)';
-
-  @override
-  String get ui3PlanDescriptionLabel => 'Maelezo (si lazima)';
-
-  @override
-  String get ui3PlanBenefitsLabel => 'Manufaa (tenganisha kwa koma)';
-
-  @override
-  String get ui3PlanPeriod => 'Kipindi:';
-
-  @override
-  String get ui3Monthly => 'Kila mwezi';
-
-  @override
-  String get ui3Yearly => 'Kila mwaka';
 
   @override
   String get ui3SaveRemarkFailed => 'Imeshindwa kuhifadhi dokezo';

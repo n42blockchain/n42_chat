@@ -7150,9 +7150,6 @@ class SIt extends S {
   String get ui3AuthWalletUnavailable => 'Il wallet non è disponibile';
 
   @override
-  String get ui3ProfileSubscriptions => 'Abbonamenti';
-
-  @override
   String get ui3ProfileBuySellCrypto => 'Compra / vendi cripto';
 
   @override
@@ -7399,72 +7396,6 @@ class SIt extends S {
   @override
   String get ui3WalletManagedInMainApp =>
       'Il wallet è gestito nell’app principale';
-
-  @override
-  String ui3CreatorPlans(Object name) {
-    return '$name · Piani';
-  }
-
-  @override
-  String get ui3NewPlan => 'Nuovo piano';
-
-  @override
-  String get ui3MySubscriptions => 'I miei abbonamenti';
-
-  @override
-  String get ui3AvailablePlans => 'Piani disponibili';
-
-  @override
-  String get ui3NoPlansYet =>
-      'Nessun piano · tocca “Nuovo piano” per crearne uno';
-
-  @override
-  String ui3DaysLeft(Object days) {
-    return '$days g rimasti';
-  }
-
-  @override
-  String get ui3SubscriptionCancelled => 'Annullato';
-
-  @override
-  String get ui3AutoRenewOn => 'Rinnovo automatico: attivo';
-
-  @override
-  String get ui3AutoRenewOff => 'Rinnovo automatico: disattivo';
-
-  @override
-  String get ui3CancelSubscriptionTitle => 'Annullare l’abbonamento?';
-
-  @override
-  String ui3CancelSubscriptionConfirm(Object name) {
-    return 'Il tuo abbonamento a $name resterà attivo fino alla scadenza e non verrà rinnovato.';
-  }
-
-  @override
-  String get ui3Subscribe => 'Abbonati';
-
-  @override
-  String ui3SubscribedTo(Object name) {
-    return 'Abbonamento a $name attivato';
-  }
-
-  @override
-  String get ui3PlanPriceLabel => 'Prezzo (es. 9.9 USDT)';
-
-  @override
-  String get ui3PlanDescriptionLabel => 'Descrizione (facoltativa)';
-
-  @override
-  String get ui3PlanBenefitsLabel => 'Vantaggi (separati da virgole)';
-
-  @override
-  String get ui3PlanPeriod => 'Periodo:';
-
-  @override
-  String get ui3Monthly => 'Mensile';
-
-  @override
-  String get ui3Yearly => 'Annuale';
 
   @override
   String get ui3SaveRemarkFailed => 'Impossibile salvare la nota';

@@ -6954,9 +6954,6 @@ class SKo extends S {
   String get ui3AuthWalletUnavailable => '지갑을 사용할 수 없습니다';
 
   @override
-  String get ui3ProfileSubscriptions => '구독';
-
-  @override
   String get ui3ProfileBuySellCrypto => '암호화폐 구매 / 판매';
 
   @override
@@ -7186,71 +7183,6 @@ class SKo extends S {
 
   @override
   String get ui3WalletManagedInMainApp => '지갑은 메인 앱에서 관리됩니다';
-
-  @override
-  String ui3CreatorPlans(Object name) {
-    return '$name · 플랜';
-  }
-
-  @override
-  String get ui3NewPlan => '새 플랜';
-
-  @override
-  String get ui3MySubscriptions => '내 구독';
-
-  @override
-  String get ui3AvailablePlans => '이용 가능한 플랜';
-
-  @override
-  String get ui3NoPlansYet => '아직 플랜이 없습니다 · \"새 플랜\"을 탭하여 만드세요';
-
-  @override
-  String ui3DaysLeft(Object days) {
-    return '$days일 남음';
-  }
-
-  @override
-  String get ui3SubscriptionCancelled => '취소됨';
-
-  @override
-  String get ui3AutoRenewOn => '자동 갱신: 켜짐';
-
-  @override
-  String get ui3AutoRenewOff => '자동 갱신: 꺼짐';
-
-  @override
-  String get ui3CancelSubscriptionTitle => '구독을 취소할까요?';
-
-  @override
-  String ui3CancelSubscriptionConfirm(Object name) {
-    return '$name 구독은 만료될 때까지 유지되며 갱신되지 않습니다.';
-  }
-
-  @override
-  String get ui3Subscribe => '구독';
-
-  @override
-  String ui3SubscribedTo(Object name) {
-    return '$name 구독 완료';
-  }
-
-  @override
-  String get ui3PlanPriceLabel => '가격(예: 9.9 USDT)';
-
-  @override
-  String get ui3PlanDescriptionLabel => '설명(선택 사항)';
-
-  @override
-  String get ui3PlanBenefitsLabel => '혜택(쉼표로 구분)';
-
-  @override
-  String get ui3PlanPeriod => '기간:';
-
-  @override
-  String get ui3Monthly => '월간';
-
-  @override
-  String get ui3Yearly => '연간';
 
   @override
   String get ui3SaveRemarkFailed => '메모를 저장하지 못했습니다';

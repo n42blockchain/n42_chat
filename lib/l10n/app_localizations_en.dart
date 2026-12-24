@@ -7075,9 +7075,6 @@ class SEn extends S {
   String get ui3AuthWalletUnavailable => 'Wallet is not available';
 
   @override
-  String get ui3ProfileSubscriptions => 'Subscriptions';
-
-  @override
   String get ui3ProfileBuySellCrypto => 'Buy / Sell crypto';
 
   @override
@@ -7317,71 +7314,6 @@ class SEn extends S {
 
   @override
   String get ui3WalletManagedInMainApp => 'Wallet is managed in the main app';
-
-  @override
-  String ui3CreatorPlans(Object name) {
-    return '$name · Plans';
-  }
-
-  @override
-  String get ui3NewPlan => 'New plan';
-
-  @override
-  String get ui3MySubscriptions => 'My subscriptions';
-
-  @override
-  String get ui3AvailablePlans => 'Available plans';
-
-  @override
-  String get ui3NoPlansYet => 'No plans yet · tap “New plan” to create one';
-
-  @override
-  String ui3DaysLeft(Object days) {
-    return '${days}d left';
-  }
-
-  @override
-  String get ui3SubscriptionCancelled => 'Cancelled';
-
-  @override
-  String get ui3AutoRenewOn => 'Auto-renew: on';
-
-  @override
-  String get ui3AutoRenewOff => 'Auto-renew: off';
-
-  @override
-  String get ui3CancelSubscriptionTitle => 'Cancel subscription?';
-
-  @override
-  String ui3CancelSubscriptionConfirm(Object name) {
-    return 'Your subscription to $name stays active until it expires and will not renew.';
-  }
-
-  @override
-  String get ui3Subscribe => 'Subscribe';
-
-  @override
-  String ui3SubscribedTo(Object name) {
-    return 'Subscribed to $name';
-  }
-
-  @override
-  String get ui3PlanPriceLabel => 'Price (e.g. 9.9 USDT)';
-
-  @override
-  String get ui3PlanDescriptionLabel => 'Description (optional)';
-
-  @override
-  String get ui3PlanBenefitsLabel => 'Benefits (comma separated)';
-
-  @override
-  String get ui3PlanPeriod => 'Period:';
-
-  @override
-  String get ui3Monthly => 'Monthly';
-
-  @override
-  String get ui3Yearly => 'Yearly';
 
   @override
   String get ui3SaveRemarkFailed => 'Failed to save remark';

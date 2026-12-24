@@ -7105,9 +7105,6 @@ class SMr extends S {
   String get ui3AuthWalletUnavailable => 'वॉलेट उपलब्ध नाही';
 
   @override
-  String get ui3ProfileSubscriptions => 'सदस्यता';
-
-  @override
   String get ui3ProfileBuySellCrypto => 'क्रिप्टो खरेदी / विक्री';
 
   @override
@@ -7352,72 +7349,6 @@ class SMr extends S {
   @override
   String get ui3WalletManagedInMainApp =>
       'वॉलेट मुख्य अ‍ॅपमध्ये व्यवस्थापित केले जाते';
-
-  @override
-  String ui3CreatorPlans(Object name) {
-    return '$name · प्लॅन';
-  }
-
-  @override
-  String get ui3NewPlan => 'नवीन प्लॅन';
-
-  @override
-  String get ui3MySubscriptions => 'माझ्या सदस्यता';
-
-  @override
-  String get ui3AvailablePlans => 'उपलब्ध प्लॅन';
-
-  @override
-  String get ui3NoPlansYet =>
-      'अद्याप कोणतेही प्लॅन नाहीत · तयार करण्यासाठी \"नवीन प्लॅन\" वर टॅप करा';
-
-  @override
-  String ui3DaysLeft(Object days) {
-    return '$days दिवस शिल्लक';
-  }
-
-  @override
-  String get ui3SubscriptionCancelled => 'रद्द केले';
-
-  @override
-  String get ui3AutoRenewOn => 'ऑटो-नूतनीकरण: चालू';
-
-  @override
-  String get ui3AutoRenewOff => 'ऑटो-नूतनीकरण: बंद';
-
-  @override
-  String get ui3CancelSubscriptionTitle => 'सदस्यता रद्द करायची?';
-
-  @override
-  String ui3CancelSubscriptionConfirm(Object name) {
-    return '$name चे तुमचे सदस्यत्व कालबाह्य होईपर्यंत सक्रिय राहील आणि नूतनीकरण होणार नाही.';
-  }
-
-  @override
-  String get ui3Subscribe => 'सदस्यत्व घ्या';
-
-  @override
-  String ui3SubscribedTo(Object name) {
-    return '$name चे सदस्यत्व घेतले';
-  }
-
-  @override
-  String get ui3PlanPriceLabel => 'किंमत (उदा. 9.9 USDT)';
-
-  @override
-  String get ui3PlanDescriptionLabel => 'वर्णन (पर्यायी)';
-
-  @override
-  String get ui3PlanBenefitsLabel => 'फायदे (स्वल्पविरामाने वेगळे करा)';
-
-  @override
-  String get ui3PlanPeriod => 'कालावधी:';
-
-  @override
-  String get ui3Monthly => 'मासिक';
-
-  @override
-  String get ui3Yearly => 'वार्षिक';
 
   @override
   String get ui3SaveRemarkFailed => 'टीप जतन करता आली नाही';

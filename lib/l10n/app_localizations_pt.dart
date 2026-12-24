@@ -7157,9 +7157,6 @@ class SPt extends S {
   String get ui3AuthWalletUnavailable => 'A carteira não está disponível';
 
   @override
-  String get ui3ProfileSubscriptions => 'Subscrições';
-
-  @override
   String get ui3ProfileBuySellCrypto => 'Comprar / vender cripto';
 
   @override
@@ -7406,72 +7403,6 @@ class SPt extends S {
   @override
   String get ui3WalletManagedInMainApp =>
       'A carteira é gerida na app principal';
-
-  @override
-  String ui3CreatorPlans(Object name) {
-    return '$name · Planos';
-  }
-
-  @override
-  String get ui3NewPlan => 'Novo plano';
-
-  @override
-  String get ui3MySubscriptions => 'As minhas subscrições';
-
-  @override
-  String get ui3AvailablePlans => 'Planos disponíveis';
-
-  @override
-  String get ui3NoPlansYet =>
-      'Ainda sem planos · toque em \"Novo plano\" para criar um';
-
-  @override
-  String ui3DaysLeft(Object days) {
-    return 'Faltam $days d';
-  }
-
-  @override
-  String get ui3SubscriptionCancelled => 'Cancelada';
-
-  @override
-  String get ui3AutoRenewOn => 'Renovação automática: ativada';
-
-  @override
-  String get ui3AutoRenewOff => 'Renovação automática: desativada';
-
-  @override
-  String get ui3CancelSubscriptionTitle => 'Cancelar subscrição?';
-
-  @override
-  String ui3CancelSubscriptionConfirm(Object name) {
-    return 'A sua subscrição de $name mantém-se ativa até expirar e não será renovada.';
-  }
-
-  @override
-  String get ui3Subscribe => 'Subscrever';
-
-  @override
-  String ui3SubscribedTo(Object name) {
-    return 'Subscreveu $name';
-  }
-
-  @override
-  String get ui3PlanPriceLabel => 'Preço (ex.: 9.9 USDT)';
-
-  @override
-  String get ui3PlanDescriptionLabel => 'Descrição (opcional)';
-
-  @override
-  String get ui3PlanBenefitsLabel => 'Benefícios (separados por vírgulas)';
-
-  @override
-  String get ui3PlanPeriod => 'Período:';
-
-  @override
-  String get ui3Monthly => 'Mensal';
-
-  @override
-  String get ui3Yearly => 'Anual';
 
   @override
   String get ui3SaveRemarkFailed => 'Falha ao guardar a nota';
@@ -15572,9 +15503,6 @@ class SPtBr extends SPt {
   String get ui3AuthWalletUnavailable => 'A carteira não está disponível';
 
   @override
-  String get ui3ProfileSubscriptions => 'Assinaturas';
-
-  @override
   String get ui3ProfileBuySellCrypto => 'Comprar / vender cripto';
 
   @override
@@ -15821,72 +15749,6 @@ class SPtBr extends SPt {
   @override
   String get ui3WalletManagedInMainApp =>
       'A carteira é gerenciada no app principal';
-
-  @override
-  String ui3CreatorPlans(Object name) {
-    return '$name · Planos';
-  }
-
-  @override
-  String get ui3NewPlan => 'Novo plano';
-
-  @override
-  String get ui3MySubscriptions => 'Minhas assinaturas';
-
-  @override
-  String get ui3AvailablePlans => 'Planos disponíveis';
-
-  @override
-  String get ui3NoPlansYet =>
-      'Nenhum plano ainda · toque em \"Novo plano\" para criar um';
-
-  @override
-  String ui3DaysLeft(Object days) {
-    return 'Faltam $days d';
-  }
-
-  @override
-  String get ui3SubscriptionCancelled => 'Cancelada';
-
-  @override
-  String get ui3AutoRenewOn => 'Renovação automática: ativada';
-
-  @override
-  String get ui3AutoRenewOff => 'Renovação automática: desativada';
-
-  @override
-  String get ui3CancelSubscriptionTitle => 'Cancelar assinatura?';
-
-  @override
-  String ui3CancelSubscriptionConfirm(Object name) {
-    return 'Sua assinatura de $name continua ativa até expirar e não será renovada.';
-  }
-
-  @override
-  String get ui3Subscribe => 'Assinar';
-
-  @override
-  String ui3SubscribedTo(Object name) {
-    return 'Você assinou $name';
-  }
-
-  @override
-  String get ui3PlanPriceLabel => 'Preço (ex.: 9.9 USDT)';
-
-  @override
-  String get ui3PlanDescriptionLabel => 'Descrição (opcional)';
-
-  @override
-  String get ui3PlanBenefitsLabel => 'Benefícios (separados por vírgula)';
-
-  @override
-  String get ui3PlanPeriod => 'Período:';
-
-  @override
-  String get ui3Monthly => 'Mensal';
-
-  @override
-  String get ui3Yearly => 'Anual';
 
   @override
   String get ui3SaveRemarkFailed => 'Falha ao salvar a observação';

@@ -7124,9 +7124,6 @@ class SId extends S {
   String get ui3AuthWalletUnavailable => 'Dompet tidak tersedia';
 
   @override
-  String get ui3ProfileSubscriptions => 'Langganan';
-
-  @override
   String get ui3ProfileBuySellCrypto => 'Beli / Jual kripto';
 
   @override
@@ -7370,72 +7367,6 @@ class SId extends S {
 
   @override
   String get ui3WalletManagedInMainApp => 'Dompet dikelola di aplikasi utama';
-
-  @override
-  String ui3CreatorPlans(Object name) {
-    return '$name · Paket';
-  }
-
-  @override
-  String get ui3NewPlan => 'Paket baru';
-
-  @override
-  String get ui3MySubscriptions => 'Langganan saya';
-
-  @override
-  String get ui3AvailablePlans => 'Paket tersedia';
-
-  @override
-  String get ui3NoPlansYet =>
-      'Belum ada paket · ketuk \"Paket baru\" untuk membuatnya';
-
-  @override
-  String ui3DaysLeft(Object days) {
-    return 'Sisa $days hr';
-  }
-
-  @override
-  String get ui3SubscriptionCancelled => 'Dibatalkan';
-
-  @override
-  String get ui3AutoRenewOn => 'Perpanjang otomatis: aktif';
-
-  @override
-  String get ui3AutoRenewOff => 'Perpanjang otomatis: nonaktif';
-
-  @override
-  String get ui3CancelSubscriptionTitle => 'Batalkan langganan?';
-
-  @override
-  String ui3CancelSubscriptionConfirm(Object name) {
-    return 'Langganan Anda ke $name tetap aktif hingga berakhir dan tidak akan diperpanjang.';
-  }
-
-  @override
-  String get ui3Subscribe => 'Berlangganan';
-
-  @override
-  String ui3SubscribedTo(Object name) {
-    return 'Berlangganan ke $name';
-  }
-
-  @override
-  String get ui3PlanPriceLabel => 'Harga (mis. 9.9 USDT)';
-
-  @override
-  String get ui3PlanDescriptionLabel => 'Deskripsi (opsional)';
-
-  @override
-  String get ui3PlanBenefitsLabel => 'Manfaat (pisahkan dengan koma)';
-
-  @override
-  String get ui3PlanPeriod => 'Periode:';
-
-  @override
-  String get ui3Monthly => 'Bulanan';
-
-  @override
-  String get ui3Yearly => 'Tahunan';
 
   @override
   String get ui3SaveRemarkFailed => 'Gagal menyimpan catatan';

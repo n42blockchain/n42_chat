@@ -7184,9 +7184,6 @@ class STa extends S {
   String get ui3AuthWalletUnavailable => 'வாலட் கிடைக்கவில்லை';
 
   @override
-  String get ui3ProfileSubscriptions => 'சந்தாக்கள்';
-
-  @override
   String get ui3ProfileBuySellCrypto => 'கிரிப்டோ வாங்கு / விற்கவும்';
 
   @override
@@ -7432,72 +7429,6 @@ class STa extends S {
   @override
   String get ui3WalletManagedInMainApp =>
       'வாலட் முதன்மை ஆப்ஸில் நிர்வகிக்கப்படுகிறது';
-
-  @override
-  String ui3CreatorPlans(Object name) {
-    return '$name · திட்டங்கள்';
-  }
-
-  @override
-  String get ui3NewPlan => 'புதிய திட்டம்';
-
-  @override
-  String get ui3MySubscriptions => 'எனது சந்தாக்கள்';
-
-  @override
-  String get ui3AvailablePlans => 'கிடைக்கும் திட்டங்கள்';
-
-  @override
-  String get ui3NoPlansYet =>
-      'இன்னும் திட்டங்கள் இல்லை · உருவாக்க \"புதிய திட்டம்\" என்பதைத் தட்டவும்';
-
-  @override
-  String ui3DaysLeft(Object days) {
-    return '$days நாள் மீதம்';
-  }
-
-  @override
-  String get ui3SubscriptionCancelled => 'ரத்துசெய்யப்பட்டது';
-
-  @override
-  String get ui3AutoRenewOn => 'தானியங்கு புதுப்பிப்பு: இயக்கம்';
-
-  @override
-  String get ui3AutoRenewOff => 'தானியங்கு புதுப்பிப்பு: முடக்கம்';
-
-  @override
-  String get ui3CancelSubscriptionTitle => 'சந்தாவை ரத்துசெய்யவா?';
-
-  @override
-  String ui3CancelSubscriptionConfirm(Object name) {
-    return '$name சந்தா காலாவதியாகும் வரை செயலில் இருக்கும், புதுப்பிக்கப்படாது.';
-  }
-
-  @override
-  String get ui3Subscribe => 'சந்தா செலுத்து';
-
-  @override
-  String ui3SubscribedTo(Object name) {
-    return '$name சந்தா செலுத்தப்பட்டது';
-  }
-
-  @override
-  String get ui3PlanPriceLabel => 'விலை (எ.கா. 9.9 USDT)';
-
-  @override
-  String get ui3PlanDescriptionLabel => 'விளக்கம் (விருப்பத்தேர்வு)';
-
-  @override
-  String get ui3PlanBenefitsLabel => 'நன்மைகள் (காற்புள்ளியால் பிரிக்கவும்)';
-
-  @override
-  String get ui3PlanPeriod => 'காலம்:';
-
-  @override
-  String get ui3Monthly => 'மாதாந்திரம்';
-
-  @override
-  String get ui3Yearly => 'ஆண்டுதோறும்';
 
   @override
   String get ui3SaveRemarkFailed => 'குறிப்பைச் சேமிக்க முடியவில்லை';

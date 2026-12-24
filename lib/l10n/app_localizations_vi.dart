@@ -7095,9 +7095,6 @@ class SVi extends S {
   String get ui3AuthWalletUnavailable => 'Ví không khả dụng';
 
   @override
-  String get ui3ProfileSubscriptions => 'Gói đăng ký';
-
-  @override
   String get ui3ProfileBuySellCrypto => 'Mua / Bán tiền mã hóa';
 
   @override
@@ -7341,71 +7338,6 @@ class SVi extends S {
   @override
   String get ui3WalletManagedInMainApp =>
       'Ví được quản lý trong ứng dụng chính';
-
-  @override
-  String ui3CreatorPlans(Object name) {
-    return '$name · Gói';
-  }
-
-  @override
-  String get ui3NewPlan => 'Gói mới';
-
-  @override
-  String get ui3MySubscriptions => 'Gói đăng ký của tôi';
-
-  @override
-  String get ui3AvailablePlans => 'Gói hiện có';
-
-  @override
-  String get ui3NoPlansYet => 'Chưa có gói · nhấn \"Gói mới\" để tạo';
-
-  @override
-  String ui3DaysLeft(Object days) {
-    return 'Còn $days ngày';
-  }
-
-  @override
-  String get ui3SubscriptionCancelled => 'Đã hủy';
-
-  @override
-  String get ui3AutoRenewOn => 'Tự động gia hạn: bật';
-
-  @override
-  String get ui3AutoRenewOff => 'Tự động gia hạn: tắt';
-
-  @override
-  String get ui3CancelSubscriptionTitle => 'Hủy gói đăng ký?';
-
-  @override
-  String ui3CancelSubscriptionConfirm(Object name) {
-    return 'Gói đăng ký $name của bạn vẫn có hiệu lực đến khi hết hạn và sẽ không gia hạn.';
-  }
-
-  @override
-  String get ui3Subscribe => 'Đăng ký';
-
-  @override
-  String ui3SubscribedTo(Object name) {
-    return 'Đã đăng ký $name';
-  }
-
-  @override
-  String get ui3PlanPriceLabel => 'Giá (VD: 9.9 USDT)';
-
-  @override
-  String get ui3PlanDescriptionLabel => 'Mô tả (không bắt buộc)';
-
-  @override
-  String get ui3PlanBenefitsLabel => 'Quyền lợi (phân cách bằng dấu phẩy)';
-
-  @override
-  String get ui3PlanPeriod => 'Chu kỳ:';
-
-  @override
-  String get ui3Monthly => 'Hằng tháng';
-
-  @override
-  String get ui3Yearly => 'Hằng năm';
 
   @override
   String get ui3SaveRemarkFailed => 'Không thể lưu ghi chú';
