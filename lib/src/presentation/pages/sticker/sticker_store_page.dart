@@ -114,7 +114,7 @@ class _StickerStorePageState extends State<StickerStorePage>
             autofocus: true,
             decoration: InputDecoration(
               hintText: s?.ui3StickerPackName ?? 'Pack name',
-              border: const OutlineInputBorder(),
+              border: InputBorder.none,
             ),
           ),
           actions: [

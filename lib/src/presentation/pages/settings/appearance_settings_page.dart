@@ -6,9 +6,12 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../n42_chat.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_dimensions.dart';
 import '../../../core/theme/app_icons.dart';
+import '../../../core/theme/chat_colors.dart';
 import '../../../domain/entities/user_profile_entity.dart';
 import '../../widgets/common/common_widgets.dart';
+import '../../widgets/common/me_style_widgets.dart';
 import 'chat_background_page.dart';
 
 /// 外观设置页面
@@ -99,23 +102,43 @@ class _AppearanceSettingsPageState extends State<AppearanceSettingsPage> {
 
             // 聊天背景
             _buildSectionHeader(l10n?.chatBackground ?? 'Chat Background'),
-            Material(
-              color: context.surfaceColor,
-              child: ListTile(
-                leading: const Icon(Icons.wallpaper),
-                title: Text(
-                  l10n?.chatBackground ?? 'Chat Background',
-                  style: TextStyle(fontSize: 16, color: context.textPrimary),
-                ),
-                trailing: Icon(AppIcons.chevron, color: context.textSecondary),
-                onTap: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const ChatBackgroundPage(),
+            meGroupCard(
+              context,
+              children: [
+                ListTile(
+                  leading: Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: ChatColors.of(context)
+                          .brandTintSoft(AppColors.primaryOf(context)),
+                      borderRadius: BorderRadius.circular(
+                        AppDimensions.radiusL,
+                      ),
                     ),
-                  );
-                },
-              ),
+                    child: Icon(
+                      Icons.wallpaper,
+                      color: AppColors.primaryOf(context),
+                      size: 20,
+                    ),
+                  ),
+                  title: Text(
+                    l10n?.chatBackground ?? 'Chat Background',
+                    style: TextStyle(fontSize: 17, color: context.textPrimary),
+                  ),
+                  trailing: Icon(
+                    AppIcons.chevron,
+                    color: context.textSecondary,
+                  ),
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const ChatBackgroundPage(),
+                      ),
+                    );
+                  },
+                ),
+              ],
             ),
 
             const SizedBox(height: 24),
@@ -137,45 +160,34 @@ class _AppearanceSettingsPageState extends State<AppearanceSettingsPage> {
     );
   }
 
-  Widget _buildSectionHeader(String title) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 16, right: 16, bottom: 8),
-      child: Text(
-        title,
-        style: TextStyle(fontSize: 13, color: context.textSecondary),
-      ),
-    );
-  }
+  Widget _buildSectionHeader(String title) => meSectionTitle(context, title);
 
   Widget _buildThemeModeSection(BuildContext context) {
     final l10n = S.of(context);
-    return Material(
-      color: context.surfaceColor,
-      child: Column(
-        children: [
-          _buildThemeModeItem(
-            title: l10n?.settingsFollowSystem ?? 'Follow System',
-            subtitle:
-                l10n?.settingsAutoSwitchBySystem ??
-                'Auto switch by system settings',
-            value: ThemeMode.system,
-          ),
-          _buildDivider(),
-          _buildThemeModeItem(
-            title: l10n?.settingsLightMode ?? 'Light Mode',
-            subtitle:
-                l10n?.settingsAlwaysUseLightTheme ?? 'Always use light theme',
-            value: ThemeMode.light,
-          ),
-          _buildDivider(),
-          _buildThemeModeItem(
-            title: l10n?.settingsDarkModeOption ?? 'Dark Mode',
-            subtitle:
-                l10n?.settingsAlwaysUseDarkTheme ?? 'Always use dark theme',
-            value: ThemeMode.dark,
-          ),
-        ],
-      ),
+    return meGroupCard(
+      context,
+      children: [
+        _buildThemeModeItem(
+          title: l10n?.settingsFollowSystem ?? 'Follow System',
+          subtitle:
+              l10n?.settingsAutoSwitchBySystem ??
+              'Auto switch by system settings',
+          value: ThemeMode.system,
+        ),
+        _buildDivider(),
+        _buildThemeModeItem(
+          title: l10n?.settingsLightMode ?? 'Light Mode',
+          subtitle:
+              l10n?.settingsAlwaysUseLightTheme ?? 'Always use light theme',
+          value: ThemeMode.light,
+        ),
+        _buildDivider(),
+        _buildThemeModeItem(
+          title: l10n?.settingsDarkModeOption ?? 'Dark Mode',
+          subtitle: l10n?.settingsAlwaysUseDarkTheme ?? 'Always use dark theme',
+          value: ThemeMode.dark,
+        ),
+      ],
     );
   }
 
@@ -214,31 +226,29 @@ class _AppearanceSettingsPageState extends State<AppearanceSettingsPage> {
 
   Widget _buildFontSizeSection(BuildContext context) {
     final l10n = S.of(context);
-    return Material(
-      color: context.surfaceColor,
-      child: Column(
-        children: [
-          _buildFontSizeItem(
-            title: l10n?.settingsFontSizeSmall ?? 'Small',
-            value: FontSize.small,
-          ),
-          _buildDivider(),
-          _buildFontSizeItem(
-            title: l10n?.settingsFontSizeStandard ?? 'Standard',
-            value: FontSize.medium,
-          ),
-          _buildDivider(),
-          _buildFontSizeItem(
-            title: l10n?.settingsFontSizeLarge ?? 'Large',
-            value: FontSize.large,
-          ),
-          _buildDivider(),
-          _buildFontSizeItem(
-            title: l10n?.settingsFontSizeExtraLarge ?? 'Extra Large',
-            value: FontSize.extraLarge,
-          ),
-        ],
-      ),
+    return meGroupCard(
+      context,
+      children: [
+        _buildFontSizeItem(
+          title: l10n?.settingsFontSizeSmall ?? 'Small',
+          value: FontSize.small,
+        ),
+        _buildDivider(),
+        _buildFontSizeItem(
+          title: l10n?.settingsFontSizeStandard ?? 'Standard',
+          value: FontSize.medium,
+        ),
+        _buildDivider(),
+        _buildFontSizeItem(
+          title: l10n?.settingsFontSizeLarge ?? 'Large',
+          value: FontSize.large,
+        ),
+        _buildDivider(),
+        _buildFontSizeItem(
+          title: l10n?.settingsFontSizeExtraLarge ?? 'Extra Large',
+          value: FontSize.extraLarge,
+        ),
+      ],
     );
   }
 
@@ -285,89 +295,99 @@ class _AppearanceSettingsPageState extends State<AppearanceSettingsPage> {
       l10n?.settingsFontSizeExtraLarge ?? 'Extra Large',
     ];
 
-    return Container(
-      color: context.surfaceColor,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            labels[sliderValue.round()],
-            style: TextStyle(
-              fontSize: _fontSizeToDouble(_fontSizeValues[sliderValue.round()]),
-              color: context.textPrimary,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Slider(
-            value: sliderValue,
-            min: 0,
-            max: 3,
-            divisions: 3,
-            label: labels[sliderValue.round()],
-            // Announce the size name instead of a percentage.
-            semanticFormatterCallback: (value) => labels[value.round()],
-            activeColor: AppColors.primaryOf(context),
-            onChanged: (value) {
-              setState(
-                () => _settings = _settings.copyWith(
-                  fontSize: _fontSizeValues[value.round()],
-                ),
-              );
-            },
-            onChangeEnd: (value) => _updateSettings(
-              _settings.copyWith(fontSize: _fontSizeValues[value.round()]),
-            ),
-          ),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    return meGroupCard(
+      context,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'A',
-                style: TextStyle(fontSize: 12, color: context.textSecondary),
+                labels[sliderValue.round()],
+                style: TextStyle(
+                  fontSize: _fontSizeToDouble(
+                    _fontSizeValues[sliderValue.round()],
+                  ),
+                  color: context.textPrimary,
+                ),
               ),
-              Text(
-                'A',
-                style: TextStyle(fontSize: 22, color: context.textSecondary),
+              const SizedBox(height: 8),
+              Slider(
+                value: sliderValue,
+                min: 0,
+                max: 3,
+                divisions: 3,
+                label: labels[sliderValue.round()],
+                // Announce the size name instead of a percentage.
+                semanticFormatterCallback: (value) => labels[value.round()],
+                activeColor: AppColors.primaryOf(context),
+                onChanged: (value) {
+                  setState(
+                    () => _settings = _settings.copyWith(
+                      fontSize: _fontSizeValues[value.round()],
+                    ),
+                  );
+                },
+                onChangeEnd: (value) => _updateSettings(
+                  _settings.copyWith(fontSize: _fontSizeValues[value.round()]),
+                ),
+              ),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'A',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: context.textSecondary,
+                    ),
+                  ),
+                  Text(
+                    'A',
+                    style: TextStyle(
+                      fontSize: 22,
+                      color: context.textSecondary,
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
   Widget _buildBubbleStyleSection(BuildContext context) {
     final l10n = S.of(context);
-    return Material(
-      color: context.surfaceColor,
-      child: Column(
-        children: [
-          _buildBubbleStyleItem(
-            title: l10n?.settingsBubbleStyleWechat ?? 'WeChat Style',
-            subtitle:
-                l10n?.settingsBubbleStyleWechatDesc ??
-                'Classic WeChat bubble style',
-            value: BubbleStyle.wechat,
-          ),
-          _buildDivider(),
-          _buildBubbleStyleItem(
-            title: l10n?.settingsBubbleStyleModern ?? 'Modern Style',
-            subtitle:
-                l10n?.settingsBubbleStyleModernDesc ??
-                'Clean modern bubble style',
-            value: BubbleStyle.modern,
-          ),
-          _buildDivider(),
-          _buildBubbleStyleItem(
-            title: l10n?.settingsBubbleStyleClassic ?? 'Classic Style',
-            subtitle:
-                l10n?.settingsBubbleStyleClassicDesc ??
-                'Traditional bubble style',
-            value: BubbleStyle.classic,
-          ),
-        ],
-      ),
+    return meGroupCard(
+      context,
+      children: [
+        _buildBubbleStyleItem(
+          title: l10n?.settingsBubbleStyleWechat ?? 'WeChat Style',
+          subtitle:
+              l10n?.settingsBubbleStyleWechatDesc ??
+              'Classic WeChat bubble style',
+          value: BubbleStyle.wechat,
+        ),
+        _buildDivider(),
+        _buildBubbleStyleItem(
+          title: l10n?.settingsBubbleStyleModern ?? 'Modern Style',
+          subtitle:
+              l10n?.settingsBubbleStyleModernDesc ??
+              'Clean modern bubble style',
+          value: BubbleStyle.modern,
+        ),
+        _buildDivider(),
+        _buildBubbleStyleItem(
+          title: l10n?.settingsBubbleStyleClassic ?? 'Classic Style',
+          subtitle:
+              l10n?.settingsBubbleStyleClassicDesc ??
+              'Traditional bubble style',
+          value: BubbleStyle.classic,
+        ),
+      ],
     );
   }
 
@@ -404,10 +424,5 @@ class _AppearanceSettingsPageState extends State<AppearanceSettingsPage> {
     );
   }
 
-  Widget _buildDivider() {
-    return Padding(
-      padding: const EdgeInsets.only(left: 16),
-      child: Divider(height: 1, color: context.dividerColor),
-    );
-  }
+  Widget _buildDivider() => meDivider(context);
 }

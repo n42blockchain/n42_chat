@@ -12,6 +12,7 @@ import '../../../services/voip/incoming_call_ringtone_preference.dart';
 import '../../../services/ringtone/system_ringtone_service.dart';
 import '../../../core/utils/debug_log.dart';
 import '../../../core/theme/app_dimensions.dart';
+import '../../../core/theme/chat_card_decoration.dart';
 
 class RingtoneSelectPage extends StatefulWidget {
   final String currentRingtone;
@@ -373,48 +374,39 @@ class RingtoneSelectPageState extends State<RingtoneSelectPage> {
                 final isSelected = ringtone.key == _selectedRingtoneKey;
                 final isPlaying = ringtone.name == _playingRingtone;
 
+                final base = chatCardDecoration(context);
                 return Container(
                   margin: const EdgeInsets.symmetric(
-                    horizontal: AppDimensions.spacingM,
-                    vertical: AppDimensions.spacingXS,
+                    horizontal: AppDimensions.spacing,
+                    vertical: AppDimensions.spacingS / 2,
                   ),
-                  decoration: BoxDecoration(
-                    color: context.surfaceColor,
-                    borderRadius: BorderRadius.circular(AppDimensions.radiusM),
-                    border: isSelected
-                        ? Border.all(
+                  decoration: isSelected
+                      ? base.copyWith(
+                          border: Border.all(
                             color: AppColors.primaryOf(context),
                             width: 2,
-                          )
-                        : null,
-                  ),
+                          ),
+                        )
+                      : base,
+                  clipBehavior: Clip.antiAlias,
                   // Transparent Material above the Container color keeps
                   // the ListTile ripple visible.
                   child: Material(
                     type: MaterialType.transparency,
                     child: ListTile(
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(
-                          AppDimensions.radiusM,
-                        ),
-                      ),
                       leading: Container(
                         width: 44,
                         height: 44,
                         decoration: BoxDecoration(
-                          color: isPlaying
-                              ? AppColors.primaryOf(context)
-                                    .withValues(alpha: 0.2)
-                              : ChatColors.of(context).optionTileBg,
+                          color: ChatColors.of(context)
+                              .brandTintSoft(AppColors.primaryOf(context)),
                           borderRadius: BorderRadius.circular(
-                            AppDimensions.radiusM,
+                            AppDimensions.radiusL,
                           ),
                         ),
                         child: Icon(
                           isPlaying ? Icons.pause : ringtone.icon,
-                          color: isPlaying
-                              ? AppColors.primaryOf(context)
-                              : context.textSecondary,
+                          color: AppColors.primaryOf(context),
                         ),
                       ),
                       title: Text(

@@ -4,10 +4,13 @@ import 'package:flutter/material.dart';
 
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/di/injection.dart';
+import '../../../core/extensions/context_extension.dart';
 import '../../../core/services/username_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/username_validator.dart';
 import '../../../core/theme/app_dimensions.dart';
+import '../../widgets/common/common_widgets.dart';
+import '../../widgets/common/me_style_widgets.dart';
 
 /// 设置用户名页面
 class SetUsernamePage extends StatefulWidget {
@@ -144,12 +147,11 @@ class _SetUsernamePageState extends State<SetUsernamePage> {
     final theme = Theme.of(context);
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          _currentUsername != null
-              ? (s?.usernameChange ?? 'Change Username')
-              : (s?.usernameSet ?? 'Set Username'),
-        ),
+      backgroundColor: context.pageBackground,
+      appBar: N42AppBar(
+        title: _currentUsername != null
+            ? (s?.usernameChange ?? 'Change Username')
+            : (s?.usernameSet ?? 'Set Username'),
         actions: [
           TextButton(
             onPressed: (_isAvailable && !_isSaving) ? _saveUsername : null,
@@ -161,85 +163,119 @@ class _SetUsernamePageState extends State<SetUsernamePage> {
                   )
                 : Text(
                     s?.commonSave ?? 'Save',
-                    style: TextStyle(color: AppColors.primaryOf(context)),
+                    style: TextStyle(
+                      color: AppColors.primaryOf(context),
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
           ),
         ],
       ),
-      body: Padding(
-        padding: const EdgeInsets.all(AppDimensions.spacing),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              s?.usernameTitle ?? 'Username',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-                height: 1.3,
-              ),
-            ),
-            const SizedBox(height: AppDimensions.spacingS),
-            TextField(
-              controller: _controller,
-              decoration: InputDecoration(
-                prefixText: '@',
-                hintText: s?.usernamePlaceholder ?? 'Enter username',
-                border: const OutlineInputBorder(),
-                suffixIcon: _isChecking
-                    ? const Padding(
-                        padding: EdgeInsets.all(AppDimensions.spacingM),
-                        child: SizedBox(
-                          width: AppDimensions.spacingL,
-                          height: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2),
+      body: ListView(
+        padding: mePagePadding,
+        children: [
+          meGroupCard(
+            context,
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(AppDimensions.spacing),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      s?.usernameTitle ?? 'Username',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w600,
+                        height: 1.3,
+                        color: context.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: AppDimensions.spacingS),
+                    TextField(
+                      controller: _controller,
+                      decoration: InputDecoration(
+                        prefixText: '@',
+                        hintText: s?.usernamePlaceholder ?? 'Enter username',
+                        border: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
+                        errorBorder: InputBorder.none,
+                        focusedErrorBorder: InputBorder.none,
+                        filled: true,
+                        fillColor: context.pageBackground,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: AppDimensions.spacingM,
+                          vertical: AppDimensions.spacingM,
                         ),
-                      )
-                    : _isAvailable && _controller.text.trim().isNotEmpty
-                    ? const Icon(
-                        Icons.check_circle_rounded,
-                        color: AppColors.success,
-                      )
-                    : _errorMessage != null
-                    ? const Icon(Icons.error_outline, color: AppColors.error)
-                    : null,
-                errorText: _errorMessage,
-              ),
-              autocorrect: false,
-              enableSuggestions: false,
-              textInputAction: TextInputAction.done,
-              onSubmitted: (_) {
-                if (_isAvailable) _saveUsername();
-              },
-            ),
-            const SizedBox(height: AppDimensions.spacingS),
-            Text(
-              s?.usernameInvalid ?? '3-30 characters, lowercase letters, numbers, underscore. Must start with a letter.',
-              style: TextStyle(
-                fontSize: 12,
-                height: 1.4,
-                // 0.5 measured 3.95:1 on white; 0.6 reaches 5.7:1.
-                color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
-              ),
-            ),
-            if (_isAvailable && _controller.text.trim().isNotEmpty) ...[
-              const SizedBox(height: AppDimensions.spacingS),
-              Text(
-                s?.usernameAvailable ?? 'Username available',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 13,
-                  color: AppColors.success,
-                  fontWeight: FontWeight.w500,
-                  height: 1.3,
+                        suffixIcon: _isChecking
+                            ? const Padding(
+                                padding: EdgeInsets.all(AppDimensions.spacingM),
+                                child: SizedBox(
+                                  width: AppDimensions.spacingL,
+                                  height: 20,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                ),
+                              )
+                            : _isAvailable && _controller.text.trim().isNotEmpty
+                            ? const Icon(
+                                Icons.check_circle_rounded,
+                                color: AppColors.success,
+                              )
+                            : _errorMessage != null
+                            ? const Icon(
+                                Icons.error_outline,
+                                color: AppColors.error,
+                              )
+                            : null,
+                        errorText: _errorMessage,
+                        errorStyle: TextStyle(
+                          color: AppColors.errorTextOf(context),
+                          fontSize: 12,
+                        ),
+                      ),
+                      autocorrect: false,
+                      enableSuggestions: false,
+                      textInputAction: TextInputAction.done,
+                      onSubmitted: (_) {
+                        if (_isAvailable) _saveUsername();
+                      },
+                    ),
+                    const SizedBox(height: AppDimensions.spacingS),
+                    Text(
+                      s?.usernameInvalid ?? '3-30 characters, lowercase letters, numbers, underscore. Must start with a letter.',
+                      style: TextStyle(
+                        fontSize: 12,
+                        height: 1.4,
+                        color: theme.colorScheme.onSurface.withValues(
+                          alpha: 0.6,
+                        ),
+                      ),
+                    ),
+                    if (_isAvailable && _controller.text.trim().isNotEmpty) ...[
+                      const SizedBox(height: AppDimensions.spacingS),
+                      Text(
+                        s?.usernameAvailable ?? 'Username available',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: AppColors.success,
+                          fontWeight: FontWeight.w500,
+                          height: 1.3,
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
               ),
             ],
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

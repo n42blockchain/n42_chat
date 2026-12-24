@@ -6,6 +6,9 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/chat_colors.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/app_dimensions.dart';
+import '../../widgets/common/common_widgets.dart';
+
+import '../../widgets/common/me_style_widgets.dart';
 
 /// N42豆页面（类似微信豆）
 class N42BeanPage extends StatefulWidget {
@@ -165,14 +168,13 @@ class _N42BeanPageState extends State<N42BeanPage> {
         ),
       ),
       child: SingleChildScrollView(
-        padding: const EdgeInsets.all(AppDimensions.spacingXL),
+        padding: mePagePadding,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // 说明标题
             Text(
-              s?.profileN42BeanDescription ??
-                  'N42 Bean is a token used to redeem virtual items and services in N42. Currently available for:',
+              s?.profileN42BeanDescription ?? 'N42 Bean is a token used to redeem virtual items and services in N42. Currently available for:',
               style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w600,
@@ -270,6 +272,7 @@ class _N42BeanPageState extends State<N42BeanPage> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
+      showDragHandle: false,
       builder: (context) => _BeanDetailSheet(),
     );
   }
@@ -298,7 +301,7 @@ class _BeanDetailSheet extends StatelessWidget {
             width: 40,
             height: 4,
             decoration: BoxDecoration(
-              color: AppColors.divider,
+              color: context.dividerThin,
               borderRadius: BorderRadius.circular(AppDimensions.radiusXS),
             ),
           ),
@@ -334,31 +337,15 @@ class _BeanDetailSheet extends StatelessWidget {
             ),
           ),
 
-          Divider(height: 1, color: context.dividerColor),
+          Divider(height: 1, color: context.dividerThin),
 
           // 空状态
           Expanded(
             child: Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Icon(
-                    Icons.receipt_long_outlined,
-                    size: 64,
-                    color: AppColors.textTertiary,
-                  ),
-                  const SizedBox(height: AppDimensions.spacing),
-                  Text(
-                    s?.profileNoN42BeanRecords ?? 'No N42 Bean records',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 16,
-                      height: 1.3,
-                      color: context.textSecondary,
-                    ),
-                  ),
-                ],
+              child: N42EmptyState(
+                icon: Icons.receipt_long_outlined,
+                iconColor: AppColors.primaryOf(context),
+                title: s?.profileNoN42BeanRecords ?? 'No N42 Bean records',
               ),
             ),
           ),

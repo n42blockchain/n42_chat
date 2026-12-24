@@ -23,6 +23,7 @@ import 'profile_ringtone_select_page.dart';
 import 'n42_bean_page.dart';
 import '../../../core/utils/debug_log.dart';
 import '../../../core/theme/app_dimensions.dart';
+import '../../widgets/common/me_style_widgets.dart';
 
 /// 个人资料编辑页面
 ///
@@ -114,8 +115,9 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
             backgroundColor: context.navBarColor,
           ),
           body: ListView(
+            padding: mePagePadding,
             children: [
-              const SizedBox(height: 10),
+              const SizedBox(height: AppDimensions.spacingXS),
 
               // 基本信息区块
               _buildSection(
@@ -143,10 +145,7 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
                                 AvatarDecorationPreset.none,
                           ),
                         const SizedBox(width: AppDimensions.spacingS),
-                        const Icon(
-                          AppIcons.chevron,
-                          color: AppColors.textTertiary,
-                        ),
+                        Icon(AppIcons.chevron, color: context.textSecondary),
                       ],
                     ),
                     onTap: _pickAvatar,
@@ -191,7 +190,7 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
                 ],
               ),
 
-              const SizedBox(height: 10),
+              const SizedBox(height: AppDimensions.spacingM),
 
               // 账号信息区块
               _buildSection(
@@ -213,13 +212,10 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
                         Icon(
                           Icons.qr_code,
                           size: 20,
-                          color: context.textSecondary,
+                          color: AppColors.primaryOf(context),
                         ),
                         const SizedBox(width: AppDimensions.spacingS),
-                        const Icon(
-                          AppIcons.chevron,
-                          color: AppColors.textTertiary,
-                        ),
+                        Icon(AppIcons.chevron, color: context.textSecondary),
                       ],
                     ),
                     onTap: () => _showMyQRCode(user?.userId ?? ''),
@@ -227,7 +223,7 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
                 ],
               ),
 
-              const SizedBox(height: 10),
+              const SizedBox(height: AppDimensions.spacingM),
 
               // 其他信息区块
               _buildSection(
@@ -253,7 +249,7 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
                 ],
               ),
 
-              const SizedBox(height: 10),
+              const SizedBox(height: AppDimensions.spacingM),
 
               // 更多设置区块
               _buildSection(
@@ -270,7 +266,7 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
                 ],
               ),
 
-              const SizedBox(height: 10),
+              const SizedBox(height: AppDimensions.spacingM),
 
               // 地址与发票区块
               _buildSection(
@@ -290,7 +286,7 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
                 ],
               ),
 
-              const SizedBox(height: 10),
+              const SizedBox(height: AppDimensions.spacingM),
 
               // N42 Bean区块
               _buildSection(
@@ -302,7 +298,7 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
                 ],
               ),
 
-              const SizedBox(height: 40),
+              const SizedBox(height: AppDimensions.spacingXL),
             ],
           ),
         );
@@ -311,11 +307,7 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
   }
 
   Widget _buildSection({required List<Widget> children}) {
-    // Material (not a colored Container) so row InkWells show their ink.
-    return Material(
-      color: context.surfaceColor,
-      child: Column(children: children),
-    );
+    return meGroupCard(context, children: children);
   }
 
   Widget _buildListTile({
@@ -328,10 +320,10 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
     return InkWell(
       onTap: onTap,
       child: Container(
-        constraints: const BoxConstraints(minHeight: 52),
+        constraints: const BoxConstraints(minHeight: 56),
         padding: const EdgeInsets.symmetric(
           horizontal: AppDimensions.spacing,
-          vertical: 14,
+          vertical: 12,
         ),
         child: Row(
           children: [
@@ -340,8 +332,8 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                fontSize: 16,
-                height: 1.3,
+                fontSize: 17,
+                height: 22 / 17,
                 color: context.textPrimary,
               ),
             ),
@@ -361,7 +353,7 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
                           overflow: TextOverflow.ellipsis,
                           textAlign: TextAlign.right,
                           style: TextStyle(
-                            fontSize: 16,
+                            fontSize: 15,
                             height: 1.3,
                             color: context.textSecondary,
                           ),
@@ -386,9 +378,11 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
   }
 
   Widget _buildDivider() {
-    return Padding(
-      padding: const EdgeInsets.only(left: AppDimensions.spacing),
-      child: Divider(height: 1, color: context.dividerColor),
+    return Divider(
+      height: 1,
+      color: context.dividerThin,
+      indent: AppDimensions.spacing,
+      endIndent: AppDimensions.spacing,
     );
   }
 
@@ -1076,10 +1070,7 @@ class _ProfileTextInputDialogState extends State<_ProfileTextInputDialog> {
                 builder: (context, value, _) => Text(
                   '${widget.examplePrefix}'
                   '${value.text.isEmpty ? (widget.exampleFallback ?? '') : value.text}',
-                  style: const TextStyle(
-                    color: AppColors.textTertiary,
-                    fontSize: 12,
-                  ),
+                  style: TextStyle(color: context.textSecondary, fontSize: 12),
                 ),
               ),
             ],

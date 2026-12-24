@@ -4,6 +4,8 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../core/di/injection.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/chat_card_decoration.dart';
+import '../../../core/theme/chat_colors.dart';
 import '../../../core/theme/chat_contrast.dart';
 import '../../../core/utils/debug_log.dart';
 import '../../../data/datasources/local/preferences_datasource.dart';
@@ -232,10 +234,15 @@ class _LanguageSettingsPageState extends State<LanguageSettingsPage> {
         children: [
           AbsorbPointer(
             absorbing: _isSaving,
-            child: ListView.builder(
-              padding: const EdgeInsets.symmetric(
-                vertical: AppDimensions.spacing,
+            child: ListView.separated(
+              padding: const EdgeInsets.fromLTRB(
+                AppDimensions.spacing,
+                AppDimensions.spacingM,
+                AppDimensions.spacing,
+                AppDimensions.spacingXL,
               ),
+              separatorBuilder: (_, _) =>
+                  const SizedBox(height: AppDimensions.spacingS),
               itemCount: _languages.length,
               itemBuilder: (context, index) {
                 final language = _languages[index];
@@ -292,30 +299,27 @@ class _LanguageItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bgColor = context.surfaceColor;
     final textColor = context.textPrimary;
     final subtitleColor = context.textSecondary;
 
+    final base = chatCardDecoration(context);
     return Container(
-      margin: const EdgeInsets.symmetric(
-        horizontal: AppDimensions.spacing,
-        vertical: AppDimensions.spacingXS,
-      ),
-      decoration: BoxDecoration(
-        color: isSelected
-            ? AppColors.primaryOf(context).withValues(alpha: 0.12)
-            : bgColor,
-        borderRadius: BorderRadius.circular(AppDimensions.radiusL),
-      ),
+      decoration: isSelected
+          ? base.copyWith(
+              color: ChatColors.of(context)
+                  .brandTintSoft(AppColors.primaryOf(context)),
+              border: Border.all(color: AppColors.primaryOf(context)),
+            )
+          : base,
+      clipBehavior: Clip.antiAlias,
       child: Material(
         color: Colors.transparent,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(AppDimensions.radiusL),
           child: Padding(
             padding: const EdgeInsets.symmetric(
               horizontal: AppDimensions.spacing,
-              vertical: 14,
+              vertical: AppDimensions.spacingS,
             ),
             child: Row(
               children: [
@@ -324,10 +328,9 @@ class _LanguageItem extends StatelessWidget {
                   width: 40,
                   height: 40,
                   decoration: BoxDecoration(
-                    color: isSelected
-                        ? AppColors.primaryOf(context).withValues(alpha: 0.1)
-                        : context.pageBackground,
-                    borderRadius: BorderRadius.circular(AppDimensions.radiusM),
+                    color: ChatColors.of(context)
+                        .brandTintSoft(AppColors.primaryOf(context)),
+                    borderRadius: BorderRadius.circular(AppDimensions.radiusL),
                   ),
                   child: Center(
                     child: Text(
@@ -335,10 +338,7 @@ class _LanguageItem extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
-                        // Brand label on the brand tint needs the 4.5:1 shade.
-                        color: isSelected
-                            ? AppColors.primaryOnTintOf(context)
-                            : subtitleColor,
+                        color: AppColors.primaryOf(context),
                       ),
                     ),
                   ),

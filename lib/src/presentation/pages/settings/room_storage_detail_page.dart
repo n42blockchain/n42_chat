@@ -14,6 +14,8 @@ import '../../blocs/storage/storage_management_event.dart';
 import '../../blocs/storage/storage_management_state.dart';
 import '../../../core/theme/app_dimensions.dart';
 
+import '../../../core/theme/chat_card_decoration.dart';
+
 /// 房间存储详情页
 class RoomStorageDetailPage extends StatefulWidget {
   final String roomId;
@@ -373,29 +375,20 @@ class _MediaFileTile extends StatelessWidget {
     final textColor = context.textPrimary;
     final secondaryColor = context.textSecondary;
 
-    IconData icon;
-    Color color;
+    final IconData icon;
     switch (file.fileCategory) {
       case 'image':
         icon = Icons.image;
-        color = Colors.blue;
-        break;
       case 'video':
         icon = Icons.videocam;
-        color = Colors.purple;
-        break;
       case 'audio':
         icon = Icons.audiotrack;
-        color = Colors.orange;
-        break;
       case 'document':
         icon = Icons.description;
-        color = Colors.teal;
-        break;
       default:
         icon = Icons.insert_drive_file;
-        color = Colors.grey;
     }
+    final color = AppColors.primaryOf(context);
 
     final fileName = file.filePath.split('/').last;
     final fileSize = StorageInfo.formatSize(file.fileSize);
@@ -404,13 +397,13 @@ class _MediaFileTile extends StatelessWidget {
       leading: Stack(
         children: [
           Container(
-            width: 44,
-            height: 44,
+            width: 40,
+            height: 40,
             decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(AppDimensions.radiusM),
+              color: ChatColors.of(context).brandTintSoft(color),
+              borderRadius: BorderRadius.circular(AppDimensions.radiusL),
             ),
-            child: Icon(icon, color: color, size: 24),
+            child: Icon(icon, color: color, size: 20),
           ),
           if (isSelected)
             Positioned(
@@ -467,7 +460,9 @@ class _SelectionActionBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      color: context.surfaceColor,
+      margin: const EdgeInsets.symmetric(horizontal: AppDimensions.spacing),
+      decoration: chatCardDecoration(context),
+      clipBehavior: Clip.antiAlias,
       padding: const EdgeInsets.symmetric(
         horizontal: AppDimensions.spacing,
         vertical: AppDimensions.spacingS,

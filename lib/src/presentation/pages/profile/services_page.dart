@@ -19,6 +19,8 @@ import '../transfer/transfer_page.dart';
 import '../red_packet/send_red_packet_page.dart';
 import 'n42_bean_page.dart';
 import '../../../core/theme/app_dimensions.dart';
+import '../../../core/theme/chat_colors.dart';
+import '../../widgets/common/me_style_widgets.dart';
 
 /// 服务页面
 class ServicesPage extends StatelessWidget {
@@ -183,117 +185,125 @@ class ServicesPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cardColor = context.surfaceColor;
+    final primary = AppColors.primaryOf(context);
     final textColor = context.textPrimary;
 
     return Scaffold(
       backgroundColor: context.pageBackground,
       appBar: N42AppBar(title: S.of(context)?.profileServices ?? 'Services'),
-      body: Padding(
-        padding: const EdgeInsets.all(AppDimensions.spacing),
-        child: GridView(
-          // Row height follows the text scale; a fixed aspect ratio
-          // overflowed the label at 320pt width and 130% text size.
-          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 4,
-            mainAxisSpacing: 16,
-            crossAxisSpacing: 16,
-            mainAxisExtent:
-                72 + MediaQuery.textScalerOf(context).scale(12) * 1.2,
+      body: ListView(
+        padding: mePagePadding,
+        children: [
+          meGroupCard(
+            context,
+            children: [
+              GridView(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                padding: const EdgeInsets.symmetric(
+                  vertical: AppDimensions.spacingS,
+                ),
+                // Row height follows the text scale; a fixed aspect ratio
+                // overflowed the label at 320pt width and 130% text size.
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 4,
+                  mainAxisSpacing: AppDimensions.spacingS,
+                  crossAxisSpacing: AppDimensions.spacingS,
+                  mainAxisExtent:
+                      72 + MediaQuery.textScalerOf(context).scale(12) * 1.2,
+                ),
+                children: [
+                  _buildServiceItem(
+                    context,
+                    icon: Icons.monetization_on_outlined,
+                    color: primary,
+                    label: S.of(context)?.profileN42Bean ?? 'N42 Bean',
+                    textColor: textColor,
+                    onTap: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const N42BeanPage(),
+                        ),
+                      );
+                    },
+                  ),
+                  _buildServiceItem(
+                    context,
+                    icon: Icons.swap_horiz,
+                    color: primary,
+                    label: S.of(context)?.commonTransfer ?? 'Transfer',
+                    textColor: textColor,
+                    onTap: () => _openTransfer(context),
+                  ),
+                  _buildServiceItem(
+                    context,
+                    icon: Icons.card_giftcard,
+                    color: primary,
+                    label: S.of(context)?.profileRedPacket ?? 'Red Packet',
+                    textColor: textColor,
+                    onTap: () => _openRedPacket(context),
+                  ),
+                  _buildServiceItem(
+                    context,
+                    icon: Icons.qr_code,
+                    color: primary,
+                    label: S.of(context)?.commonPayment ?? 'Payment',
+                    textColor: textColor,
+                    onTap: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => BlocProvider(
+                            create: (_) => getIt<TransferBloc>(),
+                            child: const ReceivePage(),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                  _buildServiceItem(
+                    context,
+                    icon: Icons.account_balance_wallet_outlined,
+                    color: primary,
+                    label: S.of(context)?.profileWallet ?? 'Wallet',
+                    textColor: textColor,
+                    onTap: () {
+                      if (N42Chat.invokeOpenWallet()) return;
+                      // 宿主未注册 handler（例如 chat 独立运行时），降级为信息提示
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            S.of(context)?.ui3WalletManagedInMainApp ??
+                                'Wallet is managed in the main app',
+                          ),
+                          duration: const Duration(seconds: 2),
+                        ),
+                      );
+                    },
+                  ),
+                  _buildServiceItem(
+                    context,
+                    icon: Icons.credit_card,
+                    color: primary,
+                    label: S.of(context)?.profileCardPack ?? 'Card Pack',
+                    textColor: textColor,
+                    onTap: () {
+                      if (N42Chat.invokeOpenCardPack()) return;
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            S.of(context)?.ui3CardPackRequiresMainApp ??
+                                'Card Pack is managed in the main app',
+                          ),
+                          duration: const Duration(seconds: 2),
+                        ),
+                      );
+                    },
+                  ),
+                ],
+              ),
+            ],
           ),
-          children: [
-            _buildServiceItem(
-              context,
-              icon: Icons.monetization_on_outlined,
-              color: const Color(0xFFFF8C00),
-              label: S.of(context)?.profileN42Bean ?? 'N42 Bean',
-              cardColor: cardColor,
-              textColor: textColor,
-              onTap: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute<void>(builder: (_) => const N42BeanPage()),
-                );
-              },
-            ),
-            _buildServiceItem(
-              context,
-              icon: Icons.swap_horiz,
-              color: AppColors.primaryOf(context),
-              label: S.of(context)?.commonTransfer ?? 'Transfer',
-              cardColor: cardColor,
-              textColor: textColor,
-              onTap: () => _openTransfer(context),
-            ),
-            _buildServiceItem(
-              context,
-              icon: Icons.card_giftcard,
-              color: const Color(0xFFFF3B30),
-              label: S.of(context)?.profileRedPacket ?? 'Red Packet',
-              cardColor: cardColor,
-              textColor: textColor,
-              onTap: () => _openRedPacket(context),
-            ),
-            _buildServiceItem(
-              context,
-              icon: Icons.qr_code,
-              color: const Color(0xFF007AFF),
-              label: S.of(context)?.commonPayment ?? 'Payment',
-              cardColor: cardColor,
-              textColor: textColor,
-              onTap: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => BlocProvider(
-                      create: (_) => getIt<TransferBloc>(),
-                      child: const ReceivePage(),
-                    ),
-                  ),
-                );
-              },
-            ),
-            _buildServiceItem(
-              context,
-              icon: Icons.account_balance_wallet_outlined,
-              color: const Color(0xFF5856D6),
-              label: S.of(context)?.profileWallet ?? 'Wallet',
-              cardColor: cardColor,
-              textColor: textColor,
-              onTap: () {
-                if (N42Chat.invokeOpenWallet()) return;
-                // 宿主未注册 handler（例如 chat 独立运行时），降级为信息提示
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      S.of(context)?.ui3WalletManagedInMainApp ??
-                          'Wallet is managed in the main app',
-                    ),
-                    duration: const Duration(seconds: 2),
-                  ),
-                );
-              },
-            ),
-            _buildServiceItem(
-              context,
-              icon: Icons.credit_card,
-              color: const Color(0xFF34C759),
-              label: S.of(context)?.profileCardPack ?? 'Card Pack',
-              cardColor: cardColor,
-              textColor: textColor,
-              onTap: () {
-                if (N42Chat.invokeOpenCardPack()) return;
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      S.of(context)?.ui3CardPackRequiresMainApp ??
-                          'Card Pack is managed in the main app',
-                    ),
-                    duration: const Duration(seconds: 2),
-                  ),
-                );
-              },
-            ),
-          ],
-        ),
+        ],
       ),
     );
   }
@@ -303,7 +313,6 @@ class ServicesPage extends StatelessWidget {
     required IconData icon,
     required Color color,
     required String label,
-    required Color cardColor,
     required Color textColor,
     VoidCallback? onTap,
   }) {
@@ -319,10 +328,10 @@ class ServicesPage extends StatelessWidget {
             width: 48,
             height: 48,
             decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.1),
+              color: ChatColors.of(context).brandTintSoft(color),
               borderRadius: BorderRadius.circular(AppDimensions.radiusL),
             ),
-            child: Icon(icon, color: color, size: 24),
+            child: Icon(icon, color: color, size: 22),
           ),
           const SizedBox(height: AppDimensions.spacingS),
           Text(

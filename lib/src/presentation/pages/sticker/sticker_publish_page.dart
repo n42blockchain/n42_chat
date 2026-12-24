@@ -13,6 +13,8 @@ import '../../../domain/repositories/conversation_repository.dart';
 import '../../../domain/repositories/sticker_repository.dart';
 import '../../widgets/chat/sticker_thumb.dart';
 
+import '../../widgets/common/me_style_widgets.dart';
+
 /// Selecting a room is read-only; a separate confirmation publishes its state.
 class StickerPublishPage extends StatefulWidget {
   const StickerPublishPage({super.key, required this.packId});
@@ -270,7 +272,7 @@ class _StickerPublishPageState extends State<StickerPublishPage> {
         body: _loading
             ? const Center(child: CircularProgressIndicator())
             : ListView(
-                padding: const EdgeInsets.all(16),
+                padding: mePagePadding,
                 children: [
                   if (!_current)
                     Text(l10n.stickerImportAccountChanged)

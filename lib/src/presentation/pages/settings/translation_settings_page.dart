@@ -6,10 +6,13 @@ import '../../../core/extensions/context_extension.dart';
 import '../../../core/services/translation_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_icons.dart';
+import '../../../core/theme/chat_colors.dart';
 import '../../../data/datasources/local/preferences_datasource.dart';
 import '../../widgets/common/common_widgets.dart';
 import '../../../core/utils/debug_log.dart';
 import '../../../core/theme/app_dimensions.dart';
+
+import '../../../core/theme/chat_card_decoration.dart';
 
 /// WeChat 风格翻译设置页面
 class TranslationSettingsPage extends StatefulWidget {
@@ -320,10 +323,15 @@ class _TranslationSettingsPageState extends State<TranslationSettingsPage> {
               width: 64,
               height: 64,
               decoration: BoxDecoration(
-                color: Colors.teal.withValues(alpha: 0.1),
+                color: ChatColors.of(context)
+                    .brandTintSoft(AppColors.primaryOf(context)),
                 borderRadius: BorderRadius.circular(AppDimensions.radiusXL),
               ),
-              child: const Icon(Icons.translate, size: 36, color: Colors.teal),
+              child: Icon(
+                Icons.translate,
+                size: 36,
+                color: AppColors.primaryOf(context),
+              ),
             ),
           ),
 
@@ -331,7 +339,11 @@ class _TranslationSettingsPageState extends State<TranslationSettingsPage> {
 
           // 卡片1：目标语言选择
           Container(
-            color: context.surfaceColor,
+            margin: const EdgeInsets.symmetric(
+              horizontal: AppDimensions.spacing,
+            ),
+            decoration: chatCardDecoration(context),
+            clipBehavior: Clip.antiAlias,
             child: Material(
               color: Colors.transparent,
               child: InkWell(
@@ -386,8 +398,7 @@ class _TranslationSettingsPageState extends State<TranslationSettingsPage> {
               vertical: AppDimensions.spacingS,
             ),
             child: Text(
-              l10n?.settingsTranslateDescription ??
-                  'Select the language you want messages to be translated into.',
+              l10n?.settingsTranslateDescription ?? 'Select the language you want messages to be translated into.',
               style: TextStyle(fontSize: 13, color: context.textSecondary),
             ),
           ),
@@ -396,7 +407,11 @@ class _TranslationSettingsPageState extends State<TranslationSettingsPage> {
 
           // 卡片2：自动翻译开关
           Container(
-            color: context.surfaceColor,
+            margin: const EdgeInsets.symmetric(
+              horizontal: AppDimensions.spacing,
+            ),
+            decoration: chatCardDecoration(context),
+            clipBehavior: Clip.antiAlias,
             child: Padding(
               padding: const EdgeInsets.symmetric(
                 horizontal: AppDimensions.spacing,
@@ -437,8 +452,7 @@ class _TranslationSettingsPageState extends State<TranslationSettingsPage> {
               vertical: AppDimensions.spacingS,
             ),
             child: Text(
-              l10n?.settingsAutoTranslateDescription ??
-                  'Automatically translate messages received in chat to your selected language.',
+              l10n?.settingsAutoTranslateDescription ?? 'Automatically translate messages received in chat to your selected language.',
               style: TextStyle(fontSize: 13, color: context.textSecondary),
             ),
           ),
@@ -447,7 +461,11 @@ class _TranslationSettingsPageState extends State<TranslationSettingsPage> {
 
           // 卡片3：智能回复翻译开关
           Container(
-            color: context.surfaceColor,
+            margin: const EdgeInsets.symmetric(
+              horizontal: AppDimensions.spacing,
+            ),
+            decoration: chatCardDecoration(context),
+            clipBehavior: Clip.antiAlias,
             child: Padding(
               padding: const EdgeInsets.symmetric(
                 horizontal: AppDimensions.spacing,
@@ -488,8 +506,7 @@ class _TranslationSettingsPageState extends State<TranslationSettingsPage> {
               vertical: AppDimensions.spacingS,
             ),
             child: Text(
-              l10n?.ui3SmartReplyTranslationDesc ??
-                  'Automatically translate your messages to match the recipient\'s language before sending.',
+              l10n?.ui3SmartReplyTranslationDesc ?? 'Automatically translate your messages to match the recipient\'s language before sending.',
               style: TextStyle(fontSize: 13, color: context.textSecondary),
             ),
           ),

@@ -14,6 +14,8 @@ import '../../blocs/auth/auth_state.dart';
 import '../../widgets/common/common_widgets.dart';
 import '../../helpers/bloc_message_helper.dart';
 
+import '../../widgets/common/me_style_widgets.dart';
+
 /// 修改邮箱页面
 class ChangeEmailPage extends StatefulWidget {
   const ChangeEmailPage({super.key});
@@ -217,7 +219,7 @@ class _ChangeEmailPageState extends State<ChangeEmailPage> {
           final isLoading = _pendingAction != null;
 
           return SingleChildScrollView(
-            padding: const EdgeInsets.all(16),
+            padding: mePagePadding,
             child: Form(
               key: _formKey,
               child: Column(
@@ -244,8 +246,7 @@ class _ChangeEmailPageState extends State<ChangeEmailPage> {
                       _buildCodeField(isDark)
                     else ...[
                       Text(
-                        S.of(context)?.settingsEmailLinkInstructions ??
-                            'Open the verification link in your email, then return here and confirm.',
+                        S.of(context)?.settingsEmailLinkInstructions ?? 'Open the verification link in your email, then return here and confirm.',
                       ),
                       const SizedBox(height: 12),
                       SelectableText(_emailController.text.trim()),
@@ -273,14 +274,18 @@ class _ChangeEmailPageState extends State<ChangeEmailPage> {
     final labelColor = AppColors.textPrimaryOf(isDark);
 
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: mePagePadding,
       decoration: BoxDecoration(
         color: cardBgColor,
         borderRadius: BorderRadius.circular(12),
       ),
       child: Row(
         children: [
-          Icon(Icons.email_outlined, color: AppColors.primaryOf(context), size: 24),
+          Icon(
+            Icons.email_outlined,
+            color: AppColors.primaryOf(context),
+            size: 24,
+          ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -494,7 +499,8 @@ class _ChangeEmailPageState extends State<ChangeEmailPage> {
         onPressed: isLoading ? null : _requestCode,
         style: ElevatedButton.styleFrom(
           backgroundColor: AppColors.primaryFillOf(context),
-          disabledBackgroundColor: AppColors.primaryOf(context).withValues(alpha: 0.5),
+          disabledBackgroundColor: AppColors.primaryOf(context)
+              .withValues(alpha: 0.5),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
           elevation: 0,
         ),
@@ -571,7 +577,8 @@ class _ChangeEmailPageState extends State<ChangeEmailPage> {
         onPressed: isLoading ? null : _confirmChange,
         style: ElevatedButton.styleFrom(
           backgroundColor: AppColors.primaryFillOf(context),
-          disabledBackgroundColor: AppColors.primaryOf(context).withValues(alpha: 0.5),
+          disabledBackgroundColor: AppColors.primaryOf(context)
+              .withValues(alpha: 0.5),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
           elevation: 0,
         ),
@@ -615,8 +622,7 @@ class _ChangeEmailPageState extends State<ChangeEmailPage> {
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              S.of(context)?.settingsEmailSecurityNote ??
-                  'Your email is used for password recovery. Please keep it secure.',
+              S.of(context)?.settingsEmailSecurityNote ?? 'Your email is used for password recovery. Please keep it secure.',
               style: TextStyle(fontSize: 12, height: 1.4, color: textColor),
             ),
           ),

@@ -12,6 +12,8 @@ import '../../../domain/repositories/auth_repository.dart';
 import '../../../domain/repositories/sticker_repository.dart';
 import '../../widgets/chat/sticker_thumb.dart';
 
+import '../../widgets/common/me_style_widgets.dart';
+
 enum _ImportFailure { unavailable, install, account }
 
 /// Preview is read-only. Copy installation and live subscription each need consent.
@@ -284,7 +286,7 @@ class _StickerImportPageState extends State<StickerImportPage> {
         body: CustomScrollView(
           slivers: [
             SliverPadding(
-              padding: const EdgeInsets.all(16),
+              padding: mePagePadding,
               sliver: SliverToBoxAdapter(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -375,7 +377,7 @@ class _StickerImportPageState extends State<StickerImportPage> {
             ),
             if (pack != null)
               SliverPadding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                padding: mePagePadding,
                 sliver: SliverGrid(
                   gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
                     maxCrossAxisExtent: 120,
@@ -395,7 +397,7 @@ class _StickerImportPageState extends State<StickerImportPage> {
             ? null
             : SafeArea(
                 child: Padding(
-                  padding: const EdgeInsets.all(16),
+                  padding: mePagePadding,
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,

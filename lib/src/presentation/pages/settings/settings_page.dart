@@ -1,4 +1,5 @@
 import 'account_switch_page.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -6,13 +7,17 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../core/di/injection.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_dimensions.dart';
 import '../../../core/theme/app_icons.dart';
+import '../../../core/theme/chat_card_decoration.dart';
+import '../../../core/theme/chat_colors.dart';
 import '../../../core/utils/privacy_redaction_utils.dart';
 import '../../../data/datasources/local/preferences_datasource.dart';
 import '../../../domain/entities/user_profile_entity.dart';
 import '../../blocs/auth/auth_bloc.dart';
 import '../../blocs/auth/auth_state.dart';
 import '../../widgets/common/common_widgets.dart';
+import '../../widgets/common/me_style_widgets.dart';
 import '../../../core/services/username_service.dart';
 import '../../../domain/repositories/auth_repository.dart';
 import 'settings_navigation.dart';
@@ -106,19 +111,19 @@ class SettingsPage extends StatelessWidget {
         onBackPressed: () => Navigator.pop(context),
       ),
       body: ListView(
+        padding: mePagePadding,
         children: [
           // 个人资料卡片
           if (currentProfile != null)
             _buildProfileCard(context, isDark, currentProfile),
 
-          const SizedBox(height: 16),
+          const SizedBox(height: AppDimensions.spacingM),
 
           // 设置组1：通知与隐私安全
           _SettingsGroup(
             children: [
               _SettingsItem(
                 icon: Icons.notifications_outlined,
-                iconColor: Colors.red,
                 title:
                     S.of(context)?.settingsNotificationSettings ??
                     'Notifications',
@@ -128,7 +133,6 @@ class SettingsPage extends StatelessWidget {
               ),
               _SettingsItem(
                 icon: Icons.shield_moon_outlined,
-                iconColor: Colors.blue,
                 title:
                     S.of(context)?.settingsPrivacySecurity ??
                     'Privacy & Security',
@@ -137,14 +141,13 @@ class SettingsPage extends StatelessWidget {
             ],
           ),
 
-          const SizedBox(height: 16),
+          const SizedBox(height: AppDimensions.spacingM),
 
           // 设置组2：外观、聊天与语言
           _SettingsGroup(
             children: [
               _SettingsItem(
                 icon: Icons.palette_outlined,
-                iconColor: Colors.purple,
                 title: S.of(context)?.settingsAppearance ?? 'Appearance',
                 onTap:
                     onAppearance ??
@@ -152,7 +155,6 @@ class SettingsPage extends StatelessWidget {
               ),
               _SettingsItem(
                 icon: Icons.chat_outlined,
-                iconColor: Colors.green,
                 title: S.of(context)?.commonChat ?? 'Chat',
                 onTap:
                     onChat ??
@@ -163,13 +165,11 @@ class SettingsPage extends StatelessWidget {
               ),
               _SettingsItem(
                 icon: Icons.flash_on_outlined,
-                iconColor: Colors.orange,
                 title: S.of(context)?.settingsQuickReply ?? 'Quick Reply',
                 onTap: () => _navigateToQuickReplies(context),
               ),
               _SettingsItem(
                 icon: Icons.language_outlined,
-                iconColor: Colors.blue,
                 title: S.of(context)?.settingsLanguage ?? 'Language',
                 onTap:
                     onLanguage ??
@@ -181,21 +181,19 @@ class SettingsPage extends StatelessWidget {
               ),
               _SettingsItem(
                 icon: Icons.translate,
-                iconColor: Colors.teal,
                 title: S.of(context)?.settingsTranslation ?? 'Translation',
                 onTap: () => _navigateToTranslation(context),
               ),
             ],
           ),
 
-          const SizedBox(height: 16),
+          const SizedBox(height: AppDimensions.spacingM),
 
           // 设置组2.5：存储与下载
           _SettingsGroup(
             children: [
               _SettingsItem(
                 icon: Icons.storage,
-                iconColor: Colors.blueGrey,
                 title: S.of(context)?.storageManagement ?? 'Storage',
                 onTap: () {
                   Navigator.of(context).push(
@@ -207,7 +205,6 @@ class SettingsPage extends StatelessWidget {
               ),
               _SettingsItem(
                 icon: Icons.download,
-                iconColor: Colors.lightBlue,
                 title: S.of(context)?.autoDownload ?? 'Auto-Download',
                 onTap: () {
                   Navigator.of(context).push(
@@ -219,7 +216,6 @@ class SettingsPage extends StatelessWidget {
               ),
               _SettingsItem(
                 icon: Icons.backup,
-                iconColor: Colors.deepOrange,
                 title: S.of(context)?.backupRestore ?? 'Backup & Restore',
                 onTap: () {
                   Navigator.of(context).push(
@@ -232,14 +228,13 @@ class SettingsPage extends StatelessWidget {
             ],
           ),
 
-          const SizedBox(height: 16),
+          const SizedBox(height: AppDimensions.spacingM),
 
           // 设置组2.8：System & Accounts
           _SettingsGroup(
             children: [
               _SettingsItem(
                 icon: Icons.settings_suggest_outlined,
-                iconColor: Colors.indigo,
                 title:
                     S.of(context)?.settingsSystemAccounts ??
                     'System & Accounts',
@@ -248,7 +243,7 @@ class SettingsPage extends StatelessWidget {
             ],
           ),
 
-          const SizedBox(height: 16),
+          const SizedBox(height: AppDimensions.spacingM),
 
           // 设置组3：账号安全
           _SettingsGroup(
@@ -258,7 +253,6 @@ class SettingsPage extends StatelessWidget {
                   icon: biometricTypeDescription?.contains('Face') == true
                       ? Icons.face
                       : Icons.fingerprint,
-                  iconColor: Colors.green,
                   title:
                       S.of(context)?.settingsBiometricLogin ??
                       'Biometric Login',
@@ -274,7 +268,6 @@ class SettingsPage extends StatelessWidget {
                 ),
               _SettingsItem(
                 icon: Icons.lock_outline,
-                iconColor: Colors.indigo,
                 title:
                     S.of(context)?.settingsChangePassword ?? 'Change Password',
                 onTap:
@@ -283,21 +276,19 @@ class SettingsPage extends StatelessWidget {
               ),
               _SettingsItem(
                 icon: Icons.email_outlined,
-                iconColor: Colors.cyan,
                 title: S.of(context)?.commonChangeEmail ?? 'Change Email',
                 onTap: onChangeEmail ?? () => SettingsNavigation.email(context),
               ),
             ],
           ),
 
-          const SizedBox(height: 16),
+          const SizedBox(height: AppDimensions.spacingM),
 
           // 设置组4：关于
           _SettingsGroup(
             children: [
               _SettingsItem(
                 icon: Icons.info_outline,
-                iconColor: Colors.orange,
                 title: S.of(context)?.settingsAbout ?? 'About',
                 onTap:
                     onAbout ??
@@ -313,21 +304,20 @@ class SettingsPage extends StatelessWidget {
             ],
           ),
 
-          const SizedBox(height: 32),
+          const SizedBox(height: AppDimensions.spacingXL),
 
           if (onAccounts != null || getIt.isRegistered<IAuthRepository>()) ...[
             _SettingsGroup(
               children: [
                 _SettingsItem(
                   icon: Icons.switch_account_outlined,
-                  iconColor: AppColors.primaryOf(context),
                   title:
                       S.of(context)?.settingsSwitchAccount ?? 'Switch Account',
                   onTap: () => _navigateToAccounts(context),
                 ),
               ],
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppDimensions.spacingM),
           ],
 
           // 退出登录按钮
@@ -335,14 +325,16 @@ class SettingsPage extends StatelessWidget {
               SettingsNavigation.authBloc(context)?.state.isAuthenticated ==
                   true)
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppDimensions.spacing,
+              ),
               child: N42Button.danger(
                 text: S.of(context)?.commonLogout ?? 'Log Out',
                 onPressed: () => _showLogoutConfirmDialog(context),
               ),
             ),
 
-          const SizedBox(height: 32),
+          const SizedBox(height: AppDimensions.spacingXL),
         ],
       ),
     );
@@ -356,16 +348,12 @@ class SettingsPage extends StatelessWidget {
     final secondaryColor = context.textSecondary;
 
     return Container(
-      margin: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: context.surfaceColor,
-        borderRadius: BorderRadius.circular(12),
-      ),
+      decoration: chatCardDecoration(context),
+      clipBehavior: Clip.antiAlias,
       child: Material(
         color: Colors.transparent,
         child: InkWell(
           onTap: onEditProfile ?? () => SettingsNavigation.profile(context),
-          borderRadius: BorderRadius.circular(12),
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Row(
@@ -374,6 +362,7 @@ class SettingsPage extends StatelessWidget {
                   imageUrl: currentProfile.avatarUrl,
                   name: currentProfile.effectiveDisplayName,
                   size: 64,
+                  borderRadius: AppDimensions.cardRadius,
                   decorationPreset: currentProfile.avatarDecorationPreset,
                 ),
                 const SizedBox(width: 16),
@@ -401,7 +390,7 @@ class SettingsPage extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: 18,
+                              fontSize: 20,
                               fontWeight: FontWeight.w600,
                               height: 1.3,
                               color: context.textPrimary,
@@ -464,7 +453,7 @@ class SettingsPage extends StatelessWidget {
                     },
                   ),
                 ),
-                Icon(AppIcons.chevron, color: context.textSecondary),
+                Icon(AppIcons.chevron, color: context.textSecondary, size: 20),
               ],
             ),
           ),
@@ -549,7 +538,14 @@ class SettingsPage extends StatelessWidget {
       context: context,
       builder: (dialogContext) => AlertDialog(
         scrollable: true,
-        title: Text(S.of(context)?.commonLogout ?? 'Log Out'),
+        backgroundColor: dialogContext.surfaceColor,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppDimensions.dialogRadius),
+        ),
+        title: Text(
+          S.of(context)?.commonLogout ?? 'Log Out',
+          style: TextStyle(color: AppColors.errorTextOf(dialogContext)),
+        ),
         content: Text(
           '${S.of(context)!.chatSwitchForMessaging}'
           '\n\n${S.of(context)?.chatLogoutKeyWarning ?? 'Back up your encryption keys before logging out, or you may lose access to encrypted messages.'}',
@@ -557,6 +553,9 @@ class SettingsPage extends StatelessWidget {
         actions: [
           if (onAccounts != null || getIt.isRegistered<IAuthRepository>())
             FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.primaryFillOf(dialogContext),
+              ),
               onPressed: () {
                 Navigator.pop(dialogContext);
                 _navigateToAccounts(context);
@@ -595,11 +594,7 @@ class SettingsPage extends StatelessWidget {
             child: Text(
               S.of(context)?.commonLogout ?? 'Log Out',
               // System red is 3.55:1 on a white dialog; errorFill is 4.5:1.
-              style: TextStyle(
-                color: context.isDarkMode
-                    ? AppColors.error
-                    : AppColors.errorFill,
-              ),
+              style: TextStyle(color: AppColors.errorTextOf(dialogContext)),
             ),
           ),
         ],
@@ -608,7 +603,7 @@ class SettingsPage extends StatelessWidget {
   }
 }
 
-/// 设置组
+/// 设置组（与 Me 主页一致的 V3 卡片）
 class _SettingsGroup extends StatelessWidget {
   final List<Widget> children;
 
@@ -616,27 +611,19 @@ class _SettingsGroup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      color: context.surfaceColor,
-      child: Column(
-        children: List.generate(children.length * 2 - 1, (index) {
-          if (index.isOdd) {
-            return Padding(
-              padding: const EdgeInsetsDirectional.only(start: 56),
-              child: Divider(height: 1, color: context.dividerColor),
-            );
-          }
-          return children[index ~/ 2];
-        }),
-      ),
+    return meGroupCard(
+      context,
+      children: List.generate(children.length * 2 - 1, (index) {
+        if (index.isOdd) return meDivider(context);
+        return children[index ~/ 2];
+      }),
     );
   }
 }
 
-/// 设置项
+/// 设置项（与 Me 主页一致的 40×40 主色浅底图标盒）
 class _SettingsItem extends StatelessWidget {
   final IconData icon;
-  final Color iconColor;
   final String title;
   final String? subtitle;
   final Widget? trailing;
@@ -644,7 +631,6 @@ class _SettingsItem extends StatelessWidget {
 
   const _SettingsItem({
     required this.icon,
-    required this.iconColor,
     required this.title,
     this.subtitle,
     this.trailing,
@@ -653,54 +639,74 @@ class _SettingsItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final primary = AppColors.primaryOf(context);
+    final iconTint = ChatColors.of(context).brandTintSoft(primary);
+
     return Material(
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          child: Row(
-            children: [
-              Container(
-                width: 32,
-                height: 32,
-                decoration: BoxDecoration(
-                  color: iconColor,
-                  borderRadius: BorderRadius.circular(6),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 56),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppDimensions.spacing,
+              vertical: AppDimensions.spacingS,
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: iconTint,
+                    borderRadius: BorderRadius.circular(AppDimensions.radiusL),
+                  ),
+                  child: Icon(icon, color: primary, size: 20),
                 ),
-                child: Icon(icon, color: Colors.white, size: 20),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 16,
-                        height: 1.3,
-                        color: context.textPrimary,
-                      ),
-                    ),
-                    if (subtitle != null)
+                const SizedBox(width: AppDimensions.spacingM),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
                       Text(
-                        subtitle!,
+                        title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: 13,
-                          height: 1.3,
-                          color: context.textSecondary,
+                          fontSize: 17,
+                          height: 22 / 17,
+                          color: context.textPrimary,
                         ),
                       ),
-                  ],
+                      if (subtitle != null) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          subtitle!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12,
+                            height: 1.3,
+                            color: context.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
                 ),
-              ),
-              trailing ?? Icon(AppIcons.chevron, color: context.textSecondary),
-            ],
+                if (trailing != null) ...[
+                  const SizedBox(width: AppDimensions.spacingS),
+                  trailing!,
+                ] else
+                  Icon(
+                    AppIcons.chevron,
+                    color: context.textSecondary,
+                    size: 20,
+                  ),
+              ],
+            ),
           ),
         ),
       ),

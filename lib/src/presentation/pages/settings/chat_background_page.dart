@@ -16,6 +16,8 @@ import '../../../data/datasources/local/preferences_datasource.dart';
 import '../../../core/theme/app_dimensions.dart';
 import '../../../core/theme/chat_card_decoration.dart';
 
+import '../../widgets/common/me_style_widgets.dart';
+
 /// 聊天背景设置页
 class ChatBackgroundPage extends StatefulWidget {
   final String? roomId;
@@ -119,7 +121,7 @@ class _ChatBackgroundPageState extends State<ChatBackgroundPage> {
           AbsorbPointer(
             absorbing: _isSaving,
             child: ListView(
-              padding: const EdgeInsets.all(AppDimensions.spacing),
+              padding: mePagePadding,
               children: [
                 // 默认（无背景）
                 _buildDefaultOption(),

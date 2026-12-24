@@ -4,14 +4,15 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/chat_card_decoration.dart';
 import '../../../core/theme/chat_colors.dart';
-import '../../../core/theme/app_icons.dart';
 import '../../../domain/entities/avatar_decoration_preset.dart';
 import '../../../domain/entities/user_entity.dart';
 import '../../blocs/auth/auth_bloc.dart';
 import '../../blocs/auth/auth_event.dart';
 import '../../blocs/auth/auth_state.dart';
 import '../../widgets/common/common_widgets.dart';
+import '../../widgets/common/me_style_widgets.dart';
 import 'nft_avatar_picker_page.dart';
 import '../../../core/theme/app_dimensions.dart';
 
@@ -79,12 +80,12 @@ class _AvatarStudioPageState extends State<AvatarStudioPage> {
             backgroundColor: context.navBarColor,
           ),
           body: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+            padding: mePagePadding,
             children: [
               _buildHeroCard(context, isDark, user),
-              const SizedBox(height: AppDimensions.spacing),
+              const SizedBox(height: AppDimensions.spacingM),
               _buildDecorationSection(context, user),
-              const SizedBox(height: AppDimensions.spacing),
+              const SizedBox(height: AppDimensions.spacingM),
               _buildNftSection(context, user),
             ],
           ),
@@ -94,16 +95,11 @@ class _AvatarStudioPageState extends State<AvatarStudioPage> {
   }
 
   Widget _buildHeroCard(BuildContext context, bool isDark, UserEntity? user) {
-    final surfaceColor = context.surfaceColor;
     final textColor = context.textPrimary;
-    final subtitleColor = context.textSecondary;
 
     return Container(
       padding: const EdgeInsets.all(AppDimensions.spacingL),
-      decoration: BoxDecoration(
-        color: surfaceColor,
-        borderRadius: BorderRadius.circular(18),
-      ),
+      decoration: chatCardDecoration(context),
       child: Column(
         children: [
           N42Avatar(
@@ -129,11 +125,7 @@ class _AvatarStudioPageState extends State<AvatarStudioPage> {
             alignment: WrapAlignment.center,
             spacing: 8,
             runSpacing: 8,
-            children: _buildSummaryChips(
-              isDark: isDark,
-              user: user,
-              subtitleColor: subtitleColor,
-            ),
+            children: _buildSummaryChips(isDark: isDark, user: user),
           ),
         ],
       ),
@@ -143,7 +135,6 @@ class _AvatarStudioPageState extends State<AvatarStudioPage> {
   List<Widget> _buildSummaryChips({
     required bool isDark,
     required UserEntity? user,
-    required Color subtitleColor,
   }) {
     final l10n = S.of(context);
     final labels = <String>[
@@ -166,12 +157,17 @@ class _AvatarStudioPageState extends State<AvatarStudioPage> {
               vertical: 6,
             ),
             decoration: BoxDecoration(
-              color: ChatColors.of(context).cardFillSubtle,
+              color: ChatColors.of(context)
+                  .brandTintSoft(AppColors.primaryOf(context)),
               borderRadius: BorderRadius.circular(AppDimensions.radiusFull),
             ),
             child: Text(
               label,
-              style: TextStyle(fontSize: 12, color: subtitleColor),
+              style: TextStyle(
+                fontSize: 12,
+                color: AppColors.primaryOf(context),
+                fontWeight: FontWeight.w500,
+              ),
             ),
           ),
         )
@@ -179,15 +175,11 @@ class _AvatarStudioPageState extends State<AvatarStudioPage> {
   }
 
   Widget _buildDecorationSection(BuildContext context, UserEntity? user) {
-    final surfaceColor = context.surfaceColor;
     final textColor = context.textPrimary;
 
     return Container(
       padding: const EdgeInsets.all(AppDimensions.spacing),
-      decoration: BoxDecoration(
-        color: surfaceColor,
-        borderRadius: BorderRadius.circular(18),
-      ),
+      decoration: chatCardDecoration(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -237,60 +229,36 @@ class _AvatarStudioPageState extends State<AvatarStudioPage> {
   }
 
   Widget _buildNftSection(BuildContext context, UserEntity? user) {
-    final surfaceColor = context.surfaceColor;
     final l10n = S.of(context);
 
-    return Container(
-      decoration: BoxDecoration(
-        color: surfaceColor,
-        borderRadius: BorderRadius.circular(18),
-      ),
-      child: Column(
-        children: [
-          _buildActionTile(
+    return meGroupCard(
+      context,
+      children: [
+        meMenuItem(
+          context,
+          icon: Icons.token_outlined,
+          title: user?.hasNftAvatar ?? false
+              ? (l10n?.ui3ReplaceNftAvatar ?? 'Replace NFT Avatar')
+              : (l10n?.profileBindNftAvatar ?? 'Bind NFT Avatar'),
+          subtitle:
+              l10n?.ui3NftAvatarDesc ??
+              'Use an on-chain collectible as your avatar.',
+          onTap: _openNftPicker,
+        ),
+        if (user?.hasNftAvatar ?? false) ...[
+          meDivider(context),
+          meMenuItem(
             context,
-            icon: Icons.token_outlined,
-            title: user?.hasNftAvatar ?? false
-                ? (l10n?.ui3ReplaceNftAvatar ?? 'Replace NFT Avatar')
-                : (l10n?.profileBindNftAvatar ?? 'Bind NFT Avatar'),
+            icon: Icons.restart_alt,
+            title: l10n?.ui3UsePhotoAvatar ?? 'Use Photo Avatar',
             subtitle:
-                l10n?.ui3NftAvatarDesc ??
-                'Use an on-chain collectible as your avatar.',
-            iconColor: const Color(0xFFF9A825),
-            onTap: _openNftPicker,
+                l10n?.ui3UsePhotoAvatarDesc ??
+                'Keep your uploaded avatar and clear the NFT binding.',
+            iconColor: AppColors.errorTextOf(context),
+            onTap: _clearNftAvatar,
           ),
-          if (user?.hasNftAvatar ?? false) ...[
-            Divider(height: 1, indent: 56, color: context.dividerColor),
-            _buildActionTile(
-              context,
-              icon: Icons.restart_alt,
-              title: l10n?.ui3UsePhotoAvatar ?? 'Use Photo Avatar',
-              subtitle:
-                  l10n?.ui3UsePhotoAvatarDesc ??
-                  'Keep your uploaded avatar and clear the NFT binding.',
-              iconColor: AppColors.error,
-              onTap: _clearNftAvatar,
-            ),
-          ],
         ],
-      ),
-    );
-  }
-
-  Widget _buildActionTile(
-    BuildContext context, {
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    required Color iconColor,
-    required VoidCallback onTap,
-  }) {
-    return ListTile(
-      leading: Icon(icon, color: iconColor),
-      title: Text(title),
-      subtitle: Text(subtitle, style: TextStyle(color: context.textSecondary)),
-      trailing: const Icon(AppIcons.chevron),
-      onTap: onTap,
+      ],
     );
   }
 
@@ -395,22 +363,22 @@ class _DecorationCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final base = chatCardDecoration(context);
+    final primary = AppColors.primaryOf(context);
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(AppDimensions.cardRadius),
         onTap: onTap,
         child: Container(
           padding: const EdgeInsets.all(AppDimensions.spacingM),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(
-              color: isSelected
-                  ? AppColors.primaryOf(context)
-                  : context.dividerColor,
-              width: isSelected ? 2 : 1,
-            ),
-          ),
+          decoration: isSelected
+              ? base.copyWith(
+                  color: ChatColors.of(context).brandTintSoft(primary),
+                  border: Border.all(color: primary, width: 2),
+                  boxShadow: null,
+                )
+              : base,
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [

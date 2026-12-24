@@ -7,6 +7,9 @@ import '../../../core/extensions/context_extension.dart';
 import '../../../core/services/fiat_ramp_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_dimensions.dart';
+import '../../widgets/common/common_widgets.dart';
+import '../../widgets/common/me_style_widgets.dart';
+import '../../widgets/common/n42_empty_state.dart';
 
 /// 法币出入金页（MoonPay/Transak WebView）
 ///
@@ -61,43 +64,64 @@ class _FiatRampPageState extends State<FiatRampPage> {
     final s = S.of(context);
     return Scaffold(
       backgroundColor: context.pageBackground,
-      appBar: AppBar(
-        title: Text(s?.ui3FiatRampTitle ?? 'Buy / Sell crypto'),
-        bottom: available
-            ? PreferredSize(
-                preferredSize: const Size.fromHeight(48),
-                child: Padding(
-                  padding: const EdgeInsets.only(
-                    bottom: AppDimensions.spacingS,
-                  ),
-                  child: SegmentedButton<bool>(
-                    segments: [
-                      ButtonSegment(
-                        value: true,
-                        label: Text(s?.ui3FiatRampBuy ?? 'Buy'),
-                      ),
-                      ButtonSegment(
-                        value: false,
-                        label: Text(s?.ui3FiatRampSell ?? 'Sell'),
-                      ),
-                    ],
-                    selected: {_isBuy},
-                    onSelectionChanged: (s) {
-                      setState(() => _isBuy = s.first);
-                      _loadUrl();
-                    },
-                  ),
-                ),
-              )
-            : null,
-      ),
+      appBar: N42AppBar(title: s?.ui3FiatRampTitle ?? 'Buy / Sell crypto'),
       body: !available
           ? _buildNotConfigured()
-          : Stack(
+          : Column(
               children: [
-                if (_controller != null)
-                  WebViewWidget(controller: _controller!),
-                if (_loading) const Center(child: CircularProgressIndicator()),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppDimensions.spacing,
+                    AppDimensions.spacingM,
+                    AppDimensions.spacing,
+                    AppDimensions.spacingS,
+                  ),
+                  child: meGroupCard(
+                    context,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.all(AppDimensions.spacingS),
+                        child: Center(
+                          child: SegmentedButton<bool>(
+                            style: ButtonStyle(
+                              backgroundColor: WidgetStateProperty.resolveWith(
+                                (states) =>
+                                    states.contains(WidgetState.selected)
+                                    ? AppColors.primaryFillOf(context)
+                                    : null,
+                              ),
+                            ),
+                            segments: [
+                              ButtonSegment(
+                                value: true,
+                                label: Text(s?.ui3FiatRampBuy ?? 'Buy'),
+                              ),
+                              ButtonSegment(
+                                value: false,
+                                label: Text(s?.ui3FiatRampSell ?? 'Sell'),
+                              ),
+                            ],
+                            selected: {_isBuy},
+                            onSelectionChanged: (selection) {
+                              setState(() => _isBuy = selection.first);
+                              _loadUrl();
+                            },
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: Stack(
+                    children: [
+                      if (_controller != null)
+                        WebViewWidget(controller: _controller!),
+                      if (_loading)
+                        const Center(child: CircularProgressIndicator()),
+                    ],
+                  ),
+                ),
               ],
             ),
     );
@@ -106,42 +130,22 @@ class _FiatRampPageState extends State<FiatRampPage> {
   Widget _buildNotConfigured() {
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(AppDimensions.spacingXXL),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.account_balance_outlined,
-              size: 56,
-              color: context.textTertiary,
-            ),
-            const SizedBox(height: AppDimensions.spacing),
-            Text(
+        padding: const EdgeInsets.fromLTRB(
+          AppDimensions.spacingXL,
+          AppDimensions.spacingXL,
+          AppDimensions.spacingXL,
+          96,
+        ),
+        child: N42EmptyState(
+          icon: Icons.account_balance_outlined,
+          title:
               S.of(context)?.ui3FiatRampNotConfigured ??
-                  'Fiat on/off-ramp not configured',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: context.textPrimary,
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(height: AppDimensions.spacingS),
-            Text(
+              'Fiat on/off-ramp not configured',
+          description:
               'Host app needs to provide a MoonPay/Transak publishable key '
               'via N42ChatConfig.fiatRampApiKey.',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: context.textSecondary, fontSize: 13),
-            ),
-            const SizedBox(height: AppDimensions.spacingL),
-            FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.primaryFillOf(context),
-              ),
-              onPressed: () => Navigator.of(context).pop(),
-              child: Text(S.of(context)?.a11yBack ?? 'Back'),
-            ),
-          ],
+          buttonText: S.of(context)?.a11yBack ?? 'Back',
+          onButtonPressed: () => Navigator.of(context).pop(),
         ),
       ),
     );

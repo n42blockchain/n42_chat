@@ -3,8 +3,9 @@ import 'package:flutter/material.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/app_icons.dart';
+import '../../../core/theme/app_dimensions.dart';
 import '../../widgets/common/common_widgets.dart';
+import '../../widgets/common/me_style_widgets.dart';
 
 /// 关于页面
 class AboutPage extends StatelessWidget {
@@ -32,6 +33,32 @@ class AboutPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = S.of(context);
+    final links = <(IconData, String, VoidCallback)>[
+      if (onPrivacyPolicy != null)
+        (
+          Icons.privacy_tip_outlined,
+          l10n?.authPrivacyPolicy ?? 'Privacy Policy',
+          onPrivacyPolicy!,
+        ),
+      if (onTermsOfService != null)
+        (
+          Icons.description_outlined,
+          l10n?.authTermsOfService ?? 'Terms of Service',
+          onTermsOfService!,
+        ),
+      if (onOpenSource != null)
+        (
+          Icons.code_outlined,
+          l10n?.settingsOpenSourceLicenses ?? 'Open Source Licenses',
+          onOpenSource!,
+        ),
+      if (onFeedback != null)
+        (
+          Icons.feedback_outlined,
+          l10n?.settingsFeedbackAndSuggestions ?? 'Feedback & Suggestions',
+          onFeedback!,
+        ),
+    ];
 
     return Scaffold(
       backgroundColor: context.pageBackground,
@@ -41,8 +68,9 @@ class AboutPage extends StatelessWidget {
         onBackPressed: () => Navigator.pop(context),
       ),
       body: ListView(
+        padding: mePagePadding,
         children: [
-          const SizedBox(height: 32),
+          const SizedBox(height: AppDimensions.spacingXL),
 
           // App图标和名称
           Center(
@@ -55,11 +83,7 @@ class AboutPage extends StatelessWidget {
                     color: AppColors.primaryOf(context),
                     borderRadius: BorderRadius.circular(20),
                   ),
-                  child: const Icon(
-                    Icons.chat,
-                    color: Colors.white,
-                    size: 48,
-                  ),
+                  child: const Icon(Icons.chat, color: Colors.white, size: 48),
                 ),
                 const SizedBox(height: 16),
                 Text(
@@ -74,71 +98,57 @@ class AboutPage extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 8),
-                if (version.isNotEmpty) Text(
-                  l10n?.settingsVersionInfo(version) ?? 'Version $version',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 14,
-                    height: 1.3,
-                    color: context.textSecondary,
+                if (version.isNotEmpty)
+                  Text(
+                    l10n?.settingsVersionInfo(version) ?? 'Version $version',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 14,
+                      height: 1.3,
+                      color: context.textSecondary,
+                    ),
                   ),
-                ),
               ],
             ),
           ),
 
-          const SizedBox(height: 32),
+          const SizedBox(height: AppDimensions.spacingXL),
 
           // 检查更新
           if (onCheckUpdate != null) ...[
-            // Material (not Container) so the ListTile ink stays visible.
-            Material(
-              color: context.surfaceColor,
-              child: ListTile(
-                title: Text(
-                  l10n?.settingsCheckForUpdates ?? 'Check for Updates',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    height: 1.3,
-                    color: context.textPrimary,
-                  ),
+            meGroupCard(
+              context,
+              children: [
+                meMenuItem(
+                  context,
+                  icon: Icons.system_update_outlined,
+                  title: l10n?.settingsCheckForUpdates ?? 'Check for Updates',
+                  onTap: onCheckUpdate,
                 ),
-                trailing: Icon(
-                  AppIcons.chevron,
-                  color: context.textSecondary,
-                ),
-                onTap: onCheckUpdate,
-              ),
+              ],
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppDimensions.spacingM),
           ],
 
           // 链接列表
-          Material(
-            color: context.surfaceColor,
-            child: Column(
+          if (links.isNotEmpty)
+            meGroupCard(
+              context,
               children: [
-                if (onPrivacyPolicy != null)
-                  _buildLinkItem(context, l10n?.authPrivacyPolicy ?? 'Privacy Policy', onPrivacyPolicy!),
-                if (onTermsOfService != null) ...[
-                  _buildDivider(context),
-                  _buildLinkItem(context, l10n?.authTermsOfService ?? 'Terms of Service', onTermsOfService!),
-                ],
-                if (onOpenSource != null) ...[
-                  _buildDivider(context),
-                  _buildLinkItem(context, l10n?.settingsOpenSourceLicenses ?? 'Open Source Licenses', onOpenSource!),
-                ],
-                if (onFeedback != null) ...[
-                  _buildDivider(context),
-                  _buildLinkItem(context, l10n?.settingsFeedbackAndSuggestions ?? 'Feedback & Suggestions', onFeedback!),
+                for (var i = 0; i < links.length; i++) ...[
+                  if (i > 0) meDivider(context),
+                  meMenuItem(
+                    context,
+                    icon: links[i].$1,
+                    title: links[i].$2,
+                    onTap: links[i].$3,
+                  ),
                 ],
               ],
             ),
-          ),
 
-          const SizedBox(height: 32),
+          const SizedBox(height: AppDimensions.spacingXL),
 
           // 技术说明
           Center(
@@ -169,39 +179,9 @@ class AboutPage extends StatelessWidget {
             ),
           ),
 
-          const SizedBox(height: 32),
+          const SizedBox(height: AppDimensions.spacingXL),
         ],
       ),
     );
   }
-
-  Widget _buildLinkItem(BuildContext context, String title, VoidCallback onTap) {
-    return ListTile(
-      title: Text(
-        title,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(
-          height: 1.3,
-          color: context.textPrimary,
-        ),
-      ),
-      trailing: Icon(
-        AppIcons.chevron,
-        color: context.textSecondary,
-      ),
-      onTap: onTap,
-    );
-  }
-
-  Widget _buildDivider(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 16),
-      child: Divider(
-        height: 1,
-        color: context.dividerColor,
-      ),
-    );
-  }
 }
-

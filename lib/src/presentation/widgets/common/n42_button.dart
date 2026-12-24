@@ -64,6 +64,7 @@ class N42Button extends StatelessWidget {
 
   /// 主要按钮
   factory N42Button.primary({
+    Key? key,
     required String text,
     VoidCallback? onPressed,
     N42ButtonSize size = N42ButtonSize.medium,
@@ -73,6 +74,7 @@ class N42Button extends StatelessWidget {
     IconData? icon,
   }) {
     return N42Button(
+      key: key,
       text: text,
       onPressed: onPressed,
       type: N42ButtonType.primary,
@@ -86,6 +88,7 @@ class N42Button extends StatelessWidget {
 
   /// 次要按钮
   factory N42Button.secondary({
+    Key? key,
     required String text,
     VoidCallback? onPressed,
     N42ButtonSize size = N42ButtonSize.medium,
@@ -95,6 +98,7 @@ class N42Button extends StatelessWidget {
     IconData? icon,
   }) {
     return N42Button(
+      key: key,
       text: text,
       onPressed: onPressed,
       type: N42ButtonType.secondary,
@@ -108,6 +112,7 @@ class N42Button extends StatelessWidget {
 
   /// 文字按钮
   factory N42Button.text({
+    Key? key,
     required String text,
     VoidCallback? onPressed,
     N42ButtonSize size = N42ButtonSize.medium,
@@ -117,6 +122,7 @@ class N42Button extends StatelessWidget {
     Color? foregroundColor,
   }) {
     return N42Button(
+      key: key,
       text: text,
       onPressed: onPressed,
       type: N42ButtonType.text,
@@ -131,6 +137,7 @@ class N42Button extends StatelessWidget {
 
   /// 危险按钮
   factory N42Button.danger({
+    Key? key,
     required String text,
     VoidCallback? onPressed,
     N42ButtonSize size = N42ButtonSize.medium,
@@ -140,6 +147,7 @@ class N42Button extends StatelessWidget {
     IconData? icon,
   }) {
     return N42Button(
+      key: key,
       text: text,
       onPressed: onPressed,
       type: N42ButtonType.danger,

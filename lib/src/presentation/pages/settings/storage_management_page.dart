@@ -20,6 +20,8 @@ import '../../widgets/common/common_widgets.dart';
 import 'room_storage_detail_page.dart';
 import '../../../core/theme/app_dimensions.dart';
 
+import '../../widgets/common/me_style_widgets.dart';
+
 /// 微信风格存储管理页面
 class StorageManagementPage extends StatelessWidget {
   const StorageManagementPage({super.key});
@@ -429,20 +431,12 @@ class _RecommendationTile extends StatelessWidget {
         break;
       case CleanupRecommendationType.roomSpecific:
         icon = Icons.chat;
-        color = Colors.purple;
+        color = AppColors.primaryOf(context);
         break;
     }
 
     return ListTile(
-      leading: Container(
-        width: 36,
-        height: 36,
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.1),
-          borderRadius: BorderRadius.circular(AppDimensions.radiusM),
-        ),
-        child: Icon(icon, color: color, size: 20),
-      ),
+      leading: meIconBox(context, icon, color: color),
       title: Text(
         recommendation.title,
         maxLines: 1,
@@ -666,7 +660,7 @@ class _StorageSettingsSection extends StatelessWidget {
               );
             },
           ),
-          Divider(height: 1, indent: 16, color: context.dividerColor),
+          Divider(height: 1, indent: 16, color: context.dividerThin),
           ListTile(
             title: Text(
               S.of(context)?.storageCleanupPeriod ?? 'Cleanup Period',
@@ -692,7 +686,7 @@ class _StorageSettingsSection extends StatelessWidget {
               },
             ),
           ),
-          Divider(height: 1, indent: 16, color: context.dividerColor),
+          Divider(height: 1, indent: 16, color: context.dividerThin),
           SwitchListTile(
             title: Text(
               S.of(context)?.storagePreserveThumbnails ?? 'Preserve Thumbnails',

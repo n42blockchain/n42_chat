@@ -5,6 +5,8 @@ import 'package:get_it/get_it.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_dimensions.dart';
+import '../../../core/theme/chat_card_decoration.dart';
 import '../../../core/theme/chat_contrast.dart';
 import '../../../domain/entities/message_entity.dart';
 import '../../../domain/entities/account_action_origin.dart';
@@ -17,6 +19,7 @@ import '../../widgets/chat/forward_message_sheet.dart';
 import '../../blocs/favorite/favorite_bloc.dart';
 import '../../blocs/favorite/favorite_event.dart';
 import '../../blocs/favorite/favorite_state.dart';
+import '../../widgets/common/chat_filter_chip.dart';
 import '../../widgets/common/common_widgets.dart';
 
 /// 收藏列表页面
@@ -126,51 +129,30 @@ class _FavoriteListView extends StatelessWidget {
     return BlocBuilder<FavoriteBloc, FavoriteState>(
       buildWhen: (prev, curr) => prev.filterType != curr.filterType,
       builder: (context, state) {
-        return Container(
-          height: 44,
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          decoration: BoxDecoration(
-            color: context.surfaceColor,
-            border: Border(
-              bottom: BorderSide(color: context.dividerColor, width: 0.5),
-            ),
+        return Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppDimensions.spacing,
+            vertical: AppDimensions.spacingS,
           ),
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            itemCount: filters.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 8),
-            itemBuilder: (context, index) {
-              final (type, label) = filters[index];
-              final isSelected = state.filterType == type;
-
-              return GestureDetector(
-                onTap: () {
-                  context.read<FavoriteBloc>().add(ChangeFavoriteFilter(type));
-                },
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: isSelected
-                        ? AppColors.primaryOf(context).withValues(alpha: 0.1)
-                        : Colors.transparent,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Text(
-                    label,
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: isSelected
-                          ? AppColors.primaryOnTintOf(context)
-                          : context.textSecondary,
-                      fontWeight: isSelected
-                          ? FontWeight.w600
-                          : FontWeight.normal,
-                    ),
-                  ),
-                ),
-              );
-            },
+          child: SizedBox(
+            height: 44,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: filters.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 8),
+              itemBuilder: (context, index) {
+                final (type, label) = filters[index];
+                return ChatFilterChip(
+                  label: label,
+                  selected: state.filterType == type,
+                  onSelected: (_) {
+                    context.read<FavoriteBloc>().add(
+                      ChangeFavoriteFilter(type),
+                    );
+                  },
+                );
+              },
+            ),
           ),
         );
       },
@@ -188,18 +170,18 @@ class _FavoriteListView extends StatelessWidget {
     final details = context.read<FavoriteBloc>().state.details[favorite.id];
 
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      decoration: BoxDecoration(
-        color: cardColor,
-        borderRadius: BorderRadius.circular(8),
+      margin: const EdgeInsets.symmetric(
+        horizontal: AppDimensions.spacing,
+        vertical: AppDimensions.spacingS / 2,
       ),
+      decoration: chatCardDecoration(context, color: cardColor),
+      clipBehavior: Clip.antiAlias,
       child: Material(
         color: Colors.transparent,
         child: InkWell(
           // Tap mirrors long-press so the options are not gesture-only.
           onTap: () => _showFavoriteOptions(context, favorite),
           onLongPress: () => _showFavoriteOptions(context, favorite),
-          borderRadius: BorderRadius.circular(8),
           child: Padding(
             padding: const EdgeInsets.all(12),
             child: Column(
@@ -687,7 +669,7 @@ class _FavoriteSearchDialogState extends State<_FavoriteSearchDialog> {
         controller: _controller,
         decoration: InputDecoration(
           hintText: l10n?.commonSearch ?? 'Search',
-          border: const OutlineInputBorder(),
+          border: InputBorder.none,
         ),
         autofocus: true,
       ),
@@ -771,7 +753,7 @@ class _FavoriteNoteDialogState extends State<_FavoriteNoteDialog> {
                 decoration: InputDecoration(
                   hintText:
                       l10n?.favoriteEnterNoteContent ?? 'Enter note content',
-                  border: const OutlineInputBorder(),
+                  border: InputBorder.none,
                 ),
               ),
               if (_failed)
@@ -868,7 +850,7 @@ class _FavoriteLinkDialogState extends State<_FavoriteLinkDialog> {
                 autofocus: true,
                 decoration: InputDecoration(
                   hintText: l10n?.favoriteLinkTitle ?? 'Link title',
-                  border: const OutlineInputBorder(),
+                  border: InputBorder.none,
                 ),
               ),
               const SizedBox(height: 12),
@@ -878,7 +860,7 @@ class _FavoriteLinkDialogState extends State<_FavoriteLinkDialog> {
                 keyboardType: TextInputType.url,
                 decoration: InputDecoration(
                   hintText: l10n?.favoriteLinkUrl ?? 'https://',
-                  border: const OutlineInputBorder(),
+                  border: InputBorder.none,
                 ),
               ),
               if (_failed)

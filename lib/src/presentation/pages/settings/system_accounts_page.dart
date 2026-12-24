@@ -18,6 +18,7 @@ import '../../../integration/bridge/bridge_manager.dart';
 import '../../../n42_chat.dart';
 import '../../helpers/system_account_summary_helper.dart';
 import '../../widgets/common/common_widgets.dart';
+import '../../widgets/common/me_style_widgets.dart';
 import '../../widgets/settings/settings_hub_widgets.dart';
 import '../bridge/bridge_list_page.dart';
 import '../profile/set_username_page.dart';
@@ -282,17 +283,17 @@ class _SystemAccountsPageState extends State<SystemAccountsPage> {
       body: RefreshIndicator(
         onRefresh: _loadSummary,
         child: ListView(
+          padding: mePagePadding,
           physics: const AlwaysScrollableScrollPhysics(),
           children: [
-            const SizedBox(height: AppDimensions.spacing),
+            const SizedBox(height: AppDimensions.spacingM),
             _buildOverviewCard(),
-            const SizedBox(height: AppDimensions.spacing),
+            const SizedBox(height: AppDimensions.spacingM),
             SettingsHubSection(
               title: l10n?.ui3AccountIdentity ?? 'Account & Identity',
               children: [
                 SettingsHubActionTile(
                   icon: Icons.manage_accounts_outlined,
-                  iconColor: Colors.indigo,
                   title: l10n?.ui3Accounts ?? 'Accounts',
                   subtitle: SystemAccountSummaryHelper.accountSummary(
                     _accounts,
@@ -301,7 +302,6 @@ class _SystemAccountsPageState extends State<SystemAccountsPage> {
                 ),
                 SettingsHubActionTile(
                   icon: Icons.devices_outlined,
-                  iconColor: Colors.teal,
                   title: l10n?.ui3DevicesSessions ?? 'Devices & Sessions',
                   subtitle: SystemAccountSummaryHelper.deviceSummary(
                     deviceCount: _deviceCount,
@@ -311,7 +311,6 @@ class _SystemAccountsPageState extends State<SystemAccountsPage> {
                 ),
                 SettingsHubActionTile(
                   icon: Icons.alternate_email,
-                  iconColor: Colors.orange,
                   title: l10n?.usernameTitle ?? 'Username',
                   subtitle: SystemAccountSummaryHelper.usernameSummary(
                     _username,
@@ -320,13 +319,12 @@ class _SystemAccountsPageState extends State<SystemAccountsPage> {
                 ),
               ],
             ),
-            const SizedBox(height: AppDimensions.spacing),
+            const SizedBox(height: AppDimensions.spacingM),
             SettingsHubSection(
               title: l10n?.settingsNotificationSettings ?? 'Notifications',
               children: [
                 SettingsHubActionTile(
                   icon: Icons.notifications_outlined,
-                  iconColor: Colors.red,
                   title:
                       l10n?.settingsMessageNotifications ??
                       'Message Notifications',
@@ -337,13 +335,12 @@ class _SystemAccountsPageState extends State<SystemAccountsPage> {
                 ),
               ],
             ),
-            const SizedBox(height: AppDimensions.spacing),
+            const SizedBox(height: AppDimensions.spacingM),
             SettingsHubSection(
               title: l10n?.ui3Integrations ?? 'Integrations',
               children: [
                 SettingsHubActionTile(
                   icon: Icons.hub_outlined,
-                  iconColor: Colors.deepPurple,
                   title: l10n?.ui3ConnectedAccounts ?? 'Connected Accounts',
                   subtitle: l10n?.ui3ConnectedAccountsDesc ?? 'Telegram, WhatsApp, Discord, and API bridge integrations',
                   onTap: _isLoading ? null : _openBridges,

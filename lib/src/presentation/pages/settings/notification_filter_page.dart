@@ -7,6 +7,11 @@ import '../../../core/theme/app_colors.dart';
 import '../../../domain/entities/notification_filter_rules.dart';
 import '../../../n42_chat.dart';
 import '../../widgets/common/common_widgets.dart';
+import '../../widgets/common/me_style_widgets.dart';
+
+import '../../../core/theme/chat_card_decoration.dart';
+
+import '../../../core/theme/app_dimensions.dart';
 
 /// 智能通知过滤设置页
 ///
@@ -147,8 +152,7 @@ class _NotificationFilterPageState extends State<NotificationFilterPage> {
                 children: [
                   const SizedBox(height: 12),
                   _buildHeaderNote(
-                    S.of(context)?.ui3NotificationFilterNote ??
-                        'Priority rules always notify (bypassing mute, mentions-only and Do Not Disturb). Muted keywords suppress notifications.',
+                    S.of(context)?.ui3NotificationFilterNote ?? 'Priority rules always notify (bypassing mute, mentions-only and Do Not Disturb). Muted keywords suppress notifications.',
                   ),
                   const SizedBox(height: 8),
                   _buildKeywordSection(
@@ -213,18 +217,20 @@ class _NotificationFilterPageState extends State<NotificationFilterPage> {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  Material(
-                    color: context.surfaceColor,
-                    child: SwitchListTile(
-                      title: Text(
-                        S.of(context)?.ui3CaseSensitive ?? 'Case sensitive',
-                        style: TextStyle(color: context.textPrimary),
+                  meGroupCard(
+                    context,
+                    children: [
+                      SwitchListTile(
+                        title: Text(
+                          S.of(context)?.ui3CaseSensitive ?? 'Case sensitive',
+                          style: TextStyle(color: context.textPrimary),
+                        ),
+                        value: _rules.caseSensitive,
+                        activeThumbColor: AppColors.primaryOf(context),
+                        onChanged: (v) =>
+                            _apply(_rules.copyWith(caseSensitive: v)),
                       ),
-                      value: _rules.caseSensitive,
-                      activeThumbColor: AppColors.primaryOf(context),
-                      onChanged: (v) =>
-                          _apply(_rules.copyWith(caseSensitive: v)),
-                    ),
+                    ],
                   ),
                 ],
               ),
@@ -252,8 +258,13 @@ class _NotificationFilterPageState extends State<NotificationFilterPage> {
     required void Function(String) onRemove,
   }) {
     return Container(
-      margin: const EdgeInsets.only(top: 16),
-      color: context.surfaceColor,
+      margin: const EdgeInsets.only(
+        top: AppDimensions.spacing,
+        left: AppDimensions.spacing,
+        right: AppDimensions.spacing,
+      ),
+      decoration: chatCardDecoration(context),
+      clipBehavior: Clip.antiAlias,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -261,15 +272,7 @@ class _NotificationFilterPageState extends State<NotificationFilterPage> {
             padding: const EdgeInsets.fromLTRB(16, 12, 8, 4),
             child: Row(
               children: [
-                Container(
-                  width: 32,
-                  height: 32,
-                  decoration: BoxDecoration(
-                    color: iconColor,
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Icon(icon, color: Colors.white, size: 20),
-                ),
+                meIconBox(context, icon),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(

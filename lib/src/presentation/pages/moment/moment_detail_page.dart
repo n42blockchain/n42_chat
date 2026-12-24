@@ -19,6 +19,8 @@ import 'moment_forward_sheet.dart';
 import '../../widgets/common/user_report_dialog.dart';
 import '../../../core/utils/debug_log.dart';
 
+import '../../../core/theme/chat_card_decoration.dart';
+
 /// 动态详情页面
 class MomentDetailPage extends StatefulWidget {
   final MomentEntity moment;
@@ -164,7 +166,7 @@ class _MomentDetailPageState extends State<MomentDetailPage> {
                       // 动态内容
                       Container(
                         padding: const EdgeInsets.all(16),
-                        color: context.surfaceColor,
+                        decoration: chatCardDecoration(context),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -266,7 +268,7 @@ class _MomentDetailPageState extends State<MomentDetailPage> {
                             return const SizedBox.shrink();
                           return Container(
                             padding: const EdgeInsets.all(16),
-                            color: context.surfaceColor,
+                            decoration: chatCardDecoration(context),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
@@ -328,7 +330,7 @@ class _MomentDetailPageState extends State<MomentDetailPage> {
                           );
                           return Container(
                             padding: const EdgeInsets.all(16),
-                            color: context.surfaceColor,
+                            decoration: chatCardDecoration(context),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [

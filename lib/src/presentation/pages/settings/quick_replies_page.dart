@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/chat_card_decoration.dart';
 import '../../../core/utils/debug_log.dart';
 import '../../../data/datasources/local/preferences_datasource.dart';
 import '../../../domain/entities/quick_reply_entity.dart';
@@ -157,7 +158,7 @@ class _QuickRepliesPageState extends State<QuickRepliesPage> {
           maxLength: 100,
           decoration: InputDecoration(
             hintText: l10n?.settingsQuickReply ?? 'Quick Reply',
-            border: const OutlineInputBorder(),
+            border: InputBorder.none,
           ),
         ),
         actions: [
@@ -288,7 +289,12 @@ class _QuickRepliesPageState extends State<QuickRepliesPage> {
 
   Widget _buildReplyList() {
     return ReorderableListView.builder(
-      padding: const EdgeInsets.symmetric(vertical: AppDimensions.spacingS),
+      padding: const EdgeInsets.fromLTRB(
+        AppDimensions.spacing,
+        AppDimensions.spacingM,
+        AppDimensions.spacing,
+        AppDimensions.spacingXL,
+      ),
       itemCount: _replies.length,
       // onReorderItem 取代 onReorder（Flutter 3.41 后弃用）：新回调已按"移除
       // oldIndex 后"的下标给出 newIndex，故不再需要 newIndex -= 1 的补偿。
@@ -313,8 +319,9 @@ class _QuickRepliesPageState extends State<QuickRepliesPage> {
   Widget _buildReplyItem(QuickReplyEntity reply, int index) {
     return Container(
       key: ValueKey(reply.id),
-      color: context.surfaceColor,
-      margin: const EdgeInsets.only(bottom: 1),
+      margin: const EdgeInsets.only(bottom: AppDimensions.spacingM),
+      decoration: chatCardDecoration(context),
+      clipBehavior: Clip.antiAlias,
       child: ListTile(
         leading: IgnorePointer(
           ignoring: _isSaving,
@@ -352,12 +359,18 @@ class _QuickRepliesPageState extends State<QuickRepliesPage> {
             if (!reply.isSystem)
               IconButton(
                 tooltip: S.of(context)?.commonEdit ?? 'Edit',
-                icon: Icon(Icons.edit_outlined, color: context.textSecondary),
+                icon: Icon(
+                  Icons.edit_outlined,
+                  color: AppColors.primaryOf(context),
+                ),
                 onPressed: _isSaving ? null : () => _editReply(reply),
               ),
             IconButton(
               tooltip: S.of(context)?.commonDelete ?? 'Delete',
-              icon: const Icon(Icons.delete_outline, color: AppColors.error),
+              icon: Icon(
+                Icons.delete_outline,
+                color: AppColors.errorTextOf(context),
+              ),
               onPressed: _isSaving ? null : () => _deleteReply(reply),
             ),
           ],

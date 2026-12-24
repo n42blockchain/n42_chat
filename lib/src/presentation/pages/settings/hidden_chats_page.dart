@@ -4,11 +4,13 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/chat_card_decoration.dart';
 import '../../../domain/entities/conversation_entity.dart';
 import '../../blocs/conversation/conversation_bloc.dart';
 import '../../blocs/conversation/conversation_event.dart';
 import '../../blocs/conversation/conversation_state.dart';
 import '../../widgets/common/common_widgets.dart';
+import '../../widgets/common/me_style_widgets.dart';
 import '../../../core/theme/app_dimensions.dart';
 
 /// 隐藏聊天列表页面
@@ -56,8 +58,11 @@ class _HiddenChatsPageState extends State<HiddenChatsPage> {
             );
           }
 
-          return ListView.builder(
+          return ListView.separated(
+            padding: mePagePadding,
             itemCount: state.hiddenConversations.length,
+            separatorBuilder: (_, _) =>
+                const SizedBox(height: AppDimensions.spacingM),
             itemBuilder: (context, index) {
               final conversation = state.hiddenConversations[index];
               return _buildConversationTile(context, conversation);
@@ -74,9 +79,9 @@ class _HiddenChatsPageState extends State<HiddenChatsPage> {
   ) {
     final l10n = S.of(context);
 
-    // Material (not Container) so the ListTile ink is painted visibly.
-    return Material(
-      color: context.surfaceColor,
+    return Container(
+      decoration: chatCardDecoration(context),
+      clipBehavior: Clip.antiAlias,
       child: ListTile(
         leading: N42Avatar(
           imageUrl: conversation.avatarUrl,
@@ -138,10 +143,13 @@ class _HiddenChatsPageState extends State<HiddenChatsPage> {
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: Colors.transparent,
+      showDragHandle: false,
       builder: (ctx) => Container(
         decoration: BoxDecoration(
-          color: context.surfaceColor,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+          color: ctx.surfaceColor,
+          borderRadius: const BorderRadius.vertical(
+            top: Radius.circular(AppDimensions.dialogRadius),
+          ),
         ),
         child: SafeArea(
           child: Column(
@@ -155,7 +163,7 @@ class _HiddenChatsPageState extends State<HiddenChatsPage> {
                 width: 40,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: context.dividerColor,
+                  color: ctx.dividerThin,
                   borderRadius: BorderRadius.circular(AppDimensions.radiusXS),
                 ),
               ),
@@ -164,11 +172,11 @@ class _HiddenChatsPageState extends State<HiddenChatsPage> {
               ListTile(
                 leading: Icon(
                   Icons.visibility_outlined,
-                  color: context.textSecondary,
+                  color: AppColors.primaryOf(ctx),
                 ),
                 title: Text(
                   l10n?.settingsUnhideChat ?? 'Unhide',
-                  style: TextStyle(color: context.textPrimary),
+                  style: TextStyle(color: ctx.textPrimary),
                 ),
                 onTap: () {
                   Navigator.pop(ctx);
@@ -180,7 +188,7 @@ class _HiddenChatsPageState extends State<HiddenChatsPage> {
               ListTile(
                 leading: Icon(
                   Icons.chat_outlined,
-                  color: context.textSecondary,
+                  color: AppColors.primaryOf(ctx),
                 ),
                 title: Text(
                   l10n?.commonChat ?? 'Chat',

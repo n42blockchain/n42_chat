@@ -6,9 +6,12 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../n42_chat.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_dimensions.dart';
 import '../../../core/theme/app_icons.dart';
+import '../../../core/theme/chat_colors.dart';
 import '../../../domain/entities/user_profile_entity.dart';
 import '../../widgets/common/common_widgets.dart';
+import '../../widgets/common/me_style_widgets.dart';
 import 'notification_filter_page.dart';
 
 /// 通知设置页面
@@ -123,142 +126,137 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
       body: AbsorbPointer(
         absorbing: _isSaving,
         child: ListView(
+          padding: mePagePadding,
           children: [
-            const SizedBox(height: 16),
+            const SizedBox(height: AppDimensions.spacingXS),
 
             // 通知开关
-            Material(
-              color: context.surfaceColor,
-              child: Column(
-                children: [
-                  _buildSwitchTile(
-                    title:
-                        l10n?.settingsMessageNotifications ??
-                        'Message Notifications',
-                    subtitle:
-                        l10n?.settingsReceiveNewMessageNotifications ??
-                        'Receive new message notifications',
-                    icon: Icons.notifications_outlined,
-                    value: _settings.enabled,
-                    onChanged: (value) =>
-                        _updateSettings(_settings.copyWith(enabled: value)),
-                  ),
-                ],
-              ),
+            meGroupCard(
+              context,
+              children: [
+                _buildSwitchTile(
+                  title:
+                      l10n?.settingsMessageNotifications ??
+                      'Message Notifications',
+                  subtitle:
+                      l10n?.settingsReceiveNewMessageNotifications ??
+                      'Receive new message notifications',
+                  icon: Icons.notifications_outlined,
+                  value: _settings.enabled,
+                  onChanged: (value) =>
+                      _updateSettings(_settings.copyWith(enabled: value)),
+                ),
+              ],
             ),
 
-            const SizedBox(height: 16),
+            const SizedBox(height: AppDimensions.spacingM),
 
             // 通知详情设置
             if (_settings.enabled) ...[
-              Material(
-                color: context.surfaceColor,
-                child: Column(
-                  children: [
-                    _buildSwitchTile(
-                      title:
-                          l10n?.settingsShowMessagePreview ??
-                          'Show Message Preview',
-                      subtitle:
-                          l10n?.settingsShowMessageContentInNotification ??
-                          'Show message content in notifications',
-                      icon: Icons.visibility_outlined,
-                      value: _settings.showPreview,
-                      onChanged: (value) => _updateSettings(
-                        _settings.copyWith(showPreview: value),
-                      ),
-                    ),
-                    _buildDivider(),
-                    _buildValueTile(
-                      title:
-                          l10n?.settingsNotificationPrivacy ??
-                          'Notification Privacy',
-                      icon: Icons.privacy_tip_outlined,
-                      value: _privacyModeLabel(_settings.privacyMode),
-                      onTap: _selectPrivacyMode,
-                    ),
-                    _buildDivider(),
-                    _buildSwitchTile(
-                      title:
-                          l10n?.settingsNotificationSound ??
-                          'Notification Sound',
-                      subtitle:
-                          l10n?.settingsPlaySoundOnMessage ??
-                          'Play sound when receiving messages',
-                      icon: Icons.volume_up_outlined,
-                      value: _settings.playSound,
-                      onChanged: (value) =>
-                          _updateSettings(_settings.copyWith(playSound: value)),
-                    ),
-                    _buildDivider(),
-                    _buildSwitchTile(
-                      title: l10n?.commonVibration ?? 'Vibration',
-                      subtitle:
-                          l10n?.settingsVibrateOnMessage ??
-                          'Vibrate when receiving messages',
-                      icon: Icons.vibration,
-                      value: _settings.vibrate,
-                      onChanged: (value) =>
-                          _updateSettings(_settings.copyWith(vibrate: value)),
-                    ),
-                  ],
-                ),
+              meGroupCard(
+                context,
+                children: [
+                  _buildSwitchTile(
+                    title:
+                        l10n?.settingsShowMessagePreview ??
+                        'Show Message Preview',
+                    subtitle:
+                        l10n?.settingsShowMessageContentInNotification ??
+                        'Show message content in notifications',
+                    icon: Icons.visibility_outlined,
+                    value: _settings.showPreview,
+                    onChanged: (value) =>
+                        _updateSettings(_settings.copyWith(showPreview: value)),
+                  ),
+                  _buildDivider(),
+                  _buildValueTile(
+                    title:
+                        l10n?.settingsNotificationPrivacy ??
+                        'Notification Privacy',
+                    icon: Icons.privacy_tip_outlined,
+                    value: _privacyModeLabel(_settings.privacyMode),
+                    onTap: _selectPrivacyMode,
+                  ),
+                  _buildDivider(),
+                  _buildSwitchTile(
+                    title:
+                        l10n?.settingsNotificationSound ?? 'Notification Sound',
+                    subtitle:
+                        l10n?.settingsPlaySoundOnMessage ??
+                        'Play sound when receiving messages',
+                    icon: Icons.volume_up_outlined,
+                    value: _settings.playSound,
+                    onChanged: (value) =>
+                        _updateSettings(_settings.copyWith(playSound: value)),
+                  ),
+                  _buildDivider(),
+                  _buildSwitchTile(
+                    title: l10n?.commonVibration ?? 'Vibration',
+                    subtitle:
+                        l10n?.settingsVibrateOnMessage ??
+                        'Vibrate when receiving messages',
+                    icon: Icons.vibration,
+                    value: _settings.vibrate,
+                    onChanged: (value) =>
+                        _updateSettings(_settings.copyWith(vibrate: value)),
+                  ),
+                ],
               ),
 
-              const SizedBox(height: 16),
+              const SizedBox(height: AppDimensions.spacingM),
 
               // 免打扰设置
-              Material(
-                color: context.surfaceColor,
-                child: Column(
-                  children: [
-                    _buildSwitchTile(
-                      title: l10n?.settingsDoNotDisturbMode ?? 'Do Not Disturb',
-                      subtitle:
-                          l10n?.settingsDoNotDisturbDescription ??
-                          'Do not receive notifications during specified time',
-                      icon: Icons.do_not_disturb_on_outlined,
-                      value: _settings.doNotDisturb,
-                      onChanged: (value) => _updateSettings(
-                        _settings.copyWith(doNotDisturb: value),
-                      ),
-                    ),
-                    if (_settings.doNotDisturb) ...[
-                      _buildDivider(),
-                      _buildTimeTile(
-                        title: l10n?.settingsStartTime ?? 'Start Time',
-                        value: _settings.doNotDisturbStart ?? '22:00',
-                        icon: Icons.access_time,
-                        onTap: () => _selectTime(true),
-                      ),
-                      _buildDivider(),
-                      _buildTimeTile(
-                        title: l10n?.settingsEndTime ?? 'End Time',
-                        value: _settings.doNotDisturbEnd ?? '07:00',
-                        icon: Icons.access_time,
-                        onTap: () => _selectTime(false),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-
-              const SizedBox(height: 16),
-
-              // 智能过滤（优先通知 / 关键词屏蔽）
-              Material(
-                color: context.surfaceColor,
-                child: _buildValueTile(
-                  title: l10n?.settingsSmartFilter ?? 'Smart Filter',
-                  icon: Icons.filter_alt_outlined,
-                  value: '',
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute<void>(
-                      builder: (_) => const NotificationFilterPage(),
+              meGroupCard(
+                context,
+                children: [
+                  _buildSwitchTile(
+                    title: l10n?.settingsDoNotDisturbMode ?? 'Do Not Disturb',
+                    subtitle:
+                        l10n?.settingsDoNotDisturbDescription ??
+                        'Do not receive notifications during specified time',
+                    icon: Icons.do_not_disturb_on_outlined,
+                    value: _settings.doNotDisturb,
+                    onChanged: (value) => _updateSettings(
+                      _settings.copyWith(doNotDisturb: value),
                     ),
                   ),
-                ),
+                  if (_settings.doNotDisturb) ...[
+                    _buildDivider(),
+                    _buildTimeTile(
+                      title: l10n?.settingsStartTime ?? 'Start Time',
+                      value: _settings.doNotDisturbStart ?? '22:00',
+                      icon: Icons.access_time,
+                      onTap: () => _selectTime(true),
+                    ),
+                    _buildDivider(),
+                    _buildTimeTile(
+                      title: l10n?.settingsEndTime ?? 'End Time',
+                      value: _settings.doNotDisturbEnd ?? '07:00',
+                      icon: Icons.access_time,
+                      onTap: () => _selectTime(false),
+                    ),
+                  ],
+                ],
+              ),
+
+              const SizedBox(height: AppDimensions.spacingM),
+
+              // 智能过滤（优先通知 / 关键词屏蔽）
+              meGroupCard(
+                context,
+                children: [
+                  _buildValueTile(
+                    title: l10n?.settingsSmartFilter ?? 'Smart Filter',
+                    icon: Icons.filter_alt_outlined,
+                    value: '',
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute<void>(
+                        builder: (_) => const NotificationFilterPage(),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ],
           ],
@@ -275,26 +273,30 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
     required ValueChanged<bool> onChanged,
   }) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppDimensions.spacing,
+        vertical: AppDimensions.spacingS,
+      ),
       child: Row(
         children: [
           Container(
-            width: 32,
-            height: 32,
+            width: 40,
+            height: 40,
             decoration: BoxDecoration(
-              color: AppColors.primaryOf(context),
-              borderRadius: BorderRadius.circular(6),
+              color: ChatColors.of(context)
+                  .brandTintSoft(AppColors.primaryOf(context)),
+              borderRadius: BorderRadius.circular(AppDimensions.radiusL),
             ),
-            child: Icon(icon, color: Colors.white, size: 20),
+            child: Icon(icon, color: AppColors.primaryOf(context), size: 20),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: AppDimensions.spacingM),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   title,
-                  style: TextStyle(fontSize: 16, color: context.textPrimary),
+                  style: TextStyle(fontSize: 17, color: context.textPrimary),
                 ),
                 if (subtitle != null)
                   Text(
@@ -326,7 +328,10 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
     return InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppDimensions.spacing,
+          vertical: AppDimensions.spacingS,
+        ),
         child: Row(
           children: [
             Container(
@@ -342,7 +347,7 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
             Expanded(
               child: Text(
                 title,
-                style: TextStyle(fontSize: 16, color: context.textPrimary),
+                style: TextStyle(fontSize: 17, color: context.textPrimary),
               ),
             ),
             Text(value, style: TextStyle(color: context.textSecondary)),
@@ -364,7 +369,10 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
     return InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppDimensions.spacing,
+          vertical: AppDimensions.spacingS,
+        ),
         child: Row(
           children: [
             Container(
@@ -412,12 +420,7 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
     );
   }
 
-  Widget _buildDivider() {
-    return Padding(
-      padding: const EdgeInsets.only(left: 56),
-      child: Divider(height: 1, color: context.dividerColor),
-    );
-  }
+  Widget _buildDivider() => meDivider(context);
 
   Future<void> _selectTime(bool isStart) async {
     final currentTime = isStart

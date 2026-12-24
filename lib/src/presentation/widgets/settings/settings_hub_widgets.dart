@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/chat_card_decoration.dart';
 import '../../../core/theme/chat_colors.dart';
 import '../common/common_widgets.dart';
+import '../common/me_style_widgets.dart';
 import '../../../core/theme/app_dimensions.dart';
 
 class SettingsHubOverviewCard extends StatelessWidget {
@@ -24,21 +26,21 @@ class SettingsHubOverviewCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = context.isDarkMode;
-    final cardColor = context.surfaceColor;
-    final titleColor = AppColors.textPrimaryOf(isDark);
+    final titleColor = context.textPrimary;
     final subtitleColor = context.textSecondary;
 
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: AppDimensions.spacing),
       padding: const EdgeInsets.all(AppDimensions.spacing),
-      decoration: BoxDecoration(
-        color: cardColor,
-        borderRadius: BorderRadius.circular(AppDimensions.radiusXL),
-      ),
+      decoration: chatCardDecoration(context),
+      clipBehavior: Clip.antiAlias,
       child: Row(
         children: [
-          N42Avatar(imageUrl: avatarUrl, name: avatarName ?? title, size: 56),
+          N42Avatar(
+            imageUrl: avatarUrl,
+            name: avatarName ?? title,
+            size: 56,
+            borderRadius: AppDimensions.cardRadius,
+          ),
           const SizedBox(width: 14),
           Expanded(
             child: Column(
@@ -47,7 +49,7 @@ class SettingsHubOverviewCard extends StatelessWidget {
                 Text(
                   title,
                   style: TextStyle(
-                    fontSize: 18,
+                    fontSize: 20,
                     fontWeight: FontWeight.w600,
                     color: titleColor,
                   ),
@@ -88,40 +90,22 @@ class SettingsHubSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      color: context.surfaceColor,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-            child: Text(
-              title,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: context.textSecondary,
-              ),
-            ),
-          ),
-          ...List.generate(children.length * 2 - 1, (index) {
-            if (index.isOdd) {
-              return Padding(
-                padding: const EdgeInsets.only(left: 60),
-                child: Divider(height: 1, color: context.dividerColor),
-              );
-            }
-            return children[index ~/ 2];
-          }),
-        ],
-      ),
+    return meGroupCard(
+      context,
+      children: [
+        meSectionTitle(context, title),
+        ...List.generate(children.length * 2 - 1, (index) {
+          if (index.isOdd) return meDivider(context);
+          return children[index ~/ 2];
+        }),
+      ],
     );
   }
 }
 
 class SettingsHubActionTile extends StatelessWidget {
   final IconData icon;
-  final Color iconColor;
+  final Color? iconColor;
   final String title;
   final String subtitle;
   final VoidCallback? onTap;
@@ -129,7 +113,7 @@ class SettingsHubActionTile extends StatelessWidget {
   const SettingsHubActionTile({
     super.key,
     required this.icon,
-    required this.iconColor,
+    this.iconColor,
     required this.title,
     required this.subtitle,
     this.onTap,
@@ -137,59 +121,13 @@ class SettingsHubActionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = context.isDarkMode;
-
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppDimensions.spacing,
-            vertical: AppDimensions.spacingM,
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 32,
-                height: 32,
-                decoration: BoxDecoration(
-                  color: iconColor,
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Icon(icon, color: Colors.white, size: 20),
-              ),
-              const SizedBox(width: AppDimensions.spacingM),
-              Expanded(
-                child: Opacity(
-                  opacity: onTap == null ? 0.55 : 1,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        style: TextStyle(
-                          fontSize: 16,
-                          color: AppColors.textPrimaryOf(isDark),
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        subtitle,
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: context.textSecondary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              Icon(Icons.chevron_right, color: context.textSecondary),
-            ],
-          ),
-        ),
-      ),
+    return meMenuItem(
+      context,
+      icon: icon,
+      title: title,
+      subtitle: subtitle,
+      onTap: onTap,
+      enabled: onTap != null,
     );
   }
 }
@@ -201,12 +139,11 @@ class SettingsHubChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = context.isDarkMode;
-
+    final primary = AppColors.primaryOf(context);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: ChatColors.of(context).subtleFill,
+        color: ChatColors.of(context).brandTintSoft(primary),
         borderRadius: BorderRadius.circular(AppDimensions.radiusFull),
       ),
       child: Text(
@@ -214,7 +151,7 @@ class SettingsHubChip extends StatelessWidget {
         style: TextStyle(
           fontSize: 12,
           fontWeight: FontWeight.w500,
-          color: AppColors.textPrimaryOf(isDark),
+          color: primary,
         ),
       ),
     );

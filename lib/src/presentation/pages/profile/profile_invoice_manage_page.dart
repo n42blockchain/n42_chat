@@ -4,6 +4,7 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../core/di/injection.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/chat_card_decoration.dart';
 import '../../../core/theme/chat_contrast.dart';
 import '../../../data/datasources/matrix/matrix_client_manager.dart';
 import '../../../core/utils/debug_log.dart';
@@ -177,8 +178,9 @@ class InvoiceManagePageState extends State<InvoiceManagePage> {
               itemCount: _invoices.length,
               itemBuilder: (context, index) {
                 final invoice = _invoices[index];
-                return Card(
+                return Container(
                   margin: const EdgeInsets.only(bottom: 12),
+                  decoration: chatCardDecoration(context),
                   child: Padding(
                     padding: const EdgeInsets.all(16),
                     child: Column(

@@ -13,6 +13,8 @@ import '../../../integration/wallet_bridge.dart';
 import '../../../core/theme/app_dimensions.dart';
 import '../../../core/theme/chat_card_decoration.dart';
 
+import '../../widgets/common/me_style_widgets.dart';
+
 /// NFT avatar picker page — Status.im inspired.
 ///
 /// Allows users to bind an on-chain NFT as their profile avatar.
@@ -213,7 +215,7 @@ class _NftAvatarPickerPageState extends State<NftAvatarPickerPage>
 
   Widget _buildPopularTab(bool isDark, S? l10n) {
     return ListView(
-      padding: const EdgeInsets.all(AppDimensions.spacing),
+      padding: mePagePadding,
       children: [
         _InfoBanner(l10n: l10n),
         const SizedBox(height: AppDimensions.spacing),
@@ -257,12 +259,11 @@ class _NftAvatarPickerPageState extends State<NftAvatarPickerPage>
   // ─── Custom tab ──────────────────────────────────────────────────────────
 
   Widget _buildCustomTab(bool isDark, S? l10n) {
-    final surfaceColor = context.surfaceColor;
     final textColor = context.textPrimary;
     final secondaryColor = context.textSecondary;
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(AppDimensions.spacing),
+      padding: mePagePadding,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -301,11 +302,7 @@ class _NftAvatarPickerPageState extends State<NftAvatarPickerPage>
           ),
           const SizedBox(height: AppDimensions.spacingS),
           Container(
-            decoration: BoxDecoration(
-              color: surfaceColor,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: AppColors.dividerOf(isDark)),
-            ),
+            decoration: chatCardDecoration(context),
             child: TextField(
               controller: _contractController,
               style: TextStyle(fontSize: 14, height: 1.3, color: textColor),
@@ -346,11 +343,7 @@ class _NftAvatarPickerPageState extends State<NftAvatarPickerPage>
           ),
           const SizedBox(height: AppDimensions.spacingS),
           Container(
-            decoration: BoxDecoration(
-              color: surfaceColor,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: AppColors.dividerOf(isDark)),
-            ),
+            decoration: chatCardDecoration(context),
             child: TextField(
               controller: _tokenIdController,
               keyboardType: TextInputType.number,
@@ -737,11 +730,7 @@ class _CollectionCard extends StatelessWidget {
       borderRadius: BorderRadius.circular(AppDimensions.radiusL),
       // Ink (not Container) so the card fill does not hide the ripple.
       child: Ink(
-        decoration: BoxDecoration(
-          color: context.surfaceColor,
-          borderRadius: BorderRadius.circular(AppDimensions.radiusL),
-          border: Border.all(color: AppColors.dividerOf(isDark)),
-        ),
+        decoration: chatCardDecoration(context),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [

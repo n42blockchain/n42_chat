@@ -12,6 +12,8 @@ import '../../blocs/auth/auth_state.dart';
 import '../../widgets/common/common_widgets.dart';
 import '../../../core/theme/app_dimensions.dart';
 
+import '../../widgets/common/me_style_widgets.dart';
+
 /// 修改密码页面
 class ChangePasswordPage extends StatefulWidget {
   const ChangePasswordPage({super.key});
@@ -75,8 +77,7 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
                 content: Text(
-                  S.of(context)?.settingsPasswordChanged ??
-                      'Password changed successfully. Please login with your new password.',
+                  S.of(context)?.settingsPasswordChanged ?? 'Password changed successfully. Please login with your new password.',
                 ),
                 // Darkened green so the white label reaches 4.5:1.
                 backgroundColor: ChatContrast.fillForWhiteText(
@@ -107,7 +108,7 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
           final isLoading = _isSubmitting;
 
           return SingleChildScrollView(
-            padding: const EdgeInsets.all(AppDimensions.spacing),
+            padding: mePagePadding,
             child: Form(
               key: _formKey,
               child: Column(
@@ -147,9 +148,8 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
                       onPressed: isLoading ? null : _changePassword,
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppColors.primaryFillOf(context),
-                        disabledBackgroundColor: AppColors.primaryOf(context).withValues(
-                          alpha: 0.5,
-                        ),
+                        disabledBackgroundColor: AppColors.primaryOf(context)
+                            .withValues(alpha: 0.5),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(
                             AppDimensions.radiusM,
@@ -200,19 +200,22 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
     final textColor = context.textSecondary;
 
     return Container(
-      padding: const EdgeInsets.all(AppDimensions.spacing),
+      padding: mePagePadding,
       decoration: BoxDecoration(
         color: cardBgColor,
         borderRadius: BorderRadius.circular(AppDimensions.radiusL),
       ),
       child: Row(
         children: [
-          Icon(Icons.info_outline, color: AppColors.primaryOf(context), size: 24),
+          Icon(
+            Icons.info_outline,
+            color: AppColors.primaryOf(context),
+            size: 24,
+          ),
           const SizedBox(width: AppDimensions.spacingM),
           Expanded(
             child: Text(
-              S.of(context)?.settingsChangePasswordInfo ??
-                  'After changing password, you will be logged out and need to login with the new password.',
+              S.of(context)?.settingsChangePasswordInfo ?? 'After changing password, you will be logged out and need to login with the new password.',
               style: TextStyle(fontSize: 14, height: 1.4, color: textColor),
             ),
           ),
@@ -481,8 +484,7 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
           const SizedBox(width: AppDimensions.spacingS),
           Expanded(
             child: Text(
-              S.of(context)?.settingsSecurityNote ??
-                  'For security, you will need to re-login on all devices after changing password.',
+              S.of(context)?.settingsSecurityNote ?? 'For security, you will need to re-login on all devices after changing password.',
               style: TextStyle(fontSize: 12, height: 1.4, color: textColor),
             ),
           ),

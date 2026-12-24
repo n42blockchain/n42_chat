@@ -5,6 +5,7 @@ import '../../../core/di/injection.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../data/datasources/local/preferences_datasource.dart';
 import '../../widgets/common/common_widgets.dart';
+import '../../widgets/common/me_style_widgets.dart';
 import 'auto_download_settings_page.dart';
 import 'chat_background_page.dart';
 import 'quick_replies_page.dart';
@@ -19,21 +20,41 @@ class ChatSettingsPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = S.of(context);
     Widget entry(IconData icon, String label, WidgetBuilder builder) =>
-        Material(
-          color: context.surfaceColor,
-          child: ListTile(
-            leading: Icon(icon),
-            title: Text(label),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () {
-              if (!getIt.isRegistered<PreferencesDataSource>()) {
-                SettingsNavigation.unavailable(context);
-                return;
-              }
-              SettingsNavigation.page(context, builder(context));
-            },
-          ),
+        meMenuItem(
+          context,
+          icon: icon,
+          title: label,
+          onTap: () {
+            if (!getIt.isRegistered<PreferencesDataSource>()) {
+              SettingsNavigation.unavailable(context);
+              return;
+            }
+            SettingsNavigation.page(context, builder(context));
+          },
         );
+    final entries = <Widget>[
+      entry(
+        Icons.wallpaper,
+        l10n?.chatBackground ?? 'Chat Background',
+        (_) => const ChatBackgroundPage(),
+      ),
+      entry(
+        Icons.flash_on_outlined,
+        l10n?.settingsQuickReply ?? 'Quick Reply',
+        (_) =>
+            QuickRepliesPage(storageDataSource: getIt<PreferencesDataSource>()),
+      ),
+      entry(
+        Icons.translate,
+        l10n?.settingsTranslation ?? 'Translation',
+        (_) => const TranslationSettingsPage(),
+      ),
+      entry(
+        Icons.download_outlined,
+        l10n?.autoDownload ?? 'Auto-Download',
+        (_) => const AutoDownloadSettingsPage(),
+      ),
+    ];
     return Scaffold(
       backgroundColor: context.pageBackground,
       appBar: N42AppBar(
@@ -42,28 +63,16 @@ class ChatSettingsPage extends StatelessWidget {
         onBackPressed: () => Navigator.of(context).pop(),
       ),
       body: ListView(
+        padding: mePagePadding,
         children: [
-          entry(
-            Icons.wallpaper,
-            l10n?.chatBackground ?? 'Chat Background',
-            (_) => const ChatBackgroundPage(),
-          ),
-          entry(
-            Icons.flash_on_outlined,
-            l10n?.settingsQuickReply ?? 'Quick Reply',
-            (_) => QuickRepliesPage(
-              storageDataSource: getIt<PreferencesDataSource>(),
-            ),
-          ),
-          entry(
-            Icons.translate,
-            l10n?.settingsTranslation ?? 'Translation',
-            (_) => const TranslationSettingsPage(),
-          ),
-          entry(
-            Icons.download_outlined,
-            l10n?.autoDownload ?? 'Auto-Download',
-            (_) => const AutoDownloadSettingsPage(),
+          meGroupCard(
+            context,
+            children: [
+              for (var i = 0; i < entries.length; i++) ...[
+                if (i > 0) meDivider(context),
+                entries[i],
+              ],
+            ],
           ),
         ],
       ),

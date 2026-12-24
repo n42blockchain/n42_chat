@@ -10,6 +10,7 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../core/di/injection.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/chat_card_decoration.dart';
 import '../../../core/theme/chat_colors.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../domain/entities/avatar_decoration_preset.dart';
@@ -155,34 +156,15 @@ class _MyQRCodePageState extends State<MyQRCodePage> {
   @override
   Widget build(BuildContext context) {
     final isDark = context.isDarkMode;
-    final bgColor = context.navBarColor;
     final cardColor = _qrCardColor(ChatColors.of(context));
     final textColor = AppColors.textPrimaryOf(isDark);
     final subtitleColor = AppColors.textSecondaryOf(isDark);
 
     return Scaffold(
-      backgroundColor: bgColor,
-      appBar: AppBar(
-        backgroundColor: bgColor,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        leading: IconButton(
-          icon: Icon(AppIcons.back, color: textColor, size: 20),
-          tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-          onPressed: () => Navigator.pop(context),
-        ),
-        title: Text(
-          S.of(context)?.commonMyQrCode ?? 'My QR Code',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            color: textColor,
-            fontSize: 18,
-            fontWeight: FontWeight.w600,
-            height: 1.3,
-          ),
-        ),
-        centerTitle: true,
+      backgroundColor: context.pageBackground,
+      appBar: N42AppBar(
+        title: S.of(context)?.commonMyQrCode ?? 'My QR Code',
+        onBackPressed: () => Navigator.of(context).pop(),
         actions: [
           IconButton(
             icon: Icon(AppIcons.more, color: AppColors.primaryOf(context)),
@@ -197,17 +179,7 @@ class _MyQRCodePageState extends State<MyQRCodePage> {
           child: Container(
             margin: const EdgeInsets.all(AppDimensions.spacingXXL),
             padding: const EdgeInsets.all(AppDimensions.spacingXL),
-            decoration: BoxDecoration(
-              color: cardColor,
-              borderRadius: BorderRadius.circular(AppDimensions.radiusXL),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.1),
-                  blurRadius: 20,
-                  offset: const Offset(0, 10),
-                ),
-              ],
-            ),
+            decoration: chatCardDecoration(context, color: cardColor),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -381,11 +353,14 @@ class _MyQRCodePageState extends State<MyQRCodePage> {
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: Colors.transparent,
+      showDragHandle: false,
       builder: (sheetContext) {
         return Material(
           color: sheetContext.surfaceColor,
           shape: const RoundedRectangleBorder(
-            borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+            borderRadius: BorderRadius.vertical(
+              top: Radius.circular(AppDimensions.dialogRadius),
+            ),
           ),
           clipBehavior: Clip.antiAlias,
           child: SafeArea(
@@ -399,12 +374,15 @@ class _MyQRCodePageState extends State<MyQRCodePage> {
                   width: 40,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: AppColors.divider,
+                    color: sheetContext.dividerThin,
                     borderRadius: BorderRadius.circular(AppDimensions.radiusXS),
                   ),
                 ),
                 ListTile(
-                  leading: const Icon(Icons.save_alt),
+                  leading: Icon(
+                    Icons.save_alt,
+                    color: AppColors.primaryOf(sheetContext),
+                  ),
                   title: Text(
                     S.of(sheetContext)?.qrcodeSaveToAlbum ?? 'Save to Album',
                   ),
@@ -414,7 +392,10 @@ class _MyQRCodePageState extends State<MyQRCodePage> {
                   },
                 ),
                 ListTile(
-                  leading: const Icon(Icons.refresh),
+                  leading: Icon(
+                    Icons.refresh,
+                    color: AppColors.primaryOf(sheetContext),
+                  ),
                   title: Text(
                     S.of(sheetContext)?.qrcodeChangeStyle ?? 'Change Style',
                   ),

@@ -10,6 +10,11 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_dimensions.dart';
 import '../../../core/theme/chat_contrast.dart';
 
+import '../../../core/extensions/context_extension.dart';
+import '../../widgets/common/me_style_widgets.dart';
+import '../../widgets/common/n42_app_bar.dart';
+import '../../widgets/common/n42_button.dart';
+
 /// AI 生成贴纸页
 ///
 /// 输入文字 prompt → 云端文生图 → 预览 → 加入「AI Stickers」包。
@@ -83,9 +88,8 @@ class _AiStickerGeneratePageState extends State<AiStickerGeneratePage> {
       if (ok) Navigator.of(context).pop(true);
     } on AiServiceException catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(e.message)));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(e.message)));
     } finally {
       if (mounted) setState(() => _adding = false);
     }
@@ -95,60 +99,59 @@ class _AiStickerGeneratePageState extends State<AiStickerGeneratePage> {
   Widget build(BuildContext context) {
     final s = S.of(context);
     return Scaffold(
-      appBar: AppBar(title: Text(s?.ui3StickerAiSticker ?? 'AI Sticker')),
+      backgroundColor: context.pageBackground,
+      appBar: N42AppBar(title: s?.ui3StickerAiSticker ?? 'AI Sticker'),
       body: Padding(
-        padding: const EdgeInsets.all(AppDimensions.spacing),
+        padding: mePagePadding,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            TextField(
-              controller: _promptController,
-              minLines: 1,
-              maxLines: 3,
-              textInputAction: TextInputAction.done,
-              decoration: InputDecoration(
-                labelText: s?.ui3StickerPromptLabel ?? 'Describe your sticker',
-                hintText:
-                    s?.ui3StickerPromptHint ??
-                    'e.g. a happy orange cat with sunglasses',
-                border: const OutlineInputBorder(),
-              ),
-              onSubmitted: (_) => _generate(),
+            meGroupCard(
+              context,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppDimensions.spacing,
+                    vertical: AppDimensions.spacingS,
+                  ),
+                  child: TextField(
+                    controller: _promptController,
+                    minLines: 1,
+                    maxLines: 3,
+                    textInputAction: TextInputAction.done,
+                    decoration: InputDecoration(
+                      labelText:
+                          s?.ui3StickerPromptLabel ?? 'Describe your sticker',
+                      hintText:
+                          s?.ui3StickerPromptHint ??
+                          'e.g. a happy orange cat with sunglasses',
+                      border: InputBorder.none,
+                    ),
+                    onSubmitted: (_) => _generate(),
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: AppDimensions.spacingM),
-            FilledButton.icon(
-              onPressed: _generating ? null : _generate,
-              icon: _generating
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.auto_awesome),
-              label: Text(
-                _generating
-                    ? (s?.ui3StickerGenerating ?? 'Generating…')
-                    : (s?.ui3StickerGenerate ?? 'Generate'),
-              ),
+            N42Button.primary(
+              text: _generating
+                  ? (s?.ui3StickerGenerating ?? 'Generating…')
+                  : (s?.ui3StickerGenerate ?? 'Generate'),
+              isLoading: _generating,
+              icon: Icons.auto_awesome,
+              onPressed: _generate,
             ),
             const SizedBox(height: AppDimensions.spacingL),
             Expanded(child: Center(child: _buildPreview())),
             if (_preview != null) ...[
               const SizedBox(height: AppDimensions.spacingM),
-              FilledButton.icon(
-                onPressed: _adding ? null : _addToPack,
-                icon: _adding
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.add_reaction_outlined),
-                label: Text(
-                  _adding
-                      ? (s?.ui3StickerAdding ?? 'Adding…')
-                      : (s?.ui3StickerAddToStickers ?? 'Add to stickers'),
-                ),
+              N42Button.primary(
+                text: _adding
+                    ? (s?.ui3StickerAdding ?? 'Adding…')
+                    : (s?.ui3StickerAddToStickers ?? 'Add to stickers'),
+                isLoading: _adding,
+                icon: Icons.add_reaction_outlined,
+                onPressed: _addToPack,
               ),
             ],
           ],

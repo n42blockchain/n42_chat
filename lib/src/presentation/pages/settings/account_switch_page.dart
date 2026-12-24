@@ -236,17 +236,29 @@ class _AccountSwitchPageState extends State<AccountSwitchPage> {
                                             : context.surfaceColor,
                                         shape: RoundedRectangleBorder(
                                           borderRadius: BorderRadius.circular(
-                                            AppDimensions.radiusXL,
+                                            AppDimensions.cardRadius,
                                           ),
-                                          side: BorderSide(
-                                            color: account.isCurrent
-                                                ? Theme.of(context)
+                                          side: account.isCurrent
+                                              ? BorderSide(
+                                                  color: Theme.of(context)
                                                       .colorScheme
                                                       .primary
-                                                      .withValues(alpha: .4)
-                                                : context.dividerColor,
-                                          ),
+                                                      .withValues(alpha: .4),
+                                                )
+                                              : (context.isDarkMode
+                                                    ? BorderSide(
+                                                        color: context
+                                                            .dividerColor,
+                                                      )
+                                                    : BorderSide.none),
                                         ),
+                                        elevation: 0,
+                                        shadowColor: account.isCurrent
+                                            ? Colors.transparent
+                                            : AppColors.cardShadow.withValues(
+                                                alpha: 0.08,
+                                              ),
+                                        surfaceTintColor: Colors.transparent,
                                         clipBehavior: Clip.antiAlias,
                                         child: _AccountTile(
                                           account: account,

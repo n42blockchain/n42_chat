@@ -17,6 +17,7 @@ import '../../../data/datasources/matrix/matrix_client_manager.dart';
 import '../../../domain/entities/user_profile_entity.dart';
 import '../../helpers/privacy_security_summary_helper.dart';
 import '../../widgets/common/common_widgets.dart';
+import '../../widgets/common/me_style_widgets.dart';
 import '../../widgets/settings/settings_hub_widgets.dart';
 import '../profile/set_username_page.dart';
 import 'privacy_settings_page.dart';
@@ -275,9 +276,10 @@ class _PrivacySecurityPageState extends State<PrivacySecurityPage> {
       body: RefreshIndicator(
         onRefresh: _loadSummary,
         child: ListView(
+          padding: mePagePadding,
           physics: const AlwaysScrollableScrollPhysics(),
           children: [
-            const SizedBox(height: AppDimensions.spacing),
+            const SizedBox(height: AppDimensions.spacingM),
             SettingsHubOverviewCard(
               title: overviewTitle,
               subtitle: _hasActiveSession
@@ -290,13 +292,12 @@ class _PrivacySecurityPageState extends State<PrivacySecurityPage> {
               avatarName: overviewTitle,
               chips: _buildOverviewChips(),
             ),
-            const SizedBox(height: AppDimensions.spacing),
+            const SizedBox(height: AppDimensions.spacingM),
             SettingsHubSection(
               title: l10n?.settingsPrivacy ?? 'Privacy',
               children: [
                 SettingsHubActionTile(
                   icon: Icons.privacy_tip_outlined,
-                  iconColor: Colors.blue,
                   title: l10n?.ui3ConversationPrivacy ?? 'Conversation Privacy',
                   subtitle: PrivacySecuritySummaryHelper.conversationSummary(
                     settings: _settings,
@@ -306,7 +307,6 @@ class _PrivacySecurityPageState extends State<PrivacySecurityPage> {
                 ),
                 SettingsHubActionTile(
                   icon: Icons.shield_outlined,
-                  iconColor: Colors.deepPurple,
                   title: l10n?.ui3NetworkPrivacy ?? 'Network Privacy',
                   subtitle: PrivacySecuritySummaryHelper.networkSummary(
                     _settings,
@@ -315,7 +315,6 @@ class _PrivacySecurityPageState extends State<PrivacySecurityPage> {
                 ),
                 SettingsHubActionTile(
                   icon: Icons.alternate_email_outlined,
-                  iconColor: Colors.orange,
                   title: l10n?.ui3IdentityPrivacy ?? 'Identity Privacy',
                   subtitle: PrivacySecuritySummaryHelper.identitySummary(
                     settings: _settings,
@@ -325,20 +324,18 @@ class _PrivacySecurityPageState extends State<PrivacySecurityPage> {
                 ),
               ],
             ),
-            const SizedBox(height: AppDimensions.spacing),
+            const SizedBox(height: AppDimensions.spacingM),
             SettingsHubSection(
               title: l10n?.settingsSecurityTitle ?? 'Security',
               children: [
                 SettingsHubActionTile(
                   icon: Icons.face,
-                  iconColor: Colors.green,
                   title: l10n?.settingsBiometricLogin ?? 'Biometric Login',
                   subtitle: 'Face ID / Touch ID',
                   onTap: _openSecuritySettings,
                 ),
                 SettingsHubActionTile(
                   icon: Icons.enhanced_encryption_outlined,
-                  iconColor: Colors.teal,
                   title:
                       l10n?.ui3EncryptionKeyBackup ?? 'Encryption & Key Backup',
                   subtitle: PrivacySecuritySummaryHelper.encryptionSummary(
@@ -349,7 +346,6 @@ class _PrivacySecurityPageState extends State<PrivacySecurityPage> {
                 ),
                 SettingsHubActionTile(
                   icon: Icons.verified_user_outlined,
-                  iconColor: Colors.green,
                   title:
                       l10n?.ui3DevicesVerification ?? 'Devices & Verification',
                   subtitle:

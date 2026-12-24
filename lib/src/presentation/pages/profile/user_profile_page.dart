@@ -16,11 +16,18 @@ import '../../blocs/contact/contact_block_origin.dart';
 import '../../blocs/contact/contact_event.dart';
 import '../../blocs/contact/contact_state.dart';
 import '../../widgets/common/common_widgets.dart';
+import '../../widgets/common/me_style_widgets.dart';
 import '../../widgets/common/user_report_dialog.dart';
 import '../../../n42_chat.dart';
 
-typedef UserProfileChatStartedCallback =
-    Future<void> Function(String roomId, BuildContext context);
+import '../../../core/theme/chat_card_decoration.dart';
+
+import '../../../core/theme/app_dimensions.dart';
+
+typedef UserProfileChatStartedCallback = Future<void> Function(
+  String roomId,
+  BuildContext context,
+);
 
 /// 用户资料页面
 class UserProfilePage extends StatefulWidget {
@@ -214,21 +221,14 @@ class _UserProfilePageState extends State<UserProfilePage> {
               child: Row(
                 children: [
                   IconButton(
-                    icon: Icon(
-                      AppIcons.back,
-                      color: context.textPrimary,
-                    ),
-                    tooltip: MaterialLocalizations.of(
-                      context,
-                    ).backButtonTooltip,
+                    icon: Icon(AppIcons.back, color: context.textPrimary),
+                    tooltip: MaterialLocalizations.of(context)
+                        .backButtonTooltip,
                     onPressed: () => Navigator.pop(context),
                   ),
                   const Spacer(),
                   IconButton(
-                    icon: Icon(
-                      Icons.more_horiz,
-                      color: context.textPrimary,
-                    ),
+                    icon: Icon(Icons.more_horiz, color: context.textPrimary),
                     tooltip: S.of(context)?.commonMore ?? 'More',
                     onPressed: _showMoreOptions,
                   ),
@@ -342,8 +342,13 @@ class _UserProfilePageState extends State<UserProfilePage> {
     final contact = _contact!;
 
     return Container(
-      margin: const EdgeInsets.only(top: 10),
-      color: context.surfaceColor,
+      margin: const EdgeInsets.only(
+        top: AppDimensions.spacingM,
+        left: AppDimensions.spacing,
+        right: AppDimensions.spacing,
+      ),
+      decoration: chatCardDecoration(context),
+      clipBehavior: Clip.antiAlias,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -364,10 +369,7 @@ class _UserProfilePageState extends State<UserProfilePage> {
                   const SizedBox(height: 8),
                   Text(
                     contact.statusMessage!,
-                    style: TextStyle(
-                      fontSize: 15,
-                      color: context.textPrimary,
-                    ),
+                    style: TextStyle(fontSize: 15, color: context.textPrimary),
                   ),
                 ],
               ),
@@ -394,21 +396,14 @@ class _UserProfilePageState extends State<UserProfilePage> {
     );
   }
 
-  Widget _buildInfoTile(
-    String label,
-    String value, {
-    Color? statusColor,
-  }) {
+  Widget _buildInfoTile(String label, String value, {Color? statusColor}) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       child: Row(
         children: [
           Text(
             label,
-            style: TextStyle(
-              fontSize: 15,
-              color: context.textSecondary,
-            ),
+            style: TextStyle(fontSize: 15, color: context.textSecondary),
           ),
           const Spacer(),
           if (statusColor != null)
@@ -423,10 +418,7 @@ class _UserProfilePageState extends State<UserProfilePage> {
             ),
           Text(
             value,
-            style: TextStyle(
-              fontSize: 15,
-              color: context.textPrimary,
-            ),
+            style: TextStyle(fontSize: 15, color: context.textPrimary),
           ),
         ],
       ),
@@ -435,9 +427,14 @@ class _UserProfilePageState extends State<UserProfilePage> {
 
   Widget _buildActionButtons() {
     return Container(
-      margin: const EdgeInsets.only(top: 10),
+      margin: const EdgeInsets.only(
+        top: AppDimensions.spacingM,
+        left: AppDimensions.spacing,
+        right: AppDimensions.spacing,
+      ),
       padding: const EdgeInsets.all(20),
-      color: context.surfaceColor,
+      decoration: chatCardDecoration(context),
+      clipBehavior: Clip.antiAlias,
       child: Row(
         children: [
           // 发消息按钮
@@ -468,42 +465,40 @@ class _UserProfilePageState extends State<UserProfilePage> {
   Widget _buildMoreOptions() {
     return Container(
       margin: const EdgeInsets.only(top: 10),
-      child: Material(
-        color: context.surfaceColor,
-        child: Column(
-          children: [
-            // 设置备注
-            ListTile(
-              title: Text(S.of(context)?.commonSetRemark ?? 'Set remark'),
-              trailing: Icon(AppIcons.chevron, color: context.textSecondary),
-              onTap: _setRemark,
+      child: meGroupCard(
+        context,
+        children: [
+          // 设置备注
+          ListTile(
+            title: Text(S.of(context)?.commonSetRemark ?? 'Set remark'),
+            trailing: Icon(AppIcons.chevron, color: context.textSecondary),
+            onTap: _setRemark,
+          ),
+
+          Divider(height: 1, indent: 16, color: context.dividerThin),
+
+          // 加入黑名单
+          ListTile(
+            title: Text(
+              getIt<IContactRepository>().isUserIgnored(widget.userId)
+                  ? (S.of(context)?.profileRemoveFromBlacklist ??
+                        'Remove from Blacklist')
+                  : (S.of(context)?.profileAddToBlacklist ??
+                        'Add to Blacklist'),
             ),
+            trailing: Icon(AppIcons.chevron, color: context.textSecondary),
+            onTap: _toggleBlock,
+          ),
 
-            Divider(height: 1, indent: 16, color: context.dividerColor),
+          Divider(height: 1, indent: 16, color: context.dividerThin),
 
-            // 加入黑名单
-            ListTile(
-              title: Text(
-                getIt<IContactRepository>().isUserIgnored(widget.userId)
-                    ? (S.of(context)?.profileRemoveFromBlacklist ??
-                          'Remove from Blacklist')
-                    : (S.of(context)?.profileAddToBlacklist ??
-                          'Add to Blacklist'),
-              ),
-              trailing: Icon(AppIcons.chevron, color: context.textSecondary),
-              onTap: _toggleBlock,
-            ),
-
-            Divider(height: 1, indent: 16, color: context.dividerColor),
-
-            // 举报
-            ListTile(
-              title: Text(S.of(context)?.commonReport ?? 'Report'),
-              trailing: Icon(AppIcons.chevron, color: context.textSecondary),
-              onTap: _report,
-            ),
-          ],
-        ),
+          // 举报
+          ListTile(
+            title: Text(S.of(context)?.commonReport ?? 'Report'),
+            trailing: Icon(AppIcons.chevron, color: context.textSecondary),
+            onTap: _report,
+          ),
+        ],
       ),
     );
   }
@@ -523,7 +518,7 @@ class _UserProfilePageState extends State<UserProfilePage> {
             controller: controller,
             decoration: InputDecoration(
               hintText: S.of(context)?.profileEnterRemark ?? 'Enter remark',
-              border: const OutlineInputBorder(),
+              border: InputBorder.none,
             ),
             autofocus: true,
           ),

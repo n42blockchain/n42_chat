@@ -7,6 +7,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../data/datasources/matrix/matrix_client_manager.dart';
 import '../../../core/utils/debug_log.dart';
 import '../../../core/theme/app_dimensions.dart';
+import '../../../core/theme/chat_card_decoration.dart';
 import '../../widgets/common/common_widgets.dart';
 
 class AddressManagePage extends StatefulWidget {
@@ -172,8 +173,9 @@ class AddressManagePageState extends State<AddressManagePage> {
               itemCount: _addresses.length,
               itemBuilder: (context, index) {
                 final address = _addresses[index];
-                return Card(
+                return Container(
                   margin: const EdgeInsets.only(bottom: AppDimensions.spacingM),
+                  decoration: chatCardDecoration(context),
                   child: Padding(
                     padding: const EdgeInsets.all(AppDimensions.spacing),
                     child: Column(

@@ -80,7 +80,9 @@ void main() {
   }
 
   Future<void> remove(WidgetTester tester) async {
-    await tester.tap(find.byType(OutlinedButton).first);
+    await tester.tap(
+      find.byKey(const ValueKey('sticker_unsubscribe_button')).first,
+    );
     await tester.pumpAndSettle();
   }
 

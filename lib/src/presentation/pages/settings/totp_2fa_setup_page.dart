@@ -10,6 +10,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/totp.dart';
 import '../../../data/datasources/matrix/matrix_client_manager.dart';
 import '../../widgets/common/common_widgets.dart';
+import '../../widgets/common/me_style_widgets.dart';
 import '../../../core/theme/app_dimensions.dart';
 
 /// App 级 TOTP 二步验证设置页
@@ -105,9 +106,7 @@ class _Totp2faSetupPageState extends State<Totp2faSetupPage> {
       title:
           l10n?.ui3TwoFactorTurnOffTitle ??
           'Turn off two-factor authentication?',
-      content:
-          l10n?.ui3TwoFactorTurnOffMessage ??
-          'Your authenticator app will no longer be required. You can set it up again later with a new key.',
+      content: l10n?.ui3TwoFactorTurnOffMessage ?? 'Your authenticator app will no longer be required. You can set it up again later with a new key.',
       confirmText: l10n?.ui3TurnOff ?? 'Turn off',
       isDanger: true,
     );
@@ -153,7 +152,7 @@ class _Totp2faSetupPageState extends State<Totp2faSetupPage> {
   Widget _buildEnabled() {
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(AppDimensions.spacingXL),
+        padding: mePagePadding,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -196,7 +195,7 @@ class _Totp2faSetupPageState extends State<Totp2faSetupPage> {
       issuer: 'N42 Chat',
     );
     return ListView(
-      padding: const EdgeInsets.all(AppDimensions.spacingXL),
+      padding: mePagePadding,
       children: [
         Text(
           S.of(context)?.ui3TotpStepScan ??
@@ -223,44 +222,44 @@ class _Totp2faSetupPageState extends State<Totp2faSetupPage> {
         const SizedBox(height: AppDimensions.spacing),
         // Surface color on the Material (not a child Container) so the
         // ink ripple stays visible; row keeps a 44pt minimum height.
-        Material(
-          color: context.surfaceColor,
-          borderRadius: BorderRadius.circular(AppDimensions.radiusM),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: () {
-              Clipboard.setData(ClipboardData(text: _secret));
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(
-                    S.of(context)?.ui3TotpKeyCopied ?? 'Key copied',
-                  ),
-                ),
-              );
-            },
-            child: Container(
-              constraints: const BoxConstraints(minHeight: 44),
-              padding: const EdgeInsets.all(AppDimensions.spacingM),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: SelectableText(
-                      _secret,
-                      style: const TextStyle(
-                        fontFamily: 'monospace',
-                        letterSpacing: 1.5,
-                      ),
+        meGroupCard(
+          context,
+          children: [
+            InkWell(
+              onTap: () {
+                Clipboard.setData(ClipboardData(text: _secret));
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      S.of(context)?.ui3TotpKeyCopied ?? 'Key copied',
                     ),
                   ),
-                  Icon(
-                    Icons.copy,
-                    size: 18,
-                    semanticLabel: S.of(context)?.chatCopy ?? 'Copy',
-                  ),
-                ],
+                );
+              },
+              child: Container(
+                constraints: const BoxConstraints(minHeight: 44),
+                padding: const EdgeInsets.all(AppDimensions.spacingM),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: SelectableText(
+                        _secret,
+                        style: const TextStyle(
+                          fontFamily: 'monospace',
+                          letterSpacing: 1.5,
+                        ),
+                      ),
+                    ),
+                    Icon(
+                      Icons.copy,
+                      size: 18,
+                      semanticLabel: S.of(context)?.chatCopy ?? 'Copy',
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
+          ],
         ),
         const SizedBox(height: AppDimensions.spacingXL),
         Text(
@@ -278,7 +277,7 @@ class _Totp2faSetupPageState extends State<Totp2faSetupPage> {
           decoration: InputDecoration(
             counterText: '',
             hintText: '000000',
-            border: const OutlineInputBorder(),
+            border: InputBorder.none,
             errorText: _error,
           ),
           onChanged: (_) {

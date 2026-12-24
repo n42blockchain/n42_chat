@@ -23,6 +23,10 @@ import '../media/social_image_preparation.dart';
 import 'visibility_selection_page.dart';
 import '../../../core/utils/debug_log.dart';
 
+import '../../widgets/common/me_style_widgets.dart';
+
+import '../../../core/theme/chat_card_decoration.dart';
+
 const _kLastVisibilityKey = 'moment_last_visibility';
 
 /// 发布动态页面
@@ -166,17 +170,14 @@ class _CreateMomentPageState extends State<CreateMomentPage> {
           ],
         ),
         body: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
+          padding: mePagePadding,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               // 文字输入
               Container(
                 padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: context.surfaceColor,
-                  borderRadius: BorderRadius.circular(8),
-                ),
+                decoration: chatCardDecoration(context),
                 child: TextField(
                   controller: _contentController,
                   maxLines: 5,
@@ -199,51 +200,48 @@ class _CreateMomentPageState extends State<CreateMomentPage> {
               ],
 
               // 操作按钮
-              Material(
-                color: context.surfaceColor,
-                borderRadius: BorderRadius.circular(8),
-                child: Column(
-                  children: [
-                    if (!widget.videoOnly)
-                      _buildOptionTile(
-                        icon: Icons.photo_library,
-                        title: s?.ui3MomentAddPhotos ?? 'Add Photos',
-                        onTap: _pickImages,
-                        isDark: isDark,
-                      ),
-                    Divider(height: 1, color: context.dividerColor),
+              meGroupCard(
+                context,
+                children: [
+                  if (!widget.videoOnly)
                     _buildOptionTile(
-                      icon: Icons.videocam,
-                      title: s?.videoSelect ?? 'Select video',
-                      onTap: _pickVideo,
+                      icon: Icons.photo_library,
+                      title: s?.ui3MomentAddPhotos ?? 'Add Photos',
+                      onTap: _pickImages,
                       isDark: isDark,
                     ),
-                    Divider(height: 1, color: context.dividerColor),
-                    _buildOptionTile(
-                      icon: Icons.location_on,
-                      title:
-                          _location?.displayText ??
-                          s?.ui3MomentAddLocation ??
-                          'Add Location',
-                      onTap: _selectLocation,
-                      isDark: isDark,
-                      trailing: _location != null
-                          ? IconButton(
-                              icon: const Icon(Icons.close, size: 20),
-                              tooltip: s?.commonRemove ?? 'Remove',
-                              onPressed: () => setState(() => _location = null),
-                            )
-                          : null,
-                    ),
-                    Divider(height: 1, color: context.dividerColor),
-                    _buildOptionTile(
-                      icon: Icons.visibility,
-                      title: _getVisibilityText(s),
-                      onTap: _selectVisibility,
-                      isDark: isDark,
-                    ),
-                  ],
-                ),
+                  Divider(height: 1, color: context.dividerThin),
+                  _buildOptionTile(
+                    icon: Icons.videocam,
+                    title: s?.videoSelect ?? 'Select video',
+                    onTap: _pickVideo,
+                    isDark: isDark,
+                  ),
+                  Divider(height: 1, color: context.dividerThin),
+                  _buildOptionTile(
+                    icon: Icons.location_on,
+                    title:
+                        _location?.displayText ??
+                        s?.ui3MomentAddLocation ??
+                        'Add Location',
+                    onTap: _selectLocation,
+                    isDark: isDark,
+                    trailing: _location != null
+                        ? IconButton(
+                            icon: const Icon(Icons.close, size: 20),
+                            tooltip: s?.commonRemove ?? 'Remove',
+                            onPressed: () => setState(() => _location = null),
+                          )
+                        : null,
+                  ),
+                  Divider(height: 1, color: context.dividerThin),
+                  _buildOptionTile(
+                    icon: Icons.visibility,
+                    title: _getVisibilityText(s),
+                    onTap: _selectVisibility,
+                    isDark: isDark,
+                  ),
+                ],
               ),
             ],
           ),
@@ -256,10 +254,7 @@ class _CreateMomentPageState extends State<CreateMomentPage> {
     final s = S.of(context);
     return Container(
       padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: context.surfaceColor,
-        borderRadius: BorderRadius.circular(8),
-      ),
+      decoration: chatCardDecoration(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

@@ -4,9 +4,14 @@ import 'package:flutter/material.dart';
 
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/di/injection.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/chat_card_decoration.dart';
 import '../../../domain/entities/sticker_pack_subscription.dart';
 import '../../../domain/repositories/auth_repository.dart';
 import '../../../domain/repositories/sticker_repository.dart';
+import '../../widgets/common/common_widgets.dart';
+import '../../widgets/common/me_style_widgets.dart';
+import '../../widgets/common/n42_button.dart';
 
 /// Lists references directly, so loss of source-room access cannot hide removal.
 class StickerSubscriptionsPage extends StatefulWidget {
@@ -206,30 +211,35 @@ class _StickerSubscriptionsPageState extends State<StickerSubscriptionsPage> {
                 onRefresh: _load,
                 child: ListView(
                   physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.all(16),
+                  padding: mePagePadding,
                   children: [
-                    if (_failed)
+                    if (_failed) ...[
                       Text(
                         _saveFailed
                             ? labels?.commonFailedToSave ?? 'Failed to save'
                             : labels?.commonLoadFailed ?? 'Failed to load',
                         key: const ValueKey('sticker_subscription_error'),
+                        style: TextStyle(color: AppColors.errorTextOf(context)),
                       ),
-                    if (_failed)
-                      TextButton(
+                      const SizedBox(height: 8),
+                      N42Button.primary(
+                        text: labels?.commonRetry ?? 'Retry',
                         onPressed: _writing ? null : _load,
-                        child: Text(labels?.commonRetry ?? 'Retry'),
                       ),
+                    ],
                     if (_references.isEmpty && !_failed)
-                      Text(
-                        labels?.stickerSubscriptionsEmpty ??
+                      N42EmptyState.noData(
+                        title:
+                            labels?.stickerSubscriptionsEmpty ??
                             'No sticker subscriptions',
                       ),
                     for (final reference in _references)
-                      Card(
+                      Container(
                         key: ValueKey(reference.packId),
+                        margin: const EdgeInsets.only(bottom: 12),
+                        decoration: chatCardDecoration(context),
                         child: Padding(
-                          padding: const EdgeInsets.all(12),
+                          padding: const EdgeInsets.all(16),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
@@ -242,14 +252,16 @@ class _StickerSubscriptionsPageState extends State<StickerSubscriptionsPage> {
                                   reference.stateKey,
                                   textDirection: TextDirection.ltr,
                                 ),
-                              const SizedBox(height: 8),
-                              OutlinedButton(
+                              const SizedBox(height: 12),
+                              N42Button.danger(
+                                key: const ValueKey(
+                                  'sticker_unsubscribe_button',
+                                ),
+                                text:
+                                    labels?.stickerUnsubscribe ?? 'Unsubscribe',
                                 onPressed: _writing
                                     ? null
                                     : () => _remove(reference),
-                                child: Text(
-                                  labels?.stickerUnsubscribe ?? 'Unsubscribe',
-                                ),
                               ),
                             ],
                           ),

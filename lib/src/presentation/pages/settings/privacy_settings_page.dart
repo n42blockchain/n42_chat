@@ -18,8 +18,11 @@ import '../../blocs/conversation/conversation_bloc.dart';
 import '../../blocs/conversation/conversation_event.dart';
 import '../../helpers/privacy_security_summary_helper.dart';
 import '../../widgets/common/common_widgets.dart';
+import '../../widgets/common/me_style_widgets.dart';
 import 'hidden_chats_page.dart';
 import '../../../core/theme/app_dimensions.dart';
+
+import '../../../core/theme/chat_card_decoration.dart';
 
 /// 隐私设置页面
 class PrivacySettingsPage extends StatefulWidget {
@@ -137,44 +140,42 @@ class _PrivacySettingsPageState extends State<PrivacySettingsPage> {
                   l10n?.settingsWhoCanSee ?? 'Who can see',
                   isDark,
                 ),
-                Material(
-                  color: context.surfaceColor,
-                  child: Column(
-                    children: [
-                      _buildVisibilityItem(
-                        context,
-                        l10n?.profileAvatar ?? 'Avatar',
-                        Icons.account_circle_outlined,
-                        _settings.avatarVisibility,
-                        (value) => _updateSettings(
-                          _settings.copyWith(avatarVisibility: value),
-                        ),
-                        isDark,
+                meGroupCard(
+                  context,
+                  children: [
+                    _buildVisibilityItem(
+                      context,
+                      l10n?.profileAvatar ?? 'Avatar',
+                      Icons.account_circle_outlined,
+                      _settings.avatarVisibility,
+                      (value) => _updateSettings(
+                        _settings.copyWith(avatarVisibility: value),
                       ),
-                      _buildDivider(isDark),
-                      _buildVisibilityItem(
-                        context,
-                        l10n?.profileStatus ?? 'Status',
-                        Icons.info_outline,
-                        _settings.statusVisibility,
-                        (value) => _updateSettings(
-                          _settings.copyWith(statusVisibility: value),
-                        ),
-                        isDark,
+                      isDark,
+                    ),
+                    _buildDivider(isDark),
+                    _buildVisibilityItem(
+                      context,
+                      l10n?.profileStatus ?? 'Status',
+                      Icons.info_outline,
+                      _settings.statusVisibility,
+                      (value) => _updateSettings(
+                        _settings.copyWith(statusVisibility: value),
                       ),
-                      _buildDivider(isDark),
-                      _buildVisibilityItem(
-                        context,
-                        l10n?.settingsLastSeen ?? 'Last Seen',
-                        Icons.access_time,
-                        _settings.lastSeenVisibility,
-                        (value) => _updateSettings(
-                          _settings.copyWith(lastSeenVisibility: value),
-                        ),
-                        isDark,
+                      isDark,
+                    ),
+                    _buildDivider(isDark),
+                    _buildVisibilityItem(
+                      context,
+                      l10n?.settingsLastSeen ?? 'Last Seen',
+                      Icons.access_time,
+                      _settings.lastSeenVisibility,
+                      (value) => _updateSettings(
+                        _settings.copyWith(lastSeenVisibility: value),
                       ),
-                    ],
-                  ),
+                      isDark,
+                    ),
+                  ],
                 ),
 
                 const SizedBox(height: AppDimensions.spacing),
@@ -183,59 +184,57 @@ class _PrivacySettingsPageState extends State<PrivacySettingsPage> {
                   l10n?.ui3PrivacyHardening ?? 'Privacy Hardening',
                   isDark,
                 ),
-                Material(
-                  color: context.surfaceColor,
-                  child: Column(
-                    children: [
-                      _buildSwitchTile(
-                        title: l10n?.ui3HidePhoneNumber ?? 'Hide Phone Number',
-                        subtitle: l10n?.ui3HidePhoneNumberDesc ?? 'Mask any bound phone number in profile-level surfaces on this device',
-                        icon: Icons.phone_disabled_outlined,
-                        value: _settings.hidePhoneNumber,
-                        onChanged: (value) => _updateSettings(
-                          _settings.copyWith(hidePhoneNumber: value),
-                        ),
-                        isDark: isDark,
+                meGroupCard(
+                  context,
+                  children: [
+                    _buildSwitchTile(
+                      title: l10n?.ui3HidePhoneNumber ?? 'Hide Phone Number',
+                      subtitle: l10n?.ui3HidePhoneNumberDesc ?? 'Mask any bound phone number in profile-level surfaces on this device',
+                      icon: Icons.phone_disabled_outlined,
+                      value: _settings.hidePhoneNumber,
+                      onChanged: (value) => _updateSettings(
+                        _settings.copyWith(hidePhoneNumber: value),
                       ),
-                      _buildDivider(isDark),
-                      _buildSwitchTile(
-                        title:
-                            l10n?.ui3EncryptNewChatsByDefault ??
-                            'Encrypt New Chats By Default',
-                        subtitle: l10n?.ui3EncryptNewChatsByDefaultDesc ?? 'Start new direct chats and private rooms with E2EE enabled',
-                        icon: Icons.enhanced_encryption_outlined,
-                        value: _settings.defaultEncryptNewChats,
-                        onChanged: (value) => _updateSettings(
-                          _settings.copyWith(defaultEncryptNewChats: value),
-                        ),
-                        isDark: isDark,
+                      isDark: isDark,
+                    ),
+                    _buildDivider(isDark),
+                    _buildSwitchTile(
+                      title:
+                          l10n?.ui3EncryptNewChatsByDefault ??
+                          'Encrypt New Chats By Default',
+                      subtitle: l10n?.ui3EncryptNewChatsByDefaultDesc ?? 'Start new direct chats and private rooms with E2EE enabled',
+                      icon: Icons.enhanced_encryption_outlined,
+                      value: _settings.defaultEncryptNewChats,
+                      onChanged: (value) => _updateSettings(
+                        _settings.copyWith(defaultEncryptNewChats: value),
                       ),
-                      _buildDivider(isDark),
-                      _buildSwitchTile(
-                        title: l10n?.ui3PrivateChatMode ?? 'Private Chat Mode',
-                        subtitle: l10n?.ui3PrivateChatModeDesc ?? 'Temporarily enable screenshot blocking when viewing private or encrypted chats',
-                        icon: Icons.lock_person_outlined,
-                        value: _settings.privateChatMode,
-                        onChanged: (value) => _updateSettings(
-                          _settings.copyWith(privateChatMode: value),
-                        ),
-                        isDark: isDark,
+                      isDark: isDark,
+                    ),
+                    _buildDivider(isDark),
+                    _buildSwitchTile(
+                      title: l10n?.ui3PrivateChatMode ?? 'Private Chat Mode',
+                      subtitle: l10n?.ui3PrivateChatModeDesc ?? 'Temporarily enable screenshot blocking when viewing private or encrypted chats',
+                      icon: Icons.lock_person_outlined,
+                      value: _settings.privateChatMode,
+                      onChanged: (value) => _updateSettings(
+                        _settings.copyWith(privateChatMode: value),
                       ),
-                      _buildDivider(isDark),
-                      _buildValueItem(
-                        title:
-                            l10n?.ui3DefaultSelfDestructTimer ??
-                            'Default Auto-Destruct Timer',
-                        subtitle: l10n?.ui3DefaultSelfDestructTimerDesc ?? 'Apply a default self-destruct timer to newly sent messages',
-                        icon: Icons.timer_outlined,
-                        value: _formatSelfDestructDuration(
-                          _settings.defaultSelfDestructSeconds,
-                        ),
-                        onTap: _pickDefaultSelfDestructDuration,
-                        isDark: isDark,
+                      isDark: isDark,
+                    ),
+                    _buildDivider(isDark),
+                    _buildValueItem(
+                      title:
+                          l10n?.ui3DefaultSelfDestructTimer ??
+                          'Default Auto-Destruct Timer',
+                      subtitle: l10n?.ui3DefaultSelfDestructTimerDesc ?? 'Apply a default self-destruct timer to newly sent messages',
+                      icon: Icons.timer_outlined,
+                      value: _formatSelfDestructDuration(
+                        _settings.defaultSelfDestructSeconds,
                       ),
-                    ],
-                  ),
+                      onTap: _pickDefaultSelfDestructDuration,
+                      isDark: isDark,
+                    ),
+                  ],
                 ),
 
                 const SizedBox(height: AppDimensions.spacing),
@@ -244,103 +243,97 @@ class _PrivacySettingsPageState extends State<PrivacySettingsPage> {
                   l10n?.ui3NetworkPrivacy ?? 'Network Privacy',
                   isDark,
                 ),
-                Material(
-                  color: context.surfaceColor,
-                  child: Column(
-                    children: [
-                      _buildSwitchTile(
-                        title: l10n?.ui3LinkPreviews ?? 'Link Previews',
-                        subtitle: l10n?.ui3LinkPreviewsDesc ?? 'Fetch titles, descriptions, and thumbnails when messages contain URLs',
-                        icon: Icons.link_outlined,
-                        value: _settings.showLinkPreviews,
-                        onChanged: (value) => _updateSettings(
-                          _settings.copyWith(showLinkPreviews: value),
-                        ),
-                        isDark: isDark,
+                meGroupCard(
+                  context,
+                  children: [
+                    _buildSwitchTile(
+                      title: l10n?.ui3LinkPreviews ?? 'Link Previews',
+                      subtitle: l10n?.ui3LinkPreviewsDesc ?? 'Fetch titles, descriptions, and thumbnails when messages contain URLs',
+                      icon: Icons.link_outlined,
+                      value: _settings.showLinkPreviews,
+                      onChanged: (value) => _updateSettings(
+                        _settings.copyWith(showLinkPreviews: value),
                       ),
+                      isDark: isDark,
+                    ),
+                    _buildDivider(isDark),
+                    _buildSwitchTile(
+                      title:
+                          l10n?.ui3IpAddressProtection ??
+                          'IP Address Protection',
+                      subtitle: l10n?.ui3IpAddressProtectionDesc ?? 'Route Matrix and link-preview requests through your configured HTTP privacy proxy when available',
+                      icon: Icons.shield_outlined,
+                      value: _settings.protectIpAddress,
+                      onChanged: (value) => _updateSettings(
+                        _settings.copyWith(protectIpAddress: value),
+                      ),
+                      isDark: isDark,
+                    ),
+                    _buildDivider(isDark),
+                    _buildSwitchTile(
+                      title:
+                          l10n?.ui3UseTorProxy ??
+                          'Use Tor / Privoxy HTTP Proxy',
+                      subtitle: l10n?.ui3UseTorProxyDesc ?? 'Use a local HTTP proxy endpoint such as Privoxy on 127.0.0.1:8118. Native SOCKS5 Tor routing is not supported here.',
+                      icon: Icons.travel_explore_outlined,
+                      value: _settings.useTor,
+                      onChanged: (value) => _updateSettings(
+                        _settings.copyWith(
+                          useTor: value,
+                          proxyEnabled: value ? false : _settings.proxyEnabled,
+                        ),
+                      ),
+                      isDark: isDark,
+                    ),
+                    _buildDivider(isDark),
+                    _buildSwitchTile(
+                      title: l10n?.ui3CustomProxy ?? 'Custom Proxy',
+                      subtitle: l10n?.ui3CustomProxyDesc ?? 'Use a custom HTTP or HTTPS proxy for Matrix traffic and link previews',
+                      icon: Icons.route_outlined,
+                      value: _settings.proxyEnabled,
+                      onChanged: (value) async {
+                        await _handleCustomProxyToggle(value);
+                      },
+                      isDark: isDark,
+                    ),
+                    if (_settings.proxyEnabled) ...[
                       _buildDivider(isDark),
-                      _buildSwitchTile(
-                        title:
-                            l10n?.ui3IpAddressProtection ??
-                            'IP Address Protection',
-                        subtitle: l10n?.ui3IpAddressProtectionDesc ?? 'Route Matrix and link-preview requests through your configured HTTP privacy proxy when available',
-                        icon: Icons.shield_outlined,
-                        value: _settings.protectIpAddress,
-                        onChanged: (value) => _updateSettings(
-                          _settings.copyWith(protectIpAddress: value),
-                        ),
+                      _buildValueItem(
+                        title: l10n?.ui3ProxyEndpoint ?? 'Proxy Endpoint',
+                        subtitle:
+                            l10n?.ui3ProxyEndpointDesc ??
+                            'HTTP/HTTPS proxy address (SOCKS not supported)',
+                        icon: Icons.dns_outlined,
+                        value: _settings.proxyUrl?.trim().isNotEmpty == true
+                            ? (PrivacySecuritySummaryHelper.hasValidCustomProxy(
+                                    _settings,
+                                  )
+                                  ? _settings.proxyUrl!.trim()
+                                  : l10n?.ui3InvalidEndpoint ??
+                                        'Invalid endpoint')
+                            : l10n?.commonNotSet ?? 'Not set',
+                        onTap: _editProxyUrl,
                         isDark: isDark,
                       ),
-                      _buildDivider(isDark),
-                      _buildSwitchTile(
-                        title:
-                            l10n?.ui3UseTorProxy ??
-                            'Use Tor / Privoxy HTTP Proxy',
-                        subtitle: l10n?.ui3UseTorProxyDesc ?? 'Use a local HTTP proxy endpoint such as Privoxy on 127.0.0.1:8118. Native SOCKS5 Tor routing is not supported here.',
-                        icon: Icons.travel_explore_outlined,
-                        value: _settings.useTor,
-                        onChanged: (value) => _updateSettings(
-                          _settings.copyWith(
-                            useTor: value,
-                            proxyEnabled: value
-                                ? false
-                                : _settings.proxyEnabled,
-                          ),
-                        ),
-                        isDark: isDark,
-                      ),
-                      _buildDivider(isDark),
-                      _buildSwitchTile(
-                        title: l10n?.ui3CustomProxy ?? 'Custom Proxy',
-                        subtitle: l10n?.ui3CustomProxyDesc ?? 'Use a custom HTTP or HTTPS proxy for Matrix traffic and link previews',
-                        icon: Icons.route_outlined,
-                        value: _settings.proxyEnabled,
-                        onChanged: (value) async {
-                          await _handleCustomProxyToggle(value);
-                        },
-                        isDark: isDark,
-                      ),
-                      if (_settings.proxyEnabled) ...[
-                        _buildDivider(isDark),
-                        _buildValueItem(
-                          title: l10n?.ui3ProxyEndpoint ?? 'Proxy Endpoint',
-                          subtitle:
-                              l10n?.ui3ProxyEndpointDesc ??
-                              'HTTP/HTTPS proxy address (SOCKS not supported)',
-                          icon: Icons.dns_outlined,
-                          value: _settings.proxyUrl?.trim().isNotEmpty == true
-                              ? (PrivacySecuritySummaryHelper.hasValidCustomProxy(
-                                      _settings,
-                                    )
-                                    ? _settings.proxyUrl!.trim()
-                                    : l10n?.ui3InvalidEndpoint ??
-                                          'Invalid endpoint')
-                              : l10n?.commonNotSet ?? 'Not set',
-                          onTap: _editProxyUrl,
-                          isDark: isDark,
-                        ),
-                      ],
                     ],
-                  ),
+                  ],
                 ),
 
                 const SizedBox(height: AppDimensions.spacing),
 
                 // 隐藏聊天入口
                 _buildSectionHeader(l10n?.commonChat ?? 'Chat', isDark),
-                Material(
-                  color: context.surfaceColor,
-                  child: Column(
-                    children: [
-                      _buildNavigationItem(
-                        context,
-                        l10n?.settingsHiddenChats ?? 'Hidden Chats',
-                        Icons.visibility_off_outlined,
-                        () => _navigateToHiddenChats(context),
-                        isDark,
-                      ),
-                    ],
-                  ),
+                meGroupCard(
+                  context,
+                  children: [
+                    _buildNavigationItem(
+                      context,
+                      l10n?.settingsHiddenChats ?? 'Hidden Chats',
+                      Icons.visibility_off_outlined,
+                      () => _navigateToHiddenChats(context),
+                      isDark,
+                    ),
+                  ],
                 ),
 
                 const SizedBox(height: AppDimensions.spacing),
@@ -350,53 +343,51 @@ class _PrivacySettingsPageState extends State<PrivacySettingsPage> {
                   l10n?.settingsMessagesLabel ?? 'Messages',
                   isDark,
                 ),
-                Material(
-                  color: context.surfaceColor,
-                  child: Column(
-                    children: [
-                      _buildSwitchTile(
-                        title:
-                            l10n?.settingsAllowStrangerMessages ??
-                            'Allow Stranger Messages',
-                        subtitle:
-                            l10n?.settingsReceiveMessagesFromNonContacts ??
-                            'Receive messages from non-contacts',
-                        icon: Icons.person_add_outlined,
-                        value: _settings.allowStrangerMessage,
-                        onChanged: (value) => _updateSettings(
-                          _settings.copyWith(allowStrangerMessage: value),
-                        ),
-                        isDark: isDark,
+                meGroupCard(
+                  context,
+                  children: [
+                    _buildSwitchTile(
+                      title:
+                          l10n?.settingsAllowStrangerMessages ??
+                          'Allow Stranger Messages',
+                      subtitle:
+                          l10n?.settingsReceiveMessagesFromNonContacts ??
+                          'Receive messages from non-contacts',
+                      icon: Icons.person_add_outlined,
+                      value: _settings.allowStrangerMessage,
+                      onChanged: (value) => _updateSettings(
+                        _settings.copyWith(allowStrangerMessage: value),
                       ),
-                      _buildDivider(isDark),
-                      _buildSwitchTile(
-                        title: l10n?.settingsReadReceipts ?? 'Read Receipts',
-                        subtitle:
-                            l10n?.settingsLetOthersKnowYouRead ??
-                            'Let others know you read their messages',
-                        icon: Icons.done_all,
-                        value: _settings.showReadReceipts,
-                        onChanged: (value) => _updateSettings(
-                          _settings.copyWith(showReadReceipts: value),
-                        ),
-                        isDark: isDark,
+                      isDark: isDark,
+                    ),
+                    _buildDivider(isDark),
+                    _buildSwitchTile(
+                      title: l10n?.settingsReadReceipts ?? 'Read Receipts',
+                      subtitle:
+                          l10n?.settingsLetOthersKnowYouRead ??
+                          'Let others know you read their messages',
+                      icon: Icons.done_all,
+                      value: _settings.showReadReceipts,
+                      onChanged: (value) => _updateSettings(
+                        _settings.copyWith(showReadReceipts: value),
                       ),
-                      _buildDivider(isDark),
-                      _buildSwitchTile(
-                        title:
-                            l10n?.settingsTypingIndicator ?? 'Typing Indicator',
-                        subtitle:
-                            l10n?.settingsLetOthersKnowYouTyping ??
-                            'Let others know you are typing',
-                        icon: Icons.keyboard,
-                        value: _settings.showTypingIndicator,
-                        onChanged: (value) => _updateSettings(
-                          _settings.copyWith(showTypingIndicator: value),
-                        ),
-                        isDark: isDark,
+                      isDark: isDark,
+                    ),
+                    _buildDivider(isDark),
+                    _buildSwitchTile(
+                      title:
+                          l10n?.settingsTypingIndicator ?? 'Typing Indicator',
+                      subtitle:
+                          l10n?.settingsLetOthersKnowYouTyping ??
+                          'Let others know you are typing',
+                      icon: Icons.keyboard,
+                      value: _settings.showTypingIndicator,
+                      onChanged: (value) => _updateSettings(
+                        _settings.copyWith(showTypingIndicator: value),
                       ),
-                    ],
-                  ),
+                      isDark: isDark,
+                    ),
+                  ],
                 ),
 
                 // 移动端显示截图防护
@@ -407,7 +398,11 @@ class _PrivacySettingsPageState extends State<PrivacySettingsPage> {
                     isDark,
                   ),
                   Container(
-                    color: context.surfaceColor,
+                    margin: const EdgeInsets.symmetric(
+                      horizontal: AppDimensions.spacing,
+                    ),
+                    decoration: chatCardDecoration(context),
+                    clipBehavior: Clip.antiAlias,
                     child: _buildSwitchTile(
                       title:
                           l10n?.settingsScreenshotProtection ??
@@ -426,7 +421,6 @@ class _PrivacySettingsPageState extends State<PrivacySettingsPage> {
                         }
                       },
                       isDark: isDark,
-                      iconColor: AppColors.error,
                     ),
                   ),
                 ],
@@ -460,7 +454,7 @@ class _PrivacySettingsPageState extends State<PrivacySettingsPage> {
   Widget _buildDivider(bool isDark) {
     return Padding(
       padding: const EdgeInsets.only(left: 56),
-      child: Divider(height: 1, color: context.dividerColor),
+      child: Divider(height: 1, color: context.dividerThin),
     );
   }
 
@@ -471,7 +465,6 @@ class _PrivacySettingsPageState extends State<PrivacySettingsPage> {
     required bool value,
     required ValueChanged<bool> onChanged,
     required bool isDark,
-    Color? iconColor,
   }) {
     return Padding(
       padding: const EdgeInsets.symmetric(
@@ -480,15 +473,7 @@ class _PrivacySettingsPageState extends State<PrivacySettingsPage> {
       ),
       child: Row(
         children: [
-          Container(
-            width: 32,
-            height: 32,
-            decoration: BoxDecoration(
-              color: iconColor ?? AppColors.primaryOf(context),
-              borderRadius: BorderRadius.circular(6),
-            ),
-            child: Icon(icon, color: Colors.white, size: 20),
-          ),
+          meIconBox(context, icon),
           const SizedBox(width: AppDimensions.spacingM),
           Expanded(
             child: Column(
@@ -535,7 +520,6 @@ class _PrivacySettingsPageState extends State<PrivacySettingsPage> {
     required String value,
     required VoidCallback onTap,
     required bool isDark,
-    Color? iconColor,
   }) {
     return InkWell(
       onTap: onTap,
@@ -546,15 +530,7 @@ class _PrivacySettingsPageState extends State<PrivacySettingsPage> {
         ),
         child: Row(
           children: [
-            Container(
-              width: 32,
-              height: 32,
-              decoration: BoxDecoration(
-                color: iconColor ?? AppColors.primaryOf(context),
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child: Icon(icon, color: Colors.white, size: 20),
-            ),
+            meIconBox(context, icon),
             const SizedBox(width: AppDimensions.spacingM),
             Expanded(
               child: Column(
@@ -617,15 +593,7 @@ class _PrivacySettingsPageState extends State<PrivacySettingsPage> {
         ),
         child: Row(
           children: [
-            Container(
-              width: 32,
-              height: 32,
-              decoration: BoxDecoration(
-                color: AppColors.info,
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child: Icon(icon, color: Colors.white, size: 20),
-            ),
+            meIconBox(context, icon),
             const SizedBox(width: AppDimensions.spacingM),
             Expanded(
               child: Text(
@@ -685,15 +653,7 @@ class _PrivacySettingsPageState extends State<PrivacySettingsPage> {
         ),
         child: Row(
           children: [
-            Container(
-              width: 32,
-              height: 32,
-              decoration: BoxDecoration(
-                color: Colors.grey,
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child: Icon(icon, color: Colors.white, size: 20),
-            ),
+            meIconBox(context, icon),
             const SizedBox(width: AppDimensions.spacingM),
             Expanded(
               child: Text(
@@ -820,7 +780,7 @@ class _PrivacySettingsPageState extends State<PrivacySettingsPage> {
             controller: controller,
             decoration: const InputDecoration(
               hintText: 'http://127.0.0.1:7890',
-              border: OutlineInputBorder(),
+              border: InputBorder.none,
             ),
             keyboardType: TextInputType.url,
           ),

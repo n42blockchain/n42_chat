@@ -9,6 +9,8 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../core/di/injection.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_dimensions.dart';
+import '../../../core/theme/chat_card_decoration.dart';
 import '../../../core/theme/chat_colors.dart';
 import '../../../core/theme/chat_contrast.dart';
 import '../../../data/datasources/matrix/matrix_client_manager.dart';
@@ -17,6 +19,7 @@ import '../../blocs/contact/contact_bloc.dart';
 import '../../blocs/moment/moment_bloc.dart';
 import '../../blocs/moment/moment_event.dart';
 import '../../blocs/moment/moment_state.dart';
+import '../../widgets/common/common_widgets.dart';
 import '../../widgets/common/n42_avatar.dart';
 import '../../widgets/common/n42_tap_area.dart';
 import '../chat/viewers/video_player_page.dart';
@@ -168,20 +171,16 @@ class _MomentListViewState extends State<_MomentListView> {
         controller: _scrollController,
         slivers: [
           // 顶部封面和头像
-          SliverAppBar(
+          N42SliverAppBar(
             expandedHeight: 280,
             pinned: true,
-            backgroundColor: context.navBarColor,
             flexibleSpace: FlexibleSpaceBar(
               background: _buildCoverSection(context, isDark),
             ),
-            title: Text(
-              _isUserMode
-                  ? (s?.momentUserMoments(widget.userName ?? '') ??
-                        '${widget.userName}\'s Moments')
-                  : (s?.commonMoments ?? 'Moments'),
-              style: TextStyle(color: context.textPrimary),
-            ),
+            title: _isUserMode
+                ? (s?.momentUserMoments(widget.userName ?? '') ??
+                      '${widget.userName}\'s Moments')
+                : (s?.commonMoments ?? 'Moments'),
             actions: [
               if (!_isUserMode)
                 IconButton(
@@ -220,20 +219,10 @@ class _MomentListViewState extends State<_MomentListView> {
               if (state.moments.isEmpty) {
                 return SliverFillRemaining(
                   child: Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          Icons.photo_library_outlined,
-                          size: 64,
-                          color: context.textTertiary,
-                        ),
-                        const SizedBox(height: 16),
-                        Text(
-                          s?.momentNoMomentsYet ?? 'No moments yet',
-                          style: TextStyle(color: context.textSecondary),
-                        ),
-                      ],
+                    child: N42EmptyState(
+                      title: s?.momentNoMomentsYet ?? 'No moments yet',
+                      icon: Icons.photo_library_outlined,
+                      iconColor: AppColors.primaryOf(context),
                     ),
                   ),
                 );
@@ -277,6 +266,8 @@ class _MomentListViewState extends State<_MomentListView> {
           ? null
           : FloatingActionButton(
               tooltip: s?.ui3MomentCreateTitle ?? 'Create Moment',
+              backgroundColor: AppColors.primaryFillOf(context),
+              foregroundColor: Colors.white,
               onPressed: () => _openCreateMoment(context),
               child: const Icon(Icons.add),
             ),
@@ -409,13 +400,13 @@ class _MomentTile extends StatelessWidget {
 
   Widget _buildContent(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: context.surfaceColor,
-        border: Border(
-          bottom: BorderSide(color: context.dividerColor, width: 0.5),
-        ),
+      margin: const EdgeInsets.symmetric(
+        horizontal: AppDimensions.spacing,
+        vertical: AppDimensions.spacingS / 2,
       ),
+      padding: const EdgeInsets.all(AppDimensions.spacing),
+      decoration: chatCardDecoration(context),
+      clipBehavior: Clip.antiAlias,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -911,7 +902,7 @@ class _MomentTile extends StatelessWidget {
               ],
             ),
             if (visibleComments.isNotEmpty)
-              Divider(color: context.dividerColor, height: 16),
+              Divider(color: context.dividerThin, height: 16),
           ],
 
           // 评论列表
@@ -1115,7 +1106,7 @@ class _MomentCommentDialogState extends State<_MomentCommentDialog> {
           enabled: !_isSubmitting,
           decoration: InputDecoration(
             hintText: s?.momentWriteComment ?? 'Write a comment...',
-            border: const OutlineInputBorder(),
+            border: InputBorder.none,
           ),
         ),
         actions: [

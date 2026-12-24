@@ -13,6 +13,8 @@ import 'bridge_detail_page.dart';
 import '../../../core/theme/app_dimensions.dart';
 import '../../../../l10n/app_localizations.dart';
 
+import '../../widgets/common/n42_app_bar.dart';
+
 /// Page displaying all available bridge platforms and their connection status.
 ///
 /// Shows a list of Mautrix bridge platforms grouped by status:
@@ -90,11 +92,8 @@ class _BridgeListPageState extends State<BridgeListPage> {
 
     return Scaffold(
       backgroundColor: context.pageBackground,
-      appBar: AppBar(
-        title: const Text('Connected Accounts'),
-        backgroundColor: context.navBarColor,
-        foregroundColor: context.textPrimary,
-        elevation: 0.5,
+      appBar: N42AppBar(
+        title: 'Connected Accounts',
         actions: [
           if (!_isLoading)
             IconButton(

@@ -11,6 +11,8 @@ import '../../../data/datasources/local/preferences_datasource.dart';
 import '../../../core/theme/app_dimensions.dart';
 import '../../../core/theme/chat_card_decoration.dart';
 
+import '../../widgets/common/me_style_widgets.dart';
+
 /// 自动下载设置页
 class AutoDownloadSettingsPage extends StatefulWidget {
   const AutoDownloadSettingsPage({super.key});
@@ -266,31 +268,28 @@ class _AutoDownloadSettingsPageState extends State<AutoDownloadSettingsPage> {
     required IconData icon,
     required List<Widget> children,
   }) {
-    return Material(
-      color: context.surfaceColor,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-            child: Row(
-              children: [
-                Icon(icon, size: 20, color: AppColors.primaryOf(context)),
-                const SizedBox(width: AppDimensions.spacingS),
-                Text(
-                  title,
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                    color: context.textPrimary,
-                  ),
+    return meGroupCard(
+      context,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+          child: Row(
+            children: [
+              Icon(icon, size: 20, color: AppColors.primaryOf(context)),
+              const SizedBox(width: AppDimensions.spacingS),
+              Text(
+                title,
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                  color: context.textPrimary,
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-          ...children,
-        ],
-      ),
+        ),
+        ...children,
+      ],
     );
   }
 

@@ -10,6 +10,10 @@ import '../../../integration/bridge/bridge_platform.dart';
 import '../../../integration/bridge/bridge_state.dart';
 import '../../../core/theme/app_dimensions.dart';
 
+import '../../widgets/common/n42_app_bar.dart';
+
+import '../../../core/theme/chat_card_decoration.dart';
+
 /// Detail page for a single bridge platform.
 ///
 /// Shows connection status, allows login/logout, and provides
@@ -186,12 +190,7 @@ class _BridgeDetailPageState extends State<BridgeDetailPage> {
 
     return Scaffold(
       backgroundColor: context.pageBackground,
-      appBar: AppBar(
-        title: Text(_info.displayName),
-        backgroundColor: context.navBarColor,
-        foregroundColor: context.textPrimary,
-        elevation: 0.5,
-      ),
+      appBar: N42AppBar(title: _info.displayName),
       body: ListView(
         children: [
           _buildHeader(isDark),
@@ -217,7 +216,9 @@ class _BridgeDetailPageState extends State<BridgeDetailPage> {
 
   Widget _buildHeader(bool isDark) {
     return Container(
-      color: context.surfaceColor,
+      margin: const EdgeInsets.symmetric(horizontal: AppDimensions.spacing),
+      decoration: chatCardDecoration(context),
+      clipBehavior: Clip.antiAlias,
       padding: const EdgeInsets.all(AppDimensions.spacingXL),
       child: Column(
         children: [

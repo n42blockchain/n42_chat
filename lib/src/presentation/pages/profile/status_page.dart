@@ -365,9 +365,7 @@ class _StatusPageState extends State<StatusPage> {
         borderRadius: BorderRadius.circular(AppDimensions.radiusM),
         child: Container(
           width: (MediaQuery.of(context).size.width - 32 - 16) / 5,
-          padding: const EdgeInsets.symmetric(
-            vertical: AppDimensions.spacingS,
-          ),
+          padding: const EdgeInsets.symmetric(vertical: AppDimensions.spacingS),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -416,7 +414,7 @@ class _StatusPageState extends State<StatusPage> {
           decoration: InputDecoration(
             hintText:
                 S.of(context)?.profileEnterYourStatus ?? 'Enter your status...',
-            border: const OutlineInputBorder(),
+            border: InputBorder.none,
           ),
         ),
         actions: [
