@@ -6,6 +6,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:n42_chat/src/core/services/archive_integrity_service.dart';
 import 'package:n42_chat/src/data/datasources/local/archive_database.dart';
+import 'package:path/path.dart' as p;
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 
 class _TemporaryDocuments extends PathProviderPlatform {
@@ -161,7 +162,7 @@ void main() {
         db: sourceDb,
       ).listExportedArchives();
 
-      expect(archives.map((file) => file.path.split('/').last), [
+      expect(archives.map((file) => p.basename(file.path)), [
         'archive_Q1.db.gz',
         'archive_Q2.db.gz',
       ]);
