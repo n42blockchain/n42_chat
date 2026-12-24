@@ -5,7 +5,7 @@ import '../../../core/di/injection.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../data/datasources/local/preferences_datasource.dart';
 import '../../widgets/common/common_widgets.dart';
-import '../../widgets/common/me_style_widgets.dart';
+import '../../widgets/settings/settings_hub_widgets.dart';
 import 'auto_download_settings_page.dart';
 import 'chat_background_page.dart';
 import 'quick_replies_page.dart';
@@ -20,8 +20,7 @@ class ChatSettingsPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = S.of(context);
     Widget entry(IconData icon, String label, WidgetBuilder builder) =>
-        meMenuItem(
-          context,
+        SettingsRow(
           icon: icon,
           title: label,
           onTap: () {
@@ -63,18 +62,8 @@ class ChatSettingsPage extends StatelessWidget {
         onBackPressed: () => Navigator.of(context).pop(),
       ),
       body: ListView(
-        padding: mePagePadding,
-        children: [
-          meGroupCard(
-            context,
-            children: [
-              for (var i = 0; i < entries.length; i++) ...[
-                if (i > 0) meDivider(context),
-                entries[i],
-              ],
-            ],
-          ),
-        ],
+        padding: settingsPagePadding(context),
+        children: [SettingsGroup(children: entries)],
       ),
     );
   }

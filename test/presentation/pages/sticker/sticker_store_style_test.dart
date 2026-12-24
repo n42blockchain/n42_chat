@@ -145,9 +145,7 @@ void main() {
     expect(cards, isNotEmpty);
     for (final decoration in cards) {
       expect(decoration.border, isNull);
-      expect(decoration.boxShadow, hasLength(1));
-      expect(decoration.boxShadow!.single.offset, const Offset(0, 2));
-      expect(decoration.boxShadow!.single.blurRadius, 8);
+      expect(decoration.boxShadow, isNull);
     }
 
     final addButton = tester.widget<N42Button>(
@@ -181,7 +179,7 @@ void main() {
     final cards = _v3CardDecorations(tester);
     expect(cards, hasLength(1));
     expect(cards.single.border, isNull);
-    expect(cards.single.boxShadow, hasLength(1));
+    expect(cards.single.boxShadow, isNull);
   });
 
   testWidgets('empty states use N42EmptyState with Browse Store CTA', (

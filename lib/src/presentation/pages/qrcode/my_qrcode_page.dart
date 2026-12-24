@@ -19,6 +19,7 @@ import '../../../data/datasources/matrix/matrix_client_manager.dart';
 import '../../widgets/common/common_widgets.dart';
 import '../../../core/utils/debug_log.dart';
 import '../../../core/theme/app_dimensions.dart';
+import '../../../core/theme/app_text_styles.dart';
 
 enum _QRCodeStyle { n42, classic, ocean, berry }
 
@@ -37,6 +38,7 @@ class _MyQRCodePageState extends State<MyQRCodePage> {
   String? _avatarUrl;
   AvatarDecorationPreset _avatarDecorationPreset = AvatarDecorationPreset.none;
   _QRCodeStyle _qrStyle = _QRCodeStyle.n42;
+  bool _loadFailed = false;
 
   @override
   void initState() {
@@ -72,6 +74,7 @@ class _MyQRCodePageState extends State<MyQRCodePage> {
       }
     } catch (e) {
       debugLog('Failed to load user info: $e');
+      if (mounted) setState(() => _loadFailed = true);
     }
   }
 
@@ -155,11 +158,6 @@ class _MyQRCodePageState extends State<MyQRCodePage> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = context.isDarkMode;
-    final cardColor = _qrCardColor(ChatColors.of(context));
-    final textColor = AppColors.textPrimaryOf(isDark);
-    final subtitleColor = AppColors.textSecondaryOf(isDark);
-
     return Scaffold(
       backgroundColor: context.pageBackground,
       appBar: N42AppBar(
@@ -173,176 +171,117 @@ class _MyQRCodePageState extends State<MyQRCodePage> {
           ),
         ],
       ),
-      body: Center(
-        child: RepaintBoundary(
-          key: _qrKey,
-          child: Container(
-            margin: const EdgeInsets.all(AppDimensions.spacingXXL),
-            padding: const EdgeInsets.all(AppDimensions.spacingXL),
-            decoration: chatCardDecoration(context, color: cardColor),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // 用户信息
-                Row(
-                  children: [
-                    // 头像
-                    N42Avatar(
-                      imageUrl: _avatarUrl,
-                      name: _displayName ?? 'U',
-                      size: 56,
-                      decorationPreset: _avatarDecorationPreset,
-                    ),
-                    const SizedBox(width: AppDimensions.spacing),
-                    // 名字和ID
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            _displayName ??
-                                (S.of(context)?.commonLoading ?? 'Loading...'),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w600,
-                              height: 1.3,
-                              color: textColor,
-                            ),
-                          ),
-                          const SizedBox(height: AppDimensions.spacingXS),
-                          Text(
-                            _userId ?? '',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 13,
-                              height: 1.3,
-                              color: subtitleColor,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-
-                const SizedBox(height: AppDimensions.spacingXXL),
-
-                // 二维码
-                if (_userId != null)
-                  Container(
-                    padding: const EdgeInsets.all(AppDimensions.spacing),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(
-                        AppDimensions.radiusL,
-                      ),
-                    ),
-                    child: QrImageView(
-                      data: _qrData,
-                      version: QrVersions.auto,
-                      size: 200,
-                      backgroundColor: _qrBackgroundColor,
-                      eyeStyle: QrEyeStyle(
-                        eyeShape: _qrEyeShape,
-                        color: _qrEyeColor,
-                      ),
-                      dataModuleStyle: QrDataModuleStyle(
-                        dataModuleShape: _qrDataModuleShape,
-                        color: _qrDataColor,
-                      ),
-                    ),
-                  )
-                else
-                  Container(
-                    width: 232,
-                    height: 232,
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(
-                        AppDimensions.radiusL,
-                      ),
-                    ),
-                    child: const Center(child: CircularProgressIndicator()),
+      bottomNavigationBar: _loadFailed
+          ? null
+          : SafeArea(
+              minimum: const EdgeInsets.all(AppDimensions.spacing),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  N42Button.primary(
+                    text: S.of(context)?.commonShare ?? 'Share',
+                    onPressed: _userId == null ? null : _shareQRCode,
                   ),
-
-                const SizedBox(height: AppDimensions.spacingXL),
-
-                // 提示文字
-                Text(
-                  S.of(context)?.qrcodeScanQrToAddMe ??
-                      'Scan the QR code above to add me as a friend',
-                  textAlign: TextAlign.center,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 14,
-                    height: 1.4,
-                    color: subtitleColor,
+                  const SizedBox(height: AppDimensions.spacingS),
+                  N42Button.secondary(
+                    text: S.of(context)?.qrcodeCopyId ?? 'Copy ID',
+                    onPressed: _userId == null ? null : _copyUserId,
                   ),
-                ),
-
-                const SizedBox(height: AppDimensions.spacingXL),
-
-                // 操作按钮
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    _buildActionButton(
-                      icon: Icons.copy,
-                      label: S.of(context)?.qrcodeCopyId ?? 'Copy ID',
-                      onTap: _copyUserId,
-                      isDark: isDark,
-                    ),
-                    const SizedBox(width: AppDimensions.spacingXXL),
-                    _buildActionButton(
-                      icon: Icons.share,
-                      label: S.of(context)?.commonShare ?? 'Share',
-                      onTap: _shareQRCode,
-                      isDark: isDark,
-                    ),
-                  ],
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-        ),
-      ),
+      body: _loadFailed
+          ? N42EmptyState(
+              icon: Icons.cloud_off_outlined,
+              iconSize: 64,
+              title: S.of(context)?.commonLoadFailed ?? 'Failed to load',
+              buttonText: S.of(context)?.commonRetry ?? 'Retry',
+              onButtonPressed: () {
+                setState(() => _loadFailed = false);
+                _loadUserInfo();
+              },
+            )
+          : Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(AppDimensions.spacing),
+                // Only the card is captured for sharing.
+                child: RepaintBoundary(key: _qrKey, child: _buildCard()),
+              ),
+            ),
     );
   }
 
-  Widget _buildActionButton({
-    required IconData icon,
-    required String label,
-    required VoidCallback onTap,
-    required bool isDark,
-  }) {
-    return GestureDetector(
-      onTap: onTap,
+  Widget _buildCard() {
+    final cardColor = _qrCardColor(ChatColors.of(context));
+    // Presets may put a light card on a dark page: text follows the card.
+    final onDark =
+        ThemeData.estimateBrightnessForColor(cardColor) == Brightness.dark;
+    final textColor = AppColors.textPrimaryOf(onDark);
+    final subtitleColor = AppColors.textSecondaryOf(onDark);
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(AppDimensions.spacingXL),
+      decoration: chatCardDecoration(context, color: cardColor),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              color: AppColors.primaryOf(context).withValues(alpha: 0.1),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(icon, color: AppColors.primaryOf(context), size: 24),
+          N42Avatar(
+            imageUrl: _avatarUrl,
+            name: _displayName ?? 'U',
+            size: 56,
+            decorationPreset: _avatarDecorationPreset,
           ),
-          const SizedBox(height: AppDimensions.spacingS),
+          const SizedBox(height: AppDimensions.spacingM),
           Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 12,
-              height: 1.3,
-              color: AppColors.textSecondaryOf(isDark),
+            _displayName ?? (S.of(context)?.commonLoading ?? 'Loading...'),
+            textAlign: TextAlign.center,
+            style: AppTextStyles.headlineMedium.copyWith(color: textColor),
+          ),
+          if (_userId != null) ...[
+            const SizedBox(height: AppDimensions.spacingXS),
+            // The full ID: people compare it before adding a contact.
+            Text(
+              _userId!,
+              textAlign: TextAlign.center,
+              style: AppTextStyles.bodySmall.copyWith(color: subtitleColor),
             ),
+          ],
+          const SizedBox(height: AppDimensions.spacingXL),
+          Container(
+            padding: const EdgeInsets.all(AppDimensions.spacing),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(AppDimensions.radiusL),
+            ),
+            child: _userId == null
+                ? const SizedBox.square(
+                    dimension: 220,
+                    child: Center(child: CircularProgressIndicator()),
+                  )
+                : QrImageView(
+                    data: _qrData,
+                    version: QrVersions.auto,
+                    size: 220,
+                    semanticsLabel:
+                        S.of(context)?.commonMyQrCode ?? 'My QR Code',
+                    backgroundColor: _qrBackgroundColor,
+                    eyeStyle: QrEyeStyle(
+                      eyeShape: _qrEyeShape,
+                      color: _qrEyeColor,
+                    ),
+                    dataModuleStyle: QrDataModuleStyle(
+                      dataModuleShape: _qrDataModuleShape,
+                      color: _qrDataColor,
+                    ),
+                  ),
+          ),
+          const SizedBox(height: AppDimensions.spacing),
+          Text(
+            S.of(context)?.qrcodeScanQrToAddMe ??
+                'Scan the QR code above to add me as a friend',
+            textAlign: TextAlign.center,
+            style: AppTextStyles.bodySmall.copyWith(color: subtitleColor),
           ),
         ],
       ),
@@ -515,7 +454,9 @@ class _MyQRCodePageState extends State<MyQRCodePage> {
         return Container(
           decoration: BoxDecoration(
             color: sheetContext.surfaceColor,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+            borderRadius: const BorderRadius.vertical(
+              top: Radius.circular(AppDimensions.dialogRadius),
+            ),
           ),
           child: SafeArea(
             child: Column(
@@ -528,7 +469,7 @@ class _MyQRCodePageState extends State<MyQRCodePage> {
                   width: 40,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: AppColors.divider,
+                    color: sheetContext.dividerThin,
                     borderRadius: BorderRadius.circular(AppDimensions.radiusXS),
                   ),
                 ),

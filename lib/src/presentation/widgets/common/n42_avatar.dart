@@ -273,6 +273,9 @@ class N42Avatar extends StatelessWidget {
         imageUrl: resolvedImageUrl,
         fit: BoxFit.cover,
         httpHeaders: headers,
+        // Decode at display size. Twice the side keeps cover-cropped
+        // photos that are not square sharp.
+        memCacheWidth: imageSize * 2,
         cacheManager: _avatarCacheManager,
         placeholder: (context, url) => _buildFallbackAvatar(),
         errorWidget: (context, url, error) {

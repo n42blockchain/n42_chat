@@ -248,6 +248,12 @@ class _ChatPageState extends State<_ChatPageContent> with WidgetsBindingObserver
   // 消息 GlobalKey 映射，用于获取消息气泡位置
   final Map<String, GlobalKey> _messageKeys = {};
 
+  // Rows already built, by message ID, with everything they were built from.
+  final Map<String, (Object, Widget)> _messageRows = {};
+
+  // Error whose snack bar is already showing.
+  String? _shownError;
+
   // ChatInputBar 的 GlobalKey，用于调用取消录音方法
   final GlobalKey<ChatInputBarState> _inputBarKey =
       GlobalKey<ChatInputBarState>();
@@ -256,8 +262,8 @@ class _ChatPageState extends State<_ChatPageContent> with WidgetsBindingObserver
   final Set<String> _recalledMessageIds = {};
   String? _lastRecalledContent;
 
-  /// 无障碍 live-region：已播报过的最后一条「对方」消息 id（去重，避免重复播报）。
-  String? _lastAnnouncedIncomingId;
+  /// 无障碍 live-region：已见过的最新一条消息（去重，避免重复播报）。
+  MessageEntity? _newestSeenMessage;
 
   // 多选模式
   bool _isMultiSelectMode = false;
@@ -368,6 +374,10 @@ class _ChatPageState extends State<_ChatPageContent> with WidgetsBindingObserver
     // 缓存 bloc 引用供 dispose 使用：dispose 阶段 widget 已 deactivated，
     // 再走 context.read 会触发 "deactivated context" 警告（九测真机记录）。
     _chatBloc = context.read<ChatBloc>();
+    final current = _chatBloc!.state;
+    if (current.roomId == widget.conversation.id) {
+      _newestSeenMessage = current.messages.firstOrNull;
+    }
 
     // 设置当前活跃房间（避免弹出通知）
     N42Chat.pushService?.setActiveRoom(widget.conversation.id);
@@ -1380,6 +1390,9 @@ class _ChatPageState extends State<_ChatPageContent> with WidgetsBindingObserver
       onPressed: _scrollToBottom,
       tooltip: S.of(context)?.a11yScrollToBottom ?? 'Scroll to bottom',
       backgroundColor: context.surfaceColor,
+      elevation: 0,
+      highlightElevation: 0,
+      shape: CircleBorder(side: BorderSide(color: context.dividerColor)),
       child: Icon(Icons.keyboard_arrow_down, color: context.textSecondary),
     );
   }
@@ -1560,17 +1573,17 @@ class _ChatPageState extends State<_ChatPageContent> with WidgetsBindingObserver
 
   /// 新「对方」消息到达时,经 [SemanticsService] 主动播报给屏幕阅读器。
   ///
-  /// 只播报最后一条且为对方发送的新消息(自己发的不报),并用
-  /// [_lastAnnouncedIncomingId] 去重,避免分页/刷新重复触发。
+  /// 只播报最新一条且为对方发送的新消息(自己发的不报),并用
+  /// [_newestSeenMessage] 去重,避免分页/刷新/删除重复触发。
   void _announceIncomingMessage(BuildContext context, ChatState state) {
     if (state.messages.isEmpty) return;
-    final last = state.messages.last;
-    if (last.isFromMe) return;
-    if (last.id == _lastAnnouncedIncomingId) return;
-    // 初次进入会话(此前没播报过任何消息)不播报历史最后一条,只记录基线。
-    final isFirstSync = _lastAnnouncedIncomingId == null;
-    _lastAnnouncedIncomingId = last.id;
-    if (isFirstSync) return;
+    // Messages are sorted newest first.
+    final last = state.messages.first;
+    final seen = _newestSeenMessage;
+    _newestSeenMessage = last;
+    // 初次进入会话不播报历史最后一条,只记录基线。
+    if (seen == null || last.isFromMe) return;
+    if (last.id == seen.id || last.timestamp.isBefore(seen.timestamp)) return;
 
     final a11y = A11yL10n.of(context);
     final preview = last.type == MessageType.text ? last.content.trim() : '';

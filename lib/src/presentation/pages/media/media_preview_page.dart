@@ -14,6 +14,8 @@ import '../../../core/utils/matrix_utils.dart' as mx_utils;
 import '../../../data/datasources/matrix/matrix_client_manager.dart';
 import '../../../core/utils/debug_log.dart';
 import '../../../core/theme/app_dimensions.dart';
+import '../../../core/theme/app_text_styles.dart';
+import '../../widgets/media/media_load_error.dart';
 
 /// 媒体项数据
 class MediaItem {
@@ -63,13 +65,21 @@ class _MediaPreviewPageState extends State<MediaPreviewPage> {
   late int _currentIndex;
   bool _showToolbar = true;
   VideoPlayerController? _videoController;
+  String? _videoError;
+
+  /// Part of the image key: a new value makes a failed image load again.
+  int _imageAttempt = 0;
+  http.Client? _downloadClient;
+
+  /// Bumped on every page change; an older load must not start playing.
+  int _videoGeneration = 0;
   // 累计创建的临时文件，在 dispose 时统一清理
   final _tempFiles = <File>[];
 
   @override
   void initState() {
     super.initState();
-    _currentIndex = widget.initialIndex;
+    _currentIndex = widget.initialIndex.clamp(0, widget.items.length - 1);
     _pageController = PageController(initialPage: _currentIndex);
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
 
@@ -80,6 +90,7 @@ class _MediaPreviewPageState extends State<MediaPreviewPage> {
 
   @override
   void dispose() {
+    _downloadClient?.close();
     _videoController?.dispose();
     for (final f in _tempFiles) {
       f.delete().ignore();
@@ -90,74 +101,98 @@ class _MediaPreviewPageState extends State<MediaPreviewPage> {
   }
 
   Future<void> _initVideoPlayer(String url) async {
-    unawaited(_videoController?.dispose());
-    _videoController = null;
+    final generation = ++_videoGeneration;
+    bool isStale() => !mounted || generation != _videoGeneration;
 
-    final headers = mx_utils.MatrixUtils.buildAuthenticatedMediaHeaders(
-      url,
-      client: getIt<MatrixClientManager>().client,
-    );
-
-    VideoPlayerController controller;
-    // iOS：AVFoundation 在 HTTP 重定向时丢弃 Authorization header，
-    // 需要先将视频流式下载至临时文件再播放。
-    if (Platform.isIOS && headers.isNotEmpty) {
-      try {
-        final request = http.Request('GET', Uri.parse(url));
-        request.headers.addAll(headers);
-        final httpClient = http.Client();
-        final streamResponse = await httpClient.send(request);
-        if (streamResponse.statusCode == 200) {
-          final dir = await getTemporaryDirectory();
-          final file = File(
-            '${dir.path}/preview_${DateTime.now().millisecondsSinceEpoch}.mp4',
-          );
-          final sink = file.openWrite();
-          await streamResponse.stream.pipe(sink);
-          await sink.close();
-          httpClient.close();
-          _tempFiles.add(file);
-          controller = VideoPlayerController.file(file);
-        } else {
-          httpClient.close();
-          debugLog(
-            'iOS video download returned ${streamResponse.statusCode}, falling back',
-          );
-          controller = VideoPlayerController.networkUrl(Uri.parse(url));
-        }
-      } catch (e) {
-        debugLog('iOS video download error, falling back: $e');
-        controller = VideoPlayerController.networkUrl(Uri.parse(url));
-      }
-    } else {
-      controller = VideoPlayerController.networkUrl(
-        Uri.parse(url),
-        httpHeaders: headers,
-      );
-    }
-
-    _videoController = controller;
+    VideoPlayerController? controller;
     try {
+      final headers = mx_utils.MatrixUtils.buildAuthenticatedMediaHeaders(
+        url,
+        client: getIt<MatrixClientManager>().client,
+      );
+
+      // iOS：AVFoundation 在 HTTP 重定向时丢弃 Authorization header，
+      // 需要先将视频流式下载至临时文件再播放。
+      if (Platform.isIOS && headers.isNotEmpty) {
+        final file = await _downloadVideo(url, headers);
+        if (isStale()) return;
+        controller = file != null
+            ? VideoPlayerController.file(file)
+            : VideoPlayerController.networkUrl(Uri.parse(url));
+      } else {
+        controller = VideoPlayerController.networkUrl(
+          Uri.parse(url),
+          httpHeaders: headers,
+        );
+      }
+
       await controller.initialize();
+      if (isStale()) {
+        await controller.dispose();
+        return;
+      }
+      setState(() => _videoController = controller);
       await controller.play();
-      if (mounted) setState(() {});
     } catch (e) {
       debugLog('Video player init failed: $e');
+      if (_videoController != controller) controller?.dispose().ignore();
+      if (!isStale()) setState(() => _videoError = e.toString());
+    }
+  }
+
+  /// Returns null when the download fails; the caller falls back to the URL.
+  Future<File?> _downloadVideo(String url, Map<String, String> headers) async {
+    final httpClient = _downloadClient = http.Client();
+    try {
+      final request = http.Request('GET', Uri.parse(url));
+      request.headers.addAll(headers);
+      final streamResponse = await httpClient.send(request);
+      if (streamResponse.statusCode != 200) {
+        debugLog(
+          'iOS video download returned ${streamResponse.statusCode}, falling back',
+        );
+        return null;
+      }
+      final dir = await getTemporaryDirectory();
+      final file = File(
+        '${dir.path}/preview_${DateTime.now().millisecondsSinceEpoch}.mp4',
+      );
+      if (mounted) _tempFiles.add(file);
+      final sink = file.openWrite();
+      await streamResponse.stream.pipe(sink);
+      await sink.close();
+      if (!mounted) file.delete().ignore();
+      return file;
+    } catch (e) {
+      debugLog('iOS video download error, falling back: $e');
+      return null;
+    } finally {
+      httpClient.close();
     }
   }
 
   void _onPageChanged(int index) {
+    _videoGeneration++;
+    _downloadClient?.close();
+    _videoController?.dispose();
     setState(() {
       _currentIndex = index;
+      _videoController = null;
+      _videoError = null;
     });
-
-    _videoController?.pause();
-    _videoController?.dispose();
-    _videoController = null;
 
     if (widget.items[index].isVideo) {
       _initVideoPlayer(widget.items[index].url);
     }
+  }
+
+  void _retryVideo() {
+    _videoController?.dispose();
+    setState(() {
+      _videoController = null;
+      _videoError = null;
+    });
+    _initVideoPlayer(widget.items[_currentIndex].url);
   }
 
   void _toggleToolbar() {
@@ -187,7 +222,9 @@ class _MediaPreviewPageState extends State<MediaPreviewPage> {
               onPageChanged: _onPageChanged,
               itemBuilder: (context, index) {
                 final item = widget.items[index];
-                return item.isVideo ? _buildVideoView() : _buildImageView(item);
+                return item.isVideo
+                    ? _buildVideoView(item, index == _currentIndex)
+                    : _buildImageView(item);
               },
             ),
           ),
@@ -196,28 +233,10 @@ class _MediaPreviewPageState extends State<MediaPreviewPage> {
           if (_showToolbar)
             Positioned(top: 0, left: 0, right: 0, child: _buildTopBar()),
 
-          // 底部工具栏
-          if (_showToolbar)
+          // 底部工具栏（没有可用操作时不占位）
+          if (_showToolbar &&
+              (widget.onDownload != null || widget.onForward != null))
             Positioned(bottom: 0, left: 0, right: 0, child: _buildBottomBar()),
-
-          // 页码指示器
-          if (widget.items.length > 1)
-            Positioned(
-              top: MediaQuery.of(context).padding.top + 56,
-              left: 0,
-              right: 0,
-              child: Center(
-                child: Text(
-                  '${_currentIndex + 1} / ${widget.items.length}',
-                  // Shadow keeps the counter legible over bright media.
-                  style: const TextStyle(
-                    color: Colors.white70,
-                    fontSize: 14,
-                    shadows: [Shadow(color: Colors.black54, blurRadius: 4)],
-                  ),
-                ),
-              ),
-            ),
         ],
       ),
     );
@@ -229,61 +248,94 @@ class _MediaPreviewPageState extends State<MediaPreviewPage> {
       maxScale: 4.0,
       child: Center(
         child: CachedNetworkImage(
+          key: ValueKey('${item.url}#$_imageAttempt'),
           imageUrl: item.url,
           fit: BoxFit.contain,
-          placeholder: (_, _) => const Center(
-            child: CircularProgressIndicator(color: Colors.white),
-          ),
-          errorWidget: (_, _, _) => const Center(
-            child: Icon(Icons.broken_image, color: Colors.white54, size: 64),
+          httpHeaders: _authHeaders(item.url),
+          placeholder: (_, _) => _buildPoster(item, loading: true),
+          errorWidget: (_, _, _) => MediaLoadError(
+            message:
+                S.of(context)?.chatFailedToLoadImage ?? 'Failed to load image',
+            onRetry: () => setState(() => _imageAttempt++),
           ),
         ),
       ),
     );
   }
 
-  Widget _buildVideoView() {
-    if (_videoController == null || !_videoController!.value.isInitialized) {
-      return const Center(
-        child: CircularProgressIndicator(color: Colors.white),
+  Map<String, String> _authHeaders(String url) =>
+      mx_utils.MatrixUtils.buildAuthenticatedMediaHeaders(
+        url,
+        client: MatrixClientManager.instance.client,
       );
+
+  /// The already cached thumbnail stands in while the full media loads.
+  Widget _buildPoster(MediaItem item, {required bool loading}) {
+    final thumbnail = item.thumbnailUrl;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        if (thumbnail != null && thumbnail.isNotEmpty)
+          CachedNetworkImage(
+            imageUrl: thumbnail,
+            fit: BoxFit.contain,
+            httpHeaders: _authHeaders(thumbnail),
+            errorWidget: (_, _, _) => const SizedBox.shrink(),
+          ),
+        if (loading)
+          const Center(child: CircularProgressIndicator(color: Colors.white)),
+      ],
+    );
+  }
+
+  Widget _buildVideoView(MediaItem item, bool isCurrent) {
+    if (isCurrent && _videoError != null) {
+      return MediaLoadError(
+        message: S.of(context)?.chatVideoLoadFailed ?? 'Video load failed',
+        detail: _videoError,
+        onRetry: _retryVideo,
+      );
+    }
+    final controller = _videoController;
+    if (!isCurrent || controller == null || !controller.value.isInitialized) {
+      return _buildPoster(item, loading: isCurrent);
     }
 
     return Center(
       child: AspectRatio(
-        aspectRatio: _videoController!.value.aspectRatio,
+        aspectRatio: controller.value.aspectRatio,
         child: Stack(
           alignment: Alignment.center,
           children: [
-            VideoPlayer(_videoController!),
-            Semantics(
-              button: true,
-              label: _videoController!.value.isPlaying
-                  ? (S.of(context)?.a11yPause ?? 'Pause')
-                  : (S.of(context)?.a11yPlay ?? 'Play'),
-              child: GestureDetector(
-                onTap: () {
-                  setState(() {
-                    _videoController!.value.isPlaying
-                        ? _videoController!.pause()
-                        : _videoController!.play();
-                  });
-                },
-                child: AnimatedOpacity(
-                  opacity: _videoController!.value.isPlaying ? 0.0 : 1.0,
-                  duration: const Duration(milliseconds: 200),
-                  child: Container(
-                    padding: const EdgeInsets.all(AppDimensions.spacingM),
-                    decoration: const BoxDecoration(
-                      color: Colors.black45,
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(
-                      Icons.play_arrow,
-                      color: Colors.white,
-                      size: 48,
-                    ),
+            VideoPlayer(controller),
+            // Listens to the player, so the button also returns at the end.
+            ValueListenableBuilder<VideoPlayerValue>(
+              valueListenable: controller,
+              builder: (context, value, child) => Semantics(
+                button: true,
+                label: value.isPlaying
+                    ? (S.of(context)?.a11yPause ?? 'Pause')
+                    : (S.of(context)?.a11yPlay ?? 'Play'),
+                child: GestureDetector(
+                  onTap: () =>
+                      value.isPlaying ? controller.pause() : controller.play(),
+                  child: AnimatedOpacity(
+                    opacity: value.isPlaying ? 0.0 : 1.0,
+                    duration: AppDimensions.animationFast,
+                    child: child,
                   ),
+                ),
+              ),
+              child: Container(
+                padding: const EdgeInsets.all(AppDimensions.spacingM),
+                decoration: const BoxDecoration(
+                  color: Colors.black45,
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.play_arrow,
+                  color: Colors.white,
+                  size: 48,
                 ),
               ),
             ),
@@ -293,7 +345,7 @@ class _MediaPreviewPageState extends State<MediaPreviewPage> {
               left: 0,
               right: 0,
               child: VideoProgressIndicator(
-                _videoController!,
+                controller,
                 allowScrubbing: true,
                 colors: const VideoProgressColors(
                   playedColor: Colors.white,
@@ -311,7 +363,11 @@ class _MediaPreviewPageState extends State<MediaPreviewPage> {
   Widget _buildTopBar() {
     final item = widget.items[_currentIndex];
     return Container(
-      padding: EdgeInsets.only(top: MediaQuery.of(context).padding.top),
+      padding: EdgeInsets.only(
+        top: MediaQuery.of(context).padding.top,
+        right: AppDimensions.spacing,
+        bottom: AppDimensions.spacingXL,
+      ),
       decoration: const BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topCenter,
@@ -334,20 +390,34 @@ class _MediaPreviewPageState extends State<MediaPreviewPage> {
                 if (item.senderName != null)
                   Text(
                     item.senderName!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       color: Colors.white,
-                      fontSize: 16,
+                      fontSize: AppFontSize.body,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
                 if (item.sentAt != null)
                   Text(
                     _formatDate(item.sentAt!),
-                    style: const TextStyle(color: Colors.white70, fontSize: 12),
+                    style: const TextStyle(
+                      color: Colors.white70,
+                      fontSize: AppFontSize.footnote,
+                    ),
                   ),
               ],
             ),
           ),
+          if (widget.items.length > 1)
+            Text(
+              '${_currentIndex + 1} / ${widget.items.length}',
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: AppFontSize.subheadline,
+                fontFeatures: [FontFeature.tabularFigures()],
+              ),
+            ),
         ],
       ),
     );
@@ -368,18 +438,18 @@ class _MediaPreviewPageState extends State<MediaPreviewPage> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
         children: [
-          IconButton(
-            icon: const Icon(Icons.download, color: Colors.white),
-            tooltip: S.of(context)?.chatDownload ?? 'Download',
-            onPressed: widget.onDownload,
-          ),
-          IconButton(
-            icon: const Icon(Icons.forward, color: Colors.white),
-            tooltip: S.of(context)?.commonForward ?? 'Forward',
-            onPressed: widget.onForward != null
-                ? () => widget.onForward!(_currentIndex)
-                : null,
-          ),
+          if (widget.onDownload != null)
+            IconButton(
+              icon: const Icon(Icons.download, color: Colors.white),
+              tooltip: S.of(context)?.chatDownload ?? 'Download',
+              onPressed: widget.onDownload,
+            ),
+          if (widget.onForward != null)
+            IconButton(
+              icon: const Icon(Icons.forward, color: Colors.white),
+              tooltip: S.of(context)?.commonForward ?? 'Forward',
+              onPressed: () => widget.onForward!(_currentIndex),
+            ),
         ],
       ),
     );

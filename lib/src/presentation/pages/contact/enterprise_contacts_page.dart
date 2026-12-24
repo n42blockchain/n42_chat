@@ -2,9 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/extensions/context_extension.dart';
-import '../../../core/theme/app_colors.dart';
 import '../../widgets/common/common_widgets.dart';
-import '../../../core/theme/app_dimensions.dart';
 
 /// 企业联系人列表页面
 class EnterpriseContactsPage extends StatelessWidget {
@@ -12,77 +10,20 @@ class EnterpriseContactsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = context.isDarkMode;
-
     return Scaffold(
       backgroundColor: context.pageBackground,
       appBar: N42AppBar(
         title:
             S.of(context)?.contactEnterpriseContacts ?? 'Enterprise Contacts',
       ),
-      body: Column(
-        children: [
-          Container(
-            color: context.surfaceColor,
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppDimensions.spacingM,
-              vertical: AppDimensions.spacingS,
-            ),
-            child: Container(
-              height: 36,
-              decoration: BoxDecoration(
-                color: AppColors.inputBgOf(isDark),
-                borderRadius: BorderRadius.circular(AppDimensions.radiusM),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.search, size: 20, color: context.textSupporting),
-                  const SizedBox(width: 6),
-                  Text(
-                    S.of(context)?.commonSearch ?? 'Search',
-                    style: TextStyle(
-                      fontSize: 15,
-                      color: context.textSupporting,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          Expanded(
-            child: Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    Icons.business_outlined,
-                    size: 64,
-                    color: context.textTertiary,
-                  ),
-                  const SizedBox(height: AppDimensions.spacing),
-                  Text(
-                    S.of(context)?.contactNoEnterpriseContacts ??
-                        'No enterprise contacts',
-                    style: TextStyle(
-                      fontSize: 16,
-                      color: context.textSecondary,
-                    ),
-                  ),
-                  const SizedBox(height: AppDimensions.spacingS),
-                  Text(
-                    S.of(context)?.contactEnterpriseContactsDesc ??
-                        'Enterprise contacts will appear here',
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: context.textSecondary,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
+      body: N42EmptyState(
+        icon: Icons.business_outlined,
+        title:
+            S.of(context)?.contactNoEnterpriseContacts ??
+            'No enterprise contacts',
+        description:
+            S.of(context)?.contactEnterpriseContactsDesc ??
+            'Enterprise contacts will appear here',
       ),
     );
   }

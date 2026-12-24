@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:matrix/matrix.dart' show Client, MatrixError, MatrixException;
 
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/di/injection.dart';
@@ -8,7 +9,9 @@ import '../../../data/datasources/matrix/matrix_client_manager.dart';
 import '../../../core/utils/debug_log.dart';
 import '../../../core/theme/app_dimensions.dart';
 import '../../../core/theme/chat_card_decoration.dart';
+import '../../../core/theme/app_text_styles.dart';
 import '../../widgets/common/common_widgets.dart';
+import '../../widgets/profile/card_list_skeleton.dart';
 
 class AddressManagePage extends StatefulWidget {
   const AddressManagePage({super.key});
@@ -20,6 +23,7 @@ class AddressManagePage extends StatefulWidget {
 class AddressManagePageState extends State<AddressManagePage> {
   List<AddressItem> _addresses = [];
   bool _isLoading = true;
+  bool _loadFailed = false;
 
   @override
   void initState() {
@@ -28,42 +32,21 @@ class AddressManagePageState extends State<AddressManagePage> {
   }
 
   Future<void> _loadAddresses() async {
+    if (!_isLoading) {
+      setState(() {
+        _isLoading = true;
+        _loadFailed = false;
+      });
+    }
     try {
-      final clientManager = getIt<MatrixClientManager>();
-      final client = clientManager.client;
-
-      if (client != null && client.isLogged()) {
-        try {
-          final data = await client.getAccountData(
-            client.userID!,
-            'n42.user.addresses',
-          );
-          if (!mounted) return;
-
-          if (data['addresses'] != null) {
-            final addressList = data['addresses'] as List;
-            setState(() {
-              _addresses = addressList.map((item) {
-                final map = item as Map<String, dynamic>;
-                return AddressItem(
-                  name: (map['name'] as String?) ?? '',
-                  phone: (map['phone'] as String?) ?? '',
-                  region: (map['region'] as String?) ?? '',
-                  detail: (map['detail'] as String?) ?? '',
-                  isDefault: (map['isDefault'] as bool?) ?? false,
-                );
-              }).toList();
-              _isLoading = false;
-            });
-            return;
-          }
-        } catch (e) {
-          debugLog('No saved addresses: $e');
-        }
+      final client = getIt<MatrixClientManager>().client;
+      if (client == null || !client.isLogged()) {
+        throw StateError('Not logged in');
       }
-
+      final loaded = await _fetchAddresses(client);
       if (!mounted) return;
       setState(() {
+        _addresses = loaded;
         _isLoading = false;
       });
     } catch (e) {
@@ -71,279 +54,223 @@ class AddressManagePageState extends State<AddressManagePage> {
       if (!mounted) return;
       setState(() {
         _isLoading = false;
+        _loadFailed = true;
       });
     }
   }
 
-  Future<void> _saveAddresses() async {
+  Future<List<AddressItem>> _fetchAddresses(Client client) async {
+    final Map<String, Object?> data;
     try {
-      final clientManager = getIt<MatrixClientManager>();
-      final client = clientManager.client;
+      data = await client.getAccountData(client.userID!, 'n42.user.addresses');
+    } on MatrixException catch (e) {
+      // Nothing saved yet. Any other failure must stay visible: showing an
+      // empty list would let the next save overwrite the stored entries.
+      if (e.error == MatrixError.M_NOT_FOUND) return [];
+      rethrow;
+    }
+    final saved = data['addresses'] as List?;
+    return [
+      for (final item in saved ?? const [])
+        _parseAddressItem(item as Map<String, dynamic>),
+    ];
+  }
 
-      if (client != null && client.isLogged()) {
-        final addressList = _addresses
-            .map(
-              (item) => {
-                'name': item.name,
-                'phone': item.phone,
-                'region': item.region,
-                'detail': item.detail,
-                'isDefault': item.isDefault,
-              },
-            )
-            .toList();
+  AddressItem _parseAddressItem(Map<String, dynamic> map) => AddressItem(
+    name: (map['name'] as String?) ?? '',
+    phone: (map['phone'] as String?) ?? '',
+    region: (map['region'] as String?) ?? '',
+    detail: (map['detail'] as String?) ?? '',
+    isDefault: (map['isDefault'] as bool?) ?? false,
+  );
 
-        await client.setAccountData(client.userID!, 'n42.user.addresses', {
-          'addresses': addressList,
-        });
-        debugLog('Addresses saved successfully');
+  /// Shows [next] at once and restores the previous list when it cannot be
+  /// stored.
+  Future<void> _saveAddresses(
+    List<AddressItem> next,
+    String savedMessage,
+  ) async {
+    final previous = _addresses;
+    setState(() => _addresses = next);
+    String message;
+    try {
+      final client = getIt<MatrixClientManager>().client;
+      if (client == null || !client.isLogged()) {
+        throw StateError('Not logged in');
       }
+      await client.setAccountData(client.userID!, 'n42.user.addresses', {
+        'addresses': [for (final item in next) item.toJson()],
+      });
+      message = savedMessage;
     } catch (e) {
       debugLog('Save addresses error: $e');
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              '${S.of(context)?.profileSaveAddressFailed ?? 'Save address failed'}: $e',
-            ),
-          ),
-        );
-      }
+      if (!mounted) return;
+      setState(() => _addresses = previous);
+      message =
+          S.of(context)?.profileSaveAddressFailed(e) ?? 'Save address failed';
     }
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
   Widget build(BuildContext context) {
+    final l10n = S.of(context);
     return Scaffold(
       backgroundColor: context.pageBackground,
-      appBar: AppBar(
-        title: Text(S.of(context)?.profileMyAddresses ?? 'My Addresses'),
-        backgroundColor: context.navBarColor,
-        actions: [
-          TextButton(
-            onPressed: _addAddress,
-            child: Text(
-              S.of(context)?.profileAddNew ?? 'Add New',
-              style: TextStyle(color: AppColors.primaryOf(context)),
-            ),
-          ),
-        ],
-      ),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : _addresses.isEmpty
-          ? Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Icon(
-                    Icons.location_off_outlined,
-                    size: 64,
-                    color: AppColors.textTertiary,
-                  ),
-                  const SizedBox(height: AppDimensions.spacing),
-                  Text(
-                    S.of(context)?.profileNoShippingAddress ??
-                        'No shipping address',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 16,
-                      height: 1.3,
-                      color: context.textSecondary,
-                    ),
-                  ),
-                  const SizedBox(height: AppDimensions.spacingXL),
-                  ElevatedButton.icon(
-                    onPressed: _addAddress,
-                    icon: const Icon(Icons.add),
-                    label: Text(
-                      S.of(context)?.profileAddAddress ?? 'Add Address',
-                    ),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primaryFillOf(context),
-                      foregroundColor: Colors.white,
-                    ),
-                  ),
-                ],
+      appBar: N42AppBar(title: l10n?.profileMyAddresses ?? 'My Addresses'),
+      bottomNavigationBar: _isLoading || _loadFailed
+          ? null
+          : SafeArea(
+              minimum: const EdgeInsets.all(AppDimensions.spacing),
+              child: N42Button.primary(
+                text: l10n?.profileAddAddress ?? 'Add Address',
+                icon: Icons.add,
+                onPressed: _addAddress,
               ),
+            ),
+      body: _isLoading
+          ? const CardListSkeleton()
+          : _loadFailed
+          ? N42EmptyState(
+              icon: Icons.cloud_off_outlined,
+              iconSize: 64,
+              title: l10n?.commonLoadFailed ?? 'Failed to load',
+              buttonText: l10n?.commonRetry ?? 'Retry',
+              onButtonPressed: _loadAddresses,
             )
-          : ListView.builder(
-              padding: const EdgeInsets.all(AppDimensions.spacing),
+          : _addresses.isEmpty
+          ? N42EmptyState(
+              icon: Icons.location_off_outlined,
+              iconSize: 64,
+              title: l10n?.profileNoShippingAddress ?? 'No shipping address',
+            )
+          : ListView.separated(
+              padding: const EdgeInsets.fromLTRB(
+                AppDimensions.spacing,
+                AppDimensions.spacingM,
+                AppDimensions.spacing,
+                AppDimensions.spacingXL,
+              ),
               itemCount: _addresses.length,
-              itemBuilder: (context, index) {
-                final address = _addresses[index];
-                return Container(
-                  margin: const EdgeInsets.only(bottom: AppDimensions.spacingM),
-                  decoration: chatCardDecoration(context),
-                  child: Padding(
-                    padding: const EdgeInsets.all(AppDimensions.spacing),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Flexible(
-                              child: Text(
-                                address.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  height: 1.3,
-                                  fontWeight: FontWeight.w600,
-                                  color: context.textPrimary,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: AppDimensions.spacingM),
-                            Flexible(
-                              child: Text(
-                                address.phone,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  height: 1.3,
-                                  color: context.textSecondary,
-                                ),
-                              ),
-                            ),
-                            const Spacer(),
-                            if (address.isDefault)
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: AppDimensions.spacingS,
-                                  vertical: 2,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: AppColors.primaryOf(context)
-                                      .withValues(alpha: 0.1),
-                                  borderRadius: BorderRadius.circular(
-                                    AppDimensions.radiusS,
-                                  ),
-                                ),
-                                child: Text(
-                                  S.of(context)?.profileDefaultLabel ??
-                                      'Default',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    height: 1.3,
-                                    fontWeight: FontWeight.w500,
-                                    color: AppColors.primaryOnTintOf(context),
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                        const SizedBox(height: AppDimensions.spacingS),
-                        Text(
-                          address.fullAddress,
-                          maxLines: 3,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            height: 1.4,
-                            color: context.textSecondary,
-                          ),
-                        ),
-                        const SizedBox(height: AppDimensions.spacingM),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.end,
-                          children: [
-                            TextButton(
-                              onPressed: () => _editAddress(index),
-                              child: Text(S.of(context)?.commonEdit ?? 'Edit'),
-                            ),
-                            TextButton(
-                              onPressed: () => _deleteAddress(index),
-                              child: Text(
-                                S.of(context)?.commonDelete ?? 'Delete',
-                                // errorFill keeps 4.5:1 on light surfaces.
-                                style: TextStyle(
-                                  color: context.isDarkMode
-                                      ? AppColors.error
-                                      : AppColors.errorFill,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              },
+              separatorBuilder: (_, _) =>
+                  const SizedBox(height: AppDimensions.spacingM),
+              itemBuilder: (context, index) => _buildAddressCard(index),
             ),
     );
   }
 
+  Widget _buildAddressCard(int index) {
+    final address = _addresses[index];
+    return Container(
+      decoration: chatCardDecoration(context),
+      padding: const EdgeInsets.fromLTRB(
+        AppDimensions.spacing,
+        AppDimensions.spacing,
+        AppDimensions.spacing,
+        AppDimensions.spacingXS,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Wrap(
+            spacing: AppDimensions.spacingM,
+            runSpacing: AppDimensions.spacingXS,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                address.name,
+                style: AppTextStyles.headlineSmall.copyWith(
+                  color: context.textPrimary,
+                ),
+              ),
+              Text(
+                address.phone,
+                style: AppTextStyles.bodyMedium.copyWith(
+                  color: context.textSecondary,
+                ),
+              ),
+              if (address.isDefault)
+                _buildTag(S.of(context)?.profileDefaultLabel ?? 'Default'),
+            ],
+          ),
+          const SizedBox(height: AppDimensions.spacingS),
+          Text(
+            address.fullAddress,
+            style: AppTextStyles.bodyMedium.copyWith(
+              color: context.textPrimary,
+            ),
+          ),
+          _buildCardActions(index),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTag(String label) {
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppDimensions.spacingS,
+        vertical: AppDimensions.spacingXS,
+      ),
+      decoration: BoxDecoration(
+        color: AppColors.primaryOf(context).withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(AppDimensions.radiusFull),
+      ),
+      child: Text(
+        label,
+        style: AppTextStyles.bodySmall.copyWith(
+          color: AppColors.primaryOnTintOf(context),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCardActions(int index) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.end,
+      children: [
+        TextButton(
+          onPressed: () => _editAddress(index),
+          child: Text(S.of(context)?.commonEdit ?? 'Edit'),
+        ),
+        TextButton(
+          onPressed: () => _deleteAddress(index),
+          style: TextButton.styleFrom(
+            foregroundColor: AppColors.errorTextOf(context),
+          ),
+          child: Text(S.of(context)?.commonDelete ?? 'Delete'),
+        ),
+      ],
+    );
+  }
+
+  /// At most one entry is the default.
+  AddressItem _demote(AddressItem item, {required bool newDefault}) =>
+      newDefault && item.isDefault
+      ? _parseAddressItem({...item.toJson(), 'isDefault': false})
+      : item;
+
   Future<void> _addAddress() async {
     final result = await _showAddressEditor();
-    if (result != null) {
-      // 如果新地址设为默认，清除其他默认地址
-      if (result.isDefault) {
-        for (int i = 0; i < _addresses.length; i++) {
-          if (_addresses[i].isDefault) {
-            _addresses[i] = AddressItem(
-              name: _addresses[i].name,
-              phone: _addresses[i].phone,
-              region: _addresses[i].region,
-              detail: _addresses[i].detail,
-              isDefault: false,
-            );
-          }
-        }
-      }
-      setState(() {
-        _addresses.add(result);
-      });
-      await _saveAddresses();
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              S.of(context)?.profileAddressAdded ?? 'Address added',
-            ),
-            duration: const Duration(seconds: 1),
-          ),
-        );
-      }
-    }
+    if (result == null || !mounted) return;
+    await _saveAddresses([
+      for (final item in _addresses)
+        _demote(item, newDefault: result.isDefault),
+      result,
+    ], S.of(context)?.profileAddressAdded ?? 'Address added');
   }
 
   Future<void> _editAddress(int index) async {
     final result = await _showAddressEditor(address: _addresses[index]);
-    if (result != null) {
-      // 如果修改后的地址设为默认，清除其他默认地址
-      if (result.isDefault) {
-        for (int i = 0; i < _addresses.length; i++) {
-          if (i != index && _addresses[i].isDefault) {
-            _addresses[i] = AddressItem(
-              name: _addresses[i].name,
-              phone: _addresses[i].phone,
-              region: _addresses[i].region,
-              detail: _addresses[i].detail,
-              isDefault: false,
-            );
-          }
-        }
-      }
-      setState(() {
-        _addresses[index] = result;
-      });
-      await _saveAddresses();
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              S.of(context)?.profileAddressUpdated ?? 'Address updated',
-            ),
-            duration: const Duration(seconds: 1),
-          ),
-        );
-      }
-    }
+    if (result == null || !mounted) return;
+    await _saveAddresses([
+      for (var i = 0; i < _addresses.length; i++)
+        i == index
+            ? result
+            : _demote(_addresses[i], newDefault: result.isDefault),
+    ], S.of(context)?.profileAddressUpdated ?? 'Address updated');
   }
 
   void _deleteAddress(int index) {
@@ -361,30 +288,16 @@ class AddressManagePageState extends State<AddressManagePage> {
             child: Text(S.of(context)?.commonCancel ?? 'Cancel'),
           ),
           TextButton(
-            onPressed: () async {
+            onPressed: () {
               Navigator.pop(dialogContext);
-              setState(() {
-                _addresses.removeAt(index);
-              });
-              await _saveAddresses();
-              if (mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      S.of(context)?.profileAddressDeleted ?? 'Address deleted',
-                    ),
-                    duration: const Duration(seconds: 1),
-                  ),
-                );
-              }
+              _saveAddresses(
+                [..._addresses]..removeAt(index),
+                S.of(context)?.profileAddressDeleted ?? 'Address deleted',
+              );
             },
             child: Text(
               S.of(context)?.commonDelete ?? 'Delete',
-              style: TextStyle(
-                color: context.isDarkMode
-                    ? AppColors.error
-                    : AppColors.errorFill,
-              ),
+              style: TextStyle(color: AppColors.errorTextOf(context)),
             ),
           ),
         ],
@@ -534,6 +447,14 @@ class AddressItem {
     required this.detail,
     this.isDefault = false,
   });
+
+  Map<String, dynamic> toJson() => {
+    'name': name,
+    'phone': phone,
+    'region': region,
+    'detail': detail,
+    'isDefault': isDefault,
+  };
 
   String get fullAddress => '$region $detail';
 }

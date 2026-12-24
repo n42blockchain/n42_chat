@@ -5,13 +5,9 @@ import 'package:flutter/material.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../n42_chat.dart';
 import '../../../core/extensions/context_extension.dart';
-import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/app_dimensions.dart';
-import '../../../core/theme/app_icons.dart';
-import '../../../core/theme/chat_colors.dart';
 import '../../../domain/entities/user_profile_entity.dart';
 import '../../widgets/common/common_widgets.dart';
-import '../../widgets/common/me_style_widgets.dart';
+import '../../widgets/settings/settings_hub_widgets.dart';
 import 'notification_filter_page.dart';
 
 /// 通知设置页面
@@ -86,19 +82,13 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
       context: context,
       backgroundColor: context.surfaceColor,
       builder: (ctx) {
-        final textColor = context.textPrimary;
         return SafeArea(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: NotificationPrivacyMode.values.map((mode) {
-              return ListTile(
-                title: Text(
-                  _privacyModeLabel(mode),
-                  style: TextStyle(color: textColor),
-                ),
-                trailing: mode == _settings.privacyMode
-                    ? Icon(Icons.check, color: AppColors.primaryOf(context))
-                    : null,
+              return SettingsChoiceRow(
+                title: _privacyModeLabel(mode),
+                selected: mode == _settings.privacyMode,
                 onTap: () => Navigator.pop(ctx, mode),
               );
             }).toList(),
@@ -126,15 +116,12 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
       body: AbsorbPointer(
         absorbing: _isSaving,
         child: ListView(
-          padding: mePagePadding,
+          padding: settingsPagePadding(context),
           children: [
-            const SizedBox(height: AppDimensions.spacingXS),
-
             // 通知开关
-            meGroupCard(
-              context,
+            SettingsGroup(
               children: [
-                _buildSwitchTile(
+                SettingsSwitchRow(
                   title:
                       l10n?.settingsMessageNotifications ??
                       'Message Notifications',
@@ -149,14 +136,11 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
               ],
             ),
 
-            const SizedBox(height: AppDimensions.spacingM),
-
             // 通知详情设置
             if (_settings.enabled) ...[
-              meGroupCard(
-                context,
+              SettingsGroup(
                 children: [
-                  _buildSwitchTile(
+                  SettingsSwitchRow(
                     title:
                         l10n?.settingsShowMessagePreview ??
                         'Show Message Preview',
@@ -168,8 +152,7 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
                     onChanged: (value) =>
                         _updateSettings(_settings.copyWith(showPreview: value)),
                   ),
-                  _buildDivider(),
-                  _buildValueTile(
+                  SettingsRow(
                     title:
                         l10n?.settingsNotificationPrivacy ??
                         'Notification Privacy',
@@ -177,8 +160,7 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
                     value: _privacyModeLabel(_settings.privacyMode),
                     onTap: _selectPrivacyMode,
                   ),
-                  _buildDivider(),
-                  _buildSwitchTile(
+                  SettingsSwitchRow(
                     title:
                         l10n?.settingsNotificationSound ?? 'Notification Sound',
                     subtitle:
@@ -189,8 +171,7 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
                     onChanged: (value) =>
                         _updateSettings(_settings.copyWith(playSound: value)),
                   ),
-                  _buildDivider(),
-                  _buildSwitchTile(
+                  SettingsSwitchRow(
                     title: l10n?.commonVibration ?? 'Vibration',
                     subtitle:
                         l10n?.settingsVibrateOnMessage ??
@@ -203,13 +184,10 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
                 ],
               ),
 
-              const SizedBox(height: AppDimensions.spacingM),
-
               // 免打扰设置
-              meGroupCard(
-                context,
+              SettingsGroup(
                 children: [
-                  _buildSwitchTile(
+                  SettingsSwitchRow(
                     title: l10n?.settingsDoNotDisturbMode ?? 'Do Not Disturb',
                     subtitle:
                         l10n?.settingsDoNotDisturbDescription ??
@@ -221,15 +199,13 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
                     ),
                   ),
                   if (_settings.doNotDisturb) ...[
-                    _buildDivider(),
-                    _buildTimeTile(
+                    SettingsRow(
                       title: l10n?.settingsStartTime ?? 'Start Time',
                       value: _settings.doNotDisturbStart ?? '22:00',
                       icon: Icons.access_time,
                       onTap: () => _selectTime(true),
                     ),
-                    _buildDivider(),
-                    _buildTimeTile(
+                    SettingsRow(
                       title: l10n?.settingsEndTime ?? 'End Time',
                       value: _settings.doNotDisturbEnd ?? '07:00',
                       icon: Icons.access_time,
@@ -239,16 +215,12 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
                 ],
               ),
 
-              const SizedBox(height: AppDimensions.spacingM),
-
               // 智能过滤（优先通知 / 关键词屏蔽）
-              meGroupCard(
-                context,
+              SettingsGroup(
                 children: [
-                  _buildValueTile(
+                  SettingsRow(
                     title: l10n?.settingsSmartFilter ?? 'Smart Filter',
                     icon: Icons.filter_alt_outlined,
-                    value: '',
                     onTap: () => Navigator.push(
                       context,
                       MaterialPageRoute<void>(
@@ -264,163 +236,6 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
       ),
     );
   }
-
-  Widget _buildSwitchTile({
-    required String title,
-    String? subtitle,
-    required IconData icon,
-    required bool value,
-    required ValueChanged<bool> onChanged,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppDimensions.spacing,
-        vertical: AppDimensions.spacingS,
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: ChatColors.of(context)
-                  .brandTintSoft(AppColors.primaryOf(context)),
-              borderRadius: BorderRadius.circular(AppDimensions.radiusL),
-            ),
-            child: Icon(icon, color: AppColors.primaryOf(context), size: 20),
-          ),
-          const SizedBox(width: AppDimensions.spacingM),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: TextStyle(fontSize: 17, color: context.textPrimary),
-                ),
-                if (subtitle != null)
-                  Text(
-                    subtitle,
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: context.textSecondary,
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          Switch(
-            value: value,
-            onChanged: onChanged,
-            activeTrackColor: AppColors.primaryOf(context),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildTimeTile({
-    required String title,
-    required String value,
-    required IconData icon,
-    required VoidCallback onTap,
-  }) {
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppDimensions.spacing,
-          vertical: AppDimensions.spacingS,
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 32,
-              height: 32,
-              decoration: BoxDecoration(
-                color: AppColors.info,
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child: Icon(icon, color: Colors.white, size: 20),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                title,
-                style: TextStyle(fontSize: 17, color: context.textPrimary),
-              ),
-            ),
-            Text(value, style: TextStyle(color: context.textSecondary)),
-            const SizedBox(width: 8),
-            Icon(AppIcons.chevron, color: context.textSecondary),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildValueTile({
-    required String title,
-    String? subtitle,
-    required String value,
-    required IconData icon,
-    required VoidCallback onTap,
-  }) {
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppDimensions.spacing,
-          vertical: AppDimensions.spacingS,
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 32,
-              height: 32,
-              decoration: BoxDecoration(
-                color: AppColors.primaryOf(context),
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child: Icon(icon, color: Colors.white, size: 20),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: TextStyle(fontSize: 16, color: context.textPrimary),
-                  ),
-                  if (subtitle != null)
-                    Text(
-                      subtitle,
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: context.textSecondary,
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            Flexible(
-              child: Text(
-                value,
-                textAlign: TextAlign.end,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 13, color: context.textSecondary),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Icon(AppIcons.chevron, color: context.textSecondary),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildDivider() => meDivider(context);
 
   Future<void> _selectTime(bool isStart) async {
     final currentTime = isStart

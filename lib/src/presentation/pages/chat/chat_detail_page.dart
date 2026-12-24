@@ -18,8 +18,8 @@ import '../../../core/services/storage_cleanup_service.dart';
 import '../../../core/services/storage_manager_service.dart';
 import '../../../core/services/storage_monitor_service.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_dimensions.dart';
 import '../../../core/theme/app_icons.dart';
-import '../../../core/theme/chat_contrast.dart';
 import '../../../data/datasources/local/preferences_datasource.dart';
 import '../../../data/datasources/matrix/matrix_client_manager.dart';
 import '../../../domain/entities/conversation_entity.dart';
@@ -28,14 +28,15 @@ import '../../../domain/repositories/conversation_repository.dart';
 import '../../../domain/repositories/group_repository.dart';
 import '../../blocs/chat/chat_bloc.dart';
 import '../../blocs/contact/contact_bloc.dart';
-import '../../blocs/contact/contact_state.dart';
 import '../../blocs/storage/storage_management_bloc.dart';
 import '../../widgets/common/common_widgets.dart';
-import '../../widgets/common/n42_avatar.dart';
-import '../../widgets/common/n42_tap_area.dart';
+import '../../widgets/common/detail_group.dart';
+import '../../widgets/common/me_style_widgets.dart';
+import '../../widgets/common/user_report_dialog.dart';
 import '../contact/contact_detail_page.dart';
 import '../group/group_media_hub_page.dart';
 import '../group/group_settings_page.dart';
+import 'chat_detail_members.dart';
 import 'chat_export_page.dart';
 import 'scheduled_messages_page.dart';
 import '../../../domain/entities/recovered_composer_text.dart';
@@ -97,6 +98,8 @@ class _ChatDetailPageState extends State<ChatDetailPage> {
   ConversationNotificationMode _notificationMode =
       ConversationNotificationMode.allMessages;
 
+  late String _displayName;
+
   // 群名称（可编辑）
   late String _groupName;
   String? _announcement;
@@ -124,18 +127,16 @@ class _ChatDetailPageState extends State<ChatDetailPage> {
     // 加载聊天锁状态
     _loadChatLockStatus();
 
-    // 监听备注更新
-    _remarkSubscription = RemarkService.instance.onRemarkUpdated.listen((
-      event,
-    ) {
-      final targetUserId = widget.conversation.directUserId;
-      if (targetUserId != null && event.userId == targetUserId && mounted) {
-        debugLog(
-          'ChatDetailPage: Remark updated for $targetUserId, refreshing UI',
-        );
-        setState(() {});
-      }
+    _displayName = _getDisplayName();
+    _remarkSubscription = RemarkService.instance.onRemarkUpdated.listen((_) {
+      if (mounted) _refreshDisplayName();
     });
+  }
+
+  /// Contact and presence updates arrive often; only a changed name matters.
+  void _refreshDisplayName() {
+    final name = _getDisplayName();
+    if (name != _displayName) setState(() => _displayName = name);
   }
 
   Future<void> _loadGroupMetadata() async {
@@ -506,9 +507,14 @@ class _ChatDetailPageState extends State<ChatDetailPage> {
       // 恢复原状态
       if (mounted) {
         setState(() => _notificationMode = previousMode);
+        _showUpdateFailed();
       }
     }
   }
+
+  void _showUpdateFailed() => context.showErrorSnackBar(
+    S.of(context)?.chatUpdateFailed ?? 'Update failed',
+  );
 
   String _notificationModeLabel() {
     switch (_notificationMode) {
@@ -621,6 +627,7 @@ class _ChatDetailPageState extends State<ChatDetailPage> {
         setState(() {
           _isPinned = !pinned;
         });
+        _showUpdateFailed();
       }
     }
   }
@@ -638,6 +645,7 @@ class _ChatDetailPageState extends State<ChatDetailPage> {
         setState(() {
           _isStrongReminder = !enabled;
         });
+        _showUpdateFailed();
       }
     }
   }
@@ -697,6 +705,7 @@ class _ChatDetailPageState extends State<ChatDetailPage> {
       ),
     );
 
+    if (!mounted) return;
     if (newName != null && newName.isNotEmpty && newName != _groupName) {
       await _updateGroupName(newName);
     }
@@ -736,424 +745,180 @@ class _ChatDetailPageState extends State<ChatDetailPage> {
 
   @override
   Widget build(BuildContext context) {
-    final bgColor = context.pageBackground;
-    final cardColor = context.surfaceColor;
-    final textColor = context.textPrimary;
-    final secondaryTextColor = context.textSecondary;
-    final dividerColor = context.dividerThin;
-
+    final l10n = S.of(context);
     final isGroup = widget.conversation.type == ConversationType.group;
+    const gap = SizedBox(height: AppDimensions.spacingXL);
 
-    // 检查 ContactBloc 是否可用
-    bool hasContactBloc = false;
-    try {
-      context.read<ContactBloc>();
-      hasContactBloc = true;
-    } catch (e) {
-      // ContactBloc 不可用
-      debugLog('Error: $e');
-    }
-
-    final Widget scaffold = Scaffold(
-      backgroundColor: bgColor,
-      appBar: AppBar(
-        backgroundColor: bgColor,
-        elevation: 0,
-        leading: IconButton(
-          icon: Icon(AppIcons.back, color: textColor, size: 20),
-          tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-        title: Text(
-          S.of(context)?.chatDetails ?? 'Chat Details',
-          style: TextStyle(
-            fontSize: 17,
-            fontWeight: FontWeight.w600,
-            color: textColor,
-          ),
-        ),
-        centerTitle: true,
+    return Scaffold(
+      backgroundColor: context.pageBackground,
+      appBar: N42AppBar(
+        title: l10n?.chatDetails ?? 'Chat Details',
+        backgroundColor: context.pageBackground,
+        onBackPressed: () => Navigator.of(context).pop(),
       ),
       body: SingleChildScrollView(
+        padding: mePagePadding.copyWith(
+          bottom: AppDimensions.spacingXL + context.bottomSafeArea,
+        ),
         child: Column(
           children: [
-            const SizedBox(height: 8),
-
-            // 成员头像区域
-            Container(
-              color: cardColor,
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Wrap(
-                    spacing: 16,
-                    runSpacing: 16,
-                    children: [
-                      // 对方头像（私聊）或群成员头像（群聊）
-                      if (!isGroup)
-                        _buildMemberItem(
-                          avatarUrl: widget.conversation.avatarUrl,
-                          name: _getDisplayName(),
-                          onTap: () => _openContactDetail(),
-                        )
-                      else ...[
-                        // 群聊显示多个成员头像
-                        ..._buildGroupMembers(),
-                      ],
-                      // 添加成员按钮
-                      _buildAddButton(
-                        icon: Icons.add,
-                        label: S.of(context)?.chatAddMembers ?? 'Add Members',
-                        onTap: () => _addMemberToGroup(),
-                      ),
-                      // 移除成员按钮（仅群主/管理员显示）
-                      if (isGroup && widget.canKickMembers)
-                        _buildAddButton(
-                          icon: Icons.remove,
-                          label:
-                              S.of(context)?.groupRemoveMember ??
-                              'Remove from Group',
-                          onTap: () => _removeMemberFromGroup(),
-                        ),
-                    ],
-                  ),
-                  if (isGroup) ...[
-                    // 16pt gap minus the extra hit-area padding (44pt target).
-                    const SizedBox(height: 3),
-                    N42TapArea(
-                      onTap: () => _openGroupMemberList(),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            '${S.of(context)?.chatViewAllGroupMembers ?? "View All Members"} ',
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: secondaryTextColor,
-                            ),
-                          ),
-                          Icon(
-                            Icons.keyboard_arrow_down,
-                            size: 16,
-                            color: secondaryTextColor,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ],
-              ),
+            ChatDetailMembersCard(
+              conversation: widget.conversation,
+              displayName: _displayName,
+              onPeerTap: _openContactDetail,
+              onMemberTap: _onMemberTap,
+              onAddMember: widget.onAddMember,
+              onRemoveMember: isGroup && widget.canKickMembers
+                  ? _removeMemberFromGroup
+                  : null,
+              onViewAll: _openGroupMemberList,
             ),
-
-            const SizedBox(height: 8),
-
-            // 设置选项
-            _buildMenuSection(
-              cardColor: cardColor,
-              dividerColor: dividerColor,
-              children: [
-                if (isGroup) ...[
-                  _buildMenuItem(
-                    title: S.of(context)?.chatGroupName ?? 'Group Name',
+            if (isGroup) ...[
+              gap,
+              DetailGroup(
+                children: [
+                  DetailRow(
+                    icon: Icons.edit_outlined,
+                    title: l10n?.chatGroupName ?? 'Group Name',
                     value: _groupName,
-                    textColor: textColor,
-                    secondaryTextColor: secondaryTextColor,
                     onTap: _showEditGroupNameDialog,
                   ),
-                  _buildDivider(dividerColor),
-                  _buildMenuItem(
+                  DetailRow(
+                    icon: Icons.campaign_outlined,
                     title:
-                        S.of(context)?.commonGroupAnnouncement ??
-                        'Group Announcement',
+                        l10n?.commonGroupAnnouncement ?? 'Group Announcement',
                     value: _announcement,
-                    textColor: textColor,
-                    secondaryTextColor: secondaryTextColor,
-                    onTap: () => _showGroupAnnouncementDialog(),
+                    onTap: _showGroupAnnouncementDialog,
                   ),
-                  _buildDivider(dividerColor),
-                  _buildMenuItem(
-                    title:
-                        S.of(context)?.chatGroupManagement ??
-                        'Group Management',
-                    textColor: textColor,
-                    secondaryTextColor: secondaryTextColor,
-                    onTap: () => _openGroupSettings(),
+                  DetailRow(
+                    icon: Icons.manage_accounts_outlined,
+                    title: l10n?.chatGroupManagement ?? 'Group Management',
+                    onTap: _openGroupSettings,
                   ),
-                  _buildDivider(dividerColor),
-                  _buildMenuItem(
+                  DetailRow(
+                    icon: Icons.badge_outlined,
                     title:
-                        S.of(context)?.chatMyNicknameInGroup ??
-                        'My Nickname in Group',
+                        l10n?.chatMyNicknameInGroup ?? 'My Nickname in Group',
                     value: _myNickname,
-                    textColor: textColor,
-                    secondaryTextColor: secondaryTextColor,
-                    onTap: () => _showEditNicknameDialog(),
+                    onTap: _showEditNicknameDialog,
                   ),
-                  _buildDivider(dividerColor),
                 ],
-                _buildMenuItem(
-                  title:
-                      S.of(context)?.commonSearchChatHistory ??
-                      'Search Chat History',
-                  textColor: textColor,
-                  secondaryTextColor: secondaryTextColor,
-                  onTap: () => _searchChatHistory(),
+              ),
+            ],
+            gap,
+            DetailGroup(
+              children: [
+                DetailRow(
+                  icon: AppIcons.search,
+                  title: l10n?.commonSearchChatHistory ?? 'Search Chat History',
+                  onTap: _searchChatHistory,
                 ),
-                _buildDivider(dividerColor),
-                _buildMenuItem(
-                  title:
-                      S.of(context)?.ui3FilesMediaLinks ??
-                      'Files, Media & Links',
-                  textColor: textColor,
-                  secondaryTextColor: secondaryTextColor,
+                DetailRow(
+                  icon: Icons.perm_media_outlined,
+                  title: l10n?.ui3FilesMediaLinks ?? 'Files, Media & Links',
                   onTap: _openFilesAndLinks,
                 ),
-                _buildDivider(dividerColor),
-                _buildMenuItem(
-                  title: S.of(context)?.autoDownload ?? 'Auto-Download',
-                  textColor: textColor,
-                  secondaryTextColor: secondaryTextColor,
+                DetailRow(
+                  icon: Icons.schedule_outlined,
+                  title: l10n?.scheduledMessagesTitle ?? 'Scheduled messages',
+                  onTap: _openScheduledMessages,
+                ),
+                DetailRow(
+                  icon: Icons.wallpaper_outlined,
+                  title: l10n?.chatSetChatBackground ?? 'Set Chat Background',
+                  onTap: _openChatBackground,
+                ),
+              ],
+            ),
+            gap,
+            DetailGroup(
+              children: [
+                DetailRow(
+                  icon: Icons.notifications_none_rounded,
+                  title:
+                      l10n?.settingsMessageNotifications ??
+                      'Message Notifications',
+                  value: _notificationModeLabel(),
+                  onTap: _showNotificationModeSheet,
+                ),
+                DetailSwitchRow(
+                  icon: Icons.push_pin_outlined,
+                  title: l10n?.chatPinChat ?? 'Pin Chat',
+                  value: _isPinned,
+                  onChanged: (value) {
+                    setState(() => _isPinned = value);
+                    _updatePinnedStatus(value);
+                  },
+                ),
+                DetailSwitchRow(
+                  icon: Icons.notification_important_outlined,
+                  title: l10n?.chatStrongReminder ?? 'Strong Reminder',
+                  value: _isStrongReminder,
+                  onChanged: (value) {
+                    setState(() => _isStrongReminder = value);
+                    _updateStrongReminderStatus(value);
+                  },
+                ),
+                DetailSwitchRow(
+                  icon: Icons.lock_outline_rounded,
+                  title: l10n?.chatLockTitle ?? 'Chat lock',
+                  value: _isChatLocked,
+                  onChanged: _toggleChatLock,
+                ),
+              ],
+            ),
+            gap,
+            DetailGroup(
+              children: [
+                DetailRow(
+                  icon: Icons.download_outlined,
+                  title: l10n?.autoDownload ?? 'Auto-Download',
                   onTap: _openAutoDownloadSettings,
                 ),
-                _buildDivider(dividerColor),
-                _buildMenuItem(
-                  title: S.of(context)?.ui3ChatStorage ?? 'Chat Storage',
-                  textColor: textColor,
-                  secondaryTextColor: secondaryTextColor,
+                DetailRow(
+                  icon: Icons.storage_outlined,
+                  title: l10n?.ui3ChatStorage ?? 'Chat Storage',
                   onTap: _openChatStorage,
                 ),
-                _buildDivider(dividerColor),
-                _buildMenuItem(
-                  title:
-                      S.of(context)?.chatExportHistory ?? 'Export Chat History',
-                  textColor: textColor,
-                  secondaryTextColor: secondaryTextColor,
-                  onTap: () => _openChatExport(),
+                DetailRow(
+                  icon: Icons.ios_share_rounded,
+                  title: l10n?.chatExportHistory ?? 'Export Chat History',
+                  onTap: _openChatExport,
                 ),
-                _buildDivider(dividerColor),
-                _buildMenuItem(
-                  title:
-                      S.of(context)?.scheduledMessagesTitle ??
-                      'Scheduled messages',
-                  textColor: textColor,
-                  secondaryTextColor: secondaryTextColor,
-                  onTap: () => _openScheduledMessages(),
-                ),
-                _buildDivider(dividerColor),
-                _buildMenuItem(
-                  title: S.of(context)?.backupRestore ?? 'Backup & Restore',
-                  textColor: textColor,
-                  secondaryTextColor: secondaryTextColor,
+                DetailRow(
+                  icon: Icons.settings_backup_restore_rounded,
+                  title: l10n?.backupRestore ?? 'Backup & Restore',
                   onTap: _openBackupRestore,
                 ),
-                _buildDivider(dividerColor),
-                _buildMenuItem(
+                DetailRow(
+                  icon: Icons.key_outlined,
                   title:
-                      S.of(context)?.ui3EncryptionKeysDevices ??
+                      l10n?.ui3EncryptionKeysDevices ??
                       'Encryption Keys & Devices',
-                  textColor: textColor,
-                  secondaryTextColor: secondaryTextColor,
                   onTap: _openSecuritySettings,
                 ),
               ],
             ),
-
-            const SizedBox(height: 8),
-
-            // 消息免打扰、置顶等开关
-            _buildMenuSection(
-              cardColor: cardColor,
-              dividerColor: dividerColor,
+            gap,
+            DetailGroup(
               children: [
-                _buildMenuItem(
-                  title:
-                      S.of(context)?.settingsMessageNotifications ??
-                      'Message Notifications',
-                  value: _notificationModeLabel(),
-                  textColor: textColor,
-                  secondaryTextColor: secondaryTextColor,
-                  onTap: _showNotificationModeSheet,
+                DetailRow(
+                  icon: Icons.flag_outlined,
+                  title: l10n?.commonReport ?? 'Report',
+                  onTap: _showReportDialog,
                 ),
-                _buildDivider(dividerColor),
-                _buildSwitchItem(
-                  title: S.of(context)?.chatPinChat ?? 'Pin Chat',
-                  value: _isPinned,
-                  textColor: textColor,
-                  onChanged: (value) {
-                    debugLog('ChatDetailPage: Pin switch toggled to $value');
-                    setState(() {
-                      _isPinned = value;
-                    });
-                    // 持久化设置
-                    _updatePinnedStatus(value);
-                  },
-                ),
-                _buildDivider(dividerColor),
-                _buildSwitchItem(
-                  title: S.of(context)?.chatStrongReminder ?? 'Strong Reminder',
-                  value: _isStrongReminder,
-                  textColor: textColor,
-                  onChanged: (value) {
-                    setState(() {
-                      _isStrongReminder = value;
-                    });
-                    // 持久化强提醒设置
-                    _updateStrongReminderStatus(value);
-                  },
-                ),
-                _buildDivider(dividerColor),
-                _buildSwitchItem(
-                  title: S.of(context)?.chatLockTitle ?? 'Chat lock',
-                  value: _isChatLocked,
-                  textColor: textColor,
-                  onChanged: (value) {
-                    _toggleChatLock(value);
-                  },
+                DetailRow(
+                  icon: Icons.delete_outline_rounded,
+                  title: l10n?.commonClearChatHistory ?? 'Clear Chat History',
+                  destructive: true,
+                  onTap: _showClearConfirm,
                 ),
               ],
-            ),
-
-            const SizedBox(height: 8),
-
-            // 设置背景
-            _buildMenuSection(
-              cardColor: cardColor,
-              dividerColor: dividerColor,
-              children: [
-                _buildMenuItem(
-                  title:
-                      S.of(context)?.chatSetChatBackground ??
-                      'Set Chat Background',
-                  textColor: textColor,
-                  secondaryTextColor: secondaryTextColor,
-                  onTap: () {
-                    Navigator.push<void>(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) =>
-                            ChatBackgroundPage(roomId: widget.conversation.id),
-                      ),
-                    );
-                  },
-                ),
-              ],
-            ),
-
-            const SizedBox(height: 8),
-
-            // 清空聊天记录
-            _buildMenuSection(
-              cardColor: cardColor,
-              dividerColor: dividerColor,
-              children: [
-                _buildMenuItem(
-                  title:
-                      S.of(context)?.commonClearChatHistory ??
-                      'Clear Chat History',
-                  textColor: textColor,
-                  secondaryTextColor: secondaryTextColor,
-                  onTap: () => _showClearConfirm(),
-                ),
-              ],
-            ),
-
-            const SizedBox(height: 8),
-
-            // 投诉
-            _buildMenuSection(
-              cardColor: cardColor,
-              dividerColor: dividerColor,
-              children: [
-                _buildMenuItem(
-                  title: S.of(context)?.commonReport ?? 'Report',
-                  textColor: textColor,
-                  secondaryTextColor: secondaryTextColor,
-                  onTap: () => _showReportDialog(),
-                ),
-              ],
-            ),
-
-            const SizedBox(height: 32),
-          ],
-        ),
-      ),
-    );
-
-    // 如果有 ContactBloc，用 BlocListener 包装
-    if (hasContactBloc) {
-      return BlocListener<ContactBloc, ContactState>(
-        listener: (context, state) {
-          if (state.status == ContactStatus.remarkUpdated ||
-              state.status == ContactStatus.loaded) {
-            if (mounted) setState(() {});
-          }
-        },
-        child: scaffold,
-      );
-    }
-
-    return scaffold;
-  }
-
-  Widget _buildMemberItem({
-    required String? avatarUrl,
-    required String name,
-    required VoidCallback onTap,
-  }) {
-    return N42TapArea(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(6),
-      child: SizedBox(
-        width: 60,
-        child: Column(
-          children: [
-            N42Avatar(
-              imageUrl: avatarUrl,
-              name: name,
-              size: 50,
-              borderRadius: 6,
-            ),
-            const SizedBox(height: 4),
-            Text(
-              name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 12,
-                color: AppColors.textSecondaryOf(context.isDarkMode),
-              ),
             ),
           ],
         ),
       ),
     );
-  }
-
-  List<Widget> _buildGroupMembers() {
-    final members = <Widget>[];
-    final avatars = widget.conversation.memberAvatarUrls ?? [];
-    final names = widget.conversation.memberNames ?? [];
-    final ids = widget.conversation.memberIds ?? [];
-
-    // 如果有踢人权限，显示 16 个头像（留空间给 +- 按钮）；否则显示 17 个（只有 + 按钮）
-    final maxMembers = widget.canKickMembers ? 16 : 17;
-
-    for (int i = 0; i < avatars.length && i < maxMembers; i++) {
-      final memberId = ids.length > i ? ids[i] : '';
-      final memberName = names.length > i ? names[i] : '';
-      final memberAvatar = avatars[i];
-
-      members.add(
-        _buildMemberItem(
-          avatarUrl: memberAvatar,
-          name: memberName,
-          onTap: () => _onMemberTap(memberId, memberName, memberAvatar),
-        ),
-      );
-    }
-
-    return members;
   }
 
   /// 点击成员头像
@@ -1206,25 +971,12 @@ class _ChatDetailPageState extends State<ChatDetailPage> {
   void _openGroupMemberList() {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (ctx) => _GroupMemberListPage(
+        builder: (ctx) => GroupMemberListPage(
           roomId: widget.conversation.id,
-          roomName: widget.conversation.name,
-          onMemberTap: (userId, displayName, avatarUrl) {
-            _onMemberTap(userId, displayName, avatarUrl);
-          },
+          onMemberTap: _onMemberTap,
         ),
       ),
     );
-  }
-
-  /// 添加成员到群
-  void _addMemberToGroup() {
-    if (widget.onAddMember != null) {
-      widget.onAddMember!();
-    } else {
-      // TODO: 默认实现
-      debugLog('Add member to group');
-    }
   }
 
   /// 从群中移除成员
@@ -1236,154 +988,6 @@ class _ChatDetailPageState extends State<ChatDetailPage> {
           child: GroupMembersPage(roomId: widget.conversation.id),
         ),
       ),
-    );
-  }
-
-  /// 显示移除成员的对话框
-
-  Widget _buildAddButton({
-    required IconData icon,
-    required String label,
-    required VoidCallback onTap,
-  }) {
-    final isDark = context.isDarkMode;
-    return N42TapArea(
-      onTap: onTap,
-      semanticLabel: label,
-      borderRadius: BorderRadius.circular(6),
-      child: SizedBox(
-        width: 60,
-        child: Column(
-          children: [
-            Container(
-              width: 50,
-              height: 50,
-              decoration: BoxDecoration(
-                border: Border.all(
-                  color: AppColors.textTertiaryOf(isDark),
-                  width: 1,
-                ),
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child: Icon(
-                icon,
-                color: AppColors.textSecondaryOf(isDark),
-                size: 24,
-              ),
-            ),
-            const SizedBox(height: 4),
-            const Text(''),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildMenuSection({
-    required Color cardColor,
-    required Color dividerColor,
-    required List<Widget> children,
-  }) {
-    return Container(
-      decoration: BoxDecoration(
-        color: cardColor,
-        border: Border(
-          top: BorderSide(color: dividerColor, width: 0.5),
-          bottom: BorderSide(color: dividerColor, width: 0.5),
-        ),
-      ),
-      child: Column(children: children),
-    );
-  }
-
-  Widget _buildMenuItem({
-    required String title,
-    String? value,
-    required Color textColor,
-    required Color secondaryTextColor,
-    required VoidCallback onTap,
-  }) {
-    // Transparent Material so the ink shows above the opaque section card.
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-          child: Row(
-            children: [
-              Expanded(
-                flex: 2,
-                child: Text(
-                  title,
-                  style: TextStyle(fontSize: 16, color: textColor),
-                ),
-              ),
-              if (value != null)
-                Expanded(
-                  flex: 3,
-                  child: Text(
-                    value,
-                    style: TextStyle(fontSize: 15, color: secondaryTextColor),
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.right,
-                  ),
-                ),
-              const SizedBox(width: 4),
-              Icon(AppIcons.chevron, color: secondaryTextColor, size: 20),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSwitchItem({
-    required String title,
-    required bool value,
-    required Color textColor,
-    required ValueChanged<bool> onChanged,
-  }) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: () {
-          debugLog(
-            'ChatDetailPage: Switch row tapped for $title, current value: $value',
-          );
-          onChanged(!value);
-        },
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  title,
-                  style: TextStyle(fontSize: 16, color: textColor),
-                ),
-              ),
-              Switch.adaptive(
-                value: value,
-                onChanged: (newValue) {
-                  debugLog(
-                    'ChatDetailPage: Switch widget toggled for $title to $newValue',
-                  );
-                  onChanged(newValue);
-                },
-                activeTrackColor: AppColors.primaryOf(context),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildDivider(Color color) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 16),
-      child: Divider(height: 0.5, thickness: 0.5, color: color),
     );
   }
 
@@ -1576,97 +1180,13 @@ class _ChatDetailPageState extends State<ChatDetailPage> {
     Navigator.of(context).pop({'action': 'search'});
   }
 
-  /// 显示投诉对话框
   void _showReportDialog() {
-    final descController = TextEditingController();
-    String? selectedReason;
-
-    showDialog<void>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          // Keeps the reason list and the text field reachable with the
-          // keyboard open.
-          scrollable: true,
-          backgroundColor: context.surfaceColor,
-          title: Text(
-            S.of(context)?.reportTitle ?? 'Report',
-            style: TextStyle(color: context.textPrimary),
-          ),
-          content: RadioGroup<String>(
-            groupValue: selectedReason,
-            onChanged: (val) => setDialogState(() => selectedReason = val),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                ...[
-                  S.of(context)?.reportReasonSpam ?? 'Spam',
-                  S.of(context)?.reportReasonHarassment ?? 'Harassment',
-                  S.of(context)?.reportReasonFraud ?? 'Fraud',
-                  S.of(context)?.reportReasonOther ?? 'Other',
-                ].map(
-                  (reason) => RadioListTile<String>(
-                    title: Text(
-                      reason,
-                      style: TextStyle(color: context.textPrimary),
-                    ),
-                    value: reason,
-                    activeColor: AppColors.primaryOf(context),
-                    contentPadding: EdgeInsets.zero,
-                    dense: true,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: descController,
-                  maxLines: 2,
-                  style: TextStyle(color: context.textPrimary),
-                  decoration: InputDecoration(
-                    hintText:
-                        S.of(context)?.reportDescription ??
-                        'Additional description (optional)',
-                    hintStyle: TextStyle(color: context.textSecondary),
-                    border: const OutlineInputBorder(),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: Text(S.of(context)?.commonCancel ?? 'Cancel'),
-            ),
-            TextButton(
-              onPressed: () {
-                if (selectedReason == null) {
-                  ScaffoldMessenger.of(ctx).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        S.of(context)?.reportSelectReason ??
-                            'Please select a reason',
-                      ),
-                      duration: const Duration(seconds: 1),
-                    ),
-                  );
-                  return;
-                }
-                Navigator.pop(ctx);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      S.of(context)?.reportSubmitted ?? 'Report submitted',
-                    ),
-                    duration: const Duration(seconds: 2),
-                  ),
-                );
-              },
-              child: Text(S.of(context)?.commonConfirm ?? 'Submit'),
-            ),
-          ],
-        ),
-      ),
-    ).whenComplete(descController.dispose);
+    final userId = widget.conversation.isGroup ? null : _getOtherUserId();
+    if (userId != null) {
+      showUserReportDialog(context, userId: userId);
+    } else {
+      showRoomReportDialog(context, roomId: widget.conversation.id);
+    }
   }
 
   void _openContactDetail() {
@@ -1698,7 +1218,7 @@ class _ChatDetailPageState extends State<ChatDetailPage> {
             builder: (ctx) {
               final page = ContactDetailPage(
                 userId: userId,
-                displayName: _getDisplayName(),
+                displayName: _displayName,
                 avatarUrl: widget.conversation.avatarUrl,
                 onSendMessage: () {
                   Navigator.of(ctx).pop();
@@ -1715,7 +1235,7 @@ class _ChatDetailPageState extends State<ChatDetailPage> {
         )
         .then((_) {
           // 返回时刷新显示名称
-          if (mounted) setState(() {});
+          if (mounted) _refreshDisplayName();
         });
   }
 
@@ -1727,6 +1247,14 @@ class _ChatDetailPageState extends State<ChatDetailPage> {
           roomId: widget.conversation.id,
           groupName: widget.conversation.name,
         ),
+      ),
+    );
+  }
+
+  void _openChatBackground() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ChatBackgroundPage(roomId: widget.conversation.id),
       ),
     );
   }
@@ -1883,257 +1411,6 @@ class _ChatDetailPageState extends State<ChatDetailPage> {
               S.of(context)?.chatClearAction ?? 'Clear',
               style: const TextStyle(color: AppColors.error),
             ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// 群成员列表页面
-class _GroupMemberListPage extends StatefulWidget {
-  final String roomId;
-  final String roomName;
-  final void Function(String userId, String displayName, String? avatarUrl)?
-  onMemberTap;
-
-  const _GroupMemberListPage({
-    required this.roomId,
-    required this.roomName,
-    this.onMemberTap,
-  });
-
-  @override
-  State<_GroupMemberListPage> createState() => _GroupMemberListPageState();
-}
-
-class _GroupMemberListPageState extends State<_GroupMemberListPage> {
-  List<Map<String, dynamic>> _members = [];
-  List<Map<String, dynamic>> _filteredMembers = [];
-  bool _isLoading = true;
-  String _searchQuery = '';
-  final TextEditingController _searchController = TextEditingController();
-
-  @override
-  void initState() {
-    super.initState();
-    _loadMembers();
-  }
-
-  @override
-  void dispose() {
-    _searchController.dispose();
-    super.dispose();
-  }
-
-  Future<void> _loadMembers() async {
-    try {
-      final groupRepository = getIt<IGroupRepository>();
-      final members = await groupRepository.getGroupMembers(widget.roomId);
-
-      if (mounted) {
-        setState(() {
-          _members = members
-              .map(
-                (m) => {
-                  'id': m.userId,
-                  'name': m.displayName,
-                  'avatarUrl': m.avatarUrl,
-                  'role': m.role.name,
-                },
-              )
-              .toList();
-          _filteredMembers = _members;
-          _isLoading = false;
-        });
-      }
-    } catch (e) {
-      debugLog('Error loading members: $e');
-      if (mounted) {
-        setState(() => _isLoading = false);
-      }
-    }
-  }
-
-  void _filterMembers(String query) {
-    setState(() {
-      _searchQuery = query;
-      if (query.isEmpty) {
-        _filteredMembers = _members;
-      } else {
-        _filteredMembers = _members.where((m) {
-          final name = (m['name'] as String?)?.toLowerCase() ?? '';
-          final id = (m['id'] as String?)?.toLowerCase() ?? '';
-          return name.contains(query.toLowerCase()) ||
-              id.contains(query.toLowerCase());
-        }).toList();
-      }
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = context.isDarkMode;
-    final bgColor = context.pageBackground;
-    final cardColor = context.surfaceColor;
-    final textColor = context.textPrimary;
-    final secondaryTextColor = context.textSecondary;
-    // Role labels on their 20% tints over the page (4.5:1).
-    final ownerBadgeText = ChatContrast.onTint(
-      AppColors.warning,
-      [bgColor],
-      dark: isDark,
-      alpha: 0.2,
-    );
-    final adminBadgeText = ChatContrast.onTint(
-      AppColors.info,
-      [bgColor],
-      dark: isDark,
-      alpha: 0.2,
-    );
-
-    return Scaffold(
-      backgroundColor: bgColor,
-      appBar: AppBar(
-        backgroundColor: bgColor,
-        elevation: 0,
-        leading: IconButton(
-          icon: Icon(AppIcons.back, color: textColor, size: 20),
-          tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-        title: Text(
-          S.of(context)?.commonGroupMembers(_members.length) ??
-              'Members (${_members.length})',
-          style: TextStyle(
-            fontSize: 17,
-            fontWeight: FontWeight.w600,
-            color: textColor,
-          ),
-        ),
-        centerTitle: true,
-      ),
-      body: Column(
-        children: [
-          // 搜索框
-          Container(
-            color: cardColor,
-            padding: const EdgeInsets.all(12),
-            child: TextField(
-              controller: _searchController,
-              onChanged: _filterMembers,
-              style: TextStyle(color: textColor),
-              decoration: InputDecoration(
-                hintText:
-                    S.of(context)?.chatSearchMemberHint ?? 'Search members',
-                hintStyle: TextStyle(color: secondaryTextColor),
-                prefixIcon: Icon(Icons.search, color: secondaryTextColor),
-                filled: true,
-                fillColor: AppColors.inputBgOf(isDark),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(8),
-                  borderSide: BorderSide.none,
-                ),
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 12,
-                ),
-              ),
-            ),
-          ),
-          // 成员列表
-          Expanded(
-            child: _isLoading
-                ? const Center(child: CircularProgressIndicator())
-                : _filteredMembers.isEmpty
-                ? Center(
-                    child: Text(
-                      _searchQuery.isEmpty
-                          ? (S.of(context)?.chatNoMembers ?? 'No members')
-                          : (S.of(context)?.chatNoMatchingMembers ??
-                                'No matching members found'),
-                      style: TextStyle(color: secondaryTextColor),
-                    ),
-                  )
-                : ListView.builder(
-                    itemCount: _filteredMembers.length,
-                    itemBuilder: (context, index) {
-                      final member = _filteredMembers[index];
-                      final name =
-                          member['name'] as String? ??
-                          (S.of(context)?.commonUnknownMember ?? 'Unknown');
-                      final id = member['id'] as String? ?? '';
-                      final avatarUrl = member['avatarUrl'] as String?;
-                      final role = member['role'] as String?;
-
-                      return ListTile(
-                        leading: N42Avatar(
-                          imageUrl: avatarUrl,
-                          name: name,
-                          size: 44,
-                          borderRadius: 6,
-                        ),
-                        title: Row(
-                          children: [
-                            Flexible(
-                              child: Text(
-                                name,
-                                style: TextStyle(
-                                  color: textColor,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                            if (role == 'owner') ...[
-                              const SizedBox(width: 8),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 6,
-                                  vertical: 2,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: AppColors.warning.withValues(
-                                    alpha: 0.2,
-                                  ),
-                                  borderRadius: BorderRadius.circular(4),
-                                ),
-                                child: Text(
-                                  S.of(context)?.commonGroupOwner ?? 'Owner',
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    color: ownerBadgeText,
-                                  ),
-                                ),
-                              ),
-                            ] else if (role == 'admin') ...[
-                              const SizedBox(width: 8),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 6,
-                                  vertical: 2,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: AppColors.info.withValues(alpha: 0.2),
-                                  borderRadius: BorderRadius.circular(4),
-                                ),
-                                child: Text(
-                                  S.of(context)?.commonGroupAdmin ?? 'Admin',
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    color: adminBadgeText,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                        onTap: () {
-                          widget.onMemberTap?.call(id, name, avatarUrl);
-                        },
-                      );
-                    },
-                  ),
           ),
         ],
       ),

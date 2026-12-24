@@ -416,14 +416,6 @@ class _SocialLoginButtonsState extends State<SocialLoginButtons> {
           decoration: BoxDecoration(
             color: backgroundColor,
             borderRadius: BorderRadius.circular(AppDimensions.radiusL),
-            border: Border.all(color: context.dividerColor),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.05),
-                blurRadius: 4,
-                offset: const Offset(0, 2),
-              ),
-            ],
           ),
           child: Center(
             child: isLoading
@@ -1082,7 +1074,6 @@ class AppleSignInButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-
     return ElevatedButton.icon(
       onPressed: isLoading ? null : onPressed,
       icon: isLoading

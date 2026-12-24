@@ -3,6 +3,7 @@ import 'unread_attention_page.dart';
 
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -89,6 +90,9 @@ class _ConversationListPageState extends State<ConversationListPage> {
   // 锁定的聊天 ID 集合
   Set<String> _lockedChatIds = {};
   ConversationFilter _filter = ConversationFilter.all;
+  // Rows already built, by conversation ID. Handing the same instance back
+  // lets the framework skip rows that a sync did not change.
+  final _rows = <String, (Object, Widget)>{};
 
   @override
   void initState() {
@@ -279,11 +283,17 @@ class _ConversationListPageState extends State<ConversationListPage> {
                 );
               }
             },
+            buildWhen: (previous, current) =>
+                previous.isLoading != current.isLoading ||
+                previous.isEmpty != current.isEmpty ||
+                previous.error != current.error ||
+                !listEquals(
+                  previous.displayConversations,
+                  current.displayConversations,
+                ),
             builder: (context, state) {
               if (state.isLoading && state.isEmpty) {
-                return N42Loading(
-                  message: S.of(context)?.commonLoading ?? 'Loading...',
-                );
+                return const _ConversationListSkeleton();
               }
 
               if (state.isEmpty && state.error != null) {
@@ -568,7 +578,6 @@ class _ConversationListPageState extends State<ConversationListPage> {
                             textAlign: TextAlign.center,
                             style: AppTextStyles.captionSmall.copyWith(
                               color: Colors.white,
-                              fontSize: 10,
                               fontWeight: FontWeight.w600,
                               height: 1.0,
                             ),
@@ -623,6 +632,10 @@ class _ConversationListPageState extends State<ConversationListPage> {
       ...visible.where((item) => item.isPinned),
       ...visible.where((item) => !item.isPinned),
     ];
+    final indexById = {
+      for (var i = 0; i < ordered.length; i++) ordered[i].id: i,
+    };
+    _rows.removeWhere((id, _) => !indexById.containsKey(id));
     return CustomScrollView(
       key: ValueKey(_filter),
       physics: const AlwaysScrollableScrollPhysics(),
@@ -640,18 +653,10 @@ class _ConversationListPageState extends State<ConversationListPage> {
         else
           SliverList.builder(
             itemCount: ordered.length,
-            itemBuilder: (context, index) {
-              final conversation = ordered[index];
-              return ConversationTile(
-                key: ValueKey(conversation.id),
-                conversation: conversation,
-                isSelected: widget.selectedConversationId == conversation.id,
-                isLocked: _lockedChatIds.contains(conversation.id),
-                onTap: () => _onConversationTap(conversation),
-                onLongPress: () =>
-                    _onConversationLongPress(context, conversation),
-              );
-            },
+            findChildIndexCallback: (key) =>
+                indexById[(key as ValueKey<String>).value],
+            itemBuilder: (_, index) =>
+                _buildRow(ordered[index], isLast: index == ordered.length - 1),
           ),
         const SliverToBoxAdapter(
           child: SizedBox(height: AppDimensions.spacingXXL),
@@ -660,19 +665,48 @@ class _ConversationListPageState extends State<ConversationListPage> {
     );
   }
 
+  Widget _buildRow(ConversationEntity conversation, {required bool isLast}) {
+    final now = DateTime.now();
+    final userId = conversation.directUserId;
+    final isSelected = widget.selectedConversationId == conversation.id;
+    final isLocked = _lockedChatIds.contains(conversation.id);
+    final inputs = (
+      conversation,
+      isSelected,
+      isLocked,
+      isLast,
+      userId == null ? null : RemarkService.instance.getRemark(userId),
+      // Row times read "14:05" today and a weekday or date later on.
+      DateTime(now.year, now.month, now.day),
+    );
+    final cached = _rows[conversation.id];
+    if (cached != null && cached.$1 == inputs) return cached.$2;
+    final row = ConversationTile(
+      key: ValueKey(conversation.id),
+      conversation: conversation,
+      isSelected: isSelected,
+      isLocked: isLocked,
+      showDivider: !isLast,
+      onTap: () => _onConversationTap(conversation),
+      onLongPress: () => _onConversationLongPress(context, conversation),
+    );
+    _rows[conversation.id] = (inputs, row);
+    return row;
+  }
+
   void _showAddMenu() {
     showModalBottomSheet<void>(
       context: context,
+      showDragHandle: false,
       backgroundColor: Colors.transparent,
       constraints: MediaQuery.of(context).size.width >= 600
           ? const BoxConstraints(maxWidth: 400)
           : null,
-      builder: (ctx) => Container(
-        decoration: BoxDecoration(
-          color: context.surfaceColor,
-          borderRadius: const BorderRadius.vertical(
-            top: Radius.circular(AppDimensions.dialogRadius),
-          ),
+      builder: (ctx) => Material(
+        color: context.surfaceColor,
+        clipBehavior: Clip.antiAlias,
+        borderRadius: const BorderRadius.vertical(
+          top: Radius.circular(AppDimensions.dialogRadius),
         ),
         child: SafeArea(
           child: Column(
@@ -692,7 +726,6 @@ class _ConversationListPageState extends State<ConversationListPage> {
               _buildAddMenuItem(
                 ctx,
                 icon: Icons.group_add,
-                iconColor: AppColors.primaryOf(context),
                 title:
                     S.of(context)?.conversationStartGroup ?? 'Start Group Chat',
                 onTap: () => _navigateToCreateGroup(ctx),
@@ -700,28 +733,24 @@ class _ConversationListPageState extends State<ConversationListPage> {
               _buildAddMenuItem(
                 ctx,
                 icon: Icons.person_add,
-                iconColor: AppColors.link,
                 title: S.of(context)?.commonAddFriend ?? 'Add Friend',
                 onTap: () => _navigateToAddFriend(ctx),
               ),
               _buildAddMenuItem(
                 ctx,
                 icon: Icons.account_balance_wallet_outlined,
-                iconColor: AppColors.warning,
                 title: S.of(context)?.sendToAddress ?? 'Send to Address',
                 onTap: () => _navigateToAddFriend(ctx),
               ),
               _buildAddMenuItem(
                 ctx,
                 icon: Icons.qr_code_scanner,
-                iconColor: AppColors.info,
                 title: S.of(context)?.commonScan ?? 'Scan',
                 onTap: () => _navigateToScan(ctx),
               ),
               _buildAddMenuItem(
                 ctx,
                 icon: Icons.payment,
-                iconColor: AppColors.success,
                 title: S.of(context)?.commonPayment ?? 'Payment',
                 onTap: () => _navigateToPayment(ctx),
               ),
@@ -736,20 +765,11 @@ class _ConversationListPageState extends State<ConversationListPage> {
   Widget _buildAddMenuItem(
     BuildContext ctx, {
     required IconData icon,
-    required Color iconColor,
     required String title,
     required VoidCallback onTap,
   }) {
     return ListTile(
-      leading: Container(
-        width: 40,
-        height: 40,
-        decoration: BoxDecoration(
-          color: iconColor,
-          borderRadius: BorderRadius.circular(AppDimensions.radiusM),
-        ),
-        child: Icon(icon, color: Colors.white, size: 22),
-      ),
+      leading: Icon(icon, color: context.textSupporting),
       title: Text(
         title,
         maxLines: 1,
@@ -839,6 +859,7 @@ class _ConversationListPageState extends State<ConversationListPage> {
   ) {
     showModalBottomSheet<void>(
       context: context,
+      showDragHandle: false,
       backgroundColor: Colors.transparent,
       constraints: MediaQuery.of(context).size.width >= 600
           ? const BoxConstraints(maxWidth: 400)
@@ -847,7 +868,7 @@ class _ConversationListPageState extends State<ConversationListPage> {
         color: context.surfaceColor,
         clipBehavior: Clip.antiAlias,
         borderRadius: const BorderRadius.vertical(
-          top: Radius.circular(AppDimensions.radiusXL),
+          top: Radius.circular(AppDimensions.dialogRadius),
         ),
         child: SafeArea(
           child: ListView(
@@ -964,8 +985,12 @@ class _ConversationListPageState extends State<ConversationListPage> {
     bool isDestructive = false,
     required VoidCallback onTap,
   }) {
-    final textColor = isDestructive ? AppColors.error : context.textPrimary;
-    final iconColor = isDestructive ? AppColors.error : context.textSecondary;
+    final textColor = isDestructive
+        ? AppColors.errorTextOf(context)
+        : context.textPrimary;
+    final iconColor = isDestructive
+        ? AppColors.errorTextOf(context)
+        : context.textSupporting;
 
     return ListTile(
       leading: Icon(icon, color: iconColor),
@@ -1011,6 +1036,64 @@ class _ConversationListPageState extends State<ConversationListPage> {
             child: Text(S.of(context)?.commonDelete ?? 'Delete'),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// First-load placeholder with the shape of the rows it stands in for.
+class _ConversationListSkeleton extends StatelessWidget {
+  const _ConversationListSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    final fill = AppColors.placeholderOf(context.isDarkMode);
+    Widget bar(double width, double height) => Container(
+      width: width,
+      height: height,
+      decoration: BoxDecoration(
+        color: fill,
+        borderRadius: BorderRadius.circular(AppDimensions.radiusS),
+      ),
+    );
+    return Semantics(
+      label: S.of(context)?.commonLoading ?? 'Loading...',
+      child: ColoredBox(
+        color: context.surfaceColor,
+        child: ListView.builder(
+          physics: const NeverScrollableScrollPhysics(),
+          padding: EdgeInsets.zero,
+          itemExtent: AppDimensions.conversationItemHeight,
+          itemBuilder: (_, index) => Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppDimensions.spacing,
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: AppDimensions.avatarSizeConversation,
+                  height: AppDimensions.avatarSizeConversation,
+                  decoration: BoxDecoration(
+                    color: fill,
+                    borderRadius: BorderRadius.circular(AppDimensions.radiusL),
+                  ),
+                ),
+                const SizedBox(width: AppDimensions.spacingM),
+                Expanded(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      bar(index.isEven ? 112 : 84, 14),
+                      const SizedBox(height: AppDimensions.spacingS),
+                      bar(index.isEven ? 196 : 168, 12),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

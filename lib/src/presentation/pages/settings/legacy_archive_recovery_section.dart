@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/services/legacy_archive_recovery_service.dart';
+import '../../widgets/settings/settings_hub_widgets.dart';
 
 /// Explicit recovery for history whose original account cannot be verified.
 class LegacyArchiveRecoverySection extends StatefulWidget {
@@ -148,16 +149,14 @@ class _LegacyArchiveRecoverySectionState
   }
 
   @override
-  Widget build(BuildContext context) => Material(
-    child: Column(
-      children: [
-        ListTile(
-          leading: const Icon(Icons.history),
-          title: Text(S.of(context)!.backupRecoverLegacyArchive),
-          onTap: _busy ? null : _recover,
-        ),
-        if (_busy) LinearProgressIndicator(value: _progress),
-      ],
-    ),
+  Widget build(BuildContext context) => SettingsGroup(
+    children: [
+      SettingsRow(
+        icon: Icons.history,
+        title: S.of(context)!.backupRecoverLegacyArchive,
+        onTap: _busy ? null : _recover,
+      ),
+      if (_busy) LinearProgressIndicator(value: _progress),
+    ],
   );
 }

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import '../../widgets/common/user_report_dialog.dart';
 import 'moment_author_navigation.dart';
 
@@ -10,18 +12,18 @@ import '../../../core/di/injection.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_dimensions.dart';
+import '../../../core/theme/app_text_styles.dart';
 import '../../../core/theme/chat_card_decoration.dart';
-import '../../../core/theme/chat_colors.dart';
 import '../../../core/theme/chat_contrast.dart';
+import '../../../core/utils/matrix_utils.dart' as mx_utils;
 import '../../../data/datasources/matrix/matrix_client_manager.dart';
+import '../../../domain/entities/contact_entity.dart';
 import '../../../domain/entities/moment_entity.dart';
 import '../../blocs/contact/contact_bloc.dart';
 import '../../blocs/moment/moment_bloc.dart';
 import '../../blocs/moment/moment_event.dart';
 import '../../blocs/moment/moment_state.dart';
 import '../../widgets/common/common_widgets.dart';
-import '../../widgets/common/n42_avatar.dart';
-import '../../widgets/common/n42_tap_area.dart';
 import '../chat/viewers/video_player_page.dart';
 import 'create_moment_page.dart';
 import 'moment_forward_sheet.dart';
@@ -137,6 +139,10 @@ class _MomentListViewState extends State<_MomentListView> {
         : userId;
   }
 
+  // Rebuilding the id set for every tile is O(contacts) per row.
+  List<ContactEntity>? _friendSource;
+  Set<String> _friendIds = const {};
+
   Set<String> _getFriendIds() {
     final contactBloc = context.read<ContactBloc?>();
     if (contactBloc == null) {
@@ -145,7 +151,11 @@ class _MomentListViewState extends State<_MomentListView> {
     try {
       final contactState = contactBloc.state;
       if (contactState.isLoaded) {
-        return contactState.contacts.map((c) => c.userId).toSet();
+        if (!identical(_friendSource, contactState.contacts)) {
+          _friendSource = contactState.contacts;
+          _friendIds = contactState.contacts.map((c) => c.userId).toSet();
+        }
+        return _friendIds;
       }
     } catch (e) {
       debugLog('Error: $e');
@@ -172,7 +182,7 @@ class _MomentListViewState extends State<_MomentListView> {
         slivers: [
           // 顶部封面和头像
           N42SliverAppBar(
-            expandedHeight: 280,
+            expandedHeight: 200,
             pinned: true,
             flexibleSpace: FlexibleSpaceBar(
               background: _buildCoverSection(context, isDark),
@@ -211,52 +221,74 @@ class _MomentListViewState extends State<_MomentListView> {
           BlocBuilder<MomentBloc, MomentState>(
             builder: (context, state) {
               if (state.isLoading && state.moments.isEmpty) {
-                return const SliverFillRemaining(
-                  child: Center(child: CircularProgressIndicator()),
-                );
+                return const _MomentSkeleton();
               }
 
-              if (state.moments.isEmpty) {
+              if (state.moments.isEmpty && state.hasError) {
                 return SliverFillRemaining(
-                  child: Center(
-                    child: N42EmptyState(
-                      title: s?.momentNoMomentsYet ?? 'No moments yet',
-                      icon: Icons.photo_library_outlined,
-                      iconColor: AppColors.primaryOf(context),
+                  child: N42EmptyState.error(
+                    title: s?.commonLoadFailed ?? 'Failed to load',
+                    description: s?.ui3CheckNetworkRetry,
+                    buttonText: s?.commonRetry ?? 'Retry',
+                    onButtonPressed: () => context.read<MomentBloc>().add(
+                      _isUserMode
+                          ? LoadUserMoments(widget.userId!)
+                          : const LoadMoments(),
                     ),
                   ),
                 );
               }
 
-              return SliverList(
-                delegate: SliverChildBuilderDelegate((context, index) {
-                  if (index >= state.moments.length) {
-                    if (state.isLoadingMore) {
-                      return const Padding(
-                        padding: EdgeInsets.all(16),
-                        child: Center(child: CircularProgressIndicator()),
-                      );
-                    }
-                    return const SizedBox.shrink();
-                  }
+              if (state.moments.isEmpty) {
+                return SliverFillRemaining(
+                  child: N42EmptyState(
+                    title: s?.momentNoMomentsYet ?? 'No moments yet',
+                    icon: Icons.photo_library_outlined,
+                    iconSize: 64,
+                  ),
+                );
+              }
 
-                  return _MomentTile(
-                    moment: state.moments[index],
-                    isDark: isDark,
-                    friendIds: _getFriendIds(),
-                    currentUserId: _getCurrentUserId(),
-                    onActionMenuVisibilityChanged: _isUserMode
-                        ? null
-                        : (visible) {
-                            if (!mounted || _isActionMenuVisible == visible) {
-                              return;
-                            }
-                            setState(() {
-                              _isActionMenuVisible = visible;
-                            });
-                          },
-                  );
-                }, childCount: state.moments.length + (state.hasMore ? 1 : 0)),
+              return SliverPadding(
+                // Keeps the last post clear of the create button.
+                padding: EdgeInsets.only(
+                  top: AppDimensions.spacingS,
+                  bottom: 88 + MediaQuery.paddingOf(context).bottom,
+                ),
+                sliver: SliverList(
+                  delegate: SliverChildBuilderDelegate(
+                    (context, index) {
+                      if (index >= state.moments.length) {
+                        if (state.isLoadingMore) {
+                          return const Padding(
+                            padding: EdgeInsets.all(16),
+                            child: Center(child: CircularProgressIndicator()),
+                          );
+                        }
+                        return const SizedBox.shrink();
+                      }
+
+                      return _MomentTile(
+                        moment: state.moments[index],
+                        isDark: isDark,
+                        friendIds: _getFriendIds(),
+                        currentUserId: _getCurrentUserId(),
+                        onActionMenuVisibilityChanged: _isUserMode
+                            ? null
+                            : (visible) {
+                                if (!mounted ||
+                                    _isActionMenuVisible == visible) {
+                                  return;
+                                }
+                                setState(() {
+                                  _isActionMenuVisible = visible;
+                                });
+                              },
+                      );
+                    },
+                    childCount: state.moments.length + (state.hasMore ? 1 : 0),
+                  ),
+                ),
               );
             },
           ),
@@ -268,6 +300,7 @@ class _MomentListViewState extends State<_MomentListView> {
               tooltip: s?.ui3MomentCreateTitle ?? 'Create Moment',
               backgroundColor: AppColors.primaryFillOf(context),
               foregroundColor: Colors.white,
+              elevation: 0,
               onPressed: () => _openCreateMoment(context),
               child: const Icon(Icons.add),
             ),
@@ -278,54 +311,37 @@ class _MomentListViewState extends State<_MomentListView> {
     return Stack(
       fit: StackFit.expand,
       children: [
-        // 封面图片
-        Container(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [
-                ChatColors.of(context).momentCoverStart,
-                ChatColors.of(context).momentCoverEnd,
-              ],
-            ),
+        // Tone only: no cover photo exists, and the bar title and actions
+        // must stay readable over it.
+        ColoredBox(
+          color: Color.alphaBlend(
+            AppColors.primaryOf(context).withValues(alpha: isDark ? 0.18 : 0.1),
+            context.pageBackground,
           ),
         ),
 
         // 用户信息
         Positioned(
-          right: 16,
-          bottom: 50,
+          left: AppDimensions.spacing,
+          right: AppDimensions.spacing,
+          bottom: AppDimensions.spacing,
           child: Row(
+            mainAxisAlignment: MainAxisAlignment.end,
             children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    _isUserMode
-                        ? (widget.userName ?? '')
-                        : _getCurrentUserName(),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 18,
-                      height: 1.3,
-                      fontWeight: FontWeight.w700,
-                      shadows: [
-                        Shadow(
-                          color: Colors.black.withValues(alpha: 0.3),
-                          blurRadius: 4,
-                        ),
-                      ],
-                    ),
+              Flexible(
+                child: Text(
+                  _isUserMode ? (widget.userName ?? '') : _getCurrentUserName(),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTextStyles.headlineMedium.copyWith(
+                    color: context.textPrimary,
                   ),
-                ],
+                ),
               ),
               const SizedBox(width: 12),
               Container(
                 decoration: BoxDecoration(
-                  border: Border.all(color: Colors.white, width: 2),
+                  border: Border.all(color: context.surfaceColor, width: 2),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: N42Avatar(
@@ -435,10 +451,8 @@ class _MomentTile extends StatelessWidget {
                   moment.userName,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
+                  style: AppTextStyles.headlineSmall.copyWith(
                     color: _nameColor(context.surfaceColor),
-                    fontWeight: FontWeight.w500,
-                    height: 1.3,
                   ),
                 ),
 
@@ -448,9 +462,8 @@ class _MomentTile extends StatelessWidget {
                 if (moment.hasContent) ...[
                   Text(
                     moment.content!,
-                    style: TextStyle(
+                    style: AppTextStyles.bodyLarge.copyWith(
                       color: context.textPrimary,
-                      fontSize: 15,
                       height: 1.4,
                     ),
                   ),
@@ -478,10 +491,8 @@ class _MomentTile extends StatelessWidget {
                           moment.location!.displayText,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
+                          style: AppTextStyles.bodySmall.copyWith(
                             color: context.textSecondary,
-                            fontSize: 12,
-                            height: 1.3,
                           ),
                         ),
                       ),
@@ -497,10 +508,8 @@ class _MomentTile extends StatelessWidget {
                       moment.formattedTime,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
+                      style: AppTextStyles.bodySmall.copyWith(
                         color: context.textSecondary,
-                        fontSize: 12,
-                        height: 1.3,
                       ),
                     ),
                     // 自己的动态显示可见性状态（非公开时显示图标，微信风格）
@@ -540,12 +549,14 @@ class _MomentTile extends StatelessWidget {
     final displayCount = mediaCount > 9 ? 9 : mediaCount;
 
     // 计算约束宽度（微信风格：不超过屏幕宽度的 2/3）
-    final maxGridWidth = MediaQuery.of(context).size.width * 0.65;
+    final maxGridWidth = MediaQuery.sizeOf(context).width * 0.65;
+    final cell = maxGridWidth / crossAxisCount;
 
     return ConstrainedBox(
       constraints: BoxConstraints(maxWidth: maxGridWidth),
       child: GridView.builder(
         shrinkWrap: true,
+        padding: EdgeInsets.zero,
         physics: const NeverScrollableScrollPhysics(),
         gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
           crossAxisCount: crossAxisCount,
@@ -556,18 +567,18 @@ class _MomentTile extends StatelessWidget {
         itemBuilder: (context, index) {
           final media = moment.media[index];
           return GestureDetector(
-            onTap: () => _openMediaViewer(context, index),
+            onTap: () => openMomentMedia(context, moment, index),
             child: ClipRRect(
-              borderRadius: BorderRadius.circular(4),
+              borderRadius: BorderRadius.circular(AppDimensions.radiusM),
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  _buildMediaThumbnail(media),
+                  MomentMediaImage(media: media, size: Size.square(cell)),
                   if (media.isVideo)
                     const Center(
                       child: Icon(
                         Icons.play_circle_filled,
-                        color: Colors.white70,
+                        color: AppColors.onMedia,
                         size: 32,
                       ),
                     ),
@@ -596,7 +607,7 @@ class _MomentTile extends StatelessWidget {
 
   /// 单张图片/视频的特殊布局（微信风格：大图，宽度不超过 2/3 屏幕）
   Widget _buildSingleMedia(BuildContext context, MomentMedia media, int index) {
-    final screenWidth = MediaQuery.of(context).size.width;
+    final screenWidth = MediaQuery.sizeOf(context).width;
     final maxWidth = screenWidth * 0.65;
     final maxHeight = screenWidth * 0.65;
 
@@ -619,21 +630,21 @@ class _MomentTile extends StatelessWidget {
     }
 
     return GestureDetector(
-      onTap: () => _openMediaViewer(context, index),
+      onTap: () => openMomentMedia(context, moment, index),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(4),
+        borderRadius: BorderRadius.circular(AppDimensions.radiusM),
         child: SizedBox(
           width: width,
           height: height,
           child: Stack(
             fit: StackFit.expand,
             children: [
-              _buildMediaThumbnail(media),
+              MomentMediaImage(media: media, size: Size(width, height)),
               if (media.isVideo)
                 const Center(
                   child: Icon(
                     Icons.play_circle_filled,
-                    color: Colors.white70,
+                    color: AppColors.onMedia,
                     size: 48,
                   ),
                 ),
@@ -642,37 +653,6 @@ class _MomentTile extends StatelessWidget {
         ),
       ),
     );
-  }
-
-  /// 构建媒体缩略图（图片或视频缩略图）
-  Widget _buildMediaThumbnail(MomentMedia media) {
-    if (media.isVideo) {
-      if (media.thumbnailUrl != null) {
-        return CachedNetworkImage(
-          imageUrl: media.thumbnailUrl!,
-          fit: BoxFit.cover,
-          httpHeaders: _getAuthHeaders(),
-          placeholder: (_, _) =>
-              Container(color: AppColors.placeholderOf(isDark)),
-          errorWidget: (_, _, _) =>
-              Container(color: AppColors.placeholderOf(isDark)),
-        );
-      }
-      return Container(color: AppColors.placeholderOf(isDark));
-    }
-
-    if (media.httpUrl != null) {
-      return CachedNetworkImage(
-        imageUrl: media.httpUrl!,
-        fit: BoxFit.cover,
-        httpHeaders: _getAuthHeaders(),
-        placeholder: (_, _) =>
-            Container(color: AppColors.placeholderOf(isDark)),
-        errorWidget: (_, _, _) => const Icon(Icons.image),
-      );
-    }
-
-    return const Icon(Icons.image);
   }
 
   /// 可见性角标（仅自己动态的非公开状态，微信风格）
@@ -684,7 +664,7 @@ class _MomentTile extends StatelessWidget {
           message: s?.momentVisibilityPrivate ?? 'Private',
           child: Icon(
             Icons.lock_outline,
-            size: 13,
+            size: AppDimensions.iconSizeXSmall,
             color: context.textSecondary,
           ),
         );
@@ -693,7 +673,7 @@ class _MomentTile extends StatelessWidget {
           message: s?.momentVisibilityPartial ?? 'Selected Friends',
           child: Icon(
             Icons.group_outlined,
-            size: 13,
+            size: AppDimensions.iconSizeXSmall,
             color: context.textSecondary,
           ),
         );
@@ -702,7 +682,7 @@ class _MomentTile extends StatelessWidget {
           message: s?.momentVisibilityExcluded ?? 'Exclude Some Friends',
           child: Icon(
             Icons.person_off_outlined,
-            size: 13,
+            size: AppDimensions.iconSizeXSmall,
             color: context.textSecondary,
           ),
         );
@@ -724,12 +704,12 @@ class _MomentTile extends StatelessWidget {
         child: N42TapArea(
           onTap: () => _showActionPopup(context, buttonContext),
           tooltip: S.of(context)?.commonMore ?? 'More',
-          borderRadius: BorderRadius.circular(4),
+          borderRadius: BorderRadius.circular(AppDimensions.radiusM),
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             decoration: BoxDecoration(
-              color: AppColors.inputBgOf(isDark),
-              borderRadius: BorderRadius.circular(4),
+              color: _panelColor,
+              borderRadius: BorderRadius.circular(AppDimensions.radiusM),
             ),
             child: Icon(
               Icons.more_horiz,
@@ -873,10 +853,11 @@ class _MomentTile extends StatelessWidget {
     }
 
     return Container(
-      padding: const EdgeInsets.all(8),
+      width: double.infinity,
+      padding: const EdgeInsets.all(AppDimensions.spacingM),
       decoration: BoxDecoration(
-        color: AppColors.inputBgOf(isDark),
-        borderRadius: BorderRadius.circular(4),
+        color: _panelColor,
+        borderRadius: BorderRadius.circular(AppDimensions.radiusM),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -892,31 +873,31 @@ class _MomentTile extends StatelessWidget {
                     visibleLikes.map((l) => l.userName).join(', '),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: _nameColor(AppColors.inputBgOf(isDark)),
-                      fontSize: 13,
-                      height: 1.4,
+                    style: AppTextStyles.bodyMedium.copyWith(
+                      color: _nameColor(_panelColor),
                     ),
                   ),
                 ),
               ],
             ),
             if (visibleComments.isNotEmpty)
-              Divider(color: context.dividerThin, height: 16),
+              const SizedBox(height: AppDimensions.spacingS),
           ],
 
           // 评论列表
           ...visibleComments.map(
             (comment) => Padding(
               padding: const EdgeInsets.only(bottom: 4),
-              child: RichText(
-                text: TextSpan(
-                  style: TextStyle(fontSize: 13, color: context.textPrimary),
+              child: Text.rich(
+                TextSpan(
+                  style: AppTextStyles.bodyMedium.copyWith(
+                    color: context.textPrimary,
+                  ),
                   children: [
                     TextSpan(
                       text: comment.userName,
                       style: TextStyle(
-                        color: _nameColor(AppColors.inputBgOf(isDark)),
+                        color: _nameColor(_panelColor),
                         fontWeight: FontWeight.w500,
                       ),
                     ),
@@ -927,7 +908,7 @@ class _MomentTile extends StatelessWidget {
                       TextSpan(
                         text: comment.replyToUserName,
                         style: TextStyle(
-                          color: _nameColor(AppColors.inputBgOf(isDark)),
+                          color: _nameColor(_panelColor),
                           fontWeight: FontWeight.w500,
                         ),
                       ),
@@ -943,60 +924,14 @@ class _MomentTile extends StatelessWidget {
     );
   }
 
-  Map<String, String> _getAuthHeaders() {
-    final accessToken = MatrixClientManager.instance.client?.accessToken;
-    if (accessToken != null && accessToken.isNotEmpty) {
-      return {'Authorization': 'Bearer $accessToken'};
-    }
-    return {};
-  }
+  /// One tone away from the card in both modes.
+  Color get _panelColor =>
+      isDark ? AppColors.disabledBgDark : AppColors.inputBackground;
 
   /// Name link color: AppColors.info is 2.5:1 on white, so shade it to 4.5:1
   /// on [background].
   Color _nameColor(Color background) =>
       ChatContrast.onTint(AppColors.info, [background], dark: isDark, alpha: 0);
-
-  void _openMediaViewer(BuildContext context, int index) {
-    if (index >= moment.media.length) return;
-    final media = moment.media[index];
-
-    if (media.httpUrl == null) return;
-
-    if (media.isVideo) {
-      Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => VideoPlayerPage(
-            videoUrl: media.httpUrl!,
-            thumbnailUrl: media.thumbnailUrl,
-          ),
-        ),
-      );
-    } else {
-      // 收集所有图片 URL 用于多图浏览
-      final imageUrls = <String>[];
-      final indexMapping = <int, int>{};
-      var mappedIndex = 0;
-      for (var i = 0; i < moment.media.length; i++) {
-        if (!moment.media[i].isVideo && moment.media[i].httpUrl != null) {
-          imageUrls.add(moment.media[i].httpUrl!);
-          indexMapping[i] = mappedIndex;
-          mappedIndex++;
-        }
-      }
-
-      final initialPage = indexMapping[index] ?? 0;
-
-      Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => _MomentImageGalleryPage(
-            imageUrls: imageUrls,
-            initialIndex: initialPage,
-            momentId: moment.id,
-          ),
-        ),
-      );
-    }
-  }
 
   void _showCommentDialog(BuildContext context) {
     final momentBloc = context.read<MomentBloc>();
@@ -1016,6 +951,153 @@ class _MomentTile extends StatelessWidget {
       builder: (_) => BlocProvider<MomentBloc>.value(
         value: momentBloc,
         child: _MomentDeleteDialog(momentId: moment.id),
+      ),
+    );
+  }
+}
+
+/// Opens the player or the swipeable gallery for one attachment of [moment].
+void openMomentMedia(BuildContext context, MomentEntity moment, int index) {
+  if (index >= moment.media.length) return;
+  final media = moment.media[index];
+
+  if (media.httpUrl == null) return;
+
+  if (media.isVideo) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => VideoPlayerPage(
+          videoUrl: media.httpUrl!,
+          thumbnailUrl: media.thumbnailUrl,
+        ),
+      ),
+    );
+  } else {
+    // 收集所有图片 URL 用于多图浏览
+    final imageUrls = <String>[];
+    final indexMapping = <int, int>{};
+    var mappedIndex = 0;
+    for (var i = 0; i < moment.media.length; i++) {
+      if (!moment.media[i].isVideo && moment.media[i].httpUrl != null) {
+        imageUrls.add(moment.media[i].httpUrl!);
+        indexMapping[i] = mappedIndex;
+        mappedIndex++;
+      }
+    }
+
+    final initialPage = indexMapping[index] ?? 0;
+
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => _MomentImageGalleryPage(
+          imageUrls: imageUrls,
+          initialIndex: initialPage,
+          momentId: moment.id,
+        ),
+      ),
+    );
+  }
+}
+
+/// Auth headers for [url], empty unless our homeserver serves it: the poster
+/// chooses the address, so the access token must not go to other hosts.
+Map<String, String> momentMediaHeaders(String url) {
+  final manager = getIt.isRegistered<MatrixClientManager>()
+      ? getIt<MatrixClientManager>()
+      : MatrixClientManager.instance;
+  return mx_utils.MatrixUtils.buildAuthenticatedMediaHeaders(
+    url,
+    client: manager.client,
+  );
+}
+
+/// Cover-fitted photo or video thumbnail, decoded for the [size] it is drawn
+/// at instead of the original resolution.
+class MomentMediaImage extends StatelessWidget {
+  const MomentMediaImage({super.key, required this.media, required this.size});
+
+  final MomentMedia media;
+  final Size size;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = AppColors.placeholderOf(context.isDarkMode);
+    final url = media.isVideo ? media.thumbnailUrl : media.httpUrl;
+    if (url == null) {
+      return ColoredBox(
+        color: color,
+        child: media.isVideo
+            ? null
+            : Icon(Icons.image_outlined, color: context.textSecondary),
+      );
+    }
+    // A wide picture covers the box by its height, so it needs more pixels.
+    final coverWidth = math.max(
+      size.width,
+      size.height * (media.aspectRatio ?? 16 / 9),
+    );
+    return CachedNetworkImage(
+      imageUrl: url,
+      fit: BoxFit.cover,
+      memCacheWidth: (coverWidth * MediaQuery.devicePixelRatioOf(context))
+          .ceil(),
+      httpHeaders: momentMediaHeaders(url),
+      placeholder: (_, _) => ColoredBox(color: color),
+      errorWidget: (_, _, _) => ColoredBox(
+        color: color,
+        child: media.isVideo
+            ? null
+            : Icon(Icons.broken_image_outlined, color: context.textSecondary),
+      ),
+    );
+  }
+}
+
+/// Placeholder posts with the same card, avatar and text layout.
+class _MomentSkeleton extends StatelessWidget {
+  const _MomentSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    final fill = AppColors.disabledBgOf(context.isDarkMode);
+    Widget bar(double width, double height) => Container(
+      width: width,
+      height: height,
+      margin: const EdgeInsets.only(bottom: AppDimensions.spacingS),
+      decoration: BoxDecoration(
+        color: fill,
+        borderRadius: BorderRadius.circular(AppDimensions.radiusM),
+      ),
+    );
+    return SliverPadding(
+      padding: const EdgeInsets.only(top: AppDimensions.spacingS),
+      sliver: SliverList.builder(
+        itemCount: 3,
+        itemBuilder: (_, _) => Container(
+          margin: const EdgeInsets.symmetric(
+            horizontal: AppDimensions.spacing,
+            vertical: AppDimensions.spacingXS,
+          ),
+          padding: const EdgeInsets.all(AppDimensions.spacing),
+          decoration: chatCardDecoration(context),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              CircleAvatar(radius: 20, backgroundColor: fill),
+              const SizedBox(width: AppDimensions.spacingM),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    bar(96, 16),
+                    bar(double.infinity, 14),
+                    bar(160, 120),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -1253,14 +1335,6 @@ class _MomentImageGalleryPageState extends State<_MomentImageGalleryPage> {
     super.dispose();
   }
 
-  Map<String, String> _getAuthHeaders() {
-    final accessToken = MatrixClientManager.instance.client?.accessToken;
-    if (accessToken != null && accessToken.isNotEmpty) {
-      return {'Authorization': 'Bearer $accessToken'};
-    }
-    return {};
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -1302,7 +1376,7 @@ class _MomentImageGalleryPageState extends State<_MomentImageGalleryPage> {
                   child: CachedNetworkImage(
                     imageUrl: widget.imageUrls[index],
                     fit: BoxFit.contain,
-                    httpHeaders: _getAuthHeaders(),
+                    httpHeaders: momentMediaHeaders(widget.imageUrls[index]),
                     placeholder: (_, _) => const Center(
                       child: CircularProgressIndicator(color: Colors.white),
                     ),

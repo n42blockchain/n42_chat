@@ -91,6 +91,7 @@ void main() {
     when(() => event.type).thenReturn(matrix.EventTypes.Message);
     when(() => event.status).thenReturn(matrix.EventStatus.synced);
     when(() => event.body).thenReturn('secret');
+    when(() => event.content).thenReturn({'body': 'secret'});
     when(() => event.redacted).thenReturn(false);
     when(() => event.eventId).thenReturn('event');
     when(() => event.originServerTs).thenReturn(DateTime(2026));

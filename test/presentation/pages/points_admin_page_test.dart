@@ -27,12 +27,10 @@ void main() {
     mockRepository = MockPointsRepository();
     pointsBloc = PointsBloc(repository: mockRepository);
 
-    when(
-      () => mockRepository.getConfig('!room:server'),
-    ).thenAnswer((_) async => initialConfig);
-    when(
-      () => mockRepository.updateConfig(any()),
-    ).thenThrow(Exception('save failed'));
+    when(() => mockRepository.getConfig('!room:server'))
+        .thenAnswer((_) async => initialConfig);
+    when(() => mockRepository.updateConfig(any()))
+        .thenThrow(Exception('save failed'));
   });
 
   tearDown(() async {
@@ -51,6 +49,10 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    // The bloc lives in the real zone and the skeleton does not animate, so
+    // settling alone returns early.
+    await tester.runAsync(() => pumpEventQueue());
+    await tester.pumpAndSettle();
 
     expect(find.text('Save'), findsNothing);
 
@@ -60,8 +62,37 @@ void main() {
     expect(find.text('Save'), findsOneWidget);
 
     await tester.tap(find.text('Save'));
+    await tester.pump();
+    await tester.runAsync(() => pumpEventQueue());
     await tester.pumpAndSettle();
 
     expect(find.text('Save'), findsOneWidget);
+  });
+
+  testWidgets('a failed load never offers defaults that would overwrite', (
+    tester,
+  ) async {
+    when(() => mockRepository.getConfig(any())).thenThrow(Exception('offline'));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: BlocProvider<PointsBloc>.value(
+          value: pointsBloc,
+          child: const PointsAdminPage(roomId: '!room:server'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.runAsync(() => pumpEventQueue());
+    await tester.pumpAndSettle();
+
+    expect(find.byType(TextField), findsNothing);
+    expect(find.text('Failed to load'), findsOneWidget);
+
+    when(() => mockRepository.getConfig(any()))
+        .thenAnswer((_) async => initialConfig);
+    await tester.tap(find.text('Retry'));
+    await tester.runAsync(() => pumpEventQueue());
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsWidgets);
   });
 }

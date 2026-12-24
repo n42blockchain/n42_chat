@@ -11,8 +11,12 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_dimensions.dart';
+import '../../../core/theme/chat_card_decoration.dart';
+import '../../../core/theme/app_text_styles.dart';
 import '../../../core/utils/debug_log.dart';
 import '../../../core/services/moment_location_resolver.dart';
+import '../../widgets/common/common_widgets.dart';
 
 /// 位置选择页面（微信风格）
 class ChatLocationPickerPage extends StatefulWidget {
@@ -27,7 +31,7 @@ class ChatLocationPickerPage extends StatefulWidget {
 class _ChatLocationPickerPageState extends State<ChatLocationPickerPage> {
   final _searchController = TextEditingController();
   Position? _currentPosition;
-  String _currentAddress = 'Getting location...';
+  String _currentAddress = '';
   bool _isLoading = true;
   String? _errorMessage;
 
@@ -41,6 +45,8 @@ class _ChatLocationPickerPageState extends State<ChatLocationPickerPage> {
   List<NearbyPlace> _nearbyPlaces = [];
   int _selectedPlaceIndex = 0;
   int _searchGeneration = 0;
+  bool _searching = false;
+  bool _searchFailed = false;
 
   @override
   void initState() {
@@ -161,13 +167,19 @@ class _ChatLocationPickerPageState extends State<ChatLocationPickerPage> {
     final generation = ++_searchGeneration;
     if (query.trim().isEmpty) {
       // 清空搜索时恢复附近地点
-      if (_currentPosition != null) {
-        setState(() => _generateNearbyPlaces(_currentPosition!));
-      }
+      setState(() {
+        _searching = _searchFailed = false;
+        if (_currentPosition != null) _generateNearbyPlaces(_currentPosition!);
+      });
       return;
     }
 
-    final brand = AppColors.primaryOf(context);
+    if (!_searching || _searchFailed) {
+      setState(() {
+        _searching = true;
+        _searchFailed = false;
+      });
+    }
     _searchDebounce = Timer(const Duration(milliseconds: 500), () async {
       try {
         final geocoder = geocoding.Geocoding();
@@ -192,13 +204,13 @@ class _ChatLocationPickerPageState extends State<ChatLocationPickerPage> {
               latitude: loc.latitude,
               longitude: loc.longitude,
               icon: Icons.location_on,
-              iconColor: brand,
             ),
           );
         }
 
         if (mounted && generation == _searchGeneration) {
           setState(() {
+            _searching = false;
             _nearbyPlaces = results;
             _selectedPlaceIndex = 0;
           });
@@ -212,6 +224,15 @@ class _ChatLocationPickerPageState extends State<ChatLocationPickerPage> {
         }
       } catch (e) {
         debugLog('Place search error: $e');
+        if (mounted && generation == _searchGeneration) {
+          setState(() {
+            _searching = false;
+            _searchFailed = true;
+            // Nothing is listed now, so Send must use the visible pin.
+            _nearbyPlaces = [];
+            _selectedPlaceIndex = -1;
+          });
+        }
       }
     });
   }
@@ -228,7 +249,6 @@ class _ChatLocationPickerPageState extends State<ChatLocationPickerPage> {
         latitude: position.latitude,
         longitude: position.longitude,
         icon: Icons.my_location,
-        iconColor: AppColors.primaryOf(context),
       ),
     ];
   }
@@ -263,9 +283,8 @@ class _ChatLocationPickerPageState extends State<ChatLocationPickerPage> {
       'latitude': latitude,
       'longitude': longitude,
       'address': address,
-      'name':
-          selectedPlace?.name ??
-          (S.of(context)?.chatMyLocation ?? 'My Location'),
+      // A point picked on the map has no name; it is not "my location".
+      'name': selectedPlace?.name ?? address,
     });
   }
 
@@ -276,6 +295,7 @@ class _ChatLocationPickerPageState extends State<ChatLocationPickerPage> {
     _searchGeneration++;
     _searchController.clear();
     setState(() {
+      _searching = _searchFailed = false;
       _mapCenter = LatLng(position.latitude, position.longitude);
       _generateNearbyPlaces(position);
     });
@@ -284,227 +304,226 @@ class _ChatLocationPickerPageState extends State<ChatLocationPickerPage> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = context.isDarkMode;
-
+    final canSend = _currentPosition != null && !_isLoading;
     return Scaffold(
       backgroundColor: context.pageBackground,
-      appBar: AppBar(
-        backgroundColor: context.navBarColor,
-        elevation: 0,
+      appBar: N42AppBar(
         leading: IconButton(
           tooltip: S.of(context)?.commonClose ?? 'Close',
           icon: Icon(Icons.close, color: context.textPrimary),
           onPressed: () => Navigator.pop(context),
         ),
-        title: Text(
-          S.of(context)?.chatLocationTitle ?? 'Location',
-          style: TextStyle(
-            color: context.textPrimary,
-            fontSize: 18,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        centerTitle: true,
+        title: S.of(context)?.chatLocationTitle ?? 'Location',
         actions: [
           TextButton(
-            onPressed: _currentPosition != null && !_isLoading
-                ? _confirmLocation
-                : null,
+            onPressed: canSend ? _confirmLocation : null,
             child: Text(
               S.of(context)?.chatSendButton ?? 'Send',
-              style: TextStyle(
-                color: _currentPosition != null
+              style: AppTextStyles.headlineSmall.copyWith(
+                color: canSend
                     ? AppColors.primaryOf(context)
-                    : context.textTertiary,
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
+                    : context.textSecondary,
               ),
             ),
           ),
         ],
       ),
       body: _isLoading
-          ? Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const CircularProgressIndicator(),
-                  const SizedBox(height: 16),
-                  Text(
-                    S.of(context)?.chatGettingLocation ?? 'Getting location...',
-                  ),
-                ],
-              ),
-            )
+          ? _buildLoading()
           : _errorMessage != null
-          ? Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    Icons.location_off,
-                    size: 64,
-                    color: context.textTertiary,
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    _errorMessage!,
-                    style: TextStyle(color: context.textSupporting),
-                  ),
-                  const SizedBox(height: 24),
-                  ElevatedButton(
-                    onPressed: _getCurrentLocation,
-                    child: Text(S.of(context)?.commonRetry ?? 'Retry'),
-                  ),
-                ],
-              ),
+          ? N42EmptyState(
+              icon: Icons.location_off_outlined,
+              title: _errorMessage,
+              buttonText: S.of(context)?.commonRetry ?? 'Retry',
+              onButtonPressed: _getCurrentLocation,
             )
           : Column(
               children: [
-                // 地图预览区域 - 交互式 FlutterMap
-                SizedBox(
-                  height: 200,
-                  child: Stack(
-                    children: [
-                      FlutterMap(
-                        mapController: _mapController,
-                        options: MapOptions(
-                          initialCenter: _mapCenter ?? const LatLng(0, 0),
-                          initialZoom: 15.0,
-                          onPositionChanged: (pos, hasGesture) {
-                            if (hasGesture) {
-                              setState(() {
-                                _mapCenter = pos.center;
-                                _selectedPlaceIndex = -1;
-                              });
-                            }
-                          },
-                        ),
-                        children: [
-                          TileLayer(
-                            urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                            userAgentPackageName: 'com.n42.wallet',
-                            tileProvider: widget.tileProvider,
-                          ),
-                        ],
-                      ),
-                      // 中心固定 pin（地图拖动时 pin 不动）
-                      const Center(
-                        child: Padding(
-                          padding: EdgeInsets.only(bottom: 20),
-                          child: Icon(
-                            Icons.location_on,
-                            color: AppColors.error,
-                            size: 40,
-                          ),
-                        ),
-                      ),
-                      // 重新定位按钮
-                      Positioned(
-                        right: 16,
-                        bottom: 16,
-                        child: FloatingActionButton.small(
-                          heroTag: 'relocate',
-                          tooltip:
-                              S.of(context)?.chatMyLocation ?? 'My location',
-                          onPressed: _moveToCurrentLocation,
-                          backgroundColor: Colors.white,
-                          child: Icon(
-                            Icons.my_location,
-                            color: AppColors.primaryOf(context),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                // 搜索框
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  color: context.surfaceColor,
-                  child: TextField(
-                    controller: _searchController,
-                    decoration: InputDecoration(
-                      hintText:
-                          S.of(context)?.chatSearchLocation ??
-                          'Search location',
-                      prefixIcon: const Icon(Icons.search),
-                      filled: true,
-                      fillColor: AppColors.inputBgOf(isDark),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: BorderSide.none,
-                      ),
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 12,
-                      ),
-                    ),
-                    onChanged: (value) {
-                      _searchPlaces(value);
-                    },
-                  ),
-                ),
-                // 附近地点列表
-                Expanded(
-                  child: ListView.builder(
-                    itemCount: _nearbyPlaces.length,
-                    itemBuilder: (context, index) {
-                      final place = _nearbyPlaces[index];
-                      final isSelected = index == _selectedPlaceIndex;
-
-                      return ListTile(
-                        leading: Container(
-                          width: 40,
-                          height: 40,
-                          decoration: BoxDecoration(
-                            color: place.iconColor.withValues(alpha: 0.1),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Icon(
-                            place.icon,
-                            color: place.iconColor,
-                            size: 22,
-                          ),
-                        ),
-                        title: Text(
-                          place.name,
-                          style: TextStyle(
-                            color: context.textPrimary,
-                            fontWeight: isSelected
-                                ? FontWeight.w600
-                                : FontWeight.normal,
-                          ),
-                        ),
-                        subtitle: Text(
-                          place.address,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: context.textSupporting,
-                          ),
-                        ),
-                        trailing: isSelected
-                            ? Icon(
-                                Icons.check_circle,
-                                color: AppColors.primaryOf(context),
-                              )
-                            : null,
-                        onTap: () {
-                          setState(() {
-                            _selectedPlaceIndex = index;
-                          });
-                          // 移动地图到选中的地点
-                          _mapController.move(
-                            LatLng(place.latitude, place.longitude),
-                            15.0,
-                          );
-                        },
-                      );
-                    },
-                  ),
-                ),
+                Expanded(child: _buildMap()),
+                _buildSearchField(),
+                Expanded(child: _buildPlaces()),
               ],
             ),
+    );
+  }
+
+  /// Same regions as the loaded page: the map, then the list below it.
+  Widget _buildLoading() {
+    return Column(
+      children: [
+        Expanded(
+          child: ColoredBox(
+            color: AppColors.placeholderOf(context.isDarkMode),
+            child: Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const CircularProgressIndicator(),
+                  const SizedBox(height: AppDimensions.spacing),
+                  Text(
+                    S.of(context)?.chatGettingLocation ?? 'Getting location...',
+                    style: AppTextStyles.bodyMedium.copyWith(
+                      color: context.textPrimary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        const Spacer(),
+      ],
+    );
+  }
+
+  Widget _buildMap() {
+    return Stack(
+      children: [
+        FlutterMap(
+          mapController: _mapController,
+          options: MapOptions(
+            initialCenter: _mapCenter ?? const LatLng(0, 0),
+            initialZoom: 15.0,
+            onPositionChanged: (pos, hasGesture) {
+              if (!hasGesture) return;
+              _mapCenter = pos.center;
+              // Runs on every frame of a pan; only the first one changes
+              // something on screen.
+              if (_selectedPlaceIndex != -1) {
+                setState(() => _selectedPlaceIndex = -1);
+              }
+            },
+          ),
+          children: [
+            TileLayer(
+              urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+              userAgentPackageName: 'com.n42.wallet',
+              tileProvider: widget.tileProvider,
+            ),
+          ],
+        ),
+        // 中心固定 pin（地图拖动时 pin 不动）
+        const Center(
+          child: Padding(
+            padding: EdgeInsets.only(bottom: AppDimensions.spacingL),
+            child: Icon(Icons.location_on, color: AppColors.error, size: 40),
+          ),
+        ),
+        // 重新定位按钮
+        Positioned(
+          right: AppDimensions.spacing,
+          bottom: AppDimensions.spacing,
+          child: FloatingActionButton.small(
+            heroTag: 'relocate',
+            tooltip: S.of(context)?.chatMyLocation ?? 'My location',
+            onPressed: _moveToCurrentLocation,
+            elevation: 0,
+            backgroundColor: context.surfaceColor,
+            child: Icon(Icons.my_location, color: AppColors.primaryOf(context)),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSearchField() {
+    return Padding(
+      padding: const EdgeInsets.all(AppDimensions.spacing),
+      child: TextField(
+        controller: _searchController,
+        decoration: InputDecoration(
+          hintText: S.of(context)?.chatSearchLocation ?? 'Search location',
+          prefixIcon: const Icon(Icons.search),
+          suffixIcon: _searching
+              ? const SizedBox.square(
+                  dimension: 44,
+                  child: Center(
+                    child: SizedBox.square(
+                      dimension: AppDimensions.spacingL,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                  ),
+                )
+              : null,
+          filled: true,
+          fillColor: context.surfaceColor,
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(AppDimensions.radiusL),
+            borderSide: BorderSide.none,
+          ),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: AppDimensions.spacing,
+            vertical: AppDimensions.spacingM,
+          ),
+        ),
+        onChanged: _searchPlaces,
+      ),
+    );
+  }
+
+  Widget _buildPlaces() {
+    if (_searchFailed) {
+      return N42EmptyState(
+        title: S.of(context)?.searchError ?? 'Search Error',
+        buttonText: S.of(context)?.commonRetry ?? 'Retry',
+        onButtonPressed: () => _searchPlaces(_searchController.text),
+      );
+    }
+    if (_nearbyPlaces.isEmpty) {
+      return N42EmptyState(
+        title: S.of(context)?.searchNoResults ?? 'No Results',
+      );
+    }
+    return SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(
+        AppDimensions.spacing,
+        0,
+        AppDimensions.spacing,
+        AppDimensions.spacing + MediaQuery.paddingOf(context).bottom,
+      ),
+      // At most five results, so there is nothing to gain from a lazy list.
+      child: Container(
+        decoration: chatCardDecoration(context),
+        clipBehavior: Clip.antiAlias,
+        child: Material(
+          type: MaterialType.transparency,
+          child: Column(
+            children: [
+              for (final (index, place) in _nearbyPlaces.indexed)
+                _buildPlaceTile(index, place),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPlaceTile(int index, NearbyPlace place) {
+    final isSelected = index == _selectedPlaceIndex;
+    return ListTile(
+      selected: isSelected,
+      leading: Icon(
+        place.icon,
+        color: isSelected
+            ? AppColors.primaryOf(context)
+            : context.textSecondary,
+      ),
+      title: Text(
+        place.name,
+        style: AppTextStyles.bodyMedium.copyWith(color: context.textPrimary),
+      ),
+      subtitle: Text(
+        place.address,
+        style: AppTextStyles.bodySmall.copyWith(color: context.textSupporting),
+      ),
+      trailing: isSelected
+          ? Icon(Icons.check, color: AppColors.primaryOf(context))
+          : null,
+      onTap: () {
+        setState(() => _selectedPlaceIndex = index);
+        // 移动地图到选中的地点
+        _mapController.move(LatLng(place.latitude, place.longitude), 15.0);
+      },
     );
   }
 }
@@ -516,7 +535,6 @@ class NearbyPlace {
   final double latitude;
   final double longitude;
   final IconData icon;
-  final Color iconColor;
 
   NearbyPlace({
     required this.name,
@@ -524,7 +542,6 @@ class NearbyPlace {
     required this.latitude,
     required this.longitude,
     required this.icon,
-    required this.iconColor,
   });
 }
 
@@ -562,7 +579,6 @@ class _ChatLocationDetailPageState extends State<ChatLocationDetailPage> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = context.isDarkMode;
     final center = LatLng(widget.latitude, widget.longitude);
 
     return Scaffold(
@@ -585,29 +601,12 @@ class _ChatLocationDetailPageState extends State<ChatLocationDetailPage> {
                       point: center,
                       width: 56,
                       height: 56,
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(8),
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              shape: BoxShape.circle,
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.2),
-                                  blurRadius: 12,
-                                  offset: const Offset(0, 4),
-                                ),
-                              ],
-                            ),
-                            child: Icon(
-                              Icons.location_on,
-                              color: AppColors.primaryOf(context),
-                              size: 24,
-                            ),
-                          ),
-                        ],
+                      child: Center(
+                        child: Icon(
+                          Icons.location_on,
+                          color: AppColors.primaryOf(context),
+                          size: 40,
+                        ),
                       ),
                     ),
                   ],
@@ -617,42 +616,17 @@ class _ChatLocationDetailPageState extends State<ChatLocationDetailPage> {
           ),
           // 顶部导航栏
           Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            child: Container(
-              padding: EdgeInsets.only(top: MediaQuery.of(context).padding.top),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    Colors.black.withValues(alpha: 0.3),
-                    Colors.transparent,
-                  ],
-                ),
+            top: MediaQuery.paddingOf(context).top,
+            left: AppDimensions.spacingS,
+            child: IconButton.filled(
+              tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+              onPressed: () => Navigator.pop(context),
+              style: IconButton.styleFrom(
+                backgroundColor: context.surfaceColor,
+                foregroundColor: context.textPrimary,
+                minimumSize: const Size.square(44),
               ),
-              child: Row(
-                children: [
-                  IconButton(
-                    tooltip: MaterialLocalizations.of(context)
-                        .backButtonTooltip,
-                    onPressed: () => Navigator.pop(context),
-                    icon: Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.9),
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(
-                        Icons.arrow_back_ios_new,
-                        size: 18,
-                        color: Colors.black87,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+              icon: const Icon(Icons.arrow_back_ios_new, size: 18),
             ),
           ),
           // 底部位置信息卡片
@@ -664,145 +638,76 @@ class _ChatLocationDetailPageState extends State<ChatLocationDetailPage> {
               decoration: BoxDecoration(
                 color: context.surfaceColor,
                 borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(20),
+                  top: Radius.circular(AppDimensions.cardRadius),
                 ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.1),
-                    blurRadius: 20,
-                    offset: const Offset(0, -4),
-                  ),
-                ],
               ),
               child: SafeArea(
                 top: false,
                 child: Padding(
-                  padding: const EdgeInsets.all(20),
+                  padding: const EdgeInsets.all(AppDimensions.spacing),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      // 拖动指示条
-                      Container(
-                        width: 36,
-                        height: 4,
-                        margin: const EdgeInsets.only(bottom: 16),
-                        decoration: BoxDecoration(
-                          color: context.dividerColor,
-                          borderRadius: BorderRadius.circular(2),
+                      Text(
+                        widget.locationName,
+                        style: AppTextStyles.headlineMedium.copyWith(
+                          color: context.textPrimary,
                         ),
                       ),
-                      // 位置信息
+                      const SizedBox(height: AppDimensions.spacingXS),
                       Row(
                         children: [
-                          Container(
-                            width: 50,
-                            height: 50,
-                            decoration: BoxDecoration(
-                              color: AppColors.primaryOf(context)
-                                  .withValues(alpha: 0.1),
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Icon(
-                              Icons.location_on,
-                              color: AppColors.primaryOf(context),
-                              size: 28,
+                          Expanded(
+                            child: Text(
+                              '${widget.latitude.toStringAsFixed(6)}, ${widget.longitude.toStringAsFixed(6)}',
+                              style: AppTextStyles.bodyMedium.copyWith(
+                                color: context.textSupporting,
+                              ),
                             ),
                           ),
-                          const SizedBox(width: 14),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  widget.locationName,
-                                  style: TextStyle(
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.w600,
-                                    color: context.textPrimary,
-                                  ),
+                          // 复制坐标
+                          TextButton.icon(
+                            icon: const Icon(Icons.copy_rounded, size: 18),
+                            label: Text(S.of(context)?.chatCopy ?? 'Copy'),
+                            onPressed: () {
+                              Clipboard.setData(
+                                ClipboardData(
+                                  text:
+                                      '${widget.latitude}, ${widget.longitude}',
                                 ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  '${widget.latitude.toStringAsFixed(6)}, ${widget.longitude.toStringAsFixed(6)}',
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    color: context.textSupporting,
+                              );
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    S.of(context)?.commonCopiedToClipboard ??
+                                        'Copied to clipboard',
                                   ),
+                                  duration: const Duration(seconds: 1),
+                                  behavior: SnackBarBehavior.floating,
                                 ),
-                              ],
-                            ),
+                              );
+                            },
                           ),
                         ],
                       ),
-                      const SizedBox(height: 20),
-                      // 操作按钮
-                      Row(
-                        children: [
-                          // 复制坐标
-                          Expanded(
-                            child: _LocationActionButton(
-                              icon: Icons.copy_rounded,
-                              label: S.of(context)?.chatCopy ?? 'Copy',
-                              isDark: isDark,
-                              onTap: () {
-                                Clipboard.setData(
-                                  ClipboardData(
-                                    text:
-                                        '${widget.latitude}, ${widget.longitude}',
-                                  ),
-                                );
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      S.of(context)?.commonAddressCopied ??
-                                          'Coordinates copied',
-                                    ),
-                                    duration: const Duration(seconds: 1),
-                                    behavior: SnackBarBehavior.floating,
-                                  ),
-                                );
-                              },
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          // 在地图中打开
-                          Expanded(
-                            flex: 2,
-                            child: ElevatedButton.icon(
-                              onPressed: () async {
-                                final url =
-                                    'https://maps.google.com/?q=${widget.latitude},${widget.longitude}';
-                                final uri = Uri.parse(url);
-                                if (await canLaunchUrl(uri)) {
-                                  await launchUrl(
-                                    uri,
-                                    mode: LaunchMode.externalApplication,
-                                  );
-                                }
-                              },
-                              icon: const Icon(
-                                Icons.navigation_rounded,
-                                size: 20,
-                              ),
-                              label: Text(
-                                S.of(context)?.chatMapPreview ?? 'Open in Maps',
-                              ),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: AppColors.primaryFillOf(
-                                  context,
-                                ),
-                                foregroundColor: Colors.white,
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 14,
-                                ),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                elevation: 0,
-                              ),
-                            ),
-                          ),
-                        ],
+                      const SizedBox(height: AppDimensions.spacing),
+                      // 在地图中打开
+                      N42Button.primary(
+                        text: S.of(context)?.chatMapPreview ?? 'Open in Maps',
+                        icon: Icons.navigation_rounded,
+                        size: N42ButtonSize.large,
+                        onPressed: () async {
+                          final url =
+                              'https://maps.google.com/?q=${widget.latitude},${widget.longitude}';
+                          final uri = Uri.parse(url);
+                          if (await canLaunchUrl(uri)) {
+                            await launchUrl(
+                              uri,
+                              mode: LaunchMode.externalApplication,
+                            );
+                          }
+                        },
                       ),
                     ],
                   ),
@@ -811,47 +716,6 @@ class _ChatLocationDetailPageState extends State<ChatLocationDetailPage> {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-/// 位置详情页面的操作按钮
-class _LocationActionButton extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final bool isDark;
-  final VoidCallback onTap;
-
-  const _LocationActionButton({
-    required this.icon,
-    required this.label,
-    required this.isDark,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: context.pageBackground,
-      borderRadius: BorderRadius.circular(12),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 14),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 22, color: context.textPrimary),
-              const SizedBox(height: 4),
-              Text(
-                label,
-                style: TextStyle(fontSize: 12, color: context.textSupporting),
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }

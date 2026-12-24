@@ -8,6 +8,7 @@ import '../../../core/di/injection.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_dimensions.dart';
+import '../../../core/theme/app_text_styles.dart';
 import '../../../core/theme/chat_card_decoration.dart';
 import '../../../core/theme/chat_colors.dart';
 import '../../../core/theme/app_icons.dart';
@@ -20,6 +21,7 @@ import '../../../domain/repositories/contact_repository.dart';
 import '../../../n42_chat.dart';
 import '../../blocs/auth/auth_bloc.dart';
 import '../../widgets/common/common_widgets.dart';
+import '../../widgets/common/me_style_widgets.dart';
 import '../favorite/favorite_list_page.dart';
 import '../fiat_ramp/fiat_ramp_page.dart';
 import '../settings/local_llm_settings_page.dart';
@@ -108,14 +110,24 @@ class _ProfilePageState extends State<ProfilePage> {
           );
         });
 
+        // One failing request must not hide what the others returned.
+        Future<T?> optional<T>(Future<T?> Function() request) async {
+          try {
+            return await request();
+          } catch (e) {
+            debugLog('Failed to load part of the profile: $e');
+            return null;
+          }
+        }
+
         try {
           final authRepository = getIt<IAuthRepository>();
           final contactRepository = getIt<IContactRepository>();
           final results = await Future.wait<Object?>([
-            contactRepository.getMyStatus(),
-            authRepository.getBoundEmail(),
-            authRepository.getBoundPhone(),
-            authRepository.getCurrentUserProfile(),
+            optional(contactRepository.getMyStatus),
+            optional(authRepository.getBoundEmail),
+            optional(authRepository.getBoundPhone),
+            optional(authRepository.getCurrentUserProfile),
           ]);
           final status = results[0] as String?;
           final email = results[1] as String?;
@@ -156,8 +168,6 @@ class _ProfilePageState extends State<ProfilePage> {
 
   @override
   Widget build(BuildContext context) {
-    final primaryColor = AppColors.primaryOf(context);
-
     return Scaffold(
       backgroundColor: context.pageBackground,
       appBar: widget.showAppBar
@@ -175,69 +185,63 @@ class _ProfilePageState extends State<ProfilePage> {
         ),
         children: [
           // 个人资料卡片
-          _buildProfileCard(context, primaryColor),
+          _buildProfileCard(context),
 
-          const SizedBox(height: AppDimensions.spacingM),
+          const SizedBox(height: AppDimensions.spacingXL),
 
           // 服务
-          _buildGroupCard(
+          meGroupCard(
             context,
             children: [
-              _buildMenuItem(
+              meMenuItem(
                 context,
                 icon: Icons.verified_outlined,
-                iconColor: primaryColor,
                 title: S.of(context)?.profileServices ?? 'Services',
                 onTap: () => _openServices(context),
               ),
             ],
           ),
 
-          const SizedBox(height: AppDimensions.spacingM),
+          const SizedBox(height: AppDimensions.spacingXL),
 
           // 收藏、朋友圈、订单与卡包、表情
-          _buildGroupCard(
+          meGroupCard(
             context,
             children: [
-              _buildMenuItem(
+              meMenuItem(
                 context,
                 icon: Icons.inventory_2_outlined,
-                iconColor: primaryColor,
                 title: S.of(context)?.commonFavorites ?? 'Favorites',
                 onTap: () => _openFavorites(context),
               ),
-              _buildDivider(context),
-              _buildMenuItem(
+              meDivider(context),
+              meMenuItem(
                 context,
                 icon: Icons.photo_library_outlined,
-                iconColor: primaryColor,
                 title: S.of(context)?.commonMoments ?? 'Moments',
                 onTap: () => _openMoments(context),
               ),
-              _buildDivider(context),
-              _buildMenuItem(
+              meDivider(context),
+              meMenuItem(
                 context,
                 icon: Icons.card_giftcard_outlined,
-                iconColor: primaryColor,
                 title: S.of(context)?.profileOrdersAndCards ?? 'Orders & Cards',
                 onTap: () => _openOrdersAndCards(context),
               ),
-              _buildDivider(context),
-              _buildMenuItem(
+              meDivider(context),
+              meMenuItem(
                 context,
                 icon: Icons.emoji_emotions_outlined,
-                iconColor: primaryColor,
                 title: S.of(context)?.profileStickers ?? 'Stickers',
                 onTap: () => _openStickers(context),
               ),
               // Fiat on/off-ramp is Android-only: Apple App Review rejects
               // in-app crypto buying/selling flows on iOS/iPadOS.
               if (PlatformUtils.isAndroid) ...[
-                _buildDivider(context),
-                _buildMenuItem(
+                meDivider(context),
+                meMenuItem(
                   context,
                   icon: Icons.account_balance_outlined,
-                  iconColor: primaryColor,
                   title:
                       S.of(context)?.ui3ProfileBuySellCrypto ??
                       'Buy / Sell crypto',
@@ -248,11 +252,10 @@ class _ProfilePageState extends State<ProfilePage> {
                   ),
                 ),
               ],
-              _buildDivider(context),
-              _buildMenuItem(
+              meDivider(context),
+              meMenuItem(
                 context,
                 icon: Icons.auto_awesome_outlined,
-                iconColor: primaryColor,
                 title: S.of(context)?.aiAssistant ?? 'AI Assistant',
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
@@ -260,11 +263,10 @@ class _ProfilePageState extends State<ProfilePage> {
                   ),
                 ),
               ),
-              _buildDivider(context),
-              _buildMenuItem(
+              meDivider(context),
+              meMenuItem(
                 context,
                 icon: Icons.memory,
-                iconColor: primaryColor,
                 title: S.of(context)?.ui3ProfileOnDeviceAi ?? 'On-device AI',
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
@@ -275,16 +277,15 @@ class _ProfilePageState extends State<ProfilePage> {
             ],
           ),
 
-          const SizedBox(height: AppDimensions.spacingM),
+          const SizedBox(height: AppDimensions.spacingXL),
 
           // 设置
-          _buildGroupCard(
+          meGroupCard(
             context,
             children: [
-              _buildMenuItem(
+              meMenuItem(
                 context,
                 icon: Icons.settings_outlined,
-                iconColor: primaryColor,
                 title: S.of(context)?.commonSettings ?? 'Settings',
                 onTap: () => _openSettings(context),
               ),
@@ -295,7 +296,8 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 
-  Widget _buildProfileCard(BuildContext context, Color primaryColor) {
+  Widget _buildProfileCard(BuildContext context) {
+    final primaryColor = AppColors.primaryOf(context);
     final rawId = _userId?.split(':').first.replaceFirst('@', '') ?? '';
     final n42Id = rawId.isEmpty
         ? '--'
@@ -324,15 +326,19 @@ class _ProfilePageState extends State<ProfilePage> {
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 // 头像 - 单独可点击，触发头像操作菜单
-                GestureDetector(
-                  onTap: () => _showAvatarOptions(context),
-                  child: N42Avatar(
-                    imageUrl: _avatarUrl,
-                    name: _displayName,
-                    size: 64,
-                    borderRadius: AppDimensions.cardRadius,
-                    isNftAvatar: _isNftAvatar,
-                    decorationPreset: _avatarDecorationPreset,
+                Semantics(
+                  button: true,
+                  label: S.of(context)?.profileChangeAvatar ?? 'Change Avatar',
+                  child: GestureDetector(
+                    onTap: () => _showAvatarOptions(context),
+                    child: N42Avatar(
+                      imageUrl: _avatarUrl,
+                      name: _displayName,
+                      size: AppDimensions.avatarSizeProfile,
+                      borderRadius: AppDimensions.cardRadius,
+                      isNftAvatar: _isNftAvatar,
+                      decorationPreset: _avatarDecorationPreset,
+                    ),
                   ),
                 ),
                 const SizedBox(width: AppDimensions.spacing),
@@ -346,12 +352,9 @@ class _ProfilePageState extends State<ProfilePage> {
                         _displayName ??
                             (S.of(context)?.profileNotLoggedIn ??
                                 'Not Logged In'),
-                        maxLines: 1,
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w600,
-                          height: 1.3,
+                        style: AppTextStyles.headlineLarge.copyWith(
                           color: textColor,
                         ),
                       ),
@@ -360,11 +363,7 @@ class _ProfilePageState extends State<ProfilePage> {
                       Text(
                         S.of(context)?.profileN42IdLabel(n42Id) ??
                             'N42 ID: $n42Id',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 14,
-                          height: 1.3,
+                        style: AppTextStyles.bodyMedium.copyWith(
                           color: subtitleColor,
                         ),
                       ),
@@ -470,11 +469,10 @@ class _ProfilePageState extends State<ProfilePage> {
                                               'Status'),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontSize: 13,
-                                        height: 1.3,
-                                        color: primaryColor,
-                                        fontWeight: FontWeight.w500,
+                                      style: AppTextStyles.bodySmall.copyWith(
+                                        color: AppColors.primaryOnTintOf(
+                                          context,
+                                        ),
                                       ),
                                     ),
                                   ),
@@ -488,124 +486,21 @@ class _ProfilePageState extends State<ProfilePage> {
                   ),
                 ),
                 // 右侧二维码图标和箭头
-                Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    N42TapArea(
-                      onTap: () => _openMyQRCode(context),
-                      tooltip: S.of(context)?.commonMyQrCode ?? 'My QR Code',
-                      child: Icon(
-                        Icons.qr_code_2,
-                        size: 20,
-                        color: primaryColor,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Icon(AppIcons.chevron, color: subtitleColor, size: 20),
-                  ],
+                N42TapArea(
+                  onTap: () => _openMyQRCode(context),
+                  tooltip: S.of(context)?.commonMyQrCode ?? 'My QR Code',
+                  child: Icon(
+                    Icons.qr_code_2,
+                    size: AppDimensions.iconSizeSmall,
+                    color: primaryColor,
+                  ),
                 ),
+                Icon(AppIcons.chevron, color: subtitleColor, size: 20),
               ],
             ),
           ),
         ),
       ),
-    );
-  }
-
-  Widget _buildGroupCard(
-    BuildContext context, {
-    required List<Widget> children,
-  }) {
-    return Container(
-      decoration: chatCardDecoration(context),
-      clipBehavior: Clip.antiAlias,
-      child: Column(mainAxisSize: MainAxisSize.min, children: children),
-    );
-  }
-
-  Widget _buildMenuItem(
-    BuildContext context, {
-    required IconData icon,
-    required Color iconColor,
-    required String title,
-    String? badge,
-    VoidCallback? onTap,
-  }) {
-    final textColor = context.textPrimary;
-    final iconTint = ChatColors.of(context).brandTintSoft(iconColor);
-
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 56),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppDimensions.spacing,
-              vertical: AppDimensions.spacingS,
-            ),
-            child: Row(
-              children: [
-                // 统一的主色浅底图标盒，替代彩虹色图标
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: iconTint,
-                    borderRadius: BorderRadius.circular(AppDimensions.radiusL),
-                  ),
-                  child: Icon(icon, color: iconColor, size: 20),
-                ),
-                const SizedBox(width: AppDimensions.spacingM),
-                Expanded(
-                  child: Text(
-                    title,
-                    style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                      fontSize: 17,
-                      height: 22 / 17,
-                      color: textColor,
-                    ),
-                  ),
-                ),
-                if (badge != null)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.errorFill,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Text(
-                      badge,
-                      maxLines: 1,
-                      overflow: TextOverflow.clip,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 12,
-                        height: 1.0,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                Icon(AppIcons.chevron, color: context.textSecondary, size: 20),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildDivider(BuildContext context) {
-    // 与标题左边缘对齐：卡片内边距 16 + 图标盒 40 + 间距 12
-    return Divider(
-      height: 1,
-      color: context.dividerThin,
-      indent: 68,
-      endIndent: AppDimensions.spacing,
     );
   }
 
@@ -742,9 +637,7 @@ class _ProfilePageState extends State<ProfilePage> {
                       'NFT Avatar / Decorations',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 12,
-                    height: 1.3,
+                  style: AppTextStyles.bodySmall.copyWith(
                     color: ctx.textSecondary,
                   ),
                 ),

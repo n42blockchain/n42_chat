@@ -11,6 +11,7 @@ import '../../../core/extensions/context_extension.dart';
 import '../../../core/services/ai_sticker_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_dimensions.dart';
+import '../../../core/theme/app_text_styles.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/chat_card_decoration.dart';
 import '../../../domain/entities/sticker_pack_entity.dart';
@@ -37,6 +38,7 @@ class _StickerStorePageState extends State<StickerStorePage>
   List<StickerPack> _storePacks = [];
   String? _selectedCategory;
   bool _isLoading = true;
+  bool _loadFailed = false;
 
   /// Packs with an install request in flight (blocks double taps).
   final Set<String> _installingIds = {};
@@ -69,10 +71,14 @@ class _StickerStorePageState extends State<StickerStorePage>
         _installedPacks = installed;
         _storePacks = store;
         _isLoading = false;
+        _loadFailed = false;
       });
     } catch (e) {
       if (!mounted) return;
-      setState(() => _isLoading = false);
+      setState(() {
+        _isLoading = false;
+        _loadFailed = true;
+      });
     }
   }
 
@@ -168,16 +174,21 @@ class _StickerStorePageState extends State<StickerStorePage>
   Future<void> _installPack(StickerPack pack) async {
     if (_installingIds.contains(pack.id)) return;
     setState(() => _installingIds.add(pack.id));
-    final bool success;
+    var success = false;
     try {
       success = await _repository.installPack(pack.id);
+    } catch (_) {
+      // Reported below like any other refused install.
     } finally {
       if (mounted) setState(() => _installingIds.remove(pack.id));
     }
     if (!mounted) return;
     if (success) {
       setState(() {
-        _installedPacks.add(pack.copyWith(isInstalled: true));
+        _installedPacks = [
+          ..._installedPacks,
+          pack.copyWith(isInstalled: true),
+        ];
       });
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -189,6 +200,15 @@ class _StickerStorePageState extends State<StickerStorePage>
           ),
         );
       }
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            S.of(context)?.stickerImportFailed ??
+                'Could not add this pack. Try again.',
+          ),
+        ),
+      );
     }
   }
 
@@ -235,7 +255,10 @@ class _StickerStorePageState extends State<StickerStorePage>
     if (!mounted) return;
     if (success) {
       setState(() {
-        _installedPacks.removeWhere((p) => p.id == pack.id);
+        _installedPacks = [
+          for (final p in _installedPacks)
+            if (p.id != pack.id) p,
+        ];
       });
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -263,10 +286,7 @@ class _StickerStorePageState extends State<StickerStorePage>
           S.of(context)?.profileStickers ?? 'Stickers',
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontSize: 17,
-            height: 1.3,
-            fontWeight: FontWeight.w600,
+          style: AppTextStyles.headlineSmall.copyWith(
             color: context.textPrimary,
           ),
         ),
@@ -344,16 +364,16 @@ class _StickerStorePageState extends State<StickerStorePage>
           ],
         ),
       ),
-      body: _isLoading
-          ? Center(
-              child: SizedBox(
-                width: 32,
-                height: 32,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  valueColor: AlwaysStoppedAnimation<Color>(accent),
-                ),
-              ),
+      body: _isLoading && _storePacks.isEmpty && _installedPacks.isEmpty
+          ? const _StoreSkeleton()
+          : _loadFailed && _storePacks.isEmpty && _installedPacks.isEmpty
+          ? N42EmptyState.error(
+              title: S.of(context)?.commonLoadFailed ?? 'Failed to load',
+              description:
+                  S.of(context)?.ui3CheckNetworkRetry ??
+                  'Check your network and try again',
+              buttonText: S.of(context)?.commonRetry ?? 'Retry',
+              onButtonPressed: _loadData,
             )
           : TabBarView(
               controller: _tabController,
@@ -461,8 +481,6 @@ class _StickerStorePageState extends State<StickerStorePage>
   }
 
   Widget _buildPackCard(StickerPack pack, bool isInstalled, bool isDark) {
-    final accent = AppColors.primaryOf(context);
-
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: AppDimensions.spacingXS),
       child: Material(
@@ -482,7 +500,7 @@ class _StickerStorePageState extends State<StickerStorePage>
                       width: 48,
                       height: 48,
                       decoration: BoxDecoration(
-                        color: accent.withValues(alpha: 0.12),
+                        color: AppColors.placeholderOf(isDark),
                         borderRadius: BorderRadius.circular(
                           AppDimensions.radiusM,
                         ),
@@ -510,10 +528,8 @@ class _StickerStorePageState extends State<StickerStorePage>
                                   pack.name,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.w600,
-                                    height: 1.3,
-                                    color: AppColors.textPrimaryOf(isDark),
+                                  style: AppTextStyles.headlineSmall.copyWith(
+                                    color: context.textPrimary,
                                   ),
                                 ),
                               ),
@@ -533,9 +549,7 @@ class _StickerStorePageState extends State<StickerStorePage>
                                   'by ${pack.author}',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 12,
-                                height: 1.3,
+                              style: AppTextStyles.bodySmall.copyWith(
                                 color: context.textSecondary,
                               ),
                             ),
@@ -570,7 +584,7 @@ class _StickerStorePageState extends State<StickerStorePage>
 
                 // 贴纸预览
                 SizedBox(
-                  height: 56,
+                  height: 48,
                   child: ListView.builder(
                     scrollDirection: Axis.horizontal,
                     itemCount: pack.previewStickers.length,
@@ -594,6 +608,8 @@ class _StickerStorePageState extends State<StickerStorePage>
                   ),
                 ),
 
+                const SizedBox(height: AppDimensions.spacingS),
+
                 // 统计信息
                 Row(
                   children: [
@@ -608,9 +624,7 @@ class _StickerStorePageState extends State<StickerStorePage>
                         '${pack.downloadCount}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 12,
-                          height: 1.3,
+                        style: AppTextStyles.bodySmall.copyWith(
                           color: context.textSecondary,
                         ),
                       ),
@@ -627,9 +641,7 @@ class _StickerStorePageState extends State<StickerStorePage>
                           '${pack.stickerCount} stickers',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 12,
-                        height: 1.3,
+                      style: AppTextStyles.bodySmall.copyWith(
                         color: context.textSecondary,
                       ),
                     ),
@@ -688,6 +700,47 @@ class _StickerStorePageState extends State<StickerStorePage>
         padding: const EdgeInsets.symmetric(horizontal: AppDimensions.spacingM),
       ),
       child: Text(label),
+    );
+  }
+}
+
+/// Loading placeholder with the shape of the category bar and pack cards.
+class _StoreSkeleton extends StatelessWidget {
+  const _StoreSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    final fill = AppColors.disabledBgOf(context.isDarkMode);
+    Widget block(double width, double height) => Container(
+      width: width,
+      height: height,
+      decoration: BoxDecoration(
+        color: fill,
+        borderRadius: BorderRadius.circular(AppDimensions.radiusM),
+      ),
+    );
+    return ListView.builder(
+      padding: const EdgeInsets.all(AppDimensions.spacing),
+      itemCount: 4,
+      itemBuilder: (_, _) => Container(
+        margin: const EdgeInsets.only(bottom: AppDimensions.spacingS),
+        padding: const EdgeInsets.all(AppDimensions.spacing),
+        decoration: chatCardDecoration(context),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: AppDimensions.spacingM,
+          children: [
+            Row(
+              spacing: AppDimensions.spacingM,
+              children: [block(48, 48), block(140, 16)],
+            ),
+            Row(
+              spacing: AppDimensions.spacingS,
+              children: [for (var i = 0; i < 5; i++) block(48, 48)],
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/di/injection.dart';
 import '../../../core/extensions/context_extension.dart';
@@ -6,6 +7,7 @@ import '../../../data/datasources/local/secure_storage_datasource.dart';
 import '../../../domain/entities/contact_entity.dart';
 import '../../../domain/repositories/contact_repository.dart';
 import '../../widgets/common/common_widgets.dart';
+import '../../widgets/common/detail_group.dart';
 import 'contact_detail_page.dart';
 import 'contact_tile.dart';
 
@@ -71,10 +73,11 @@ class _TagContactsPageState extends State<TagContactsPage> {
       backgroundColor: context.pageBackground,
       appBar: N42AppBar(title: widget.tag, showBackButton: true),
       body: _loading
-          ? const N42Loading()
+          ? const PeopleListSkeleton()
           : _failed
           ? N42EmptyState.error(
               title: l10n.commonLoadFailed,
+              description: l10n.ui3CheckNetworkRetry,
               buttonText: l10n.commonRetry,
               onButtonPressed: _load,
             )

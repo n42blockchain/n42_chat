@@ -8,6 +8,7 @@ import '../../../core/di/injection.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_dimensions.dart';
+import '../../../core/theme/app_text_styles.dart';
 import '../../../core/theme/chat_card_decoration.dart';
 import '../../../core/theme/chat_colors.dart';
 import '../../../core/theme/chat_contrast.dart';
@@ -17,6 +18,7 @@ import '../../blocs/ai_assistant/ai_assistant_bloc.dart';
 import '../../blocs/ai_assistant/ai_assistant_event.dart';
 import '../../blocs/ai_assistant/ai_assistant_state.dart';
 import '../../widgets/common/common_widgets.dart';
+import '../../widgets/profile/card_list_skeleton.dart';
 import 'ai_assistant_settings_page.dart';
 
 /// AI 助手聊天页面
@@ -35,15 +37,13 @@ class AiAssistantPage extends StatelessWidget {
     if (!getIt.isRegistered<IAiRepository>()) {
       return Scaffold(
         appBar: N42AppBar(title: S.of(context)?.aiAssistant ?? 'AI Assistant'),
-        body: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Text(
+        backgroundColor: context.pageBackground,
+        body: N42EmptyState(
+          icon: Icons.smart_toy_outlined,
+          iconSize: 64,
+          title:
               S.of(context)?.aiAssistantNotConfigured ??
-                  'AI service not configured',
-              textAlign: TextAlign.center,
-            ),
-          ),
+              'AI service not configured',
         ),
       );
     }
@@ -55,13 +55,15 @@ class AiAssistantPage extends StatelessWidget {
             ..add(InitializeAiAssistant(assistantId: assistantId)),
       child: showSettings
           ? const AiAssistantSettingsPage()
-          : const _AiAssistantView(),
+          : _AiAssistantView(assistantId: assistantId),
     );
   }
 }
 
 class _AiAssistantView extends StatefulWidget {
-  const _AiAssistantView();
+  const _AiAssistantView({this.assistantId});
+
+  final String? assistantId;
 
   @override
   State<_AiAssistantView> createState() => _AiAssistantViewState();
@@ -74,24 +76,11 @@ class _AiAssistantViewState extends State<_AiAssistantView> {
   String? _lastShownError;
 
   @override
-  void initState() {
-    super.initState();
-    _textController.addListener(_handleDraftChanged);
-  }
-
-  @override
   void dispose() {
-    _textController.removeListener(_handleDraftChanged);
     _textController.dispose();
     _scrollController.dispose();
     _focusNode.dispose();
     super.dispose();
-  }
-
-  void _handleDraftChanged() {
-    if (mounted) {
-      setState(() {});
-    }
   }
 
   void _scrollToBottom() {
@@ -103,6 +92,19 @@ class _AiAssistantViewState extends State<_AiAssistantView> {
           duration: const Duration(milliseconds: 200),
           curve: Curves.easeOut,
         );
+      }
+    });
+  }
+
+  /// Keeps the growing answer in view, unless the user scrolled up to read.
+  void _followStream() {
+    if (!_scrollController.hasClients ||
+        _scrollController.position.extentAfter > 80) {
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _scrollController.hasClients) {
+        _scrollController.jumpTo(_scrollController.position.maxScrollExtent);
       }
     });
   }
@@ -133,11 +135,16 @@ class _AiAssistantViewState extends State<_AiAssistantView> {
       listenWhen: (previous, current) =>
           previous.error != current.error ||
           previous.isGenerating != current.isGenerating ||
+          previous.streamingText != current.streamingText ||
           previous.messages != current.messages,
       listener: (context, state) {
+        if (state.isGenerating && state.streamingText.isNotEmpty) {
+          _followStream();
+          return;
+        }
         if (state.error == null) {
           _lastShownError = null;
-        } else if (state.error != _lastShownError) {
+        } else if (state.assistant != null && state.error != _lastShownError) {
           _lastShownError = state.error;
           ScaffoldMessenger.maybeOf(context)
               ?.showSnackBar(SnackBar(content: Text(state.error!)));
@@ -146,6 +153,14 @@ class _AiAssistantViewState extends State<_AiAssistantView> {
           _scrollToBottom();
         }
       },
+      // Streamed text rebuilds only the last bubble, see _buildStreamingBubble.
+      buildWhen: (previous, current) =>
+          previous.assistant != current.assistant ||
+          previous.messages != current.messages ||
+          previous.isLoading != current.isLoading ||
+          previous.isGenerating != current.isGenerating ||
+          previous.isAvailable != current.isAvailable ||
+          previous.error != current.error,
       builder: (context, state) {
         final assistantName = state.assistant?.name ?? 'N42 AI';
 
@@ -157,7 +172,7 @@ class _AiAssistantViewState extends State<_AiAssistantView> {
               IconButton(
                 icon: Icon(
                   Icons.settings_outlined,
-                  size: 22,
+                  size: AppDimensions.iconSize,
                   color: AppColors.primaryOf(context),
                 ),
                 tooltip: l10n?.aiAssistantSettings ?? 'AI Settings',
@@ -166,7 +181,7 @@ class _AiAssistantViewState extends State<_AiAssistantView> {
               IconButton(
                 icon: Icon(
                   Icons.delete_outline,
-                  size: 22,
+                  size: AppDimensions.iconSize,
                   color: AppColors.errorTextOf(context),
                 ),
                 tooltip: l10n?.aiAssistantClearHistory ?? 'Clear chat history',
@@ -179,11 +194,27 @@ class _AiAssistantViewState extends State<_AiAssistantView> {
               // 消息列表
               Expanded(
                 child: state.isLoading
-                    ? const Center(child: CircularProgressIndicator())
+                    ? Semantics(
+                        label: l10n?.commonLoading ?? 'Loading...',
+                        child: const CardListSkeleton(itemCount: 4, lines: 2),
+                      )
+                    : state.assistant == null && state.error != null
+                    ? N42EmptyState(
+                        icon: Icons.cloud_off_outlined,
+                        iconSize: 64,
+                        title: l10n?.commonLoadFailed ?? 'Failed to load',
+                        buttonText: l10n?.commonRetry ?? 'Retry',
+                        onButtonPressed: () =>
+                            context.read<AiAssistantBloc>().add(
+                              InitializeAiAssistant(
+                                assistantId: widget.assistantId,
+                              ),
+                            ),
+                      )
                     : _buildMessageList(context, state, isDark),
               ),
               // 输入栏
-              _buildInputBar(context, state, isDark),
+              _buildInputBar(context, state),
             ],
           ),
         );
@@ -196,7 +227,7 @@ class _AiAssistantViewState extends State<_AiAssistantView> {
     AiAssistantState state,
     bool isDark,
   ) {
-    final allMessages = [...state.messages];
+    final allMessages = state.messages;
 
     if (allMessages.isEmpty && !state.isGenerating) {
       return _buildWelcome(context, state, isDark);
@@ -204,14 +235,20 @@ class _AiAssistantViewState extends State<_AiAssistantView> {
 
     return ListView.builder(
       controller: _scrollController,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppDimensions.spacing,
+        vertical: AppDimensions.spacingS,
+      ),
       itemCount: allMessages.length + (state.isGenerating ? 1 : 0),
       itemBuilder: (context, index) {
         if (index < allMessages.length) {
           return _buildMessageBubble(allMessages[index], isDark);
         }
         // 流式响应中的消息
-        return _buildStreamingBubble(state.streamingText, isDark);
+        return BlocSelector<AiAssistantBloc, AiAssistantState, String>(
+          selector: (state) => state.streamingText,
+          builder: (context, text) => _buildStreamingBubble(text),
+        );
       },
     );
   }
@@ -223,10 +260,9 @@ class _AiAssistantViewState extends State<_AiAssistantView> {
   ) {
     final l10n = S.of(context);
     return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(AppDimensions.spacing),
         child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Container(
               width: 72,
@@ -245,12 +281,8 @@ class _AiAssistantViewState extends State<_AiAssistantView> {
             const SizedBox(height: AppDimensions.spacingM),
             Text(
               state.assistant?.name ?? 'N42 AI',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 20,
-                height: 1.3,
-                fontWeight: FontWeight.w600,
+              textAlign: TextAlign.center,
+              style: AppTextStyles.headlineMedium.copyWith(
                 color: context.textPrimary,
               ),
             ),
@@ -260,34 +292,23 @@ class _AiAssistantViewState extends State<_AiAssistantView> {
               child: Text(
                 l10n?.aiAssistantWelcome ?? 'Ask me anything! I can help with questions, writing, analysis, and more.',
                 textAlign: TextAlign.center,
-                maxLines: 3,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 14,
-                  height: 1.4,
+                style: AppTextStyles.bodyMedium.copyWith(
                   color: context.textSecondary,
                 ),
               ),
             ),
             if (!state.isAvailable) ...[
-              const SizedBox(height: 16),
+              const SizedBox(height: AppDimensions.spacingXL),
               Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 8,
-                ),
+                padding: const EdgeInsets.all(AppDimensions.spacing),
                 decoration: BoxDecoration(
                   color: AppColors.warning.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(AppDimensions.cardRadius),
                 ),
                 child: Text(
                   l10n?.aiAssistantNotConfigured ?? 'AI service not configured. Please set API key in settings.',
                   textAlign: TextAlign.center,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 13,
-                    height: 1.4,
+                  style: AppTextStyles.bodyMedium.copyWith(
                     // Orange shade that reaches 4.5:1 on its 10% tint.
                     color: ChatContrast.onTint(
                       AppColors.warning,
@@ -301,10 +322,10 @@ class _AiAssistantViewState extends State<_AiAssistantView> {
             ],
             // Web3 快捷建议 chips
             if (state.isAvailable) ...[
-              const SizedBox(height: 24),
+              const SizedBox(height: AppDimensions.spacingXL),
               Wrap(
-                spacing: 8,
-                runSpacing: 8,
+                spacing: AppDimensions.spacingS,
+                runSpacing: AppDimensions.spacingS,
                 alignment: WrapAlignment.center,
                 children: [
                   _buildSuggestionChip(
@@ -359,26 +380,24 @@ class _AiAssistantViewState extends State<_AiAssistantView> {
           child: ConstrainedBox(
             constraints: const BoxConstraints(
               minHeight: AppDimensions.buttonHeight,
-              maxHeight: AppDimensions.buttonHeight,
             ),
             // Row(mainAxisSize.min) keeps the chip compact inside Wrap.
             child: Padding(
               padding: const EdgeInsets.symmetric(
                 horizontal: AppDimensions.spacingM,
+                vertical: AppDimensions.spacingS,
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(icon, size: 16, color: accent),
+                  Icon(icon, size: AppDimensions.iconSizeSmall, color: accent),
                   const SizedBox(width: AppDimensions.spacingXS + 2),
-                  Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 13,
-                      height: 1.3,
-                      color: context.textPrimary,
+                  Flexible(
+                    child: Text(
+                      label,
+                      style: AppTextStyles.bodyMedium.copyWith(
+                        color: context.textPrimary,
+                      ),
                     ),
                   ),
                 ],
@@ -392,135 +411,90 @@ class _AiAssistantViewState extends State<_AiAssistantView> {
 
   Widget _buildMessageBubble(AiChatMessage message, bool isDark) {
     final isUser = message.isUser;
+    final body = AppTextStyles.bodyMedium.copyWith(
+      color: isUser ? Colors.white : context.textPrimary,
+      height: 1.5,
+    );
+    final colors = ChatColors.of(context);
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        mainAxisAlignment: isUser
-            ? MainAxisAlignment.end
-            : MainAxisAlignment.start,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (!isUser) ...[
-            CircleAvatar(
-              radius: 16,
-              backgroundColor: AppColors.primaryOf(context)
-                  .withValues(alpha: 0.1),
-              child: const Text('🤖', style: TextStyle(fontSize: 16)),
-            ),
-            const SizedBox(width: 8),
-          ],
-          Flexible(
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              decoration:
-                  chatCardDecoration(
-                    context,
-                    // Fill shade keeps the white user text at 4.5:1.
-                    color: isUser
-                        ? AppColors.primaryFillOf(context)
-                        : context.surfaceColor,
-                  ).copyWith(
-                    borderRadius: BorderRadius.circular(16).copyWith(
-                      topLeft: isUser ? null : const Radius.circular(4),
-                      topRight: isUser ? const Radius.circular(4) : null,
-                    ),
+    return _buildBubble(
+      isUser: isUser,
+      child: GestureDetector(
+        onLongPress: () => _copyMessage(message.content),
+        child: isUser
+            ? SelectableText(message.content, style: body)
+            : MarkdownBody(
+                data: message.content,
+                selectable: true,
+                styleSheet: MarkdownStyleSheet(
+                  p: body,
+                  code: AppTextStyles.bodySmall.copyWith(
+                    color: colors.codeText,
+                    backgroundColor: colors.codeBlockBg,
+                    fontFamily: 'monospace',
                   ),
-              child: GestureDetector(
-                onLongPress: () => _copyMessage(message.content),
-                child: isUser
-                    ? SelectableText(
-                        message.content,
-                        style: const TextStyle(
-                          fontSize: 15,
-                          color: Colors.white,
-                          height: 1.4,
-                        ),
-                      )
-                    : MarkdownBody(
-                        data: message.content,
-                        selectable: true,
-                        styleSheet: MarkdownStyleSheet(
-                          p: TextStyle(
-                            fontSize: 15,
-                            color: context.textPrimary,
-                            height: 1.4,
-                          ),
-                          code: TextStyle(
-                            fontSize: 13,
-                            color: ChatColors.of(context).codeText,
-                            backgroundColor: ChatColors.of(context).codeBlockBg,
-                            fontFamily: 'monospace',
-                          ),
-                          codeblockDecoration: BoxDecoration(
-                            color: ChatColors.of(context).codeBlockBg,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          listBullet: TextStyle(
-                            fontSize: 15,
-                            color: context.textPrimary,
-                          ),
-                          strong: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: context.textPrimary,
-                          ),
-                        ),
-                      ),
+                  codeblockDecoration: BoxDecoration(
+                    color: colors.codeBlockBg,
+                    borderRadius: BorderRadius.circular(AppDimensions.radiusS),
+                  ),
+                  listBullet: body,
+                  strong: const TextStyle(fontWeight: FontWeight.w600),
+                ),
               ),
-            ),
-          ),
-          if (isUser) ...[
-            const SizedBox(width: 8),
-            CircleAvatar(
-              radius: 16,
-              backgroundColor: AppColors.primaryOf(context)
-                  .withValues(alpha: 0.2),
-              child: Icon(
-                Icons.person,
-                size: 18,
-                color: AppColors.primaryOf(context),
-              ),
-            ),
-          ],
-        ],
       ),
     );
   }
 
-  Widget _buildStreamingBubble(String text, bool isDark) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.start,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          CircleAvatar(
-            radius: 16,
-            backgroundColor: AppColors.primaryOf(context)
-                .withValues(alpha: 0.1),
-            child: const Text('🤖', style: TextStyle(fontSize: 16)),
-          ),
-          const SizedBox(width: 8),
-          Flexible(
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              decoration: chatCardDecoration(context).copyWith(
-                borderRadius: BorderRadius.circular(16)
-                    .copyWith(topLeft: const Radius.circular(4)),
+  Widget _buildStreamingBubble(String text) {
+    return _buildBubble(
+      isUser: false,
+      child: text.isEmpty
+          ? _buildTypingIndicator()
+          : SelectableText(
+              text,
+              style: AppTextStyles.bodyMedium.copyWith(
+                color: context.textPrimary,
+                height: 1.5,
               ),
-              child: text.isEmpty
-                  ? _buildTypingIndicator()
-                  : SelectableText(
-                      text,
-                      style: TextStyle(
-                        fontSize: 15,
-                        color: context.textPrimary,
-                        height: 1.4,
-                      ),
-                    ),
             ),
-          ),
-        ],
+    );
+  }
+
+  /// The side and the fill tell who is speaking, so no avatars are needed.
+  Widget _buildBubble({required bool isUser, required Widget child}) {
+    const radius = Radius.circular(AppDimensions.cardRadius);
+    const tail = Radius.circular(AppDimensions.radiusXS);
+    return Align(
+      alignment: isUser
+          ? AlignmentDirectional.centerEnd
+          : AlignmentDirectional.centerStart,
+      child: Container(
+        margin: EdgeInsetsDirectional.only(
+          start: isUser ? AppDimensions.spacingXXL : 0,
+          end: isUser ? 0 : AppDimensions.spacingXL,
+          top: AppDimensions.spacingXS,
+          bottom: AppDimensions.spacingXS,
+        ),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppDimensions.spacing,
+          vertical: AppDimensions.spacingM,
+        ),
+        decoration:
+            chatCardDecoration(
+              context,
+              // Fill shade keeps the white user text at 4.5:1.
+              color: isUser
+                  ? AppColors.primaryFillOf(context)
+                  : context.surfaceColor,
+            ).copyWith(
+              borderRadius: BorderRadiusDirectional.only(
+                topStart: isUser ? radius : tail,
+                topEnd: isUser ? tail : radius,
+                bottomStart: radius,
+                bottomEnd: radius,
+              ),
+            ),
+        child: child,
       ),
     );
   }
@@ -537,13 +511,8 @@ class _AiAssistantViewState extends State<_AiAssistantView> {
     );
   }
 
-  Widget _buildInputBar(
-    BuildContext context,
-    AiAssistantState state,
-    bool isDark,
-  ) {
+  Widget _buildInputBar(BuildContext context, AiAssistantState state) {
     final l10n = S.of(context);
-    final canSend = _canSend(state);
 
     const noBorder = InputBorder.none;
     return Container(
@@ -553,10 +522,7 @@ class _AiAssistantViewState extends State<_AiAssistantView> {
         top: AppDimensions.spacingS,
         bottom: MediaQuery.of(context).padding.bottom + AppDimensions.spacingS,
       ),
-      decoration: BoxDecoration(
-        color: context.pageBackground,
-        border: Border(top: BorderSide(color: context.dividerThin, width: 0.5)),
-      ),
+      color: context.pageBackground,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
@@ -564,7 +530,7 @@ class _AiAssistantViewState extends State<_AiAssistantView> {
             child: Container(
               constraints: const BoxConstraints(maxHeight: 120),
               decoration: BoxDecoration(
-                color: AppColors.inputBgOf(isDark),
+                color: context.surfaceColor,
                 borderRadius: BorderRadius.circular(AppDimensions.buttonRadius),
               ),
               child: TextField(
@@ -574,8 +540,11 @@ class _AiAssistantViewState extends State<_AiAssistantView> {
                 textInputAction: TextInputAction.newline,
                 enabled: state.isAvailable && !state.isGenerating,
                 decoration: InputDecoration(
-                  hintText: l10n?.aiAssistantWelcome ?? 'Ask anything...',
-                  hintStyle: TextStyle(color: context.textSecondary),
+                  hintText: l10n?.callTypeMessage ?? 'Type a message...',
+                  hintStyle: AppTextStyles.bodyMedium.copyWith(
+                    color: context.textSecondary,
+                  ),
+                  filled: false,
                   border: noBorder,
                   enabledBorder: noBorder,
                   focusedBorder: noBorder,
@@ -585,9 +554,7 @@ class _AiAssistantViewState extends State<_AiAssistantView> {
                     vertical: 10,
                   ),
                 ),
-                style: TextStyle(
-                  fontSize: 15,
-                  height: 1.4,
+                style: AppTextStyles.bodyMedium.copyWith(
                   color: context.textPrimary,
                 ),
                 onSubmitted: (_) => _sendMessage(),
@@ -618,32 +585,39 @@ class _AiAssistantViewState extends State<_AiAssistantView> {
               ),
             )
           else
-            IconButton(
-              tooltip: l10n?.commonSend ?? 'Send',
-              padding: EdgeInsets.zero,
-              constraints: const BoxConstraints(
-                minWidth: AppDimensions.buttonHeight,
-                minHeight: AppDimensions.buttonHeight,
-              ),
-              onPressed: canSend ? _sendMessage : null,
-              icon: Container(
-                width: AppDimensions.buttonHeight,
-                height: AppDimensions.buttonHeight,
-                decoration: BoxDecoration(
-                  color: canSend
-                      ? AppColors.primaryFillOf(context)
-                      : AppColors.primaryFillOf(context)
-                            .withValues(alpha: 0.35),
-                  borderRadius: BorderRadius.circular(
-                    AppDimensions.buttonRadius,
+            // Typing rebuilds only this button, not the conversation.
+            ListenableBuilder(
+              listenable: _textController,
+              builder: (context, _) {
+                final canSend = _canSend(state);
+                return IconButton(
+                  tooltip: l10n?.commonSend ?? 'Send',
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(
+                    minWidth: AppDimensions.buttonHeight,
+                    minHeight: AppDimensions.buttonHeight,
                   ),
-                ),
-                child: const Icon(
-                  Icons.arrow_upward,
-                  color: Colors.white,
-                  size: 20,
-                ),
-              ),
+                  onPressed: canSend ? _sendMessage : null,
+                  icon: Container(
+                    width: AppDimensions.buttonHeight,
+                    height: AppDimensions.buttonHeight,
+                    decoration: BoxDecoration(
+                      color: canSend
+                          ? AppColors.primaryFillOf(context)
+                          : AppColors.primaryFillOf(context)
+                                .withValues(alpha: 0.35),
+                      borderRadius: BorderRadius.circular(
+                        AppDimensions.buttonRadius,
+                      ),
+                    ),
+                    child: const Icon(
+                      Icons.arrow_upward,
+                      color: Colors.white,
+                      size: 20,
+                    ),
+                  ),
+                );
+              },
             ),
         ],
       ),

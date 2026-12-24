@@ -41,6 +41,7 @@ import '../../widgets/chat/thread_indicator.dart';
 import '../../widgets/chat/code_block_message_widget.dart';
 import '../../widgets/chat/custom_emoji_text.dart';
 import '../../../core/utils/custom_emoji_parser.dart';
+import '../contact/add_friend_page.dart';
 import 'message_item_helpers.dart';
 import '../../../core/utils/debug_log.dart';
 
@@ -77,6 +78,9 @@ class MessageItem extends StatelessWidget {
 
   /// 是否显示发送者名称
   final bool showSenderName;
+
+  /// Whether the message above is from the same sender (see [MessageBubble]).
+  final bool isGrouped;
 
   /// 当前用户ID（用于表情回应高亮）
   final String? currentUserId;
@@ -129,6 +133,7 @@ class MessageItem extends StatelessWidget {
     this.onResend,
     this.isGroupChat = false,
     this.showSenderName = false,
+    this.isGrouped = false,
     this.currentUserId,
     this.onReactionTap,
     this.onPollVote,
@@ -241,6 +246,7 @@ class MessageItem extends StatelessWidget {
       onResend: onResend,
       // 图片/视频/红包/转账消息不需要气泡背景
       noBubble: noBubbleMessage,
+      isGrouped: isGrouped,
       child: _buildMessageContent(context),
     );
 
@@ -324,8 +330,8 @@ class MessageItem extends StatelessWidget {
             bubble,
             Padding(
               padding: EdgeInsets.only(
-                left: message.isFromMe ? 0 : 56,
-                right: message.isFromMe ? 56 : 0,
+                left: message.isFromMe ? 0 : 60,
+                right: message.isFromMe ? 60 : 0,
                 top: 2,
               ),
               child: SelfDestructPendingIcon(
@@ -347,8 +353,8 @@ class MessageItem extends StatelessWidget {
           bubble,
           Padding(
             padding: EdgeInsets.only(
-              left: message.isFromMe ? 0 : 56,
-              right: message.isFromMe ? 56 : 0,
+              left: message.isFromMe ? 0 : 60,
+              right: message.isFromMe ? 60 : 0,
               top: 4,
             ),
             child: Row(
@@ -401,8 +407,8 @@ class MessageItem extends StatelessWidget {
 
     return Padding(
       padding: EdgeInsets.only(
-        left: message.isFromMe ? 0 : 56, // 头像宽度 + 间距
-        right: message.isFromMe ? 56 : 0,
+        left: message.isFromMe ? 0 : 60, // 头像宽度 + 间距
+        right: message.isFromMe ? 60 : 0,
         top: 4,
       ),
       child: MessageReactionBar(
@@ -535,7 +541,12 @@ class MessageItem extends StatelessWidget {
           color: bgColor,
           borderRadius: BorderRadius.circular(4),
           border: BorderDirectional(
-            start: BorderSide(color: AppColors.primaryOf(context), width: 2),
+            start: BorderSide(
+              color: message.isFromMe
+                  ? AppColors.sentText(isDark)
+                  : AppColors.primaryOf(context),
+              width: 2,
+            ),
           ),
         ),
         child: Column(
@@ -933,7 +944,7 @@ class MessageItem extends StatelessWidget {
       ),
       child: Center(
         child: Text(
-          name.isNotEmpty ? name[0].toUpperCase() : '?',
+          name.isNotEmpty ? name.characters.first.toUpperCase() : '?',
           style: const TextStyle(
             color: AppColors.onMedia,
             fontSize: AppFontSize.title3,
@@ -1432,19 +1443,20 @@ class MessageItem extends StatelessWidget {
       excludeSemantics: true,
       child: Container(
         width: 200,
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.symmetric(vertical: 2),
         child: Row(
           children: [
             Container(
               width: 40,
               height: 40,
               decoration: BoxDecoration(
-                color: AppColors.primaryOf(context).withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(4),
+                // Brand on the brand-colored own bubble would vanish.
+                color: _bubbleAccent(context).withValues(alpha: 0.15),
+                borderRadius: BorderRadius.circular(AppDimensions.radiusM),
               ),
               child: Icon(
                 Icons.insert_drive_file,
-                color: AppColors.primaryOf(context),
+                color: _bubbleAccent(context),
               ),
             ),
             const SizedBox(width: 12),
@@ -1473,8 +1485,8 @@ class MessageItem extends StatelessWidget {
                         fontSize: AppFontSize.caption1,
                         height: 1.3,
                         color: message.isFromMe
-                            ? AppColors.sentText(isDark).withValues(alpha: 0.7)
-                            : AppColors.textSecondary,
+                            ? AppColors.sentText(isDark)
+                            : context.textSecondary,
                       ),
                     ),
                 ],
@@ -1815,7 +1827,7 @@ class MessageItem extends StatelessWidget {
                 width: 48,
                 height: 48,
                 decoration: BoxDecoration(
-                  color: AppColors.primaryOf(context).withValues(alpha: 0.1),
+                  color: _bubbleAccent(context).withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: cover != null && cover.isNotEmpty
@@ -1824,17 +1836,20 @@ class MessageItem extends StatelessWidget {
                         child: Image.network(
                           cover,
                           fit: BoxFit.cover,
+                          cacheWidth:
+                              (48 * 2 * MediaQuery.devicePixelRatioOf(context))
+                                  .ceil(),
                           errorBuilder: (_, _, _) => Icon(
                             Icons.music_note,
                             size: 24,
-                            color: AppColors.primaryOf(context),
+                            color: _bubbleAccent(context),
                           ),
                         ),
                       )
                     : Icon(
                         Icons.music_note,
                         size: 24,
-                        color: AppColors.primaryOf(context),
+                        color: _bubbleAccent(context),
                       ),
               ),
               const SizedBox(width: 12),
@@ -2423,6 +2438,8 @@ class MessageItem extends StatelessWidget {
 
     final iconColor = isMissed && !message.isFromMe
         ? AppColors.error
+        : message.isFromMe
+        ? textColor
         : context.textSecondary;
 
     return MessageBubble(
@@ -2434,6 +2451,7 @@ class MessageItem extends StatelessWidget {
       avatarName: displayName,
       onAvatarTap: onAvatarTap,
       onAvatarDoubleTap: onAvatarDoubleTap,
+      isGrouped: isGrouped,
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -2532,16 +2550,11 @@ class MessageItem extends StatelessWidget {
         scheduledAt.year == now.year &&
         scheduledAt.month == now.month &&
         scheduledAt.day == now.day;
-    final isTomorrow =
-        scheduledAt.year == now.year &&
-        scheduledAt.month == now.month &&
-        scheduledAt.day == now.day + 1;
 
     final timeStr =
         '${scheduledAt.hour.toString().padLeft(2, '0')}:${scheduledAt.minute.toString().padLeft(2, '0')}';
 
     if (isToday) return timeStr;
-    if (isTomorrow) return 'Tomorrow $timeStr';
     return '${scheduledAt.month}/${scheduledAt.day} $timeStr';
   }
 
@@ -2696,7 +2709,11 @@ class MessageItem extends StatelessWidget {
               title: Text(l10n?.addressSendMessage ?? 'Send Message'),
               onTap: () {
                 Navigator.pop(ctx);
-                // 跳转到通过钱包地址添加好友页
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => AddFriendPage(initialQuery: address),
+                  ),
+                );
               },
             ),
             const SizedBox(height: 8),

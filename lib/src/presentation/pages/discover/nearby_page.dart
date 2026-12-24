@@ -6,10 +6,13 @@ import '../../../core/di/injection.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/utils/friendly_display_name.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_dimensions.dart';
+import '../../../core/theme/app_text_styles.dart';
 import '../../../domain/entities/moment_entity.dart';
 import '../../../domain/repositories/moment_repository.dart';
 import '../../../n42_chat.dart';
 import '../../widgets/common/common_widgets.dart';
+import 'directory_list.dart';
 
 /// A coarse coordinate used by Nearby. Keeping the location loader injectable
 /// makes the privacy and sorting behaviour testable without a platform plugin.
@@ -18,6 +21,13 @@ class NearbyCoordinate {
   final double longitude;
 
   const NearbyCoordinate(this.latitude, this.longitude);
+}
+
+/// A reason the location could not be read, already worded for the user.
+class _LocationException implements Exception {
+  final String message;
+
+  const _LocationException(this.message);
 }
 
 typedef NearbyLocationLoader = Future<NearbyCoordinate> Function();
@@ -48,6 +58,7 @@ class _NearbyPageState extends State<NearbyPage> {
       widget.momentRepository ?? getIt<IMomentRepository>();
 
   Future<void> _enableAndLoad() async {
+    if (_loading) return;
     setState(() {
       _enabled = true;
       _loading = true;
@@ -95,7 +106,10 @@ class _NearbyPageState extends State<NearbyPage> {
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _error = error.toString().replaceFirst('Exception: ', '');
+        _error = error is _LocationException
+            ? error.message
+            : S.of(context)?.ui3CheckNetworkRetry ??
+                  'Check your network and try again';
         _loading = false;
       });
     }
@@ -105,7 +119,7 @@ class _NearbyPageState extends State<NearbyPage> {
     // Read strings before the first await (no BuildContext across gaps).
     final l10n = S.of(context);
     if (!await Geolocator.isLocationServiceEnabled()) {
-      throw Exception(
+      throw _LocationException(
         l10n?.ui3LocationServicesOff ?? 'Location Services are turned off',
       );
     }
@@ -115,12 +129,12 @@ class _NearbyPageState extends State<NearbyPage> {
       permission = await Geolocator.requestPermission();
     }
     if (permission == LocationPermission.denied) {
-      throw Exception(
+      throw _LocationException(
         l10n?.ui3LocationPermissionDenied ?? 'Location permission was denied',
       );
     }
     if (permission == LocationPermission.deniedForever) {
-      throw Exception(
+      throw _LocationException(
         l10n?.ui3EnableLocationInSettings ??
             'Enable location permission in system settings',
       );
@@ -157,84 +171,76 @@ class _NearbyPageState extends State<NearbyPage> {
 
   Widget _buildPrivacyGate(BuildContext context) {
     return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              width: 88,
-              height: 88,
-              decoration: BoxDecoration(
-                color: AppColors.primaryOf(context).withValues(alpha: 0.12),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                Icons.near_me_outlined,
-                color: AppColors.primaryOf(context),
-                size: 42,
-              ),
-            ),
-            const SizedBox(height: 24),
-            Text(
-              S.of(context)?.ui3NearbyIntroTitle ??
-                  'Discover nearby public posts',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: context.textPrimary,
-                fontSize: 22,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(height: 12),
-            Text(
-              S.of(context)?.ui3NearbyIntroBody ??
-                  'Your location is used once on this device to sort public '
-                      'Moments. It is not uploaded, broadcast, or shown to '
-                      'other people.',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: context.textSecondary,
-                fontSize: 15,
-                height: 1.45,
-              ),
-            ),
-            const SizedBox(height: 28),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                key: const ValueKey('nearby-enable'),
-                onPressed: _enableAndLoad,
-                icon: const Icon(Icons.location_on_outlined),
-                label: Text(
-                  S.of(context)?.ui3UseMyLocation ?? 'Use my location',
+      child: Column(
+        children: [
+          Expanded(
+            child: Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(AppDimensions.spacingXL),
+                child: Column(
+                  children: [
+                    Icon(
+                      Icons.near_me_outlined,
+                      color: context.textSecondary,
+                      size: 56,
+                    ),
+                    const SizedBox(height: AppDimensions.spacingXL),
+                    Text(
+                      S.of(context)?.ui3NearbyIntroTitle ??
+                          'Discover nearby public posts',
+                      textAlign: TextAlign.center,
+                      style: AppTextStyles.headlineLarge.copyWith(
+                        color: context.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: AppDimensions.spacingM),
+                    Text(
+                      S.of(context)?.ui3NearbyIntroBody ??
+                          'Your location is used once on this device to sort '
+                              'public Moments. It is not uploaded, broadcast, '
+                              'or shown to other people.',
+                      textAlign: TextAlign.center,
+                      style: AppTextStyles.bodyMedium.copyWith(
+                        color: context.textSecondary,
+                        height: 1.45,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
-          ],
-        ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(AppDimensions.spacing),
+            child: N42Button(
+              key: const ValueKey('nearby-enable'),
+              text: S.of(context)?.ui3UseMyLocation ?? 'Use my location',
+              onPressed: _enableAndLoad,
+            ),
+          ),
+        ],
       ),
     );
   }
 
   Widget _buildResults(BuildContext context) {
-    if (_loading) {
-      return const Center(child: CircularProgressIndicator());
-    }
+    if (_loading && _people.isEmpty) return const DirectorySkeleton();
     if (_error != null) {
-      return _NearbyMessage(
+      return N42EmptyState(
         icon: Icons.location_off_outlined,
+        iconSize: 56,
         title: S.of(context)?.ui3NearbyUnavailable ?? 'Nearby is unavailable',
-        message: _error!,
-        actionLabel: S.of(context)?.commonTryAgain ?? 'Try again',
-        onAction: _enableAndLoad,
+        description: _error,
+        buttonText: S.of(context)?.commonTryAgain ?? 'Try again',
+        onButtonPressed: _enableAndLoad,
       );
     }
     if (_people.isEmpty) {
-      return _NearbyMessage(
+      return N42EmptyState(
+        iconSize: 56,
         icon: Icons.people_outline,
         title: S.of(context)?.ui3NoNearbyPosts ?? 'No nearby posts yet',
-        message:
+        description:
             S.of(context)?.ui3NoNearbyPostsHint ??
             'Public Moments with a location will appear here.',
       );
@@ -242,57 +248,82 @@ class _NearbyPageState extends State<NearbyPage> {
 
     return RefreshIndicator(
       onRefresh: _enableAndLoad,
-      child: ListView.separated(
+      child: ListView.builder(
         physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.only(bottom: AppDimensions.spacing),
         itemCount: _people.length + 1,
-        separatorBuilder: (_, index) => index == 0
-            ? const SizedBox.shrink()
-            : Divider(height: 1, indent: 80, color: context.dividerColor),
         itemBuilder: (context, index) {
           if (index == 0) {
-            return Container(
-              color: AppColors.primaryOf(context).withValues(alpha: 0.08),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            return Padding(
+              padding: const EdgeInsets.all(AppDimensions.spacing),
               child: Text(
                 S.of(context)?.ui3NearbyDistanceNote ??
                     'Approximate distance · public location posts only',
-                style: TextStyle(color: context.textSupporting, fontSize: 12),
+                style: AppTextStyles.bodySmall.copyWith(
+                  color: context.textSupporting,
+                ),
               ),
             );
           }
-          final person = _people[index - 1];
-          final friendlyName = FriendlyDisplayName.resolve(
-            displayName: person.moment.userName,
-            userId: person.moment.userId,
-          );
-          return ListTile(
-            key: ValueKey('nearby-${person.moment.userId}'),
-            leading: N42Avatar(
-              name: friendlyName,
-              imageUrl: person.moment.userAvatarUrl,
-              size: 48,
-            ),
-            title: Text(
-              friendlyName,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            subtitle: Text(
-              person.moment.content?.trim().isNotEmpty == true
-                  ? person.moment.content!.trim()
-                  : S.of(context)?.ui3PublicLocationPost ??
-                        'Public location post',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            trailing: Text(
-              _formatDistance(person.distanceMeters),
-              style: TextStyle(color: context.textSecondary, fontSize: 13),
-            ),
-            onTap: () =>
-                N42Chat.openUserProfile(person.moment.userId, context: context),
-          );
+          return _buildPerson(context, _people[index - 1], index - 1);
         },
+      ),
+    );
+  }
+
+  Widget _buildPerson(BuildContext context, _NearbyPerson person, int index) {
+    final friendlyName = FriendlyDisplayName.resolve(
+      displayName: person.moment.userName,
+      userId: person.moment.userId,
+    );
+    return DirectoryRow(
+      key: ValueKey('nearby-${person.moment.userId}'),
+      index: index,
+      count: _people.length,
+      onTap: () =>
+          N42Chat.openUserProfile(person.moment.userId, context: context),
+      child: Row(
+        children: [
+          N42Avatar(
+            name: friendlyName,
+            imageUrl: person.moment.userAvatarUrl,
+            size: 48,
+          ),
+          const SizedBox(width: AppDimensions.spacingM),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  friendlyName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTextStyles.headlineSmall.copyWith(
+                    color: context.textPrimary,
+                  ),
+                ),
+                Text(
+                  person.moment.content?.trim().isNotEmpty == true
+                      ? person.moment.content!.trim()
+                      : S.of(context)?.ui3PublicLocationPost ??
+                            'Public location post',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTextStyles.bodySmall.copyWith(
+                    color: context.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: AppDimensions.spacingS),
+          Text(
+            _formatDistance(person.distanceMeters),
+            style: AppTextStyles.bodySmall.copyWith(
+              color: context.textSecondary,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -310,54 +341,4 @@ class _NearbyPerson {
   final double distanceMeters;
 
   const _NearbyPerson({required this.moment, required this.distanceMeters});
-}
-
-class _NearbyMessage extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String message;
-  final String? actionLabel;
-  final VoidCallback? onAction;
-
-  const _NearbyMessage({
-    required this.icon,
-    required this.title,
-    required this.message,
-    this.actionLabel,
-    this.onAction,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 56, color: context.textSecondary),
-            const SizedBox(height: 16),
-            Text(
-              title,
-              style: TextStyle(
-                color: context.textPrimary,
-                fontSize: 18,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              message,
-              textAlign: TextAlign.center,
-              style: TextStyle(color: context.textSecondary, height: 1.4),
-            ),
-            if (onAction != null) ...[
-              const SizedBox(height: 20),
-              OutlinedButton(onPressed: onAction, child: Text(actionLabel!)),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
 }

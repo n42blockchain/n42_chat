@@ -5,8 +5,10 @@ import 'package:go_router/go_router.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/di/injection.dart';
 import '../../../core/router/routes.dart';
+import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/chat_contrast.dart';
+import '../../../core/theme/app_text_styles.dart';
+import '../../../core/theme/chat_card_decoration.dart';
 import '../../../domain/entities/voice_room_entity.dart';
 import '../../../domain/repositories/voice_room_repository.dart';
 import '../../../services/voip/voice_room_service.dart';
@@ -14,6 +16,8 @@ import '../../blocs/voice_room/voice_room_bloc.dart';
 import '../../blocs/voice_room/voice_room_event.dart';
 import '../../blocs/voice_room/voice_room_state.dart';
 import '../../../core/theme/app_dimensions.dart';
+import '../../widgets/common/n42_empty_state.dart';
+import '../../widgets/voice_room/voice_room_live_badge.dart';
 import 'voice_room_page.dart';
 
 /// 打开语音房间详情并加入房间。
@@ -60,9 +64,9 @@ class _VoiceRoomListView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
-    final theme = Theme.of(context);
 
     return Scaffold(
+      backgroundColor: context.pageBackground,
       appBar: AppBar(title: Text(s?.voiceRoomTitle ?? 'Voice Rooms')),
       floatingActionButton: FloatingActionButton(
         onPressed: () => _showCreateDialog(context),
@@ -70,35 +74,43 @@ class _VoiceRoomListView extends StatelessWidget {
         child: const Icon(Icons.add),
       ),
       body: BlocBuilder<VoiceRoomBloc, VoiceRoomState>(
+        // The same bloc also ticks a call timer once a room is joined.
+        buildWhen: (previous, current) =>
+            previous.isLoading != current.isLoading ||
+            previous.loadFailed != current.loadFailed ||
+            previous.activeRooms != current.activeRooms,
         builder: (context, state) {
           if (state.isLoading && state.activeRooms.isEmpty) {
-            return const Center(child: CircularProgressIndicator());
+            return const _VoiceRoomListSkeleton();
           }
 
-          if (state.activeRooms.isEmpty) {
-            return Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    Icons.mic_none,
-                    size: 64,
-                    color: theme.colorScheme.onSurface.withValues(alpha: 0.3),
-                  ),
-                  const SizedBox(height: AppDimensions.spacing),
-                  Text(
-                    s?.voiceRoomNoActive ?? 'No active voice rooms',
-                    style: TextStyle(
-                      color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
-                    ),
-                  ),
-                ],
+          if (state.loadFailed && state.activeRooms.isEmpty) {
+            return N42EmptyState.error(
+              title: s?.commonLoadFailed ?? 'Failed to load',
+              description: state.error,
+              buttonText: s?.commonRetry ?? 'Retry',
+              onButtonPressed: () => context.read<VoiceRoomBloc>().add(
+                const LoadActiveVoiceRooms(),
               ),
             );
           }
 
+          if (state.activeRooms.isEmpty) {
+            return N42EmptyState(
+              icon: Icons.mic_none,
+              title: s?.voiceRoomNoActive ?? 'No active voice rooms',
+              iconSize: 64,
+            );
+          }
+
           return ListView.builder(
-            padding: const EdgeInsets.all(AppDimensions.spacing),
+            // Bottom space keeps the last card clear of the create button.
+            padding: const EdgeInsets.fromLTRB(
+              AppDimensions.spacing,
+              AppDimensions.spacingS,
+              AppDimensions.spacing,
+              96,
+            ),
             itemCount: state.activeRooms.length,
             itemBuilder: (context, index) {
               final room = state.activeRooms[index];
@@ -182,14 +194,15 @@ class _CreateVoiceRoomDialogState extends State<_CreateVoiceRoomDialog> {
       },
       child: AlertDialog(
         title: Text(s?.voiceRoomCreate ?? 'Create Voice Room'),
+        scrollable: true,
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             TextField(
               controller: _nameController,
+              autofocus: true,
               decoration: InputDecoration(
                 labelText: s?.voiceRoomName ?? 'Room name',
-                border: const OutlineInputBorder(),
               ),
             ),
             const SizedBox(height: AppDimensions.spacingM),
@@ -197,7 +210,6 @@ class _CreateVoiceRoomDialogState extends State<_CreateVoiceRoomDialog> {
               controller: _topicController,
               decoration: InputDecoration(
                 labelText: s?.voiceRoomTopic ?? 'Topic (optional)',
-                border: const OutlineInputBorder(),
               ),
             ),
             if (_inlineError != null) ...[
@@ -208,7 +220,7 @@ class _CreateVoiceRoomDialogState extends State<_CreateVoiceRoomDialog> {
                   _inlineError!,
                   style: TextStyle(
                     color: Theme.of(context).colorScheme.error,
-                    fontSize: 12,
+                    fontSize: AppFontSize.footnote,
                   ),
                 ),
               ),
@@ -272,107 +284,120 @@ class _VoiceRoomCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
-    final theme = Theme.of(context);
+    final speakerCount = room.speakers.length + room.hosts.length;
+    final secondary = TextStyle(
+      fontSize: AppFontSize.footnote,
+      color: context.textSecondary,
+    );
+    final radius = BorderRadius.circular(AppDimensions.cardRadius);
 
-    return Card(
-      margin: const EdgeInsets.only(bottom: AppDimensions.spacingM),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(AppDimensions.radiusL),
-        onTap: () => _openVoiceRoom(context, room.roomId),
-        child: Padding(
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppDimensions.spacingM),
+      child: Material(
+        type: MaterialType.transparency,
+        child: Ink(
+          decoration: chatCardDecoration(context),
+          child: InkWell(
+            borderRadius: radius,
+            onTap: () => _openVoiceRoom(context, room.roomId),
+            child: Padding(
+              padding: const EdgeInsets.all(AppDimensions.spacing),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          room.name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTextStyles.headlineSmall.copyWith(
+                            color: context.textPrimary,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: AppDimensions.spacingS),
+                      const VoiceRoomLiveBadge(),
+                    ],
+                  ),
+                  if (room.topic != null) ...[
+                    const SizedBox(height: AppDimensions.spacingXS),
+                    Text(
+                      room.topic!,
+                      style: secondary,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                  const SizedBox(height: AppDimensions.spacingM),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '${s?.callParticipantCount(room.participantCount) ?? '${room.participantCount} participants'}'
+                          ' · ${s?.voiceRoomSpeakers ?? 'Speakers'} $speakerCount',
+                          style: secondary,
+                        ),
+                      ),
+                      const SizedBox(width: AppDimensions.spacingS),
+                      Text(
+                        s?.voiceRoomJoin ?? 'Join',
+                        style: TextStyle(
+                          fontSize: AppFontSize.subheadline,
+                          color: AppColors.primaryOnTintOf(context),
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Placeholder cards with the height of the real ones.
+class _VoiceRoomListSkeleton extends StatelessWidget {
+  const _VoiceRoomListSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    Widget bar(double width, double height) => Container(
+      width: width,
+      height: height,
+      decoration: BoxDecoration(
+        color: AppColors.placeholderOf(context.isDarkMode),
+        borderRadius: BorderRadius.circular(AppDimensions.radiusS),
+      ),
+    );
+
+    return Semantics(
+      label: S.of(context)?.commonLoading ?? 'Loading...',
+      child: ListView.builder(
+        physics: const NeverScrollableScrollPhysics(),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppDimensions.spacing,
+          vertical: AppDimensions.spacingS,
+        ),
+        itemCount: 6,
+        itemBuilder: (context, _) => Container(
+          margin: const EdgeInsets.only(bottom: AppDimensions.spacingM),
           padding: const EdgeInsets.all(AppDimensions.spacing),
+          decoration: chatCardDecoration(context),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  // 直播标识
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppDimensions.spacingS,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      // Darkened green keeps the white label at 4.5:1.
-                      color: ChatContrast.fillForWhiteText(AppColors.success),
-                      borderRadius: BorderRadius.circular(
-                        AppDimensions.radiusS,
-                      ),
-                    ),
-                    child: Text(
-                      s?.voiceRoomLive ?? 'LIVE',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 10,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: AppDimensions.spacingS),
-                  Expanded(
-                    child: Text(
-                      room.name,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              if (room.topic != null) ...[
-                const SizedBox(height: 6),
-                Text(
-                  room.topic!,
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
-                  ),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
+              bar(180, 18),
               const SizedBox(height: AppDimensions.spacingM),
-              Row(
-                children: [
-                  Icon(
-                    Icons.people_outline,
-                    size: 16,
-                    color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
-                  ),
-                  const SizedBox(width: AppDimensions.spacingXS),
-                  Text(
-                    '${room.participantCount}',
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
-                    ),
-                  ),
-                  const SizedBox(width: AppDimensions.spacing),
-                  Icon(
-                    Icons.mic,
-                    size: 16,
-                    color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
-                  ),
-                  const SizedBox(width: AppDimensions.spacingXS),
-                  Text(
-                    '${room.speakers.length + room.hosts.length}',
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
-                    ),
-                  ),
-                  const Spacer(),
-                  Text(
-                    s?.voiceRoomJoin ?? 'Join',
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: AppColors.primaryOnTintOf(context),
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
-              ),
+              bar(240, 12),
+              const SizedBox(height: AppDimensions.spacing),
+              bar(120, 12),
             ],
           ),
         ),

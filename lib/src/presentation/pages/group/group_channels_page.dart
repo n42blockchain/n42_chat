@@ -4,11 +4,15 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_dimensions.dart';
 import '../../../domain/entities/channel_entity.dart';
 import '../../blocs/group/group_bloc.dart';
 import '../../blocs/group/group_event.dart';
 import '../../blocs/group/group_state.dart';
+import '../../helpers/bloc_message_helper.dart';
 import '../../widgets/common/common_widgets.dart';
+import '../../widgets/common/me_style_widgets.dart';
+import '../../widgets/community/community_parts.dart';
 import '../../../n42_chat.dart';
 import 'channel_editor_sheet.dart';
 
@@ -26,52 +30,87 @@ class _GroupChannelsPageState extends State<GroupChannelsPage> {
   @override
   void initState() {
     super.initState();
-    context.read<GroupBloc>().add(LoadGroupDetails(widget.roomId));
-    context.read<GroupBloc>().add(LoadChannels(widget.roomId));
+    _load();
+  }
+
+  void _load() {
+    context.read<GroupBloc>()
+      ..add(LoadGroupDetails(widget.roomId))
+      ..add(LoadChannels(widget.roomId));
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = S.of(context);
 
-    return BlocBuilder<GroupBloc, GroupState>(
+    return BlocConsumer<GroupBloc, GroupState>(
+      listenWhen: (previous, current) => previous.status != current.status,
+      listener: (context, state) {
+        if (ModalRoute.of(context)?.isCurrent != true) return;
+        final message = state.status == GroupStatus.error
+            ? state.errorMessage
+            : state.successMessage;
+        if (message == null || (state.channels.isEmpty && state.hasError)) {
+          return;
+        }
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(resolveBlocMessage(context, message))),
+        );
+      },
+      buildWhen: (previous, current) =>
+          previous.status != current.status ||
+          previous.channels != current.channels ||
+          previous.currentGroup != current.currentGroup,
       builder: (context, state) {
         final canManage = state.currentGroup?.canChangeSettings ?? false;
 
         return Scaffold(
           appBar: N42AppBar(title: l10n?.groupChannels ?? 'Topic Channels'),
           backgroundColor: context.pageBackground,
-          floatingActionButton: canManage
-              ? FloatingActionButton(
-                  onPressed: () => _showCreateChannelDialog(context),
-                  tooltip: l10n?.groupChannelCreate ?? 'New Channel',
-                  backgroundColor: AppColors.primaryFillOf(context),
-                  child: const Icon(Icons.add, color: Colors.white),
-                )
-              : null,
-          body: state.channels.isEmpty
-              ? N42EmptyState(
-                  icon: Icons.forum_outlined,
-                  title: l10n?.groupChannelsEmpty ?? 'No channels yet',
-                )
-              : ListView.separated(
-                  itemCount: state.channels.length,
-                  separatorBuilder: (_, _) => Divider(
-                    height: 1,
-                    indent: 16,
-                    color: context.dividerColor,
+          body: Column(
+            children: [
+              Expanded(child: _buildList(context, state, canManage)),
+              if (canManage)
+                CommunityBottomBar(
+                  child: N42Button.primary(
+                    text: l10n?.groupChannelCreate ?? 'New Channel',
+                    size: N42ButtonSize.large,
+                    onPressed: () => _showCreateChannelDialog(context),
                   ),
-                  itemBuilder: (context, index) {
-                    final channel = state.channels[index];
-                    return _buildChannelTile(
-                      context,
-                      channel,
-                      canManage,
-                    );
-                  },
                 ),
+            ],
+          ),
         );
       },
+    );
+  }
+
+  Widget _buildList(BuildContext context, GroupState state, bool canManage) {
+    if (state.channels.isEmpty) {
+      if (state.isLoading) return const CommunityListSkeleton();
+      if (state.status == GroupStatus.error) {
+        return CommunityErrorState(onRetry: _load);
+      }
+      return N42EmptyState(
+        icon: Icons.forum_outlined,
+        iconSize: 56,
+        title: S.of(context)?.groupChannelsEmpty ?? 'No channels yet',
+      );
+    }
+    return CustomScrollView(
+      slivers: [
+        const SliverToBoxAdapter(
+          child: SizedBox(height: AppDimensions.spacingM),
+        ),
+        CommunitySliverCard(
+          itemCount: state.channels.length,
+          itemBuilder: (context, index) =>
+              _buildChannelTile(context, state.channels[index], canManage),
+        ),
+        const SliverToBoxAdapter(
+          child: SizedBox(height: AppDimensions.spacingXL),
+        ),
+      ],
     );
   }
 
@@ -80,44 +119,26 @@ class _GroupChannelsPageState extends State<GroupChannelsPage> {
     ChannelEntity channel,
     bool canManage,
   ) {
-    return ListTile(
-      leading: CircleAvatar(
-        backgroundColor: AppColors.primaryOf(context).withValues(alpha: 0.12),
-        child: Icon(Icons.tag, color: AppColors.primaryOf(context), size: 18),
+    return CommunityRow(
+      leading: meIconBox(context, Icons.tag),
+      title: channel.name,
+      subtitle: [
+        if (channel.category != null) channel.category!,
+        if (channel.topic != null) channel.topic!,
+      ].join(' · '),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (channel.unreadCount > 0)
+            CommunityUnreadBadge(channel.unreadCount),
+          if (canManage)
+            IconButton(
+              icon: Icon(Icons.more_horiz, color: context.textSecondary),
+              tooltip: S.of(context)?.commonMore ?? 'More',
+              onPressed: () => _showChannelOptions(context, channel),
+            ),
+        ],
       ),
-      title: Text(
-        channel.name,
-        style: TextStyle(
-          fontWeight: FontWeight.w600,
-          color: context.textPrimary,
-        ),
-      ),
-      subtitle: channel.topic != null || channel.category != null
-          ? Text(
-              [
-                if (channel.category != null) channel.category!,
-                if (channel.topic != null) channel.topic!,
-              ].join(' • '),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: context.textSecondary,
-              ),
-            )
-          : null,
-      trailing: channel.unreadCount > 0
-          ? Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-              decoration: BoxDecoration(
-                color: AppColors.primaryFillOf(context),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Text(
-                channel.unreadCount.toString(),
-                style: const TextStyle(color: Colors.white, fontSize: 12),
-              ),
-            )
-          : null,
       onTap: () => N42Chat.openConversation(channel.roomId, context: context),
       onLongPress: canManage
           ? () => _showChannelOptions(context, channel)

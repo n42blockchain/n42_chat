@@ -82,9 +82,7 @@ void main() {
           expect(card.boxShadow, isNull);
         } else {
           expect(card.border, isNull);
-          expect(card.boxShadow, isNotNull);
-          expect(card.boxShadow!.single.offset, const Offset(0, 2));
-          expect(card.boxShadow!.single.blurRadius, 8);
+          expect(card.boxShadow, isNull);
         }
       }
 

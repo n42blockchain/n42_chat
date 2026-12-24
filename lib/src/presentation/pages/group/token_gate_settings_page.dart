@@ -2,13 +2,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../l10n/app_localizations.dart';
+import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_text_styles.dart';
 import '../../../domain/entities/token_gate_entity.dart';
 import '../../blocs/bloc_message_keys.dart';
 import '../../blocs/group/group_bloc.dart';
 import '../../blocs/group/group_event.dart';
 import '../../blocs/group/group_state.dart';
 import '../../helpers/bloc_message_helper.dart';
+import '../../widgets/common/common_widgets.dart';
+import '../../widgets/common/me_style_widgets.dart';
+import '../../widgets/community/community_parts.dart';
 import '../../../core/theme/app_dimensions.dart';
 
 /// 代币门控设置页面
@@ -112,133 +117,138 @@ class _TokenGateSettingsPageState extends State<TokenGateSettingsPage> {
         }
       },
       child: Scaffold(
-        appBar: AppBar(
-          title: Text(s?.tokenGateTitle ?? 'Token Gate'),
-          actions: [
-            TextButton(
-              onPressed: _isSaving ? null : _save,
-              child: _isSaving
-                  ? const SizedBox(
-                      width: AppDimensions.spacingL,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : Text(
-                      s?.commonSave ?? 'Save',
-                      style: TextStyle(color: AppColors.primaryOf(context)),
-                    ),
-            ),
-          ],
-        ),
-        body: ListView(
-          padding: const EdgeInsets.all(AppDimensions.spacing),
+        backgroundColor: context.pageBackground,
+        appBar: N42AppBar(title: s?.tokenGateTitle ?? 'Token Gate'),
+        body: Column(
           children: [
-            // 启用开关
-            SwitchListTile(
-              title: Text(s?.tokenGateEnable ?? 'Enable Token Gate'),
-              subtitle: Text(
-                s?.tokenGateEnableDescription ??
-                    'Require members to hold tokens to join',
+            Expanded(
+              child: CommunityTileTheme(
+                child: ListView(
+                  padding: mePagePadding,
+                  children: _buildForm(s),
+                ),
               ),
-              value: _enabled,
-              onChanged: (value) => setState(() => _enabled = value),
             ),
-
-            if (_enabled) ...[
-              const SizedBox(height: AppDimensions.spacing),
-
-              // 逻辑运算符
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(AppDimensions.spacing),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        s?.tokenGateOperator ?? 'Rule Logic',
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: AppDimensions.spacingS),
-                      SegmentedButton<GateOperator>(
-                        segments: [
-                          ButtonSegment(
-                            value: GateOperator.and,
-                            label: Text(s?.tokenGateOperatorAnd ?? 'All (AND)'),
-                          ),
-                          ButtonSegment(
-                            value: GateOperator.or,
-                            label: Text(s?.tokenGateOperatorOr ?? 'Any (OR)'),
-                          ),
-                        ],
-                        selected: {_operator},
-                        onSelectionChanged: (selected) {
-                          setState(() => _operator = selected.first);
-                        },
-                      ),
-                    ],
-                  ),
-                ),
+            CommunityBottomBar(
+              child: N42Button.primary(
+                text: s?.commonSave ?? 'Save',
+                size: N42ButtonSize.large,
+                isLoading: _isSaving,
+                onPressed: _save,
               ),
-
-              const SizedBox(height: AppDimensions.spacing),
-
-              // 规则列表
-              Text(
-                s?.tokenGateRules ?? 'Rules',
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(height: AppDimensions.spacingS),
-
-              ..._rules.asMap().entries.map((entry) {
-                final index = entry.key;
-                final rule = entry.value;
-                return _TokenGateRuleCard(
-                  rule: rule,
-                  onRemove: () => _removeRule(index),
-                );
-              }),
-
-              // 添加规则按钮
-              OutlinedButton.icon(
-                onPressed: _addRule,
-                icon: const Icon(Icons.add),
-                label: Text(s?.tokenGateAddRule ?? 'Add Rule'),
-              ),
-
-              const SizedBox(height: AppDimensions.spacing),
-
-              // 拒绝消息
-              TextField(
-                controller: _denialMessageController,
-                decoration: InputDecoration(
-                  labelText: s?.tokenGateDenialMessage ?? 'Denial Message',
-                  hintText:
-                      s?.tokenGateDenialMessageHint ??
-                      'Message shown when verification fails',
-                  border: const OutlineInputBorder(),
-                ),
-                maxLines: 3,
-              ),
-            ],
+            ),
           ],
         ),
       ),
     );
   }
+
+  List<Widget> _buildForm(S? s) {
+    Widget caption(String text) => Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppDimensions.spacingS,
+        AppDimensions.spacingL,
+        AppDimensions.spacingS,
+        AppDimensions.spacingS,
+      ),
+      child: Text(
+        text,
+        style: AppTextStyles.bodySmall.copyWith(
+          fontWeight: FontWeight.w600,
+          color: context.textSecondary,
+        ),
+      ),
+    );
+
+    return [
+      meGroupCard(
+        context,
+        children: [
+          SwitchListTile(
+            title: Text(s?.tokenGateEnable ?? 'Enable Token Gate'),
+            subtitle: Text(
+              s?.tokenGateEnableDescription ??
+                  'Require members to hold tokens to join',
+            ),
+            value: _enabled,
+            onChanged: (value) => setState(() => _enabled = value),
+          ),
+        ],
+      ),
+      if (_enabled) ...[
+        caption(s?.tokenGateOperator ?? 'Rule Logic'),
+        RadioGroup<GateOperator>(
+          groupValue: _operator,
+          onChanged: (value) {
+            if (value != null) setState(() => _operator = value);
+          },
+          child: meGroupCard(
+            context,
+            children: [
+              RadioListTile<GateOperator>(
+                value: GateOperator.and,
+                title: Text(s?.tokenGateOperatorAnd ?? 'All (AND)'),
+              ),
+              RadioListTile<GateOperator>(
+                value: GateOperator.or,
+                title: Text(s?.tokenGateOperatorOr ?? 'Any (OR)'),
+              ),
+            ],
+          ),
+        ),
+        caption(s?.tokenGateRules ?? 'Rules'),
+        meGroupCard(
+          context,
+          children: [
+            for (final (index, rule) in _rules.indexed)
+              _TokenGateRuleTile(
+                rule: rule,
+                onRemove: () => _removeRule(index),
+              ),
+            ListTile(
+              leading: Icon(Icons.add, color: AppColors.primaryOf(context)),
+              title: Text(
+                s?.tokenGateAddRule ?? 'Add Rule',
+                style: TextStyle(color: AppColors.primaryOnTintOf(context)),
+              ),
+              onTap: _addRule,
+            ),
+          ],
+        ),
+        caption(s?.tokenGateDenialMessage ?? 'Denial Message'),
+        meGroupCard(
+          context,
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(AppDimensions.spacing),
+              child: TextField(
+                controller: _denialMessageController,
+                decoration: InputDecoration(
+                  hintText:
+                      s?.tokenGateDenialMessageHint ??
+                      'Message shown when verification fails',
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(
+                      AppDimensions.buttonRadius,
+                    ),
+                  ),
+                ),
+                maxLines: 3,
+              ),
+            ),
+          ],
+        ),
+      ],
+    ];
+  }
 }
 
-/// 代币门控规则卡片
-class _TokenGateRuleCard extends StatelessWidget {
+/// 代币门控规则
+class _TokenGateRuleTile extends StatelessWidget {
   final TokenGateRule rule;
   final VoidCallback onRemove;
 
-  const _TokenGateRuleCard({required this.rule, required this.onRemove});
+  const _TokenGateRuleTile({required this.rule, required this.onRemove});
 
   String _getTokenStandardLabel(TokenStandard standard) {
     switch (standard) {
@@ -270,47 +280,37 @@ class _TokenGateRuleCard extends StatelessWidget {
     }
   }
 
+  /// Shortens a long address; anything short is shown whole.
+  String _shortAddress(String address) => address.length <= 12
+      ? address
+      : '${address.substring(0, 6)}...${address.substring(address.length - 4)}';
+
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
+    final address = rule.contractAddress;
 
-    return Card(
-      margin: const EdgeInsets.only(bottom: AppDimensions.spacingS),
-      child: ListTile(
-        leading: CircleAvatar(
-          backgroundColor: const Color(0xFF5298FF).withValues(alpha: 0.1),
-          child: Icon(
-            rule.tokenStandard == TokenStandard.erc721
-                ? Icons.image
-                : Icons.token,
-            color: const Color(0xFF5298FF),
-          ),
-        ),
-        title: Text(
-          rule.symbol ?? _getTokenStandardLabel(rule.tokenStandard),
-          style: const TextStyle(fontWeight: FontWeight.w600),
-        ),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('${s?.tokenGateMinBalance ?? 'Min'}: ${rule.minBalance}'),
-            Text(
-              '${_getChainName(rule.chainId)} · ${_getTokenStandardLabel(rule.tokenStandard)}',
-            ),
-            if (rule.contractAddress != null)
-              Text(
-                '${rule.contractAddress!.substring(0, 6)}...${rule.contractAddress!.substring(rule.contractAddress!.length - 4)}',
-                style: const TextStyle(fontSize: 11),
-              ),
-          ],
-        ),
-        trailing: IconButton(
-          icon: const Icon(Icons.delete_outline, color: AppColors.error),
-          tooltip: s?.commonDelete ?? 'Delete',
-          onPressed: onRemove,
-        ),
-        isThreeLine: true,
+    return ListTile(
+      leading: meIconBox(
+        context,
+        rule.tokenStandard == TokenStandard.erc721
+            ? Icons.image_outlined
+            : Icons.token_outlined,
       ),
+      title: Text(rule.symbol ?? _getTokenStandardLabel(rule.tokenStandard)),
+      subtitle: Text(
+        [
+          '${s?.tokenGateMinBalance ?? 'Min'}: ${rule.minBalance}',
+          '${_getChainName(rule.chainId)} · ${_getTokenStandardLabel(rule.tokenStandard)}',
+          if (address != null) _shortAddress(address),
+        ].join('\n'),
+      ),
+      trailing: IconButton(
+        icon: Icon(Icons.delete_outline, color: AppColors.errorTextOf(context)),
+        tooltip: s?.commonDelete ?? 'Delete',
+        onPressed: onRemove,
+      ),
+      isThreeLine: true,
     );
   }
 }
@@ -384,7 +384,9 @@ class _AddRuleSheetState extends State<_AddRuleSheet> {
           children: [
             Text(
               s?.tokenGateAddRule ?? 'Add Rule',
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              style: AppTextStyles.headlineMedium.copyWith(
+                color: context.textPrimary,
+              ),
             ),
             const SizedBox(height: AppDimensions.spacing),
 
@@ -479,9 +481,10 @@ class _AddRuleSheetState extends State<_AddRuleSheet> {
             ],
 
             // Submit
-            FilledButton(
+            N42Button.primary(
+              text: s?.commonConfirm ?? 'Confirm',
+              size: N42ButtonSize.large,
               onPressed: _submit,
-              child: Text(s?.commonConfirm ?? 'Confirm'),
             ),
             const SizedBox(height: AppDimensions.spacingS),
           ],

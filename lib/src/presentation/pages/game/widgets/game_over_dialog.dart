@@ -4,6 +4,7 @@ import '../../../../../l10n/app_localizations.dart';
 import '../../../../core/extensions/context_extension.dart';
 import '../services/game_score_service.dart';
 import '../../../../core/theme/app_dimensions.dart';
+import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/theme/chat_contrast.dart';
 
 class GameOverDialog extends StatefulWidget {
@@ -62,23 +63,26 @@ class _GameOverDialogState extends State<GameOverDialog> {
           title: Text(
             l10n?.gameOver ?? 'Game Over',
             textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+            style: AppTextStyles.headlineMedium.copyWith(
+              color: context.textPrimary,
+            ),
           ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
                 '${l10n?.gameScore ?? 'Score'}: ${widget.score}',
-                style: const TextStyle(
-                  fontSize: 28,
-                  fontWeight: FontWeight.bold,
+                style: AppTextStyles.headlineLarge.copyWith(
+                  color: context.textPrimary,
                 ),
               ),
               if (highScore != null) ...[
                 const SizedBox(height: AppDimensions.spacingS),
                 Text(
                   '${l10n?.gameHighScore ?? 'Best'}: $highScore',
-                  style: TextStyle(fontSize: 16, color: context.textSecondary),
+                  style: AppTextStyles.bodyMedium.copyWith(
+                    color: context.textSecondary,
+                  ),
                 ),
               ],
               if (highScore != null && _isNewRecord(highScore)) ...[
@@ -123,7 +127,7 @@ class _GameOverDialogState extends State<GameOverDialog> {
                 },
                 child: Text(l10n?.gameLeaderboard ?? 'Leaderboard'),
               ),
-            ElevatedButton(
+            FilledButton(
               onPressed: () {
                 Navigator.pop(context);
                 widget.onPlayAgain();

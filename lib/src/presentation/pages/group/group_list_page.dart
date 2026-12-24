@@ -13,6 +13,7 @@ import '../../blocs/group/group_event.dart';
 import '../../blocs/group/group_state.dart';
 import '../../helpers/bloc_message_helper.dart';
 import '../../widgets/common/common_widgets.dart';
+import '../../widgets/community/community_parts.dart';
 import '../../../n42_chat.dart';
 import 'create_group_page.dart';
 import 'group_settings_page.dart';
@@ -35,8 +36,6 @@ class _GroupListPageState extends State<GroupListPage> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = context.isDarkMode;
-
     return Scaffold(
       backgroundColor: context.pageBackground,
       appBar: N42AppBar(
@@ -73,168 +72,160 @@ class _GroupListPageState extends State<GroupListPage> {
             );
           }
         },
+        buildWhen: (previous, current) =>
+            previous.status != current.status ||
+            previous.groups != current.groups ||
+            previous.invites != current.invites,
         builder: (context, state) {
-          if (state.isLoading) {
-            return const N42Loading();
+          // An action result (accepted, left, failed) must not hide the list.
+          if (state.groups.isNotEmpty || state.invites.isNotEmpty) {
+            return _buildGroupList(state);
           }
-
-          if (state.status == GroupStatus.loaded) {
-            return _buildGroupList(state, isDark);
+          if (state.isLoading || state.status == GroupStatus.initial) {
+            return const CommunityListSkeleton();
           }
-
+          if (state.status == GroupStatus.error) {
+            return CommunityErrorState(
+              onRetry: () => context.read<GroupBloc>().add(const LoadGroups()),
+            );
+          }
           return N42EmptyState(
             icon: Icons.group_outlined,
+            iconSize: 56,
             title: S.of(context)?.commonNoGroups ?? 'No groups',
             description:
                 S.of(context)?.groupCreateGroupToChat ??
                 'Create a group to start chatting',
+            buttonText: S.of(context)?.commonCreateGroup ?? 'Create Group',
+            onButtonPressed: _navigateToCreateGroup,
           );
         },
       ),
     );
   }
 
-  Widget _buildGroupList(GroupState state, bool isDark) {
-    if (state.groups.isEmpty && state.invites.isEmpty) {
-      return Center(
-        child: N42EmptyState(
-          icon: Icons.group_outlined,
-          title: S.of(context)?.commonNoGroups ?? 'No groups',
-          description:
-              S.of(context)?.groupCreateGroupToChat ??
-              'Create a group to start chatting',
-          buttonText: S.of(context)?.commonCreateGroup ?? 'Create Group',
-          onButtonPressed: () => _navigateToCreateGroup(),
-        ),
-      );
-    }
-
+  Widget _buildGroupList(GroupState state) {
     return RefreshIndicator(
       onRefresh: () async {
-        context.read<GroupBloc>().add(const RefreshGroups());
+        final bloc = context.read<GroupBloc>();
+        final refreshed = bloc.stream.first;
+        bloc.add(const RefreshGroups());
+        await refreshed.timeout(
+          const Duration(seconds: 10),
+          onTimeout: () => bloc.state,
+        );
       },
-      child: ListView(
-        children: [
-          // 群邀请
+      child: CustomScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        slivers: [
           if (state.invites.isNotEmpty) ...[
-            _buildSectionHeader(
-              S.of(context)?.commonGroupInvites ?? 'Group Invites',
-              isDark,
+            SliverToBoxAdapter(
+              child: CommunitySectionTitle(
+                S.of(context)?.commonGroupInvites ?? 'Group Invites',
+              ),
             ),
-            ...state.invites.map((invite) => _buildInviteTile(invite, isDark)),
+            CommunitySliverCard(
+              itemCount: state.invites.length,
+              dividerIndent: 76,
+              itemBuilder: (context, index) =>
+                  _buildInviteTile(state.invites[index]),
+            ),
           ],
-
-          // 我的群聊
           if (state.groups.isNotEmpty) ...[
-            _buildSectionHeader(
-              S.of(context)?.commonMyGroups(state.groups.length) ??
-                  'My Groups (${state.groups.length})',
-              isDark,
+            SliverToBoxAdapter(
+              child: CommunitySectionTitle(
+                S.of(context)?.commonMyGroups(state.groups.length) ??
+                    'My Groups (${state.groups.length})',
+              ),
             ),
-            ...state.groups.map((group) => _buildGroupTile(group, isDark)),
+            CommunitySliverCard(
+              itemCount: state.groups.length,
+              dividerIndent: 76,
+              itemBuilder: (context, index) =>
+                  _buildGroupTile(state.groups[index]),
+            ),
           ],
+          const SliverToBoxAdapter(
+            child: SizedBox(height: AppDimensions.spacingXL),
+          ),
         ],
       ),
     );
   }
 
-  Widget _buildSectionHeader(String title, bool isDark) {
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppDimensions.spacing,
-        vertical: AppDimensions.spacingM,
+  Widget _buildGroupTile(GroupEntity group) {
+    return CommunityRow(
+      leading: N42Avatar(
+        imageUrl: group.avatarUrl,
+        name: group.name,
+        size: AppDimensions.avatarSizeConversation,
       ),
-      color: context.pageBackground,
-      child: Text(
-        title,
-        style: TextStyle(
-          fontSize: 13,
-          fontWeight: FontWeight.w500,
-          color: context.textSecondary,
-        ),
-      ),
+      title: group.name,
+      subtitle: group.invitedMemberCount > 0
+          ? S
+                .of(context)!
+                .groupMembershipSummary(
+                  group.joinedMemberCount,
+                  group.invitedMemberCount,
+                )
+          : S.of(context)!.commonMemberCount(group.memberCount),
+      trailing: group.isEncrypted
+          ? Icon(
+              Icons.lock_outline,
+              size: AppDimensions.iconSizeXSmall,
+              color: context.textSecondary,
+              semanticLabel: S.of(context)?.commonEndToEndEncryption,
+            )
+          : null,
+      onTap: () => _navigateToChat(group.roomId),
+      onLongPress: () => _showGroupOptions(group),
     );
   }
 
-  Widget _buildGroupTile(GroupEntity group, bool isDark) {
-    return Material(
-      color: context.surfaceColor,
-      child: ListTile(
-        leading: N42Avatar(
-          imageUrl: group.avatarUrl,
-          name: group.name,
-          size: 48,
+  Widget _buildInviteTile(GroupEntity group) {
+    return Column(
+      children: [
+        CommunityRow(
+          leading: N42Avatar(
+            imageUrl: group.avatarUrl,
+            name: group.name,
+            size: AppDimensions.avatarSizeConversation,
+          ),
+          title: group.name,
+          subtitle:
+              S.of(context)?.commonInvitedToJoinGroup ??
+              'Invited to join group',
         ),
-        title: Text(
-          group.name,
-          style: TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w500,
-            color: context.textPrimary,
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            76,
+            0,
+            AppDimensions.spacing,
+            AppDimensions.spacingM,
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: N42Button.secondary(
+                  text: S.of(context)?.commonReject ?? 'Reject',
+                  onPressed: () => context.read<GroupBloc>().add(
+                    RejectGroupInvite(group.roomId),
+                  ),
+                ),
+              ),
+              const SizedBox(width: AppDimensions.spacingM),
+              Expanded(
+                child: N42Button.primary(
+                  text: S.of(context)?.commonAccept ?? 'Accept',
+                  onPressed: () => context.read<GroupBloc>().add(
+                    AcceptGroupInvite(group.roomId),
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
-        subtitle: Text(
-          group.invitedMemberCount > 0
-              ? S
-                    .of(context)!
-                    .groupMembershipSummary(
-                      group.joinedMemberCount,
-                      group.invitedMemberCount,
-                    )
-              : S.of(context)!.commonMemberCount(group.memberCount),
-          style: TextStyle(fontSize: 13, color: context.textSecondary),
-        ),
-        trailing: group.isEncrypted
-            ? Icon(Icons.lock, size: 16, color: context.textSecondary)
-            : null,
-        onTap: () => _navigateToChat(group.roomId),
-        onLongPress: () => _showGroupOptions(group),
-      ),
-    );
-  }
-
-  Widget _buildInviteTile(GroupEntity group, bool isDark) {
-    return Material(
-      color: context.surfaceColor,
-      child: ListTile(
-        leading: N42Avatar(
-          imageUrl: group.avatarUrl,
-          name: group.name,
-          size: 48,
-        ),
-        title: Text(
-          group.name,
-          style: TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w500,
-            color: context.textPrimary,
-          ),
-        ),
-        subtitle: Text(
-          S.of(context)?.commonInvitedToJoinGroup ?? 'Invited to join group',
-          style: TextStyle(
-            fontSize: 13,
-            color: AppColors.primaryOnTintOf(context),
-          ),
-        ),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextButton(
-              onPressed: () {
-                context.read<GroupBloc>().add(RejectGroupInvite(group.roomId));
-              },
-              child: Text(S.of(context)?.commonReject ?? 'Reject'),
-            ),
-            TextButton(
-              onPressed: () {
-                context.read<GroupBloc>().add(AcceptGroupInvite(group.roomId));
-              },
-              child: Text(S.of(context)?.commonAccept ?? 'Accept'),
-            ),
-          ],
-        ),
-      ),
+      ],
     );
   }
 

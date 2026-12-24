@@ -13,6 +13,7 @@ class LiveLocationBloc extends Bloc<LiveLocationEvent, LiveLocationState> {
   final MatrixMessageDataSource _messageDataSource;
   Timer? _locationUpdateTimer;
   Timer? _expiryCheckTimer;
+  Timer? _shareEndTimer;
   StreamSubscription<List<LiveLocationEntity>>? _liveLocationsSubscription;
 
   LiveLocationBloc({
@@ -59,6 +60,9 @@ class LiveLocationBloc extends Bloc<LiveLocationEvent, LiveLocationState> {
     try {
       // 检查定位服务是否启用
       final serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      // The page can close while any of these waits is pending. Nothing may
+      // start after that: no one would be left to stop the GPS polling.
+      if (emit.isDone) return;
       if (!serviceEnabled) {
         emit(state.copyWith(error: 'Location services are disabled'));
         return;
@@ -66,8 +70,10 @@ class LiveLocationBloc extends Bloc<LiveLocationEvent, LiveLocationState> {
 
       // 检查定位权限
       var permission = await Geolocator.checkPermission();
+      if (emit.isDone) return;
       if (permission == LocationPermission.denied) {
         permission = await Geolocator.requestPermission();
+        if (emit.isDone) return;
         if (permission == LocationPermission.denied) {
           emit(state.copyWith(error: 'Location permission denied'));
           return;
@@ -86,6 +92,7 @@ class LiveLocationBloc extends Bloc<LiveLocationEvent, LiveLocationState> {
         event.roomId,
         event.durationMinutes,
       );
+      if (emit.isDone) return;
 
       emit(state.copyWith(
         isSharing: true,
@@ -97,6 +104,12 @@ class LiveLocationBloc extends Bloc<LiveLocationEvent, LiveLocationState> {
 
       // 启动过期检查定时器
       _startExpiryCheck();
+
+      _shareEndTimer?.cancel();
+      _shareEndTimer = Timer(Duration(minutes: event.durationMinutes), () {
+        final userId = _messageDataSource.currentUserId;
+        if (userId != null) add(LiveLocationExpired(userId));
+      });
     } catch (e) {
       emit(state.copyWith(error: e.toString()));
     }
@@ -106,11 +119,13 @@ class LiveLocationBloc extends Bloc<LiveLocationEvent, LiveLocationState> {
     StopLiveLocation event,
     Emitter<LiveLocationState> emit,
   ) async {
+    // Send no further positions, even if the server cannot be reached now.
+    _locationUpdateTimer?.cancel();
     try {
       await _messageDataSource.stopLiveLocation(event.roomId);
 
-      _locationUpdateTimer?.cancel();
       _expiryCheckTimer?.cancel();
+      _shareEndTimer?.cancel();
 
       emit(state.copyWith(
         isSharing: false,
@@ -181,7 +196,15 @@ class LiveLocationBloc extends Bloc<LiveLocationEvent, LiveLocationState> {
   ) {
     final updatedSharings = Map<String, LiveLocationEntity>.from(state.activeSharings);
     updatedSharings.remove(event.userId);
-    emit(state.copyWith(activeSharings: updatedSharings));
+    final isMine = event.userId == _messageDataSource.currentUserId;
+    if (isMine) {
+      _locationUpdateTimer?.cancel();
+      _shareEndTimer?.cancel();
+    }
+    emit(state.copyWith(
+      activeSharings: updatedSharings,
+      isSharing: isMine ? false : null,
+    ));
   }
 
   void _startLocationUpdates(String roomId) {
@@ -204,6 +227,7 @@ class LiveLocationBloc extends Bloc<LiveLocationEvent, LiveLocationState> {
           accuracy: LocationAccuracy.high,
         ),
       );
+      if (isClosed) return;
       add(UpdateMyLocation(
         latitude: position.latitude,
         longitude: position.longitude,
@@ -232,6 +256,7 @@ class LiveLocationBloc extends Bloc<LiveLocationEvent, LiveLocationState> {
   Future<void> close() {
     _locationUpdateTimer?.cancel();
     _expiryCheckTimer?.cancel();
+    _shareEndTimer?.cancel();
     _liveLocationsSubscription?.cancel();
     return super.close();
   }

@@ -6,13 +6,16 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_icons.dart';
+import '../../../core/theme/app_text_styles.dart';
 import '../../../domain/entities/message_entity.dart';
 import '../../../domain/entities/search_result_entity.dart';
 import '../../blocs/search/search_bloc.dart';
 import '../../blocs/search/search_event.dart';
 import '../../blocs/search/search_state.dart';
 import '../../widgets/common/common_widgets.dart';
+import '../../widgets/common/detail_group.dart';
 import 'search_message_filter_sheet.dart';
+import 'search_result_tile.dart';
 import '../../../n42_chat.dart';
 import '../../../core/theme/app_dimensions.dart';
 
@@ -72,22 +75,13 @@ class _ChatSearchPageState extends State<ChatSearchPage> {
     );
   }
 
-  void _clearSearch() {
-    _searchController.clear();
-    setState(() {});
-    context.read<SearchBloc>().add(SearchInChat(widget.roomId, ''));
-    _focusNode.requestFocus();
-  }
-
   Future<void> _showFilters() async {
     final nextFilter = await showMessageSearchFilterSheet(
       context,
       currentFilter: _messageFilter ?? const MessageSearchFilter(),
     );
-    if (!mounted) {
-      return;
-    }
-    setState(() => _messageFilter = nextFilter);
+    if (!mounted || nextFilter == null) return;
+    setState(() => _messageFilter = nextFilter.isEmpty ? null : nextFilter);
     final query = _searchController.text.trim();
     if (query.isNotEmpty) {
       _onSearchChanged(query);
@@ -105,12 +99,11 @@ class _ChatSearchPageState extends State<ChatSearchPage> {
       body: BlocBuilder<SearchBloc, SearchState>(
         builder: (context, state) {
           if (state is SearchError) {
-            return Center(
-              child: N42EmptyState(
-                icon: Icons.error_outline,
-                title: S.of(context)?.searchError ?? 'Search Error',
-                description: state.message,
-              ),
+            return N42EmptyState.error(
+              title: S.of(context)?.searchError ?? 'Search Error',
+              description: S.of(context)?.ui3CheckNetworkRetry,
+              buttonText: S.of(context)?.commonRetry,
+              onButtonPressed: () => _onSearchChanged(_searchController.text),
             );
           }
 
@@ -125,12 +118,11 @@ class _ChatSearchPageState extends State<ChatSearchPage> {
   }
 
   Widget _buildSearchBar() {
-    return Container(
+    return Padding(
       padding: const EdgeInsets.symmetric(
         horizontal: AppDimensions.spacingS,
         vertical: AppDimensions.spacingS,
       ),
-      color: context.surfaceColor,
       child: Row(
         children: [
           IconButton(
@@ -139,46 +131,13 @@ class _ChatSearchPageState extends State<ChatSearchPage> {
             onPressed: () => Navigator.pop(context),
           ),
           Expanded(
-            child: Container(
-              // 44pt min keeps the clear button a full tap target and lets
-              // 130% text grow instead of clipping.
-              constraints: const BoxConstraints(minHeight: 44),
-              decoration: BoxDecoration(
-                color: context.pageBackground,
-                borderRadius: BorderRadius.circular(22),
-              ),
-              child: TextField(
-                controller: _searchController,
-                focusNode: _focusNode,
-                decoration: InputDecoration(
-                  hintText: S.of(context)?.chatSearchHint ?? 'Search messages',
-                  hintStyle: TextStyle(
-                    fontSize: 14,
-                    color: context.textSecondary,
-                  ),
-                  prefixIcon: Icon(
-                    Icons.search,
-                    size: 20,
-                    color: context.textSecondary,
-                  ),
-                  suffixIcon: _searchController.text.isNotEmpty
-                      ? IconButton(
-                          icon: const Icon(Icons.close, size: 18),
-                          tooltip: S.of(context)?.commonClear ?? 'Clear',
-                          onPressed: _clearSearch,
-                        )
-                      : null,
-                  border: InputBorder.none,
-                  contentPadding: const EdgeInsets.symmetric(
-                    vertical: AppDimensions.spacingS,
-                  ),
-                ),
-                style: TextStyle(fontSize: 14, color: context.textPrimary),
-                onChanged: (value) {
-                  setState(() {});
-                  _onSearchChanged(value);
-                },
-              ),
+            child: N42SearchBar(
+              controller: _searchController,
+              focusNode: _focusNode,
+              hintText: S.of(context)?.chatSearchHint ?? 'Search messages',
+              onChanged: _onSearchChanged,
+              onClear: _focusNode.requestFocus,
+              showCancelButton: false,
             ),
           ),
           const SizedBox(width: AppDimensions.spacingS),
@@ -233,7 +192,8 @@ class _ChatSearchPageState extends State<ChatSearchPage> {
       return _buildInitialState();
     }
 
-    if (results.isEmpty && !state.isSearching) {
+    if (results.isEmpty) {
+      if (state.isSearching) return const PeopleListSkeleton();
       return Center(
         child: N42EmptyState.noSearchResult(
           title: S.of(context)?.searchNoResults ?? 'No results',
@@ -247,58 +207,60 @@ class _ChatSearchPageState extends State<ChatSearchPage> {
     return Column(
       children: [
         if (state.isSearching) const LinearProgressIndicator(minHeight: 2),
-        Container(
-          width: double.infinity,
+        Padding(
           padding: const EdgeInsets.symmetric(
-            horizontal: AppDimensions.spacing,
-            vertical: 10,
+            horizontal: AppDimensions.spacingXL,
+            vertical: AppDimensions.spacingS,
           ),
-          color: context.surfaceColor,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                '${results.totalCount} ${S.of(context)?.searchMessageLabel ?? 'messages'}',
-                style: TextStyle(fontSize: 13, color: context.textSecondary),
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: Text(
+              [
+                '${results.totalCount}${results.hasMore ? '+' : ''} '
+                    '${S.of(context)?.searchMessageLabel ?? 'messages'}',
+                if (results.filter case final filter?)
+                  S.of(context)?.ui3FiltersActive(filter.activeCount) ??
+                      'Filters active: ${filter.activeCount}',
+              ].join(' · '),
+              style: AppTextStyles.bodySmall.copyWith(
+                color: context.textSecondary,
               ),
-              if (results.filter != null) ...[
-                const SizedBox(height: AppDimensions.spacingXS),
-                Text(
-                  S.of(context)?.ui3FiltersActive(
-                        results.filter!.activeCount,
-                      ) ??
-                      'Filters active: ${results.filter!.activeCount}',
-                  style: TextStyle(fontSize: 12, color: context.textSecondary),
-                ),
-              ],
-            ],
+            ),
           ),
         ),
         Expanded(
-          child: ListView.separated(
+          child: ListView.builder(
+            padding: const EdgeInsets.fromLTRB(
+              AppDimensions.spacing,
+              0,
+              AppDimensions.spacing,
+              AppDimensions.spacingXL,
+            ),
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             itemCount: results.messages.length + (results.hasMore ? 1 : 0),
-            separatorBuilder: (_, _) =>
-                Divider(height: 1, indent: 72, color: context.dividerColor),
             itemBuilder: (context, index) {
               if (index >= results.messages.length) {
-                return ListTile(
-                  title: Text(
-                    S.of(context)?.ui3LoadMore ?? 'Load more',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: AppColors.primaryOnTintOf(context)),
-                  ),
-                  onTap: state.isSearching
-                      ? null
-                      : () {
-                          context.read<SearchBloc>().add(
+                return Padding(
+                  padding: const EdgeInsets.only(top: AppDimensions.spacingS),
+                  child: TextButton(
+                    onPressed: state.isSearching
+                        ? null
+                        : () => context.read<SearchBloc>().add(
                             const LoadMoreChatResults(),
-                          );
-                        },
+                          ),
+                    child: Text(S.of(context)?.ui3LoadMore ?? 'Load more'),
+                  ),
                 );
               }
-
-              final message = results.messages[index];
-              return _buildMessageTile(message);
+              return LazyCardRow(
+                isFirst: index == 0,
+                isLast: index == results.messages.length - 1,
+                dividerIndent: AppDimensions.spacing,
+                child: _buildMessageTile(
+                  results.messages[index],
+                  results.query,
+                ),
+              );
             },
           ),
         ),
@@ -306,56 +268,64 @@ class _ChatSearchPageState extends State<ChatSearchPage> {
     );
   }
 
-  Widget _buildMessageTile(MessageEntity message) {
+  Widget _buildMessageTile(MessageEntity message, String query) {
     final preview = _messagePreview(message);
-    return ListTile(
-      contentPadding: const EdgeInsets.symmetric(
-        horizontal: AppDimensions.spacing,
-        vertical: 6,
-      ),
-      title: Row(
-        children: [
-          Expanded(
-            child: Text(
-              message.senderName.isNotEmpty
-                  ? message.senderName
-                  : message.senderId,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-                color: context.textPrimary,
+    // The tile paints on the nearest Material, so give it one inside the
+    // rounded card.
+    return Material(
+      color: context.surfaceColor,
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: AppDimensions.spacing,
+          vertical: 6,
+        ),
+        title: Row(
+          children: [
+            Expanded(
+              child: Text(
+                message.senderName.isNotEmpty
+                    ? message.senderName
+                    : message.senderId,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTextStyles.bodyMedium.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: context.textPrimary,
+                ),
               ),
             ),
-          ),
-          const SizedBox(width: AppDimensions.spacingM),
-          Text(
-            DateFormat('MM-dd HH:mm').format(message.timestamp),
-            style: TextStyle(fontSize: 12, color: context.textSecondary),
-          ),
-        ],
-      ),
-      subtitle: Padding(
-        padding: const EdgeInsets.only(top: AppDimensions.spacingXS),
-        child: Text(
-          preview,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(fontSize: 13, color: context.textSecondary),
+            const SizedBox(width: AppDimensions.spacingM),
+            Text(
+              DateFormat('MM-dd HH:mm').format(message.timestamp),
+              style: AppTextStyles.conversationTime.copyWith(
+                color: context.textSupporting,
+              ),
+            ),
+          ],
         ),
+        subtitle: Padding(
+          padding: const EdgeInsets.only(top: AppDimensions.spacingXS),
+          child: HighlightedText(
+            preview,
+            keyword: query,
+            maxLines: 2,
+            style: AppTextStyles.bodyMedium.copyWith(
+              color: context.textSupporting,
+            ),
+          ),
+        ),
+        onTap: () {
+          if (widget.returnSelectedMessageId) {
+            Navigator.pop(context, message.id);
+            return;
+          }
+          N42Chat.openConversation(
+            widget.roomId,
+            context: context,
+            targetMessageId: message.id,
+          );
+        },
       ),
-      onTap: () {
-        if (widget.returnSelectedMessageId) {
-          Navigator.pop(context, message.id);
-          return;
-        }
-        N42Chat.openConversation(
-          widget.roomId,
-          context: context,
-          targetMessageId: message.id,
-        );
-      },
     );
   }
 
@@ -364,20 +334,14 @@ class _ChatSearchPageState extends State<ChatSearchPage> {
       return message.content;
     }
 
-    switch (message.type) {
-      case MessageType.image:
-        return '[Image]';
-      case MessageType.video:
-        return '[Video]';
-      case MessageType.voice:
-      case MessageType.audio:
-        return '[Voice]';
-      case MessageType.file:
-        return '[File]';
-      case MessageType.location:
-        return '[Location]';
-      default:
-        return '[${message.type.name}]';
-    }
+    final l10n = S.of(context);
+    return switch (message.type) {
+      MessageType.image => l10n?.commonImage ?? '[Image]',
+      MessageType.video => l10n?.chatVideo ?? '[Video]',
+      MessageType.voice || MessageType.audio => l10n?.chatVoice ?? '[Voice]',
+      MessageType.file => l10n?.commonFile ?? '[File]',
+      MessageType.location => l10n?.chatLocation ?? '[Location]',
+      _ => '[${l10n?.searchMessageLabel ?? 'Message'}]',
+    };
   }
 }

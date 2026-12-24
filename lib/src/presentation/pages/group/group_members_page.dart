@@ -4,7 +4,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/chat_contrast.dart';
 import '../../../data/datasources/matrix/matrix_client_manager.dart';
 import '../../../domain/entities/group_entity.dart';
 import '../../blocs/group/group_bloc.dart';
@@ -12,6 +11,7 @@ import '../../blocs/group/group_event.dart';
 import '../../blocs/group/group_state.dart';
 import '../../helpers/bloc_message_helper.dart';
 import '../../widgets/common/common_widgets.dart';
+import '../../widgets/community/community_parts.dart';
 import '../../../n42_chat.dart';
 import '../../../core/theme/app_dimensions.dart';
 
@@ -28,6 +28,8 @@ class GroupMembersPage extends StatefulWidget {
 class _GroupMembersPageState extends State<GroupMembersPage> {
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
+  List<GroupMember>? _sortedSource;
+  List<GroupMember> _sorted = const [];
 
   @override
   void initState() {
@@ -67,153 +69,127 @@ class _GroupMembersPageState extends State<GroupMembersPage> {
             );
           }
         },
+        buildWhen: (previous, current) =>
+            previous.status != current.status ||
+            previous.currentGroup != current.currentGroup ||
+            previous.members != current.members,
         builder: (context, state) {
-          if (state.isLoading) {
-            return const N42Loading();
+          final group = state.currentGroup;
+          // Reloads keep the list, its scroll offset and the search on screen.
+          if (group != null && group.roomId == widget.roomId) {
+            return _buildBody(group, state.members);
           }
-
-          if (state.currentGroup == null) {
-            return N42EmptyState(
-              icon: Icons.error_outline,
-              title: S.of(context)?.commonLoadFailed ?? 'Load failed',
+          if (state.status == GroupStatus.error) {
+            return CommunityErrorState(
+              onRetry: () => context.read<GroupBloc>().add(
+                LoadGroupDetails(widget.roomId),
+              ),
             );
           }
-
-          return _buildBody(state);
+          return const CommunityListSkeleton();
         },
       ),
     );
   }
 
-  Widget _buildBody(GroupState state) {
-    final group = state.currentGroup!;
-    var members = state.members;
+  static int _roleRank(GroupMember member) =>
+      member.isOwner ? 0 : (member.isAdmin ? 1 : 2);
 
-    // 搜索过滤
-    if (_searchQuery.isNotEmpty) {
-      members = members
-          .where(
-            (m) =>
-                m.displayName.toLowerCase().contains(
-                  _searchQuery.toLowerCase(),
-                ) ||
-                m.userId.toLowerCase().contains(_searchQuery.toLowerCase()),
-          )
-          .toList();
+  List<GroupMember> _visibleMembers(List<GroupMember> members) {
+    if (!identical(members, _sortedSource)) {
+      _sortedSource = members;
+      _sorted = [...members]
+        ..sort((a, b) {
+          final byRole = _roleRank(a).compareTo(_roleRank(b));
+          return byRole != 0
+              ? byRole
+              : a.displayName.toLowerCase().compareTo(
+                  b.displayName.toLowerCase(),
+                );
+        });
     }
+    final query = _searchQuery.trim().toLowerCase();
+    if (query.isEmpty) return _sorted;
+    return [
+      for (final member in _sorted)
+        if (member.displayName.toLowerCase().contains(query) ||
+            member.userId.toLowerCase().contains(query))
+          member,
+    ];
+  }
 
-    // 排序：群主 > 管理员 > 普通成员
-    members.sort((a, b) {
-      if (a.isOwner) return -1;
-      if (b.isOwner) return 1;
-      if (a.isAdmin && !b.isAdmin) return -1;
-      if (b.isAdmin && !a.isAdmin) return 1;
-      return a.displayName.compareTo(b.displayName);
-    });
+  Widget _buildBody(GroupEntity group, List<GroupMember> allMembers) {
+    final l10n = S.of(context);
+    final members = _visibleMembers(allMembers);
 
     return Column(
       children: [
-        // 搜索栏
-        Container(
-          color: context.surfaceColor,
-          padding: const EdgeInsets.all(AppDimensions.spacingM),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppDimensions.spacing,
+            AppDimensions.spacingM,
+            AppDimensions.spacing,
+            0,
+          ),
           child: N42SearchBar(
             controller: _searchController,
-            hintText: S.of(context)?.groupSearchMembers ?? 'Search members',
-            onChanged: (query) {
-              setState(() {
-                _searchQuery = query;
-              });
-            },
+            hintText: l10n?.groupSearchMembers ?? 'Search members',
+            onChanged: (query) => setState(() => _searchQuery = query),
           ),
         ),
-
-        // 成员数量
-        Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppDimensions.spacing,
-            vertical: AppDimensions.spacingM,
-          ),
-          alignment: Alignment.centerLeft,
-          child: Text(
-            S.of(context)?.groupTotalMembers(state.currentGroup!.memberCount) ??
-                '${state.currentGroup!.memberCount} members',
-            style: TextStyle(fontSize: 13, color: context.textSecondary),
-          ),
-        ),
-
-        // 成员列表
         Expanded(
-          child: ListView.builder(
-            itemCount: members.length,
-            itemBuilder: (context, index) {
-              final member = members[index];
-              return _buildMemberTile(member, group);
-            },
-          ),
+          child: members.isEmpty && _searchQuery.isNotEmpty
+              ? N42EmptyState(
+                  icon: Icons.search_off,
+                  iconSize: 56,
+                  title: l10n?.searchNoResults ?? 'No Results',
+                  description:
+                      l10n?.ui3TryDifferentKeywords ?? 'Try different keywords',
+                )
+              : CustomScrollView(
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  slivers: [
+                    SliverToBoxAdapter(
+                      child: CommunitySectionTitle(
+                        l10n?.groupTotalMembers(group.memberCount) ??
+                            '${group.memberCount} members',
+                      ),
+                    ),
+                    CommunitySliverCard(
+                      itemCount: members.length,
+                      itemBuilder: (context, index) =>
+                          _buildMemberTile(members[index], group),
+                    ),
+                    const SliverToBoxAdapter(
+                      child: SizedBox(height: AppDimensions.spacingXL),
+                    ),
+                  ],
+                ),
         ),
       ],
     );
   }
 
   Widget _buildMemberTile(GroupMember member, GroupEntity group) {
-    return Material(
-      color: context.surfaceColor,
-      child: ListTile(
-        leading: N42Avatar(
-          imageUrl: member.avatarUrl,
-          name: member.displayName,
-          size: 44,
-        ),
-        title: Row(
-          children: [
-            Flexible(
-              child: Text(
-                member.displayName,
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w500,
-                  color: context.textPrimary,
-                ),
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-            if (member.isOwner) ...[
-              const SizedBox(width: AppDimensions.spacingS),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  // Darkened orange so the white 10pt label reaches 4.5:1.
-                  color: ChatContrast.fillForWhiteText(AppColors.warning),
-                  borderRadius: BorderRadius.circular(AppDimensions.radiusS),
-                ),
-                child: Text(
-                  S.of(context)?.commonGroupOwner ?? 'Owner',
-                  style: const TextStyle(fontSize: 10, color: Colors.white),
-                ),
-              ),
-            ] else if (member.isAdmin) ...[
-              const SizedBox(width: AppDimensions.spacingS),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  color: AppColors.primaryFillOf(context),
-                  borderRadius: BorderRadius.circular(AppDimensions.radiusS),
-                ),
-                child: Text(
-                  S.of(context)?.commonGroupAdmin ?? 'Admin',
-                  style: const TextStyle(fontSize: 10, color: Colors.white),
-                ),
-              ),
-            ],
-          ],
-        ),
-        subtitle: Text(
-          member.userId,
-          style: TextStyle(fontSize: 13, color: context.textSecondary),
-        ),
-        onTap: () => _showMemberOptions(member, group),
+    return CommunityRow(
+      leading: N42Avatar(
+        imageUrl: member.avatarUrl,
+        name: member.displayName,
+        size: AppDimensions.avatarSizeChat,
       ),
+      title: member.displayName,
+      subtitle: member.userId,
+      subtitleMaxLines: 2,
+      trailing: member.isOwner
+          ? CommunityTag(
+              S.of(context)?.commonGroupOwner ?? 'Owner',
+              emphasized: true,
+            )
+          : member.isAdmin
+          ? CommunityTag(S.of(context)?.commonGroupAdmin ?? 'Admin')
+          : null,
+      onTap: () => _showMemberOptions(member, group),
     );
   }
 

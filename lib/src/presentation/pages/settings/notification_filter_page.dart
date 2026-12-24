@@ -8,10 +8,12 @@ import '../../../domain/entities/notification_filter_rules.dart';
 import '../../../n42_chat.dart';
 import '../../widgets/common/common_widgets.dart';
 import '../../widgets/common/me_style_widgets.dart';
+import '../../widgets/settings/settings_hub_widgets.dart';
 
 import '../../../core/theme/chat_card_decoration.dart';
 
 import '../../../core/theme/app_dimensions.dart';
+import '../../../core/theme/app_text_styles.dart';
 
 /// 智能通知过滤设置页
 ///
@@ -132,35 +134,27 @@ class _NotificationFilterPageState extends State<NotificationFilterPage> {
         onBackPressed: () => Navigator.pop(context),
       ),
       body: !_loaded
-          ? const Center(child: CircularProgressIndicator())
+          ? const SettingsSkeleton(groups: [1, 1, 1])
           : _loadFailed
-          ? Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(S.of(context)?.commonLoadFailed ?? 'Failed to load'),
-                  TextButton(
-                    onPressed: _load,
-                    child: Text(S.of(context)?.commonRetry ?? 'Retry'),
-                  ),
-                ],
-              ),
+          ? N42EmptyState(
+              icon: Icons.error_outline,
+              title: S.of(context)?.commonLoadFailed ?? 'Failed to load',
+              buttonText: S.of(context)?.commonRetry ?? 'Retry',
+              onButtonPressed: _load,
             )
           : AbsorbPointer(
               absorbing: _isSaving,
               child: ListView(
+                padding: settingsPagePadding(context),
                 children: [
-                  const SizedBox(height: 12),
                   _buildHeaderNote(
                     S.of(context)?.ui3NotificationFilterNote ?? 'Priority rules always notify (bypassing mute, mentions-only and Do Not Disturb). Muted keywords suppress notifications.',
                   ),
-                  const SizedBox(height: 8),
                   _buildKeywordSection(
                     title:
                         S.of(context)?.ui3PriorityKeywords ??
                         'Priority keywords',
                     icon: Icons.priority_high,
-                    iconColor: AppColors.primaryOf(context),
                     entries: _rules.priorityKeywords,
                     hint:
                         S.of(context)?.ui3PriorityKeywordHint ?? 'e.g. urgent',
@@ -180,7 +174,6 @@ class _NotificationFilterPageState extends State<NotificationFilterPage> {
                   _buildKeywordSection(
                     title: S.of(context)?.ui3MutedKeywords ?? 'Muted keywords',
                     icon: Icons.notifications_off_outlined,
-                    iconColor: AppColors.warning,
                     entries: _rules.mutedKeywords,
                     hint: S.of(context)?.ui3MutedKeywordHint ?? 'e.g. spam',
                     onAdd: (v) => _apply(
@@ -200,7 +193,6 @@ class _NotificationFilterPageState extends State<NotificationFilterPage> {
                     title:
                         S.of(context)?.ui3PrioritySenders ?? 'Priority senders',
                     icon: Icons.person_outline,
-                    iconColor: AppColors.info,
                     entries: _rules.prioritySenders,
                     hint: '@user:server.com',
                     onAdd: (v) => _apply(
@@ -216,17 +208,12 @@ class _NotificationFilterPageState extends State<NotificationFilterPage> {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 16),
-                  meGroupCard(
-                    context,
+                  SettingsGroup(
                     children: [
-                      SwitchListTile(
-                        title: Text(
-                          S.of(context)?.ui3CaseSensitive ?? 'Case sensitive',
-                          style: TextStyle(color: context.textPrimary),
-                        ),
+                      SettingsSwitchRow(
+                        title:
+                            S.of(context)?.ui3CaseSensitive ?? 'Case sensitive',
                         value: _rules.caseSensitive,
-                        activeThumbColor: AppColors.primaryOf(context),
                         onChanged: (v) =>
                             _apply(_rules.copyWith(caseSensitive: v)),
                       ),
@@ -240,10 +227,15 @@ class _NotificationFilterPageState extends State<NotificationFilterPage> {
 
   Widget _buildHeaderNote(String text) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      padding: const EdgeInsets.fromLTRB(
+        AppDimensions.spacing,
+        0,
+        AppDimensions.spacing,
+        AppDimensions.spacing,
+      ),
       child: Text(
         text,
-        style: TextStyle(fontSize: 13, color: context.textSecondary),
+        style: AppTextStyles.bodySmall.copyWith(color: context.textSecondary),
       ),
     );
   }
@@ -251,18 +243,13 @@ class _NotificationFilterPageState extends State<NotificationFilterPage> {
   Widget _buildKeywordSection({
     required String title,
     required IconData icon,
-    required Color iconColor,
     required List<String> entries,
     required String hint,
     required void Function(String) onAdd,
     required void Function(String) onRemove,
   }) {
     return Container(
-      margin: const EdgeInsets.only(
-        top: AppDimensions.spacing,
-        left: AppDimensions.spacing,
-        right: AppDimensions.spacing,
-      ),
+      margin: const EdgeInsets.only(bottom: AppDimensions.spacingM),
       decoration: chatCardDecoration(context),
       clipBehavior: Clip.antiAlias,
       child: Column(
@@ -277,10 +264,8 @@ class _NotificationFilterPageState extends State<NotificationFilterPage> {
                 Expanded(
                   child: Text(
                     title,
-                    style: TextStyle(
-                      fontSize: 16,
+                    style: AppTextStyles.listTitle.copyWith(
                       color: context.textPrimary,
-                      fontWeight: FontWeight.w500,
                     ),
                   ),
                 ),
@@ -299,9 +284,8 @@ class _NotificationFilterPageState extends State<NotificationFilterPage> {
                 ? Text(
                     S.of(context)?.ui3None ?? 'None',
                     // textTertiary is decorative only (1.7:1 on white).
-                    style: TextStyle(
+                    style: AppTextStyles.bodySmall.copyWith(
                       color: context.textSecondary,
-                      fontSize: 13,
                     ),
                   )
                 : Wrap(

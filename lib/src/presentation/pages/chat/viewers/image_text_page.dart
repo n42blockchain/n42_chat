@@ -8,6 +8,9 @@ import '../../../../core/services/image_text_recognition_service.dart';
 import '../../../../core/services/image_text_session_service.dart';
 import '../../../../core/services/image_translation_coordinator.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_dimensions.dart';
+import '../../../../core/theme/app_text_styles.dart';
+import '../../../../core/theme/chat_contrast.dart';
 import '../../../../core/utils/image_text_l10n.dart';
 import '../../../../domain/entities/message_entity.dart';
 import '../../../../domain/entities/ocr_document.dart';
@@ -114,6 +117,7 @@ class _ImageTextPageState extends State<ImageTextPage> {
   Future<void> _translate({bool allowRemoteFallback = false}) async {
     final document = _document;
     if (document == null || document.isEmpty || _translating) return;
+    final language = _targetLanguage;
     setState(() {
       _translating = true;
       _error = null;
@@ -121,10 +125,16 @@ class _ImageTextPageState extends State<ImageTextPage> {
     try {
       final result = await getIt<ImageTranslationCoordinator>().translate(
         document: document,
-        targetLanguage: _targetLanguage,
+        targetLanguage: language,
         allowRemoteFallback: allowRemoteFallback,
       );
       if (!mounted) return;
+      if (language != _targetLanguage) {
+        // The language was switched meanwhile: drop this result.
+        setState(() => _translating = false);
+        await _translate();
+        return;
+      }
       setState(() {
         _translation = result;
         _mode = ImageTextMode.translate;
@@ -142,9 +152,8 @@ class _ImageTextPageState extends State<ImageTextPage> {
       }
       if (mounted)
         setState(
-          () => _error = ImageTextL10n.of(
-            context,
-          ).aiFailure(error is AiServiceException ? error.statusCode : null),
+          () => _error = ImageTextL10n.of(context)
+              .aiFailure(error is AiServiceException ? error.statusCode : null),
         );
     }
   }
@@ -205,12 +214,21 @@ class _ImageTextPageState extends State<ImageTextPage> {
   @override
   Widget build(BuildContext context) {
     final strings = ImageTextL10n.of(context);
+    final brand = AppColors.primaryOf(context);
+    final dark = ThemeData.dark(useMaterial3: true);
     return Theme(
-      data: ThemeData.dark(useMaterial3: true),
+      data: dark.copyWith(
+        colorScheme: dark.colorScheme.copyWith(
+          primary: ChatContrast.fillForWhiteText(brand),
+          onPrimary: Colors.white,
+          secondaryContainer: Colors.white24,
+          onSecondaryContainer: Colors.white,
+        ),
+      ),
       child: Scaffold(
-        backgroundColor: const Color(0xFF111111),
+        backgroundColor: AppColors.backgroundDark,
         appBar: AppBar(
-          backgroundColor: const Color(0xFF111111),
+          backgroundColor: AppColors.backgroundDark,
           foregroundColor: Colors.white,
           title: Text(
             _mode == ImageTextMode.extract
@@ -256,10 +274,13 @@ class _ImageTextPageState extends State<ImageTextPage> {
           mainAxisSize: MainAxisSize.min,
           children: [
             const CircularProgressIndicator(color: Colors.white),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppDimensions.spacing),
             Text(
               strings.recognizing,
-              style: const TextStyle(color: Colors.white70),
+              style: const TextStyle(
+                color: Colors.white70,
+                fontSize: AppFontSize.subheadline,
+              ),
             ),
           ],
         ),
@@ -269,6 +290,11 @@ class _ImageTextPageState extends State<ImageTextPage> {
       return _ErrorState(message: _error!, onRetry: _recognize);
     }
     final document = _document!;
+    final translations = {
+      for (final item
+          in _translation?.blocks ?? const <ImageTranslationBlock>[])
+        item.sourceBlockId: item.translatedText,
+    };
     if (document.isEmpty) {
       return _ErrorState(message: strings.noText, onRetry: _recognize);
     }
@@ -285,9 +311,9 @@ class _ImageTextPageState extends State<ImageTextPage> {
                 bytes: _bytes!,
                 imageSize: document.pixelSize,
                 document: document,
-                translation: _mode == ImageTextMode.translate
-                    ? _translation
-                    : null,
+                translations: _mode == ImageTextMode.translate
+                    ? translations
+                    : const {},
                 selectedIds: _selectedIds,
                 onToggle: (id) => setState(() {
                   _selectedIds = {..._selectedIds};
@@ -357,7 +383,14 @@ class _ImageTextPageState extends State<ImageTextPage> {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             child: Text(
               _error!,
-              style: const TextStyle(color: AppColors.error),
+              style: TextStyle(
+                color: ChatContrast.onTint(
+                  AppColors.error,
+                  const [AppColors.backgroundDark],
+                  dark: true,
+                  alpha: 0,
+                ),
+              ),
             ),
           ),
         Expanded(
@@ -367,9 +400,7 @@ class _ImageTextPageState extends State<ImageTextPage> {
             itemCount: document.blocks.length,
             itemBuilder: (context, index) {
               final block = document.blocks[index];
-              final translated = _translation?.blocks
-                  .where((item) => item.sourceBlockId == block.id)
-                  .firstOrNull;
+              final translated = translations[block.id];
               return CheckboxListTile(
                 value: _selectedIds.contains(block.id),
                 onChanged: (_) => setState(() {
@@ -380,7 +411,7 @@ class _ImageTextPageState extends State<ImageTextPage> {
                 }),
                 title: Text(
                   _mode == ImageTextMode.translate && translated != null
-                      ? translated.translatedText
+                      ? translated
                       : block.text,
                 ),
                 subtitle: _mode == ImageTextMode.translate && translated != null
@@ -397,7 +428,7 @@ class _ImageTextPageState extends State<ImageTextPage> {
 
   Widget _buildActions(ImageTextL10n strings) => SafeArea(
     child: Material(
-      color: const Color(0xFF1C1C1E),
+      color: AppColors.surfaceDark,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
         child: Row(
@@ -480,7 +511,7 @@ class _ImageOverlay extends StatelessWidget {
     required this.bytes,
     required this.imageSize,
     required this.document,
-    required this.translation,
+    required this.translations,
     required this.selectedIds,
     required this.onToggle,
   });
@@ -488,62 +519,65 @@ class _ImageOverlay extends StatelessWidget {
   final Uint8List bytes;
   final Size imageSize;
   final OcrDocument document;
-  final ImageTranslationResult? translation;
+
+  /// Translated text by source block id; empty shows the original.
+  final Map<String, String> translations;
   final Set<String> selectedIds;
   final ValueChanged<String> onToggle;
 
   @override
-  Widget build(BuildContext context) => Center(
-    child: AspectRatio(
-      aspectRatio: imageSize.width / imageSize.height,
-      child: LayoutBuilder(
-        builder: (context, constraints) => Stack(
-          fit: StackFit.expand,
-          children: [
-            Image.memory(bytes, fit: BoxFit.contain, gaplessPlayback: true),
-            ...document.blocks.map((block) {
-              final rect = block.normalizedRect;
-              final translated = translation?.blocks
-                  .where((item) => item.sourceBlockId == block.id)
-                  .firstOrNull;
-              return Positioned(
-                left: rect.left * constraints.maxWidth,
-                top: rect.top * constraints.maxHeight,
-                width: rect.width * constraints.maxWidth,
-                height: rect.height * constraints.maxHeight,
-                child: GestureDetector(
-                  onTap: () => onToggle(block.id),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: translated == null
-                          ? Colors.transparent
-                          : Colors.black.withValues(alpha: 0.78),
-                      border: Border.all(
-                        color: selectedIds.contains(block.id)
-                            ? const Color(0xFF07C160)
-                            : Colors.white70,
-                        width: selectedIds.contains(block.id) ? 2 : 1,
+  Widget build(BuildContext context) {
+    final selectedColor = AppColors.primaryOf(context);
+    return Center(
+      child: AspectRatio(
+        aspectRatio: imageSize.width / imageSize.height,
+        child: LayoutBuilder(
+          builder: (context, constraints) => Stack(
+            fit: StackFit.expand,
+            children: [
+              Image.memory(bytes, fit: BoxFit.contain, gaplessPlayback: true),
+              ...document.blocks.map((block) {
+                final rect = block.normalizedRect;
+                final translated = translations[block.id];
+                return Positioned(
+                  left: rect.left * constraints.maxWidth,
+                  top: rect.top * constraints.maxHeight,
+                  width: rect.width * constraints.maxWidth,
+                  height: rect.height * constraints.maxHeight,
+                  child: GestureDetector(
+                    onTap: () => onToggle(block.id),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: translated == null
+                            ? Colors.transparent
+                            : Colors.black.withValues(alpha: 0.78),
+                        border: Border.all(
+                          color: selectedIds.contains(block.id)
+                              ? selectedColor
+                              : Colors.white70,
+                          width: selectedIds.contains(block.id) ? 2 : 1,
+                        ),
                       ),
-                    ),
-                    child: translated == null
-                        ? null
-                        : FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: Alignment.centerLeft,
-                            child: Text(
-                              translated.translatedText,
-                              style: const TextStyle(color: Colors.white),
+                      child: translated == null
+                          ? null
+                          : FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                translated,
+                                style: const TextStyle(color: Colors.white),
+                              ),
                             ),
-                          ),
+                    ),
                   ),
-                ),
-              );
-            }),
-          ],
+                );
+              }),
+            ],
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _ErrorState extends StatelessWidget {
@@ -561,10 +595,18 @@ class _ErrorState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.text_snippet_outlined, size: 52),
-            const SizedBox(height: 14),
-            Text(message, textAlign: TextAlign.center),
-            const SizedBox(height: 14),
+            const Icon(
+              Icons.text_snippet_outlined,
+              size: 56,
+              color: Colors.white70,
+            ),
+            const SizedBox(height: AppDimensions.spacing),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: AppFontSize.body),
+            ),
+            const SizedBox(height: AppDimensions.spacingXL),
             FilledButton(onPressed: onRetry, child: Text(strings.retry)),
           ],
         ),

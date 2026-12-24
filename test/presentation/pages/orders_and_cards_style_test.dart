@@ -158,9 +158,7 @@ void main() {
     expect(cards.length, greaterThanOrEqualTo(2));
     for (final decoration in cards) {
       expect(decoration.border, isNull);
-      expect(decoration.boxShadow, hasLength(1));
-      expect(decoration.boxShadow!.single.offset, const Offset(0, 2));
-      expect(decoration.boxShadow!.single.blurRadius, 8);
+      expect(decoration.boxShadow, isNull);
     }
   });
 
@@ -185,7 +183,7 @@ void main() {
     final cards = _v3CardDecorations(tester);
     expect(cards, hasLength(1));
     expect(cards.single.border, isNull);
-    expect(cards.single.boxShadow, hasLength(1));
+    expect(cards.single.boxShadow, isNull);
     expect(
       find.byWidgetPredicate(
         (w) =>

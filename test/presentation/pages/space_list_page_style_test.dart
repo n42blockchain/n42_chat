@@ -89,8 +89,8 @@ void main() {
   testWidgets('community cards use V3 elevCard and host accent join button', (
     tester,
   ) async {
-    final space = SpaceEntity(
-      id: '!community:example.org',
+    SpaceEntity space(String id) => SpaceEntity(
+      id: id,
       name: 'Builders',
       description: 'A test community',
       type: SpaceType.public,
@@ -99,7 +99,10 @@ void main() {
       topics: const [],
       createdAt: DateTime.utc(2026, 1, 1),
     );
-    registerBloc(joined: [space], publicSpaces: [space]);
+    registerBloc(
+      joined: [space('!community:example.org')],
+      publicSpaces: [space('!other:example.org')],
+    );
 
     await tester.pumpWidget(
       MaterialApp(theme: hostTheme(), home: const SpaceListPage()),
@@ -107,15 +110,11 @@ void main() {
     await flush(tester);
 
     final v3Cards = find.byWidgetPredicate((widget) {
-      if (widget is! DecoratedBox || widget.decoration is! BoxDecoration) {
-        return false;
-      }
+      if (widget is! DecoratedSliver) return false;
       final decoration = widget.decoration as BoxDecoration;
-      return decoration.borderRadius == BorderRadius.circular(16) &&
+      return decoration.borderRadius == BorderRadius.circular(20) &&
           decoration.border == null &&
-          decoration.boxShadow?.length == 1 &&
-          decoration.boxShadow!.single.offset == const Offset(0, 2) &&
-          decoration.boxShadow!.single.blurRadius == 8;
+          decoration.boxShadow == null;
     });
     expect(v3Cards, findsOneWidget);
     expect(find.byType(ListTile), findsNothing);

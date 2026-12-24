@@ -13,6 +13,7 @@ import '../../blocs/space/space_bloc.dart';
 import '../../blocs/space/space_event.dart';
 import '../../blocs/space/space_state.dart';
 import '../../widgets/common/common_widgets.dart';
+import '../../widgets/community/community_parts.dart';
 
 /// 创建 Space 页面
 class SpaceCreatePage extends StatefulWidget {
@@ -57,74 +58,82 @@ class _SpaceCreatePageState extends State<SpaceCreatePage> {
         ),
         body: Form(
           key: _formKey,
-          child: ListView(
-            padding: const EdgeInsets.all(AppDimensions.spacing),
+          child: Column(
             children: [
-              // 社区名称
-              TextFormField(
-                controller: _nameCtrl,
-                decoration: _v3InputDecoration(
-                  context,
-                  label: S.of(context)?.spacesName ?? 'Community Name',
-                  hint: S.of(context)?.spacesNameHint ?? 'e.g. Crypto Traders',
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.all(AppDimensions.spacing),
+                  children: [
+                    // 社区名称
+                    TextFormField(
+                      controller: _nameCtrl,
+                      decoration: _v3InputDecoration(
+                        context,
+                        label: S.of(context)?.spacesName ?? 'Community Name',
+                        hint:
+                            S.of(context)?.spacesNameHint ??
+                            'e.g. Crypto Traders',
+                      ),
+                      validator: (v) {
+                        if (v == null || v.trim().isEmpty) {
+                          return S.of(context)?.spacesNameRequired ??
+                              'Name is required';
+                        }
+                        return null;
+                      },
+                      textInputAction: TextInputAction.next,
+                    ),
+                    const SizedBox(height: AppDimensions.spacing),
+
+                    // 描述
+                    TextFormField(
+                      controller: _descCtrl,
+                      maxLines: 3,
+                      decoration: _v3InputDecoration(
+                        context,
+                        label:
+                            S.of(context)?.spacesDescription ?? 'Description',
+                        hint:
+                            S.of(context)?.spacesDescriptionHint ??
+                            'What is this community about?',
+                      ),
+                    ),
+                    const SizedBox(height: AppDimensions.spacing),
+
+                    TextFormField(
+                      controller: _tagsCtrl,
+                      decoration: _v3InputDecoration(
+                        context,
+                        label: S.of(context)?.contactTags ?? 'Tags',
+                        hint: '#defi #trading #n42',
+                      ),
+                    ),
+                    const SizedBox(height: AppDimensions.spacingXL),
+
+                    // 类型选择
+                    Text(
+                      S.of(context)?.spacesType ?? 'Community Type',
+                      style: AppTextStyles.headlineSmall.copyWith(
+                        color: context.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: AppDimensions.spacingS),
+                    _TypeSelector(
+                      value: _type,
+                      onChanged: (t) => setState(() => _type = t),
+                    ),
+                  ],
                 ),
-                validator: (v) {
-                  if (v == null || v.trim().isEmpty) {
-                    return S.of(context)?.spacesNameRequired ??
-                        'Name is required';
-                  }
-                  return null;
-                },
-                textInputAction: TextInputAction.next,
               ),
-              const SizedBox(height: AppDimensions.spacing),
-
-              // 描述
-              TextFormField(
-                controller: _descCtrl,
-                maxLines: 3,
-                decoration: _v3InputDecoration(
-                  context,
-                  label: S.of(context)?.spacesDescription ?? 'Description',
-                  hint:
-                      S.of(context)?.spacesDescriptionHint ??
-                      'What is this community about?',
-                ),
-              ),
-              const SizedBox(height: AppDimensions.spacing),
-
-              TextFormField(
-                controller: _tagsCtrl,
-                decoration: _v3InputDecoration(
-                  context,
-                  label: S.of(context)?.contactTags ?? 'Tags',
-                  hint: '#defi #trading #n42',
-                ),
-              ),
-              const SizedBox(height: AppDimensions.spacingXL),
-
-              // 类型选择
-              Text(
-                S.of(context)?.spacesType ?? 'Community Type',
-                style: AppTextStyles.headlineSmall.copyWith(
-                  color: context.textPrimary,
-                ),
-              ),
-              const SizedBox(height: AppDimensions.spacingS),
-              _TypeSelector(
-                value: _type,
-                onChanged: (t) => setState(() => _type = t),
-              ),
-
-              const SizedBox(height: AppDimensions.spacingXXL),
-
-              // 提交按钮
-              BlocBuilder<SpaceBloc, SpaceState>(
-                buildWhen: (p, c) => p.isOperating != c.isOperating,
-                builder: (context, state) => N42Button.primary(
-                  text: S.of(context)?.spacesCreate ?? 'Create Community',
-                  isLoading: state.isOperating,
-                  onPressed: _submit,
+              CommunityBottomBar(
+                child: BlocBuilder<SpaceBloc, SpaceState>(
+                  buildWhen: (p, c) => p.isOperating != c.isOperating,
+                  builder: (context, state) => N42Button.primary(
+                    text: S.of(context)?.spacesCreate ?? 'Create Community',
+                    size: N42ButtonSize.large,
+                    isLoading: state.isOperating,
+                    onPressed: _submit,
+                  ),
                 ),
               ),
             ],
@@ -157,32 +166,35 @@ class _TypeSelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(
-          child: _TypeCard(
-            selected: value == SpaceType.public,
-            icon: Icons.public,
-            title: S.of(context)?.spacesPublic ?? 'Public',
-            subtitle:
-                S.of(context)?.spacesPublicDesc ??
-                'Anyone can discover and join',
-            onTap: () => onChanged(SpaceType.public),
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: _TypeCard(
+              selected: value == SpaceType.public,
+              icon: Icons.public,
+              title: S.of(context)?.spacesPublic ?? 'Public',
+              subtitle:
+                  S.of(context)?.spacesPublicDesc ??
+                  'Anyone can discover and join',
+              onTap: () => onChanged(SpaceType.public),
+            ),
           ),
-        ),
-        const SizedBox(width: AppDimensions.spacingM),
-        Expanded(
-          child: _TypeCard(
-            selected: value == SpaceType.private,
-            icon: Icons.lock_outlined,
-            title: S.of(context)?.spacesPrivate ?? 'Private',
-            subtitle:
-                S.of(context)?.spacesPrivateDesc ??
-                'Only invited members can join',
-            onTap: () => onChanged(SpaceType.private),
+          const SizedBox(width: AppDimensions.spacingM),
+          Expanded(
+            child: _TypeCard(
+              selected: value == SpaceType.private,
+              icon: Icons.lock_outlined,
+              title: S.of(context)?.spacesPrivate ?? 'Private',
+              subtitle:
+                  S.of(context)?.spacesPrivateDesc ??
+                  'Only invited members can join',
+              onTap: () => onChanged(SpaceType.private),
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -230,7 +242,22 @@ class _TypeCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(icon, color: selected ? iconColor : context.textSecondary),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Icon(
+                      icon,
+                      color: selected ? iconColor : context.textSecondary,
+                    ),
+                    Icon(
+                      selected
+                          ? Icons.check_circle
+                          : Icons.radio_button_unchecked,
+                      size: AppDimensions.iconSizeSmall,
+                      color: selected ? accent : context.textSecondary,
+                    ),
+                  ],
+                ),
                 const SizedBox(height: AppDimensions.spacingS),
                 Text(
                   title,
@@ -255,13 +282,13 @@ class _TypeCard extends StatelessWidget {
   }
 }
 
-/// V3 AppTextField 风格：8pt 圆角 + 中性描边，聚焦时品牌描边。
+/// V4 AppTextField 风格：14pt 圆角 + 中性描边，聚焦时品牌描边。
 InputDecoration _v3InputDecoration(
   BuildContext context, {
   required String label,
   required String hint,
 }) {
-  final radius = BorderRadius.circular(AppDimensions.radiusM);
+  final radius = BorderRadius.circular(AppDimensions.buttonRadius);
   final side = BorderSide(color: context.dividerColor);
   final focusedSide = BorderSide(color: AppColors.primaryOf(context));
   return InputDecoration(

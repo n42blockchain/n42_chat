@@ -17,7 +17,6 @@ import '../../../data/datasources/matrix/matrix_client_manager.dart';
 import '../../../domain/entities/user_profile_entity.dart';
 import '../../helpers/privacy_security_summary_helper.dart';
 import '../../widgets/common/common_widgets.dart';
-import '../../widgets/common/me_style_widgets.dart';
 import '../../widgets/settings/settings_hub_widgets.dart';
 import '../profile/set_username_page.dart';
 import 'privacy_settings_page.dart';
@@ -44,10 +43,13 @@ class _PrivacySecurityPageState extends State<PrivacySecurityPage> {
   final MatrixAuthDataSource _authDataSource = MatrixAuthDataSource();
 
   bool _isLoading = true;
+  bool _loadedOnce = false;
   int _loadVersion = 0;
   bool _hasActiveSession = false;
   bool _screenshotProtection = false;
-  int _deviceCount = 0;
+
+  /// Null when the device list could not be loaded.
+  int? _deviceCount = 0;
   int _verifiedDeviceCount = 0;
   String? _username;
   String? _currentUserId;
@@ -98,6 +100,7 @@ class _PrivacySecurityPageState extends State<PrivacySecurityPage> {
       _deviceCount = snapshot.deviceCount;
       _verifiedDeviceCount = snapshot.verifiedDeviceCount;
       _isLoading = false;
+      _loadedOnce = true;
     });
   }
 
@@ -124,12 +127,12 @@ class _PrivacySecurityPageState extends State<PrivacySecurityPage> {
 
     final e2eeManager = E2EEManager(client);
     final keyBackupService = KeyBackupService(client);
-    final devices = await _safeLoad<List<matrix.Device>>(
+    final devices = await _safeLoad<List<matrix.Device>?>(
       _authDataSource.getDevices(),
-      const <matrix.Device>[],
+      null,
     );
     final userId = client.userID;
-    final verifiedDeviceCount = userId == null
+    final verifiedDeviceCount = userId == null || devices == null
         ? 0
         : devices
               .where(
@@ -146,7 +149,7 @@ class _PrivacySecurityPageState extends State<PrivacySecurityPage> {
         keyBackupService.getBackupInfo(),
         null,
       ),
-      deviceCount: devices.length,
+      deviceCount: devices?.length,
       verifiedDeviceCount: verifiedDeviceCount,
     );
   }
@@ -258,6 +261,16 @@ class _PrivacySecurityPageState extends State<PrivacySecurityPage> {
         : (_currentUserId?.split(':').first.replaceFirst('@', '') ??
               l10n?.settingsPrivacySecurity ??
               'Privacy & Security');
+    // Defaults must not be shown as facts while the first load runs.
+    String summary(String Function() text) =>
+        _loadedOnce ? text() : (l10n?.commonLoading ?? 'Loading...');
+    final encryption = summary(
+      () => PrivacySecuritySummaryHelper.encryptionSummary(
+        status: _e2eeStatus,
+        backupInfo: _backupInfo,
+        l10n: l10n,
+      ),
+    );
 
     return Scaffold(
       backgroundColor: context.pageBackground,
@@ -276,88 +289,91 @@ class _PrivacySecurityPageState extends State<PrivacySecurityPage> {
       body: RefreshIndicator(
         onRefresh: _loadSummary,
         child: ListView(
-          padding: mePagePadding,
+          padding: settingsPagePadding(context),
           physics: const AlwaysScrollableScrollPhysics(),
           children: [
-            const SizedBox(height: AppDimensions.spacingM),
             SettingsHubOverviewCard(
               title: overviewTitle,
               subtitle: _hasActiveSession
-                  ? PrivacySecuritySummaryHelper.encryptionSummary(
-                      status: _e2eeStatus,
-                      backupInfo: _backupInfo,
-                    )
+                  ? encryption
                   : (l10n?.ui3PrivacySecurityOverview ??
                         'End-to-end encryption, screenshot protection, and proxy controls'),
               avatarName: overviewTitle,
-              chips: _buildOverviewChips(),
+              chips: _loadedOnce ? _buildOverviewChips() : const [],
             ),
-            const SizedBox(height: AppDimensions.spacingM),
-            SettingsHubSection(
+            const SizedBox(height: AppDimensions.spacingXL),
+            SettingsGroup(
               title: l10n?.settingsPrivacy ?? 'Privacy',
               children: [
-                SettingsHubActionTile(
+                SettingsRow(
                   icon: Icons.privacy_tip_outlined,
                   title: l10n?.ui3ConversationPrivacy ?? 'Conversation Privacy',
-                  subtitle: PrivacySecuritySummaryHelper.conversationSummary(
-                    settings: _settings,
-                    screenshotProtectionEnabled: _screenshotProtection,
+                  subtitle: summary(
+                    () => PrivacySecuritySummaryHelper.conversationSummary(
+                      settings: _settings,
+                      screenshotProtectionEnabled: _screenshotProtection,
+                      l10n: l10n,
+                    ),
                   ),
                   onTap: _isLoading ? null : _openPrivacySettings,
                 ),
-                SettingsHubActionTile(
+                SettingsRow(
                   icon: Icons.shield_outlined,
                   title: l10n?.ui3NetworkPrivacy ?? 'Network Privacy',
-                  subtitle: PrivacySecuritySummaryHelper.networkSummary(
-                    _settings,
+                  subtitle: summary(
+                    () => PrivacySecuritySummaryHelper.networkSummary(
+                      _settings,
+                      l10n: l10n,
+                    ),
                   ),
                   onTap: _isLoading ? null : _openPrivacySettings,
                 ),
-                SettingsHubActionTile(
+                SettingsRow(
                   icon: Icons.alternate_email_outlined,
                   title: l10n?.ui3IdentityPrivacy ?? 'Identity Privacy',
-                  subtitle: PrivacySecuritySummaryHelper.identitySummary(
-                    settings: _settings,
-                    username: _username,
+                  subtitle: summary(
+                    () => PrivacySecuritySummaryHelper.identitySummary(
+                      settings: _settings,
+                      username: _username,
+                      l10n: l10n,
+                    ),
                   ),
                   onTap: _isLoading ? null : _openUsername,
                 ),
               ],
             ),
-            const SizedBox(height: AppDimensions.spacingM),
-            SettingsHubSection(
+            SettingsGroup(
               title: l10n?.settingsSecurityTitle ?? 'Security',
               children: [
-                SettingsHubActionTile(
+                SettingsRow(
                   icon: Icons.face,
                   title: l10n?.settingsBiometricLogin ?? 'Biometric Login',
-                  subtitle: 'Face ID / Touch ID',
                   onTap: _openSecuritySettings,
                 ),
-                SettingsHubActionTile(
+                SettingsRow(
                   icon: Icons.enhanced_encryption_outlined,
                   title:
                       l10n?.ui3EncryptionKeyBackup ?? 'Encryption & Key Backup',
-                  subtitle: PrivacySecuritySummaryHelper.encryptionSummary(
-                    status: _e2eeStatus,
-                    backupInfo: _backupInfo,
-                  ),
+                  subtitle: encryption,
                   onTap: _isLoading ? null : _openSecuritySettings,
                 ),
-                SettingsHubActionTile(
+                SettingsRow(
                   icon: Icons.verified_user_outlined,
                   title:
                       l10n?.ui3DevicesVerification ?? 'Devices & Verification',
-                  subtitle:
-                      PrivacySecuritySummaryHelper.deviceVerificationSummary(
-                        deviceCount: _deviceCount,
-                        verifiedDeviceCount: _verifiedDeviceCount,
-                      ),
+                  subtitle: summary(
+                    () => _deviceCount == null
+                        ? '— ${l10n?.commonLoadFailed ?? 'Failed to load'}'
+                        : PrivacySecuritySummaryHelper.deviceVerificationSummary(
+                            deviceCount: _deviceCount!,
+                            verifiedDeviceCount: _verifiedDeviceCount,
+                            l10n: l10n,
+                          ),
+                  ),
                   onTap: _isLoading ? null : _openSecuritySettings,
                 ),
               ],
             ),
-            const SizedBox(height: AppDimensions.spacingXL),
           ],
         ),
       ),
@@ -400,7 +416,7 @@ class _SecuritySnapshot {
   final String? currentUserId;
   final E2EEStatus e2eeStatus;
   final KeyBackupInfo? backupInfo;
-  final int deviceCount;
+  final int? deviceCount;
   final int verifiedDeviceCount;
 
   const _SecuritySnapshot({

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../../../l10n/app_localizations.dart';
@@ -6,13 +8,18 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/chat_contrast.dart';
+import '../../../core/theme/app_text_styles.dart';
+import '../../../core/theme/chat_card_decoration.dart';
 import '../../../domain/entities/points/points_transaction.dart';
 import '../../blocs/points/points_bloc.dart';
 import '../../blocs/points/points_event.dart';
 import '../../blocs/points/points_state.dart';
+import '../../widgets/common/common_widgets.dart';
+import '../../widgets/common/me_style_widgets.dart';
+import '../../widgets/community/community_parts.dart';
 import 'leaderboard_page.dart';
 import 'points_admin_page.dart';
+import 'points_parts.dart';
 import 'redemption_page.dart';
 import '../../../core/theme/app_dimensions.dart';
 
@@ -57,415 +64,212 @@ class _PointsDashboardPageState extends State<PointsDashboardPage> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = S.of(context);
     return Scaffold(
       backgroundColor: context.pageBackground,
-      appBar: AppBar(
-        title: Text(S.of(context)?.groupPoints ?? 'Points'),
-        backgroundColor: context.navBarColor,
-        elevation: 0.5,
+      appBar: N42AppBar(
+        title: l10n?.groupPoints ?? 'Points',
         actions: [
           if (widget.isAdmin)
             IconButton(
-              tooltip: S.of(context)?.commonSettings ?? 'Settings',
+              tooltip: l10n?.commonSettings ?? 'Settings',
               icon: Icon(
                 Icons.settings_outlined,
                 color: AppColors.primaryOf(context),
               ),
-              onPressed: () => _navigateToAdmin(),
+              onPressed: _navigateToAdmin,
             ),
         ],
       ),
       body: BlocBuilder<PointsBloc, PointsState>(
+        buildWhen: (previous, current) =>
+            previous.balance != current.balance ||
+            previous.balanceStatus != current.balanceStatus ||
+            previous.transactions != current.transactions ||
+            previous.transactionsStatus != current.transactionsStatus ||
+            previous.config != current.config,
         builder: (context, state) {
-          final showInitialBalanceLoading =
-              state.balanceStatus == PointsLoadStatus.loading &&
-              state.balance == null;
-          if (showInitialBalanceLoading) {
-            return const Center(child: CircularProgressIndicator());
+          if (state.balance == null) {
+            if (state.balanceStatus == PointsLoadStatus.loading) {
+              return const CommunityListSkeleton();
+            }
+            if (state.balanceStatus == PointsLoadStatus.error) {
+              return CommunityErrorState(
+                reason: state.balanceErrorMessage,
+                onRetry: _loadData,
+              );
+            }
           }
 
-          if (state.balanceStatus == PointsLoadStatus.error &&
-              state.balance == null) {
-            return _buildErrorState(state.balanceErrorMessage);
-          }
-
-          return RefreshIndicator(
-            onRefresh: () async => _loadData(),
-            color: AppColors.primaryOf(context),
-            child: ListView(
-              padding: const EdgeInsets.all(AppDimensions.spacing),
-              children: [
-                _buildBalanceCard(state),
-                const SizedBox(height: AppDimensions.spacing),
-                _buildQuickStats(state),
-                const SizedBox(height: AppDimensions.spacing),
-                _buildActionSection(state),
-                const SizedBox(height: AppDimensions.spacingXL),
-                _buildRecentTransactionsHeader(),
-                const SizedBox(height: AppDimensions.spacingS),
-                if (state.transactionsStatus == PointsLoadStatus.loading &&
-                    state.transactions.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(
-                      vertical: AppDimensions.spacingXXL,
-                    ),
-                    child: Center(child: CircularProgressIndicator()),
-                  )
-                else if (state.transactionsStatus == PointsLoadStatus.error &&
-                    state.transactions.isEmpty)
-                  _buildTransactionsError(state.transactionsErrorMessage)
-                else
-                  ...state.transactions
-                      .take(10)
-                      .map((tx) => _TransactionTile(transaction: tx)),
-                if (state.transactionsStatus != PointsLoadStatus.loading &&
-                    state.transactionsStatus != PointsLoadStatus.error &&
-                    state.transactions.isEmpty)
-                  _buildEmptyTransactions(),
-              ],
-            ),
+          final isEnabled = state.config?.isEnabled ?? true;
+          return Column(
+            children: [
+              Expanded(
+                child: RefreshIndicator(
+                  onRefresh: () async => _loadData(),
+                  color: AppColors.primaryOf(context),
+                  child: CustomScrollView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    slivers: [
+                      SliverPadding(
+                        padding: const EdgeInsets.fromLTRB(
+                          AppDimensions.spacing,
+                          AppDimensions.spacingS,
+                          AppDimensions.spacing,
+                          0,
+                        ),
+                        sliver: SliverList.list(
+                          children: [
+                            _buildBalance(state),
+                            const SizedBox(height: AppDimensions.spacingM),
+                            if (!isEnabled)
+                              _buildDisabledNote()
+                            else if (state.config?.showLeaderboard ?? true)
+                              meGroupCard(
+                                context,
+                                children: [
+                                  CommunityRow(
+                                    leading: meIconBox(
+                                      context,
+                                      Icons.emoji_events_outlined,
+                                    ),
+                                    title:
+                                        l10n?.gameLeaderboard ?? 'Leaderboard',
+                                    showChevron: true,
+                                    onTap: _navigateToLeaderboard,
+                                  ),
+                                ],
+                              ),
+                          ],
+                        ),
+                      ),
+                      const SliverToBoxAdapter(
+                        child: CommunitySectionTitle('Recent Activity'),
+                      ),
+                      _buildTransactions(state),
+                      const SliverToBoxAdapter(
+                        child: SizedBox(height: AppDimensions.spacingXL),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              if (isEnabled)
+                CommunityBottomBar(
+                  child: N42Button.primary(
+                    text: 'Redeem',
+                    size: N42ButtonSize.large,
+                    onPressed: _navigateToRedemption,
+                  ),
+                ),
+            ],
           );
         },
       ),
     );
   }
 
-  // ---------------------------------------------------------------------------
-  // Balance card
-  // ---------------------------------------------------------------------------
-
-  Widget _buildBalanceCard(PointsState state) {
+  Widget _buildBalance(PointsState state) {
+    final l10n = S.of(context);
     final balance = state.balance;
-    return Container(
-      padding: const EdgeInsets.all(AppDimensions.spacingL),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          // Fill shades keep the white labels at >= 4.5:1.
-          colors: [
-            AppColors.primaryFillOf(context),
-            ChatContrast.fillForWhiteText(AppColors.primaryDark),
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(AppDimensions.radiusXL),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.primaryOf(context).withValues(alpha: 0.3),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+    final rank = balance?.rank ?? 0;
+    final streak = balance?.streakDays;
+    return PointsNumberCard(
+      label: 'Total Points',
+      value: balance?.totalPoints,
+      tag: balance?.isActiveToday ?? false
+          ? const CommunityTag('Active today', emphasized: true)
+          : null,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Total Points',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 14, height: 1.3, color: Colors.white),
+          const SizedBox(height: AppDimensions.spacingS),
+          _BalanceStat(
+            label: l10n?.transferAvailable ?? 'Available',
+            value: '${balance?.availablePoints ?? '—'}',
           ),
-          const SizedBox(height: AppDimensions.spacingXS),
-          Text(
-            '${balance?.totalPoints ?? 0}',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 36,
-              height: 1.2,
-              fontWeight: FontWeight.w700,
-              color: Colors.white,
-            ),
+          _BalanceStat(
+            label: 'Redeemed',
+            value: '${balance?.redeemedPoints ?? '—'}',
           ),
-          const SizedBox(height: AppDimensions.spacing),
-          Row(
-            children: [
-              _BalanceStat(
-                label: 'Available',
-                value: '${balance?.availablePoints ?? 0}',
-              ),
-              const SizedBox(width: AppDimensions.spacingXL),
-              _BalanceStat(
-                label: 'Streak',
-                value: '${balance?.streakDays ?? 0} days',
-              ),
-              const Spacer(),
-              if (balance?.isActiveToday ?? false)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppDimensions.spacingS,
-                    vertical: AppDimensions.spacingXS,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.2),
-                    borderRadius: BorderRadius.circular(AppDimensions.radiusL),
-                  ),
-                  child: const Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.check_circle, color: Colors.white, size: 14),
-                      SizedBox(width: AppDimensions.spacingXS),
-                      Text(
-                        'Active today',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 11,
-                          height: 1.3,
-                          color: Colors.white,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ],
-                  ),
+          _BalanceStat(label: 'Rank', value: rank > 0 ? '#$rank' : '—'),
+          _BalanceStat(
+            label: 'Streak',
+            value: streak == null
+                ? '—'
+                : l10n?.storageDays(streak) ?? '$streak days',
+          ),
+          if (state.balanceStatus == PointsLoadStatus.error)
+            Padding(
+              padding: const EdgeInsets.only(top: AppDimensions.spacingS),
+              child: Text(
+                l10n?.commonLoadFailed ?? 'Failed to load',
+                style: AppTextStyles.bodySmall.copyWith(
+                  color: AppColors.errorTextOf(context),
                 ),
-            ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDisabledNote() {
+    return Container(
+      padding: const EdgeInsets.all(AppDimensions.spacing),
+      decoration: chatCardDecoration(context),
+      child: Row(
+        children: [
+          Icon(Icons.pause_circle_outline, color: context.textSecondary),
+          const SizedBox(width: AppDimensions.spacingM),
+          Expanded(
+            child: Text(
+              'Points are disabled in this room.',
+              style: AppTextStyles.bodyMedium.copyWith(
+                color: context.textPrimary,
+              ),
+            ),
           ),
         ],
       ),
     );
   }
 
-  // ---------------------------------------------------------------------------
-  // Quick stats
-  // ---------------------------------------------------------------------------
-
-  Widget _buildQuickStats(PointsState state) {
-    final balance = state.balance;
-    return Row(
-      children: [
-        Expanded(
-          child: _StatCard(
-            icon: Icons.leaderboard_outlined,
-            label: 'Rank',
-            value: '#${balance?.rank ?? '--'}',
-            isDark: context.isDarkMode,
-          ),
-        ),
-        const SizedBox(width: AppDimensions.spacingM),
-        Expanded(
-          child: _StatCard(
-            icon: Icons.redeem_outlined,
-            label: 'Redeemed',
-            value: '${balance?.redeemedPoints ?? 0}',
-            isDark: context.isDarkMode,
-          ),
-        ),
-      ],
-    );
-  }
-
-  // ---------------------------------------------------------------------------
-  // Action buttons
-  // ---------------------------------------------------------------------------
-
-  Widget _buildActionSection(PointsState state) {
-    final config = state.config;
-    if (config != null && !config.isEnabled) {
-      return Container(
-        padding: const EdgeInsets.all(AppDimensions.spacing),
-        decoration: BoxDecoration(
-          color: context.surfaceColor,
-          borderRadius: BorderRadius.circular(AppDimensions.radiusL),
-        ),
-        child: Row(
-          children: [
-            const Icon(Icons.pause_circle_outline, color: AppColors.warning),
-            const SizedBox(width: AppDimensions.spacingM),
-            Expanded(
-              child: Text(
-                'Points are disabled in this room.',
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 14,
-                  height: 1.4,
-                  color: context.textSecondary,
-                ),
-              ),
-            ),
-          ],
-        ),
+  Widget _buildTransactions(PointsState state) {
+    final transactions = state.transactions;
+    if (transactions.isNotEmpty) {
+      return CommunitySliverCard(
+        itemCount: math.min(transactions.length, 10),
+        dividerIndent: AppDimensions.spacing,
+        itemBuilder: (context, index) =>
+            _TransactionRow(transaction: transactions[index]),
       );
     }
-
-    final actions = <Widget>[
-      if (config?.showLeaderboard ?? true)
-        Expanded(
-          child: _ActionButton(
-            icon: Icons.emoji_events_outlined,
-            label: 'Leaderboard',
-            onTap: () => _navigateToLeaderboard(),
+    return SliverToBoxAdapter(
+      child: switch (state.transactionsStatus) {
+        PointsLoadStatus.loading => const Padding(
+          padding: EdgeInsets.all(AppDimensions.spacingXL),
+          child: N42Loading(size: AppDimensions.iconSize),
+        ),
+        PointsLoadStatus.error => N42EmptyState(
+          icon: Icons.cloud_off_outlined,
+          iconSize: 40,
+          title: 'Failed to load recent activity',
+          description: state.transactionsErrorMessage,
+          buttonText: S.of(context)?.commonRetry ?? 'Retry',
+          onButtonPressed: () => context.read<PointsBloc>().add(
+            PointsLoadTransactions(
+              userId: widget.userId,
+              roomId: widget.roomId,
+            ),
           ),
         ),
-      Expanded(
-        child: _ActionButton(
-          icon: Icons.storefront_outlined,
-          label: 'Redeem',
-          onTap: () => _navigateToRedemption(),
+        _ => const N42EmptyState(
+          icon: Icons.history_outlined,
+          iconSize: 40,
+          title: 'No activity yet',
+          description: 'Start earning points by participating!',
         ),
-      ),
-    ];
-
-    if (actions.length == 1) {
-      return Row(children: actions);
-    }
-
-    return Row(
-      children: [
-        actions.first,
-        const SizedBox(width: AppDimensions.spacingM),
-        actions.last,
-      ],
-    );
-  }
-
-  // ---------------------------------------------------------------------------
-  // Transactions section
-  // ---------------------------------------------------------------------------
-
-  Widget _buildRecentTransactionsHeader() {
-    return Text(
-      'Recent Activity',
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: TextStyle(
-        fontSize: 16,
-        height: 1.3,
-        fontWeight: FontWeight.w600,
-        color: context.textPrimary,
-      ),
-    );
-  }
-
-  Widget _buildEmptyTransactions() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppDimensions.spacingXXL),
-      child: Center(
-        child: Column(
-          children: [
-            Icon(Icons.history_outlined, size: 48, color: context.textTertiary),
-            const SizedBox(height: AppDimensions.spacingS),
-            Text(
-              'No activity yet',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 14,
-                height: 1.3,
-                color: context.textSecondary,
-              ),
-            ),
-            const SizedBox(height: AppDimensions.spacingXS),
-            Text(
-              'Start earning points by participating!',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 13,
-                height: 1.3,
-                color: context.textSupporting,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildTransactionsError(String? errorMessage) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppDimensions.spacingXL),
-      child: Center(
-        child: Column(
-          children: [
-            const Icon(Icons.error_outline, color: AppColors.error, size: 32),
-            const SizedBox(height: AppDimensions.spacingS),
-            Text(
-              'Failed to load recent activity',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 14,
-                height: 1.3,
-                fontWeight: FontWeight.w500,
-                color: context.textPrimary,
-              ),
-            ),
-            if (errorMessage != null) ...[
-              const SizedBox(height: 6),
-              Text(
-                errorMessage,
-                textAlign: TextAlign.center,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 12,
-                  height: 1.4,
-                  color: context.textSecondary,
-                ),
-              ),
-            ],
-            const SizedBox(height: AppDimensions.spacingM),
-            OutlinedButton(
-              onPressed: () => context.read<PointsBloc>().add(
-                PointsLoadTransactions(
-                  userId: widget.userId,
-                  roomId: widget.roomId,
-                ),
-              ),
-              child: const Text('Retry'),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  // ---------------------------------------------------------------------------
-  // Error state
-  // ---------------------------------------------------------------------------
-
-  Widget _buildErrorState(String? errorMessage) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(AppDimensions.spacingXXL),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.error_outline, size: 48, color: AppColors.error),
-            const SizedBox(height: AppDimensions.spacing),
-            Text(
-              'Failed to load points',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 16,
-                height: 1.3,
-                fontWeight: FontWeight.w500,
-                color: context.textPrimary,
-              ),
-            ),
-            if (errorMessage != null) ...[
-              const SizedBox(height: AppDimensions.spacingS),
-              Text(
-                errorMessage,
-                textAlign: TextAlign.center,
-                maxLines: 3,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 13,
-                  height: 1.4,
-                  color: context.textSecondary,
-                ),
-              ),
-            ],
-            const SizedBox(height: AppDimensions.spacingXL),
-            OutlinedButton(onPressed: _loadData, child: const Text('Retry')),
-          ],
-        ),
-      ),
+      },
     );
   }
 
@@ -510,10 +314,6 @@ class _PointsDashboardPageState extends State<PointsDashboardPage> {
   }
 }
 
-// =============================================================================
-// Private widgets
-// =============================================================================
-
 class _BalanceStat extends StatelessWidget {
   final String label;
   final String value;
@@ -522,245 +322,70 @@ class _BalanceStat extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            fontSize: 11,
-            height: 1.3,
-            color: Colors.white,
-          ),
-        ),
-        const SizedBox(height: 2),
-        Text(
-          value,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            fontSize: 16,
-            height: 1.3,
-            fontWeight: FontWeight.w600,
-            color: Colors.white,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _StatCard extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final String value;
-  final bool isDark;
-
-  const _StatCard({
-    required this.icon,
-    required this.label,
-    required this.value,
-    required this.isDark,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(AppDimensions.spacing),
-      decoration: BoxDecoration(
-        color: context.surfaceColor,
-        borderRadius: BorderRadius.circular(AppDimensions.radiusL),
-        boxShadow: isDark
-            ? null
-            : [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.04),
-                  blurRadius: 8,
-                  offset: const Offset(0, 2),
-                ),
-              ],
-      ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppDimensions.spacingXS),
       child: Row(
         children: [
-          Icon(icon, size: 28, color: AppColors.primaryOf(context)),
-          const SizedBox(width: AppDimensions.spacingM),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 12,
-                  height: 1.3,
-                  color: context.textSecondary,
-                ),
-              ),
-              Text(
-                value,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 18,
-                  height: 1.3,
-                  fontWeight: FontWeight.w700,
-                  color: context.textPrimary,
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ActionButton extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-
-  const _ActionButton({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    // Material + InkWell so the pressed state is visible on the card.
-    return Material(
-      color: context.surfaceColor,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppDimensions.radiusL),
-        side: BorderSide(color: context.dividerColor),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 14),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(icon, size: 20, color: AppColors.primaryOf(context)),
-              const SizedBox(width: AppDimensions.spacingS),
-              Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 14,
-                  height: 1.3,
-                  fontWeight: FontWeight.w500,
-                  color: context.textPrimary,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _TransactionTile extends StatelessWidget {
-  final PointsTransaction transaction;
-
-  const _TransactionTile({required this.transaction});
-
-  @override
-  Widget build(BuildContext context) {
-    final isPositive = transaction.isEarned;
-    // Text-safe shades: system green is 2.2:1 and red 3.55:1 on white.
-    final amountColor = ChatContrast.onTint(
-      isPositive ? AppColors.success : AppColors.error,
-      [context.surfaceColor],
-      dark: context.isDarkMode,
-    );
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: AppDimensions.spacingS),
-      padding: const EdgeInsets.all(AppDimensions.spacingM),
-      decoration: BoxDecoration(
-        color: context.surfaceColor,
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: (isPositive ? AppColors.success : AppColors.error)
-                  .withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(AppDimensions.radiusM),
-            ),
-            child: Icon(
-              isPositive
-                  ? Icons.add_circle_outline
-                  : Icons.remove_circle_outline,
-              size: 20,
-              color: amountColor,
-            ),
-          ),
-          const SizedBox(width: AppDimensions.spacingM),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  transaction.description,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 14,
-                    height: 1.3,
-                    fontWeight: FontWeight.w500,
-                    color: context.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  _formatTime(transaction.createdAt),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 12,
-                    height: 1.3,
-                    color: context.textSupporting,
-                  ),
-                ),
-              ],
+            child: Text(
+              label,
+              style: AppTextStyles.bodyMedium.copyWith(
+                color: context.textSecondary,
+              ),
             ),
           ),
           Text(
-            '${isPositive ? '+' : '-'}${transaction.amount}',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 16,
-              height: 1.3,
-              fontWeight: FontWeight.w700,
-              color: amountColor,
+            value,
+            style: AppTextStyles.bodyMedium.copyWith(
+              fontWeight: FontWeight.w600,
+              fontFeatures: const [FontFeature.tabularFigures()],
+              color: context.textPrimary,
             ),
           ),
         ],
       ),
     );
   }
+}
 
-  String _formatTime(DateTime dateTime) {
-    final now = DateTime.now();
-    final diff = now.difference(dateTime);
+class _TransactionRow extends StatelessWidget {
+  final PointsTransaction transaction;
 
-    if (diff.inMinutes < 1) return 'Just now';
-    if (diff.inMinutes < 60) return '${diff.inMinutes}m ago';
-    if (diff.inHours < 24) return '${diff.inHours}h ago';
-    if (diff.inDays < 7) return '${diff.inDays}d ago';
+  const _TransactionRow({required this.transaction});
+
+  @override
+  Widget build(BuildContext context) {
+    // Received points and adjustments are not "earned", yet they add up.
+    final isNegative = transaction.isSpent || transaction.amount < 0;
+    return CommunityRow(
+      title: transaction.description,
+      subtitle: _formatTime(context, transaction.createdAt),
+      trailing: Text(
+        '${isNegative ? '-' : '+'}${transaction.amount.abs()}',
+        style: AppTextStyles.headlineSmall.copyWith(
+          fontFeatures: const [FontFeature.tabularFigures()],
+          color: isNegative
+              ? context.textPrimary
+              : AppColors.primaryOnTintOf(context),
+        ),
+      ),
+    );
+  }
+
+  String _formatTime(BuildContext context, DateTime dateTime) {
+    final l10n = S.of(context);
+    final diff = DateTime.now().difference(dateTime);
+
+    if (diff.inMinutes < 1) return l10n?.chatJustNow ?? 'Just now';
+    if (diff.inMinutes < 60) {
+      return l10n?.momentMinutesAgo(diff.inMinutes) ?? '${diff.inMinutes}m ago';
+    }
+    if (diff.inHours < 24) {
+      return l10n?.momentHoursAgo(diff.inHours) ?? '${diff.inHours}h ago';
+    }
+    if (diff.inDays < 7) {
+      return l10n?.momentDaysAgo(diff.inDays) ?? '${diff.inDays}d ago';
+    }
     return '${dateTime.month}/${dateTime.day}';
   }
 }

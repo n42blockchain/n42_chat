@@ -4,11 +4,15 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_text_styles.dart';
 import '../../../core/theme/chat_contrast.dart';
 import '../../../domain/entities/token_gate_entity.dart';
 import '../../blocs/group/group_bloc.dart';
 import '../../blocs/group/group_event.dart';
 import '../../blocs/group/group_state.dart';
+import '../../helpers/bloc_message_helper.dart';
+import '../../widgets/common/common_widgets.dart';
+import '../../widgets/community/community_parts.dart';
 import '../../../core/theme/app_dimensions.dart';
 
 /// 代币门控验证页面
@@ -39,147 +43,121 @@ class _TokenGateVerifyPageState extends State<TokenGateVerifyPage> {
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
-    final isDark = context.isDarkMode;
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(s?.tokenGateVerifyTitle ?? 'Token Verification'),
-      ),
+      backgroundColor: context.pageBackground,
+      appBar: N42AppBar(title: s?.tokenGateVerifyTitle ?? 'Token Verification'),
       body: BlocConsumer<GroupBloc, GroupState>(
         listener: (context, state) {
-          if (state.status == GroupStatus.tokenGateVerified &&
-              state.tokenGateResult!.passed) {
+          if (_resultFor(state)?.passed ?? false) {
             Navigator.of(context).pop(true);
           }
         },
         builder: (context, state) {
-          if (state.isLoading) {
-            return _buildVerifying(s);
-          }
-
-          if (state.status == GroupStatus.tokenGateVerified) {
-            return _buildResult(state.tokenGateResult!, s, isDark);
-          }
+          final result = _resultFor(state);
+          if (result != null) return _buildResult(result, s);
 
           if (state.status == GroupStatus.error) {
-            return _buildError(state.errorMessage!, s);
+            final message = state.errorMessage;
+            return CommunityErrorState(
+              reason: message == null
+                  ? null
+                  : resolveBlocMessage(context, message),
+              onRetry: _verify,
+            );
           }
 
-          return _buildVerifying(s);
+          return N42Loading(
+            message: s?.tokenGateVerifying ?? 'Verifying token holdings...',
+          );
         },
       ),
     );
   }
 
-  Widget _buildVerifying(S? s) {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          const CircularProgressIndicator(),
-          const SizedBox(height: AppDimensions.spacingXL),
-          Text(
-            s?.tokenGateVerifying ?? 'Verifying token holdings...',
-            style: const TextStyle(fontSize: 16),
-          ),
-        ],
-      ),
-    );
-  }
+  void _verify() =>
+      context.read<GroupBloc>().add(VerifyTokenGate(widget.roomId));
 
-  Widget _buildResult(TokenGateVerificationResult result, S? s, bool isDark) {
-    final statusColor = _statusTextColor(context, result.passed);
-    return Padding(
-      padding: const EdgeInsets.all(AppDimensions.spacingXL),
-      child: Column(
-        children: [
-          // 结果图标
-          Icon(
-            result.passed ? Icons.check_circle : Icons.cancel,
-            size: 80,
-            color: statusColor,
-          ),
-          const SizedBox(height: AppDimensions.spacing),
-          Text(
-            result.passed
-                ? (s?.tokenGateVerifyPassed ?? 'Verification Passed')
-                : (s?.tokenGateVerifyFailed ?? 'Verification Failed'),
-            style: TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.bold,
-              color: statusColor,
-            ),
-          ),
-          const SizedBox(height: AppDimensions.spacingS),
-          if (!result.passed && widget.config.denialMessage != null)
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppDimensions.spacing,
+  /// The finished result of this room; the bloc may still hold another one.
+  TokenGateVerificationResult? _resultFor(GroupState state) =>
+      state.status == GroupStatus.tokenGateVerified &&
+          state.tokenGateRoomId == widget.roomId
+      ? state.tokenGateResult
+      : null;
+
+  Widget _buildResult(TokenGateVerificationResult result, S? s) {
+    final denial = widget.config.denialMessage;
+    return Column(
+      children: [
+        Expanded(
+          child: CustomScrollView(
+            slivers: [
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.all(AppDimensions.spacingXL),
+                  child: Column(
+                    children: [
+                      Icon(
+                        result.passed ? Icons.check_circle : Icons.cancel,
+                        size: 56,
+                        color: _statusTextColor(context, result.passed),
+                      ),
+                      const SizedBox(height: AppDimensions.spacingM),
+                      Text(
+                        result.passed
+                            ? (s?.tokenGateVerifyPassed ??
+                                  'Verification Passed')
+                            : (s?.tokenGateVerifyFailed ??
+                                  'Verification Failed'),
+                        textAlign: TextAlign.center,
+                        style: AppTextStyles.headlineLarge.copyWith(
+                          color: context.textPrimary,
+                        ),
+                      ),
+                      if (!result.passed && denial != null) ...[
+                        const SizedBox(height: AppDimensions.spacingS),
+                        Text(
+                          denial,
+                          textAlign: TextAlign.center,
+                          style: AppTextStyles.bodyMedium.copyWith(
+                            color: context.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
               ),
-              child: Text(
-                widget.config.denialMessage!,
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 14, color: context.textSecondary),
+              CommunitySliverCard(
+                itemCount: result.ruleResults.length,
+                dividerIndent: 52,
+                itemBuilder: (context, index) =>
+                    _RuleResultTile(ruleResult: result.ruleResults[index]),
               ),
-            ),
-
-          const SizedBox(height: AppDimensions.spacingXL),
-
-          // 逐条规则结果
-          Expanded(
-            child: ListView.builder(
-              itemCount: result.ruleResults.length,
-              itemBuilder: (context, index) {
-                final ruleResult = result.ruleResults[index];
-                return _RuleResultCard(ruleResult: ruleResult);
-              },
+              const SliverToBoxAdapter(
+                child: SizedBox(height: AppDimensions.spacingXL),
+              ),
+            ],
+          ),
+        ),
+        if (!result.passed)
+          CommunityBottomBar(
+            child: N42Button.primary(
+              text: s?.tokenGateRetryVerify ?? 'Retry',
+              size: N42ButtonSize.large,
+              onPressed: _verify,
             ),
           ),
-
-          // 操作按钮
-          if (!result.passed) ...[
-            const SizedBox(height: AppDimensions.spacing),
-            SizedBox(
-              width: double.infinity,
-              child: OutlinedButton(
-                onPressed: () {
-                  context.read<GroupBloc>().add(VerifyTokenGate(widget.roomId));
-                },
-                child: Text(s?.tokenGateRetryVerify ?? 'Retry'),
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _buildError(String message, S? s) {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          const Icon(Icons.error_outline, size: 64, color: AppColors.error),
-          const SizedBox(height: AppDimensions.spacing),
-          Text(message, textAlign: TextAlign.center),
-          const SizedBox(height: AppDimensions.spacingXL),
-          OutlinedButton(
-            onPressed: () {
-              context.read<GroupBloc>().add(VerifyTokenGate(widget.roomId));
-            },
-            child: Text(s?.tokenGateRetryVerify ?? 'Retry'),
-          ),
-        ],
-      ),
+      ],
     );
   }
 }
 
-/// 单条规则验证结果卡片
-class _RuleResultCard extends StatelessWidget {
+/// 单条规则验证结果
+class _RuleResultTile extends StatelessWidget {
   final TokenGateRuleResult ruleResult;
 
-  const _RuleResultCard({required this.ruleResult});
+  const _RuleResultTile({required this.ruleResult});
 
   String _getTokenStandardLabel(TokenStandard standard) {
     switch (standard) {
@@ -199,35 +177,52 @@ class _RuleResultCard extends StatelessWidget {
     final rule = ruleResult.rule;
     final s = S.of(context);
     final statusColor = _statusTextColor(context, ruleResult.passed);
-    final errorColor = _statusTextColor(context, false);
+    final error = ruleResult.errorMessage;
+    final noteStyle = AppTextStyles.bodySmall.copyWith(
+      color: context.textSecondary,
+    );
 
-    return Card(
-      margin: const EdgeInsets.only(bottom: AppDimensions.spacingS),
-      child: ListTile(
-        leading: Icon(
-          ruleResult.passed ? Icons.check_circle : Icons.cancel,
-          color: statusColor,
-        ),
-        title: Text(
-          rule.symbol ?? _getTokenStandardLabel(rule.tokenStandard),
-          style: const TextStyle(fontWeight: FontWeight.w600),
-        ),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('${s?.tokenGateRequired ?? 'Required'}: ${rule.minBalance}'),
-            Text(
-              '${s?.tokenGateYourBalance ?? 'Your balance'}: ${ruleResult.actualBalance}',
-              style: TextStyle(color: statusColor),
+    return Padding(
+      padding: const EdgeInsets.all(AppDimensions.spacing),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            ruleResult.passed ? Icons.check_circle : Icons.cancel,
+            color: statusColor,
+          ),
+          const SizedBox(width: AppDimensions.spacingM),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  rule.symbol ?? _getTokenStandardLabel(rule.tokenStandard),
+                  style: AppTextStyles.headlineSmall.copyWith(
+                    color: context.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '${s?.tokenGateRequired ?? 'Required'}: ${rule.minBalance}',
+                  style: noteStyle,
+                ),
+                // A rule that could not be checked has no known balance.
+                Text(
+                  '${s?.tokenGateYourBalance ?? 'Your balance'}: ${error == null ? ruleResult.actualBalance : '—'}',
+                  style: noteStyle.copyWith(color: statusColor),
+                ),
+                if (error != null)
+                  Text(
+                    error,
+                    style: noteStyle.copyWith(
+                      color: _statusTextColor(context, false),
+                    ),
+                  ),
+              ],
             ),
-            if (ruleResult.errorMessage != null)
-              Text(
-                ruleResult.errorMessage!,
-                style: TextStyle(color: errorColor, fontSize: 12),
-              ),
-          ],
-        ),
-        isThreeLine: true,
+          ),
+        ],
       ),
     );
   }

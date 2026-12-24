@@ -4,9 +4,12 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../l10n/app_localizations.dart';
 
 import '../../../core/extensions/context_extension.dart';
+import '../../widgets/common/common_widgets.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_dimensions.dart';
+import '../../../core/theme/app_text_styles.dart';
+import '../../../core/theme/chat_card_decoration.dart';
 import '../../../core/theme/app_icons.dart';
-import '../../../domain/entities/social/social_profile.dart';
 import '../../../domain/entities/social/social_recommendation.dart';
 import '../../blocs/social/social_graph_bloc.dart';
 import '../../blocs/social/social_graph_event.dart';
@@ -14,7 +17,6 @@ import '../../blocs/social/social_graph_state.dart';
 import '../../widgets/social/similarity_card.dart';
 import '../../widgets/social/social_graph_visualization.dart';
 import 'user_similarity_page.dart';
-import '../../../core/theme/app_dimensions.dart';
 
 /// Full-screen page showing the on-chain social graph.
 ///
@@ -55,8 +57,6 @@ class _SocialGraphPageState extends State<SocialGraphPage> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
     return Scaffold(
       backgroundColor: context.pageBackground,
       appBar: AppBar(
@@ -75,14 +75,14 @@ class _SocialGraphPageState extends State<SocialGraphPage> {
           return RefreshIndicator(
             color: AppColors.primaryOf(context),
             onRefresh: () async => _loadData(),
-            child: _buildBody(context, state, isDark),
+            child: _buildBody(context, state),
           );
         },
       ),
     );
   }
 
-  Widget _buildBody(BuildContext context, SocialGraphState state, bool isDark) {
+  Widget _buildBody(BuildContext context, SocialGraphState state) {
     if (state.profile == null &&
         state.recommendations.isEmpty &&
         state.hasProfileError &&
@@ -99,7 +99,7 @@ class _SocialGraphPageState extends State<SocialGraphPage> {
       physics: const AlwaysScrollableScrollPhysics(),
       slivers: [
         // Profile card
-        SliverToBoxAdapter(child: _buildProfileCard(state.profile, isDark)),
+        SliverToBoxAdapter(child: _buildProfileCard(state)),
 
         // Graph visualization (if there are recommendations)
         if (state.recommendations.isNotEmpty)
@@ -154,25 +154,16 @@ class _SocialGraphPageState extends State<SocialGraphPage> {
     );
   }
 
-  Widget _buildProfileCard(SocialProfile? profile, bool isDark) {
+  Widget _buildProfileCard(SocialGraphState state) {
+    final profile = state.profile;
     return Container(
       margin: const EdgeInsets.all(AppDimensions.spacing),
       padding: const EdgeInsets.all(AppDimensions.spacing),
-      decoration: BoxDecoration(
-        color: context.surfaceColor,
-        borderRadius: BorderRadius.circular(14),
-        boxShadow: isDark
-            ? null
-            : [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.05),
-                  blurRadius: 10,
-                  offset: const Offset(0, 2),
-                ),
-              ],
-      ),
+      decoration: chatCardDecoration(context),
       child: profile == null
-          ? _buildProfileSkeleton()
+          ? state.hasProfileError
+                ? _buildProfileError()
+                : _buildProfileSkeleton()
           : Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -262,7 +253,7 @@ class _SocialGraphPageState extends State<SocialGraphPage> {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            fontSize: 11,
+                            fontSize: 13,
                             height: 1.3,
                             fontWeight: FontWeight.w500,
                             color: AppColors.primaryOnTintOf(context),
@@ -282,14 +273,7 @@ class _SocialGraphPageState extends State<SocialGraphPage> {
     return Container(
       width: 48,
       height: 48,
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [color, color.withValues(alpha: 0.6)],
-        ),
-        shape: BoxShape.circle,
-      ),
+      decoration: BoxDecoration(color: color, shape: BoxShape.circle),
       child: Center(
         child: Text(
           address.length >= 4 ? address.substring(2, 4).toUpperCase() : '??',
@@ -304,14 +288,47 @@ class _SocialGraphPageState extends State<SocialGraphPage> {
   }
 
   Widget _buildProfileSkeleton() {
-    return SizedBox(
-      height: 80,
-      child: Center(
-        child: CircularProgressIndicator(
-          strokeWidth: 2,
-          color: context.textSecondary,
-        ),
+    final fill = AppColors.disabledBgOf(context.isDarkMode);
+    Widget bar(double width) => Container(
+      width: width,
+      height: 14,
+      decoration: BoxDecoration(
+        color: fill,
+        borderRadius: BorderRadius.circular(AppDimensions.radiusM),
       ),
+    );
+    return Row(
+      children: [
+        CircleAvatar(radius: 24, backgroundColor: fill),
+        const SizedBox(width: AppDimensions.spacingM),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            bar(140),
+            const SizedBox(height: AppDimensions.spacingS),
+            bar(96),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildProfileError() {
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            S.of(context)?.commonLoadFailed ?? 'Failed to load',
+            style: AppTextStyles.bodyMedium.copyWith(
+              color: context.textPrimary,
+            ),
+          ),
+        ),
+        N42Button.text(
+          text: S.of(context)?.commonRetry ?? 'Retry',
+          onPressed: _loadData,
+        ),
+      ],
     );
   }
 
@@ -336,7 +353,7 @@ class _SocialGraphPageState extends State<SocialGraphPage> {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              fontSize: 11,
+              fontSize: 13,
               height: 1.3,
               color: context.textSupporting,
             ),
@@ -357,12 +374,9 @@ class _SocialGraphPageState extends State<SocialGraphPage> {
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: AppDimensions.spacing),
       height: 260,
-      decoration: BoxDecoration(
-        color: context.surfaceColor,
-        borderRadius: BorderRadius.circular(14),
-      ),
+      decoration: chatCardDecoration(context),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(AppDimensions.cardRadius),
         child: SocialGraphVisualization(
           centerLabel: centerLabel,
           recommendations: state.recommendations.take(8).toList(),
@@ -393,85 +407,24 @@ class _SocialGraphPageState extends State<SocialGraphPage> {
   }
 
   Widget _buildEmptyState() {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.people_outline, size: 56, color: context.textSecondary),
-          const SizedBox(height: AppDimensions.spacingM),
-          Text(
-            S.of(context)?.ui3NoConnectionsFound ?? 'No connections found',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 15,
-              height: 1.3,
-              color: context.textSecondary,
-            ),
-          ),
-          const SizedBox(height: AppDimensions.spacingXS),
-          Text(
-            S.of(context)?.ui3ConnectionsHint ??
-                'Connections appear as you build on-chain activity',
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 13,
-              height: 1.4,
-              color: context.textSupporting,
-            ),
-          ),
-        ],
-      ),
+    return N42EmptyState(
+      icon: Icons.people_outline,
+      iconSize: 56,
+      title: S.of(context)?.ui3NoConnectionsFound ?? 'No connections found',
+      description:
+          S.of(context)?.ui3ConnectionsHint ??
+          'Connections appear as you build on-chain activity',
     );
   }
 
   Widget _buildErrorState(String message) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(AppDimensions.spacingXXL),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(Icons.error_outline, size: 48, color: AppColors.error),
-            const SizedBox(height: AppDimensions.spacingM),
-            Text(
-              S.of(context)?.ui3SocialGraphLoadFailed ??
-                  'Failed to load social graph',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 16,
-                height: 1.3,
-                fontWeight: FontWeight.w600,
-                color: context.textPrimary,
-              ),
-            ),
-            const SizedBox(height: AppDimensions.spacingXS),
-            Text(
-              message,
-              textAlign: TextAlign.center,
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 13,
-                height: 1.4,
-                color: context.textSecondary,
-              ),
-            ),
-            const SizedBox(height: AppDimensions.spacingL),
-            TextButton.icon(
-              onPressed: _loadData,
-              icon: const Icon(Icons.refresh, size: 18),
-              label: Text(S.of(context)?.commonRetry ?? 'Retry'),
-              style: TextButton.styleFrom(
-                foregroundColor: AppColors.primaryOnTintOf(context),
-              ),
-            ),
-          ],
-        ),
-      ),
+    return N42EmptyState.error(
+      title:
+          S.of(context)?.ui3SocialGraphLoadFailed ??
+          'Failed to load social graph',
+      description: message,
+      buttonText: S.of(context)?.commonRetry ?? 'Retry',
+      onButtonPressed: _loadData,
     );
   }
 

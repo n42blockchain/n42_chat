@@ -5,6 +5,15 @@ part of 'chat_page.dart';
 extension _ChatPageMessageListMethods on _ChatPageState {
   Widget _buildMessageList() {
     return BlocConsumer<ChatBloc, ChatState>(
+      buildWhen: (prev, curr) =>
+          prev.messages != curr.messages ||
+          prev.isLoading != curr.isLoading ||
+          prev.isLoadingMore != curr.isLoadingMore ||
+          prev.typingUsers != curr.typingUsers ||
+          prev.translatedMessages != curr.translatedMessages ||
+          prev.translatingMessageIds != curr.translatingMessageIds ||
+          prev.detectedSourceLanguages != curr.detectedSourceLanguages ||
+          prev.smartReplyOriginals != curr.smartReplyOriginals,
       listener: (context, state) {
         if (state.isSendingText && _pendingEncryptedDraft != null) {
           _pendingEncryptedDraftStarted = true;
@@ -23,7 +32,13 @@ extension _ChatPageMessageListMethods on _ChatPageState {
           _pendingEncryptedDraftStarted = false;
         }
         // 显示错误
-        if (state.error != null) {
+        // An error stays in the state while typing, sync and receipts keep
+        // emitting; show it when it appears, not on every emission.
+        final isNewError = state.error != _shownError;
+        _shownError = state.error;
+        if (state.error != null && isNewError) {
+          // Acknowledged, so the same failure can be reported again.
+          context.read<ChatBloc>().add(const ClearChatError());
           final reportSucceeded = state.error == 'success:report';
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
@@ -53,9 +68,7 @@ extension _ChatPageMessageListMethods on _ChatPageState {
       },
       builder: (context, state) {
         if (state.isLoading) {
-          return N42Loading(
-            message: S.of(context)?.commonLoading ?? 'Loading...',
-          );
+          return const _MessageListSkeleton();
         }
 
         if (state.isEmpty) {
@@ -89,7 +102,15 @@ extension _ChatPageMessageListMethods on _ChatPageState {
         if (_messageKeys.length > state.messages.length + 50) {
           final validIds = state.messages.map((m) => m.id).toSet();
           _messageKeys.removeWhere((id, _) => !validIds.contains(id));
+          _messageRows.removeWhere((id, _) => !validIds.contains(id));
         }
+        final indexById = {
+          for (var i = 0; i < state.messages.length; i++)
+            state.messages[i].id: i,
+        };
+        final aiAvailable = aiServiceAvailable();
+        final now = DateTime.now();
+        final today = DateTime(now.year, now.month, now.day);
 
         // 额外项数：输入状态(可选) + 加密提示(1) + 加载更多指示器(可选)
         final typingExtraItems = state.hasTypingUsers ? 1 : 0;
@@ -105,6 +126,12 @@ extension _ChatPageMessageListMethods on _ChatPageState {
           // (每项的 RepaintBoundary 由 ListView 默认 addRepaintBoundaries 提供。)
           addAutomaticKeepAlives: false,
           addSemanticIndexes: false,
+          // Keeps mounted rows when a new message or the typing row shifts
+          // every index.
+          findChildIndexCallback: (key) {
+            final index = key is ValueKey<String> ? indexById[key.value] : null;
+            return index == null ? null : index + typingExtraItems;
+          },
           itemBuilder: (context, index) {
             if (state.hasTypingUsers && index == 0) {
               return TypingIndicator(
@@ -129,7 +156,6 @@ extension _ChatPageMessageListMethods on _ChatPageState {
             if (messageIndex == state.messages.length) {
               final isGroup =
                   widget.conversation.type == ConversationType.group;
-              final aiAvailable = aiServiceAvailable();
               return Column(
                 children: [
                   _buildEncryptionNotice(),
@@ -233,8 +259,44 @@ extension _ChatPageMessageListMethods on _ChatPageState {
             );
             final detectedLang = state.detectedSourceLanguages[message.id];
             final hasTranslation = translatedText != null || isTranslatingMsg;
+            final smartReplyOriginal = message.isFromMe
+                ? state.smartReplyOriginals[message.id]
+                : null;
 
-            return Column(
+            // Consecutive messages of one sender read as a block.
+            final isGrouped =
+                !showTimeSeparator &&
+                previousMessage != null &&
+                previousMessage.senderId == message.senderId &&
+                previousMessage.type != MessageType.system &&
+                previousMessage.type != MessageType.notice &&
+                previousMessage.type != MessageType.redacted &&
+                !_recalledMessageIds.contains(previousMessage.id);
+
+            // Everything a row shows. While it is unchanged the same widget
+            // instance is returned and the framework skips the row. Rows that
+            // depend on the clock are always rebuilt.
+            final canReuse =
+                !_isMultiSelectMode &&
+                !message.isSelfDestructing &&
+                !message.isScheduled &&
+                message.type != MessageType.paymentRequest;
+            final inputs = (
+              message,
+              messageKey,
+              (showTimeSeparator, isGrouped, showSenderName, today),
+              (message.id == _highlightedMessageId, _currentUserId),
+              (_messageFontSize, _showLinkPreviews, aiAvailable),
+              (translatedText, isTranslatingMsg, detectedLang),
+              smartReplyOriginal,
+              RemarkService.instance.getRemark(message.senderId),
+            );
+            if (canReuse) {
+              final cached = _messageRows[message.id];
+              if (cached != null && cached.$1 == inputs) return cached.$2;
+            }
+
+            final row = Column(
               // 稳定 key：加载更多在列表「顶部」插入历史消息时，让 Flutter 按
               // 消息 id 复用 element 而非整体重建（#32 Web 长会话）。
               key: ValueKey(message.id),
@@ -248,6 +310,7 @@ extension _ChatPageMessageListMethods on _ChatPageState {
                         messageKey: messageKey,
                         isGroupChat: isGroupChat,
                         showSenderName: showSenderName,
+                        isGrouped: isGrouped,
                       )
                     : Container(
                         key: messageKey,
@@ -262,6 +325,7 @@ extension _ChatPageMessageListMethods on _ChatPageState {
                           onResend: () => _onResend(message),
                           isGroupChat: isGroupChat,
                           showSenderName: showSenderName,
+                          isGrouped: isGrouped,
                           currentUserId: _currentUserId,
                           onReactionTap: (emoji) =>
                               _addReaction(message, emoji),
@@ -295,16 +359,20 @@ extension _ChatPageMessageListMethods on _ChatPageState {
                     isFromMe: message.isFromMe,
                   ),
                 // 智能回复翻译：显示原文
-                if (state.smartReplyOriginals.containsKey(message.id) &&
-                    message.isFromMe &&
-                    !_isMultiSelectMode)
+                if (smartReplyOriginal != null && !_isMultiSelectMode)
                   TranslatedMessageWidget(
-                    translatedText: state.smartReplyOriginals[message.id]!,
+                    translatedText: smartReplyOriginal,
                     isFromMe: true,
                     isOriginalDisplay: true,
                   ),
               ],
             );
+            if (canReuse) {
+              _messageRows[message.id] = (inputs, row);
+            } else {
+              _messageRows.remove(message.id);
+            }
+            return row;
           },
         );
       },
@@ -317,6 +385,7 @@ extension _ChatPageMessageListMethods on _ChatPageState {
     required GlobalKey messageKey,
     required bool isGroupChat,
     required bool showSenderName,
+    required bool isGrouped,
   }) {
     final isRedacted = message.type == MessageType.redacted;
     final isSelected = !isRedacted && _selectedMessageIds.contains(message.id);
@@ -381,6 +450,7 @@ extension _ChatPageMessageListMethods on _ChatPageState {
                     onResend: () {},
                     isGroupChat: isGroupChat,
                     showSenderName: showSenderName,
+                    isGrouped: isGrouped,
                     currentUserId: _currentUserId,
                     onReactionTap: null, // 多选模式下不响应表情点击
                     onRedPacketTap: null, // 多选模式下不响应红包点击
@@ -403,37 +473,32 @@ extension _ChatPageMessageListMethods on _ChatPageState {
         vertical: AppDimensions.spacing,
         horizontal: AppDimensions.spacingXL,
       ),
-      child: Container(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppDimensions.spacing,
-          vertical: AppDimensions.spacingM,
-        ),
-        decoration: BoxDecoration(
-          color: AppColors.primaryOf(context).withValues(alpha: 0.1),
-          borderRadius: BorderRadius.circular(AppDimensions.radiusM),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          mainAxisAlignment: MainAxisAlignment.center,
+      child: Text.rich(
+        TextSpan(
           children: [
-            Icon(
-              Icons.lock_outline,
-              size: 16,
-              color: AppColors.primaryOnTintOf(context),
-            ),
-            const SizedBox(width: AppDimensions.spacingS),
-            Flexible(
-              child: Text(
-                S.of(context)?.chatEncryptionNotice ?? 'This chat is end-to-end encrypted. Only you and the recipient can read the messages.',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 12,
-                  color: AppColors.primaryOnTintOf(context),
-                  height: 1.4,
+            WidgetSpan(
+              alignment: PlaceholderAlignment.middle,
+              child: Padding(
+                padding: const EdgeInsetsDirectional.only(
+                  end: AppDimensions.spacingXS,
+                ),
+                child: Icon(
+                  Icons.lock_outline,
+                  size: 14,
+                  color: ChatColors.of(context).timeSeparatorText,
                 ),
               ),
             ),
+            TextSpan(
+              text:
+                  S.of(context)?.chatEncryptionNotice ??
+                  'This chat is end-to-end encrypted. Only you and the recipient can read the messages.',
+            ),
           ],
+        ),
+        textAlign: TextAlign.center,
+        style: AppTextStyles.caption.copyWith(
+          color: ChatColors.of(context).timeSeparatorText,
         ),
       ),
     );
@@ -488,8 +553,7 @@ extension _ChatPageMessageListMethods on _ChatPageState {
                       children: [
                         Text(
                           msg.senderName,
-                          style: TextStyle(
-                            fontSize: 12,
+                          style: AppTextStyles.caption.copyWith(
                             fontWeight: FontWeight.w500,
                             color: AppColors.primaryOnTintOf(context),
                           ),
@@ -498,7 +562,9 @@ extension _ChatPageMessageListMethods on _ChatPageState {
                           _getPinnedMessagePreview(msg),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 13, color: textColor),
+                          style: AppTextStyles.bodySmall.copyWith(
+                            color: textColor,
+                          ),
                         ),
                       ],
                     ),
@@ -529,8 +595,7 @@ extension _ChatPageMessageListMethods on _ChatPageState {
                         ),
                         child: Text(
                           '${state.currentPinnedIndex + 1}/${state.pinnedMessages.length}',
-                          style: TextStyle(
-                            fontSize: 11,
+                          style: AppTextStyles.captionSmall.copyWith(
                             color: AppColors.primaryOnTintOf(context),
                             fontWeight: FontWeight.w500,
                           ),
@@ -545,10 +610,6 @@ extension _ChatPageMessageListMethods on _ChatPageState {
                         Icons.close,
                         size: 16,
                         color: secondaryTextColor,
-                      ),
-                      constraints: const BoxConstraints(
-                        minWidth: 32,
-                        minHeight: 32,
                       ),
                       padding: EdgeInsets.zero,
                       tooltip: S.of(context)?.conversationUnpin ?? 'Unpin',
@@ -630,8 +691,7 @@ extension _ChatPageMessageListMethods on _ChatPageState {
                   children: [
                     Text(
                       replyToText,
-                      style: TextStyle(
-                        fontSize: 12,
+                      style: AppTextStyles.caption.copyWith(
                         color: AppColors.primaryOnTintOf(context),
                         fontWeight: FontWeight.w500,
                       ),
@@ -640,8 +700,7 @@ extension _ChatPageMessageListMethods on _ChatPageState {
                       state.replyTarget!.content,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 13,
+                      style: AppTextStyles.bodySmall.copyWith(
                         color: context.textSecondary,
                       ),
                     ),
@@ -651,7 +710,6 @@ extension _ChatPageMessageListMethods on _ChatPageState {
               IconButton(
                 icon: const Icon(Icons.close, size: 18),
                 padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
                 tooltip: l10n?.commonCancel ?? 'Cancel',
                 onPressed: () {
                   context.read<ChatBloc>().add(const SetReplyTarget(null));
@@ -702,8 +760,7 @@ extension _ChatPageMessageListMethods on _ChatPageState {
                   children: [
                     Text(
                       l10n?.commonEdit ?? 'Edit',
-                      style: TextStyle(
-                        fontSize: 12,
+                      style: AppTextStyles.caption.copyWith(
                         color: ChatContrast.onTint(
                           AppColors.warning,
                           [context.surfaceColor],
@@ -716,8 +773,7 @@ extension _ChatPageMessageListMethods on _ChatPageState {
                       state.editingMessage!.content,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 13,
+                      style: AppTextStyles.bodySmall.copyWith(
                         color: context.textSecondary,
                       ),
                     ),
@@ -727,7 +783,6 @@ extension _ChatPageMessageListMethods on _ChatPageState {
               IconButton(
                 icon: const Icon(Icons.close, size: 18),
                 padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
                 tooltip: l10n?.commonCancel ?? 'Cancel',
                 onPressed: () {
                   context.read<ChatBloc>().add(const SetEditTarget(null));
@@ -765,13 +820,9 @@ extension _ChatPageMessageListMethods on _ChatPageState {
       ),
       decoration: BoxDecoration(
         color: context.surfaceColor,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            offset: const Offset(0, -1),
-            blurRadius: 3,
-          ),
-        ],
+        border: Border(
+          top: BorderSide(color: context.dividerColor, width: 0.5),
+        ),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceAround,
@@ -839,9 +890,50 @@ extension _ChatPageMessageListMethods on _ChatPageState {
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: color, fontSize: 12),
+                style: AppTextStyles.caption.copyWith(color: color),
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// First-load placeholder shaped like a conversation.
+class _MessageListSkeleton extends StatelessWidget {
+  const _MessageListSkeleton();
+
+  // Fraction of the row width; negative values are own messages.
+  static const _widths = [.42, .6, -.36, -.52, .5, -.3, .56, .34, -.48];
+
+  @override
+  Widget build(BuildContext context) {
+    final fill = AppColors.placeholderOf(context.isDarkMode);
+    return Semantics(
+      label: S.of(context)?.commonLoading ?? 'Loading...',
+      child: ListView.builder(
+        reverse: true,
+        physics: const NeverScrollableScrollPhysics(),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppDimensions.spacing,
+          vertical: AppDimensions.spacingM,
+        ),
+        itemCount: _widths.length,
+        itemBuilder: (_, index) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: AppDimensions.spacingS),
+          child: FractionallySizedBox(
+            widthFactor: _widths[index].abs(),
+            alignment: _widths[index] < 0
+                ? AlignmentDirectional.centerEnd
+                : AlignmentDirectional.centerStart,
+            child: Container(
+              height: 40,
+              decoration: BoxDecoration(
+                color: fill,
+                borderRadius: BorderRadius.circular(AppDimensions.radiusL),
+              ),
+            ),
           ),
         ),
       ),

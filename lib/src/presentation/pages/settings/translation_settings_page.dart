@@ -6,13 +6,13 @@ import '../../../core/extensions/context_extension.dart';
 import '../../../core/services/translation_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_icons.dart';
-import '../../../core/theme/chat_colors.dart';
 import '../../../data/datasources/local/preferences_datasource.dart';
 import '../../widgets/common/common_widgets.dart';
+import '../../widgets/common/me_style_widgets.dart';
+import '../../widgets/profile/card_list_skeleton.dart';
 import '../../../core/utils/debug_log.dart';
 import '../../../core/theme/app_dimensions.dart';
-
-import '../../../core/theme/chat_card_decoration.dart';
+import '../../../core/theme/app_text_styles.dart';
 
 /// WeChat 风格翻译设置页面
 class TranslationSettingsPage extends StatefulWidget {
@@ -36,6 +36,7 @@ class _TranslationSettingsPageState extends State<TranslationSettingsPage> {
   String _targetLanguage = 'en';
   bool _smartReplyTranslate = false;
   bool _isLoading = true;
+  bool _loadFailed = false;
   bool _isSaving = false;
 
   static const _supportedLanguages = [
@@ -116,7 +117,15 @@ class _TranslationSettingsPageState extends State<TranslationSettingsPage> {
         });
       }
     } catch (e) {
-      if (mounted) setState(() => _isLoading = false);
+      debugLog('TranslationSettingsPage: Failed to load: $e');
+      // Showing defaults here would let the next switch overwrite the stored
+      // settings with them.
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+          _loadFailed = true;
+        });
+      }
     }
   }
 
@@ -190,10 +199,16 @@ class _TranslationSettingsPageState extends State<TranslationSettingsPage> {
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * 0.7,
+      ),
       builder: (ctx) => Material(
         // Material (not a decorated Container) keeps the ListTile ink visible.
         color: context.surfaceColor,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+        borderRadius: const BorderRadius.vertical(
+          top: Radius.circular(AppDimensions.dialogRadius),
+        ),
         child: SafeArea(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -213,19 +228,14 @@ class _TranslationSettingsPageState extends State<TranslationSettingsPage> {
                 padding: const EdgeInsets.all(AppDimensions.spacing),
                 child: Text(
                   S.of(context)?.settingsTranslateTextTo ?? 'Translate text to',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                    height: 1.3,
+                  textAlign: TextAlign.center,
+                  style: AppTextStyles.headlineSmall.copyWith(
                     color: context.textPrimary,
                   ),
                 ),
               ),
-              Flexible(
+              Expanded(
                 child: ListView.builder(
-                  shrinkWrap: true,
                   itemCount: _supportedLanguages.length,
                   itemBuilder: (ctx, index) {
                     final lang = _supportedLanguages[index];
@@ -233,10 +243,7 @@ class _TranslationSettingsPageState extends State<TranslationSettingsPage> {
                     return ListTile(
                       title: Text(
                         lang.localizedName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          height: 1.3,
+                        style: AppTextStyles.bodyLarge.copyWith(
                           color: context.textPrimary,
                           fontWeight: isSelected
                               ? FontWeight.w600
@@ -245,11 +252,7 @@ class _TranslationSettingsPageState extends State<TranslationSettingsPage> {
                       ),
                       subtitle: Text(
                         lang.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 13,
-                          height: 1.3,
+                        style: AppTextStyles.bodySmall.copyWith(
                           color: context.textSecondary,
                         ),
                       ),
@@ -294,18 +297,6 @@ class _TranslationSettingsPageState extends State<TranslationSettingsPage> {
   Widget build(BuildContext context) {
     final l10n = S.of(context);
 
-    if (_isLoading) {
-      return Scaffold(
-        backgroundColor: context.pageBackground,
-        appBar: N42AppBar(
-          title: l10n?.settingsTranslation ?? 'Translation',
-          showBackButton: true,
-          onBackPressed: () => Navigator.pop(context),
-        ),
-        body: const Center(child: CircularProgressIndicator()),
-      );
-    }
-
     return Scaffold(
       backgroundColor: context.pageBackground,
       appBar: N42AppBar(
@@ -313,204 +304,140 @@ class _TranslationSettingsPageState extends State<TranslationSettingsPage> {
         showBackButton: true,
         onBackPressed: () => Navigator.pop(context),
       ),
-      body: ListView(
-        children: [
-          const SizedBox(height: AppDimensions.spacingXL),
+      body: _isLoading
+          ? Semantics(
+              label: l10n?.commonLoading ?? 'Loading...',
+              child: const CardListSkeleton(lines: 1),
+            )
+          : _loadFailed
+          ? N42EmptyState(
+              icon: Icons.cloud_off_outlined,
+              iconSize: 64,
+              title: l10n?.commonLoadFailed ?? 'Failed to load',
+              buttonText: l10n?.commonRetry ?? 'Retry',
+              onButtonPressed: () {
+                setState(() {
+                  _isLoading = true;
+                  _loadFailed = false;
+                });
+                _loadSettings();
+              },
+            )
+          : _buildSettings(l10n),
+    );
+  }
 
-          // 翻译图标
-          Center(
-            child: Container(
-              width: 64,
-              height: 64,
-              decoration: BoxDecoration(
-                color: ChatColors.of(context)
-                    .brandTintSoft(AppColors.primaryOf(context)),
-                borderRadius: BorderRadius.circular(AppDimensions.radiusXL),
-              ),
-              child: Icon(
-                Icons.translate,
-                size: 36,
-                color: AppColors.primaryOf(context),
-              ),
-            ),
-          ),
-
-          const SizedBox(height: AppDimensions.spacingXXL),
-
-          // 卡片1：目标语言选择
-          Container(
-            margin: const EdgeInsets.symmetric(
-              horizontal: AppDimensions.spacing,
-            ),
-            decoration: chatCardDecoration(context),
-            clipBehavior: Clip.antiAlias,
-            child: Material(
-              color: Colors.transparent,
-              child: InkWell(
-                onTap: _showLanguagePicker,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppDimensions.spacing,
-                    vertical: 14,
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          l10n?.settingsTranslateTextTo ?? 'Translate text to',
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 16,
-                            height: 1.3,
-                            color: context.textPrimary,
-                          ),
+  Widget _buildSettings(S? l10n) {
+    return ListView(
+      padding: mePagePadding,
+      children: [
+        meGroupCard(
+          context,
+          children: [
+            InkWell(
+              onTap: _isSaving ? null : _showLanguagePicker,
+              child: Padding(
+                padding: const EdgeInsets.all(AppDimensions.spacing),
+                child: Row(
+                  children: [
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxWidth: MediaQuery.sizeOf(context).width * 0.45,
+                      ),
+                      child: Text(
+                        l10n?.settingsTranslateTextTo ?? 'Translate text to',
+                        style: AppTextStyles.bodyLarge.copyWith(
+                          color: context.textPrimary,
                         ),
                       ),
-                      // 限宽防长译名挤压标题
-                      ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 160),
-                        child: Text(
-                          _getLanguageDisplayName(_targetLanguage),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.right,
-                          style: TextStyle(
-                            fontSize: 15,
-                            height: 1.3,
-                            color: context.textSecondary,
-                          ),
+                    ),
+                    const SizedBox(width: AppDimensions.spacingM),
+                    Expanded(
+                      child: Text(
+                        _getLanguageDisplayName(_targetLanguage),
+                        textAlign: TextAlign.end,
+                        style: AppTextStyles.bodyMedium.copyWith(
+                          color: context.textSecondary,
                         ),
                       ),
-                      const SizedBox(width: AppDimensions.spacingXS),
-                      Icon(AppIcons.chevron, color: context.textTertiary),
-                    ],
-                  ),
+                    ),
+                    const SizedBox(width: AppDimensions.spacingXS),
+                    Icon(AppIcons.chevron, color: context.textTertiary),
+                  ],
                 ),
               ),
             ),
+          ],
+        ),
+        _buildNote(
+          l10n?.settingsTranslateDescription ??
+              'Select the language you want messages to be translated into.',
+        ),
+        _buildSwitch(
+          title:
+              l10n?.settingsAutoTranslate ?? 'Auto-translate received messages',
+          value: _autoTranslate,
+          onChanged: (value) => _applySettingsUpdate(
+            autoTranslate: value,
+            targetLanguage: _targetLanguage,
+            smartReplyTranslate: _smartReplyTranslate,
           ),
-
-          // 说明文字
-          Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppDimensions.spacing,
-              vertical: AppDimensions.spacingS,
-            ),
-            child: Text(
-              l10n?.settingsTranslateDescription ?? 'Select the language you want messages to be translated into.',
-              style: TextStyle(fontSize: 13, color: context.textSecondary),
-            ),
+        ),
+        _buildNote(
+          l10n?.settingsAutoTranslateDescription ?? 'Automatically translate messages received in chat to your selected language.',
+        ),
+        _buildSwitch(
+          title: l10n?.ui3SmartReplyTranslation ?? 'Smart reply translation',
+          value: _smartReplyTranslate,
+          onChanged: (value) => _applySettingsUpdate(
+            autoTranslate: _autoTranslate,
+            targetLanguage: _targetLanguage,
+            smartReplyTranslate: value,
           ),
+        ),
+        _buildNote(
+          l10n?.ui3SmartReplyTranslationDesc ?? "Automatically translate your messages to match the recipient's language before sending.",
+        ),
+      ],
+    );
+  }
 
-          const SizedBox(height: AppDimensions.spacing),
-
-          // 卡片2：自动翻译开关
-          Container(
-            margin: const EdgeInsets.symmetric(
-              horizontal: AppDimensions.spacing,
-            ),
-            decoration: chatCardDecoration(context),
-            clipBehavior: Clip.antiAlias,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppDimensions.spacing,
-                vertical: 6,
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      l10n?.settingsAutoTranslate ??
-                          'Auto-translate received messages',
-                      style: TextStyle(
-                        fontSize: 16,
-                        color: context.textPrimary,
-                      ),
-                    ),
-                  ),
-                  Switch(
-                    value: _autoTranslate,
-                    onChanged: _isSaving
-                        ? null
-                        : (value) => _applySettingsUpdate(
-                            autoTranslate: value,
-                            targetLanguage: _targetLanguage,
-                            smartReplyTranslate: _smartReplyTranslate,
-                          ),
-                    activeTrackColor: AppColors.primaryOf(context),
-                  ),
-                ],
-              ),
-            ),
+  /// The whole row toggles, and screen readers get title and state together.
+  Widget _buildSwitch({
+    required String title,
+    required bool value,
+    required ValueChanged<bool> onChanged,
+  }) {
+    return meGroupCard(
+      context,
+      children: [
+        SwitchListTile(
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: AppDimensions.spacing,
           ),
-
-          // 说明文字
-          Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppDimensions.spacing,
-              vertical: AppDimensions.spacingS,
-            ),
-            child: Text(
-              l10n?.settingsAutoTranslateDescription ?? 'Automatically translate messages received in chat to your selected language.',
-              style: TextStyle(fontSize: 13, color: context.textSecondary),
-            ),
+          title: Text(
+            title,
+            style: AppTextStyles.bodyLarge.copyWith(color: context.textPrimary),
           ),
+          value: value,
+          onChanged: _isSaving ? null : onChanged,
+          activeTrackColor: AppColors.primaryOf(context),
+        ),
+      ],
+    );
+  }
 
-          const SizedBox(height: AppDimensions.spacing),
-
-          // 卡片3：智能回复翻译开关
-          Container(
-            margin: const EdgeInsets.symmetric(
-              horizontal: AppDimensions.spacing,
-            ),
-            decoration: chatCardDecoration(context),
-            clipBehavior: Clip.antiAlias,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppDimensions.spacing,
-                vertical: 6,
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      l10n?.ui3SmartReplyTranslation ??
-                          'Smart reply translation',
-                      style: TextStyle(
-                        fontSize: 16,
-                        color: context.textPrimary,
-                      ),
-                    ),
-                  ),
-                  Switch(
-                    value: _smartReplyTranslate,
-                    onChanged: _isSaving
-                        ? null
-                        : (value) => _applySettingsUpdate(
-                            autoTranslate: _autoTranslate,
-                            targetLanguage: _targetLanguage,
-                            smartReplyTranslate: value,
-                          ),
-                    activeTrackColor: AppColors.primaryOf(context),
-                  ),
-                ],
-              ),
-            ),
-          ),
-
-          // 说明文字
-          Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppDimensions.spacing,
-              vertical: AppDimensions.spacingS,
-            ),
-            child: Text(
-              l10n?.ui3SmartReplyTranslationDesc ?? 'Automatically translate your messages to match the recipient\'s language before sending.',
-              style: TextStyle(fontSize: 13, color: context.textSecondary),
-            ),
-          ),
-        ],
+  Widget _buildNote(String text) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppDimensions.spacing,
+        AppDimensions.spacingS,
+        AppDimensions.spacing,
+        AppDimensions.spacingXL,
+      ),
+      child: Text(
+        text,
+        style: AppTextStyles.bodySmall.copyWith(color: context.textSecondary),
       ),
     );
   }

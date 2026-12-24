@@ -3,18 +3,22 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/chat_colors.dart';
-import '../../../core/theme/chat_contrast.dart';
+import '../../../core/theme/app_text_styles.dart';
 import '../../../domain/entities/points/redemption_item.dart';
 import '../../blocs/points/points_bloc.dart';
 import '../../blocs/points/points_event.dart';
 import '../../blocs/points/points_state.dart';
 import '../../../core/theme/app_dimensions.dart';
+import '../../../../l10n/app_localizations.dart';
+import '../../widgets/common/common_widgets.dart';
+import '../../widgets/common/me_style_widgets.dart';
+import '../../widgets/community/community_parts.dart';
+import 'points_parts.dart';
 
 /// Redemption store page where users spend points on items.
 ///
 /// Features:
-/// - Grid display of redemption items
+/// - List of redemption items
 /// - Available points shown at top
 /// - Redeem button with stock / affordability checks
 /// - Confirmation dialog before redeeming
@@ -44,25 +48,16 @@ class _RedemptionPageState extends State<RedemptionPage> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
     return Scaffold(
       backgroundColor: context.pageBackground,
-      appBar: AppBar(
-        title: const Text('Redeem Points'),
-        backgroundColor: context.navBarColor,
-        elevation: 0.5,
-      ),
+      appBar: const N42AppBar(title: 'Redeem Points'),
       body: BlocConsumer<PointsBloc, PointsState>(
         listenWhen: (previous, current) =>
             previous.redemptionStatus != current.redemptionStatus,
         listener: (context, state) {
           if (state.redemptionStatus == PointsRedemptionStatus.succeeded) {
             ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('Item redeemed successfully!'),
-                backgroundColor: AppColors.success,
-              ),
+              const SnackBar(content: Text('Item redeemed successfully!')),
             );
             context.read<PointsBloc>().add(
               const PointsClearRedemptionFeedback(),
@@ -73,7 +68,7 @@ class _RedemptionPageState extends State<RedemptionPage> {
                 content: Text(
                   state.redemptionErrorMessage ?? 'Redemption failed',
                 ),
-                backgroundColor: AppColors.error,
+                backgroundColor: AppColors.errorFill,
               ),
             );
             context.read<PointsBloc>().add(
@@ -84,64 +79,64 @@ class _RedemptionPageState extends State<RedemptionPage> {
         builder: (context, state) {
           final config = state.config;
           if (config != null && !config.isEnabled) {
-            return _buildUnavailableState(
-              context,
+            return const PointsUnavailableState(
               message: 'Points are disabled in this room.',
             );
           }
 
-          if (state.redemptionItemsStatus == PointsLoadStatus.loading &&
-              state.redemptionItems.isEmpty) {
-            return const Center(child: CircularProgressIndicator());
-          }
-
-          if (state.redemptionItemsStatus == PointsLoadStatus.error &&
-              state.redemptionItems.isEmpty) {
-            return _buildErrorState(context, state.redemptionItemsErrorMessage);
+          final items = state.redemptionItems;
+          if (items.isEmpty) {
+            if (state.redemptionItemsStatus == PointsLoadStatus.loading) {
+              return const CommunityListSkeleton();
+            }
+            if (state.redemptionItemsStatus == PointsLoadStatus.error) {
+              return CommunityErrorState(
+                reason: state.redemptionItemsErrorMessage,
+                onRetry: _loadItems,
+              );
+            }
           }
 
           return RefreshIndicator(
             onRefresh: () async => _loadItems(),
             color: AppColors.primaryOf(context),
             child: CustomScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
               slivers: [
-                SliverToBoxAdapter(child: _buildPointsHeader(context, state)),
-                if (state.redemptionItems.isEmpty)
-                  SliverFillRemaining(child: _buildEmptyState(context))
-                else
-                  SliverPadding(
-                    padding: const EdgeInsets.all(AppDimensions.spacing),
-                    sliver: SliverGrid(
-                      gridDelegate:
-                          const SliverGridDelegateWithFixedCrossAxisCount(
-                            crossAxisCount: 2,
-                            mainAxisSpacing: 12,
-                            crossAxisSpacing: 12,
-                            // Fixed extent: room for a 44pt redeem button and
-                            // 130% text at 320pt width.
-                            mainAxisExtent: 280,
-                          ),
-                      delegate: SliverChildBuilderDelegate((context, index) {
-                        final item = state.redemptionItems[index];
-                        final canAfford =
-                            (state.balance?.availablePoints ?? 0) >= item.cost;
-                        return _RedemptionCard(
-                          item: item,
-                          canAfford: canAfford,
-                          isRedeeming:
-                              state.redemptionStatus ==
-                                  PointsRedemptionStatus.inProgress &&
-                              state.redeemingItemId == item.id,
-                          isBusy:
-                              state.redemptionStatus ==
-                              PointsRedemptionStatus.inProgress,
-                          isDark: isDark,
-                          onRedeem: () =>
-                              _showRedeemConfirmation(context, item, canAfford),
-                        );
-                      }, childCount: state.redemptionItems.length),
+                SliverToBoxAdapter(child: _buildPointsHeader(state)),
+                if (items.isEmpty)
+                  const SliverFillRemaining(
+                    child: N42EmptyState(
+                      icon: Icons.storefront_outlined,
+                      iconSize: 56,
+                      title: 'No items available',
+                      description: 'Check back later for new rewards',
                     ),
+                  )
+                else
+                  CommunitySliverCard(
+                    itemCount: items.length,
+                    itemBuilder: (context, index) {
+                      final item = items[index];
+                      final canAfford =
+                          (state.balance?.availablePoints ?? 0) >= item.cost;
+                      final isBusy =
+                          state.redemptionStatus ==
+                          PointsRedemptionStatus.inProgress;
+                      return _RedemptionRow(
+                        item: item,
+                        isBalanceKnown: state.balance != null,
+                        canAfford: canAfford,
+                        isRedeeming: isBusy && state.redeemingItemId == item.id,
+                        isBusy: isBusy,
+                        onRedeem: () =>
+                            _showRedeemConfirmation(context, item, canAfford),
+                      );
+                    },
                   ),
+                const SliverToBoxAdapter(
+                  child: SizedBox(height: AppDimensions.spacingXL),
+                ),
               ],
             ),
           );
@@ -150,158 +145,24 @@ class _RedemptionPageState extends State<RedemptionPage> {
     );
   }
 
-  Widget _buildPointsHeader(BuildContext context, PointsState state) {
-    return Container(
-      margin: const EdgeInsets.all(AppDimensions.spacing),
-      padding: const EdgeInsets.all(AppDimensions.spacing),
-      decoration: BoxDecoration(
-        color: context.surfaceColor,
-        borderRadius: BorderRadius.circular(AppDimensions.radiusL),
+  Widget _buildPointsHeader(PointsState state) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppDimensions.spacing,
+        AppDimensions.spacingS,
+        AppDimensions.spacing,
+        AppDimensions.spacingM,
       ),
-      child: Row(
-        children: [
-          const Icon(Icons.stars_outlined, color: AppColors.warning, size: 28),
-          const SizedBox(width: AppDimensions.spacingM),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Available Points',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 12,
-                  height: 1.3,
-                  color: context.textSecondary,
-                ),
-              ),
-              Text(
-                '${state.balance?.availablePoints ?? 0}',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 22,
-                  height: 1.3,
-                  fontWeight: FontWeight.w700,
-                  color: context.textPrimary,
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildEmptyState(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            Icons.storefront_outlined,
-            size: 64,
-            color: context.textTertiary,
-          ),
-          const SizedBox(height: AppDimensions.spacing),
-          Text(
-            'No items available',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 16,
-              height: 1.3,
-              color: context.textSecondary,
-            ),
-          ),
-          const SizedBox(height: AppDimensions.spacingS),
-          Text(
-            'Check back later for new rewards',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 14,
-              height: 1.3,
-              color: context.textSupporting,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildErrorState(BuildContext context, String? errorMessage) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(AppDimensions.spacingXXL),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.error_outline, size: 48, color: AppColors.error),
-            const SizedBox(height: AppDimensions.spacing),
-            Text(
-              'Failed to load rewards',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 16,
-                height: 1.3,
-                fontWeight: FontWeight.w500,
-                color: context.textPrimary,
-              ),
-            ),
-            if (errorMessage != null) ...[
-              const SizedBox(height: AppDimensions.spacingS),
-              Text(
-                errorMessage,
-                textAlign: TextAlign.center,
-                maxLines: 3,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 13,
-                  height: 1.4,
-                  color: context.textSecondary,
-                ),
-              ),
-            ],
-            const SizedBox(height: AppDimensions.spacingXL),
-            OutlinedButton(onPressed: _loadItems, child: const Text('Retry')),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildUnavailableState(
-    BuildContext context, {
-    required String message,
-  }) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(AppDimensions.spacingXXL),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(
-              Icons.block_outlined,
-              size: 48,
-              color: AppColors.warning,
-            ),
-            const SizedBox(height: AppDimensions.spacing),
-            Text(
-              message,
-              textAlign: TextAlign.center,
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 15,
-                height: 1.4,
-                fontWeight: FontWeight.w500,
-                color: context.textPrimary,
-              ),
-            ),
-          ],
-        ),
+      child: PointsNumberCard(
+        label: 'Available Points',
+        value: state.balance?.availablePoints,
+        child: state.balanceStatus == PointsLoadStatus.error
+            ? N42Button.text(
+                text: S.of(context)?.commonTapToRetry ?? 'Tap to retry',
+                icon: Icons.refresh,
+                onPressed: _loadItems,
+              )
+            : null,
       ),
     );
   }
@@ -327,8 +188,7 @@ class _RedemptionPageState extends State<RedemptionPage> {
               const SizedBox(height: AppDimensions.spacingS),
               Text(
                 item.description,
-                style: TextStyle(
-                  fontSize: 13,
+                style: AppTextStyles.bodySmall.copyWith(
                   color: dialogContext.textSecondary,
                 ),
               ),
@@ -338,7 +198,7 @@ class _RedemptionPageState extends State<RedemptionPage> {
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(),
               child: Text(
-                'Cancel',
+                S.of(dialogContext)?.commonCancel ?? 'Cancel',
                 style: TextStyle(color: dialogContext.textSecondary),
               ),
             ),
@@ -366,199 +226,87 @@ class _RedemptionPageState extends State<RedemptionPage> {
   }
 }
 
-// =============================================================================
-// Private widgets
-// =============================================================================
-
-class _RedemptionCard extends StatelessWidget {
+class _RedemptionRow extends StatelessWidget {
   final RedemptionItem item;
+  final bool isBalanceKnown;
   final bool canAfford;
   final bool isRedeeming;
   final bool isBusy;
-  final bool isDark;
   final VoidCallback onRedeem;
 
-  const _RedemptionCard({
+  const _RedemptionRow({
     required this.item,
+    required this.isBalanceKnown,
     required this.canAfford,
     required this.isRedeeming,
     required this.isBusy,
-    required this.isDark,
     required this.onRedeem,
   });
 
   @override
   Widget build(BuildContext context) {
-    final isDisabled = !item.canRedeem || !canAfford || isBusy;
-    // System red is 3.55:1 on white; use a text-safe shade of it.
-    final errorText = ChatContrast.onTint(
-      AppColors.error,
-      [context.surfaceColor],
-      dark: context.isDarkMode,
-      alpha: 0,
-    );
+    final blocked = _blockedReason;
+    final note = AppTextStyles.bodySmall.copyWith(color: context.textSecondary);
 
-    return Container(
-      decoration: BoxDecoration(
-        color: context.surfaceColor,
-        borderRadius: BorderRadius.circular(AppDimensions.radiusL),
-        boxShadow: isDark
-            ? null
-            : [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.04),
-                  blurRadius: 8,
-                  offset: const Offset(0, 2),
-                ),
-              ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+    return Padding(
+      padding: const EdgeInsets.all(AppDimensions.spacing),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Image placeholder
+          meIconBox(context, _categoryIcon),
+          const SizedBox(width: AppDimensions.spacingM),
           Expanded(
-            flex: 3,
-            child: Container(
-              decoration: BoxDecoration(
-                color: _categoryColor.withValues(alpha: 0.12),
-                borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  item.name,
+                  style: AppTextStyles.headlineSmall.copyWith(
+                    color: context.textPrimary,
+                  ),
                 ),
-              ),
-              child: Center(
-                child: Icon(_categoryIcon, size: 40, color: _categoryColor),
-              ),
+                if (item.description.isNotEmpty)
+                  Text(item.description, style: note),
+                const SizedBox(height: AppDimensions.spacingXS),
+                Text(
+                  [
+                    '${item.cost} pts',
+                    if (item.stock != null) '${item.stock} left',
+                  ].join(' · '),
+                  style: AppTextStyles.bodyMedium.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: context.textPrimary,
+                  ),
+                ),
+                if (blocked != null) Text(blocked, style: note),
+              ],
             ),
           ),
-          // Info section
-          Expanded(
-            flex: 4,
-            child: Padding(
-              padding: const EdgeInsets.all(10),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    item.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 13,
-                      height: 1.3,
-                      fontWeight: FontWeight.w600,
-                      color: context.textPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    item.description,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 11,
-                      height: 1.4,
-                      color: context.textSupporting,
-                    ),
-                  ),
-                  const Spacer(),
-                  // Cost and stock
-                  Row(
-                    children: [
-                      Text(
-                        '${item.cost} pts',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 13,
-                          height: 1.3,
-                          fontWeight: FontWeight.w700,
-                          color: canAfford
-                              ? AppColors.primaryOnTintOf(context)
-                              : errorText,
-                        ),
-                      ),
-                      const Spacer(),
-                      if (item.stock != null)
-                        Text(
-                          '${item.stock} left',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 11,
-                            height: 1.3,
-                            color: item.isInStock
-                                ? context.textSupporting
-                                : errorText,
-                          ),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  // Redeem button
-                  SizedBox(
-                    width: double.infinity,
-                    height: 44,
-                    child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: isDisabled
-                            ? ChatColors.of(context).disabledFill
-                            : AppColors.primaryFillOf(context),
-                        foregroundColor: isDisabled
-                            ? AppColors.textDisabled
-                            : Colors.white,
-                        elevation: 0,
-                        padding: EdgeInsets.zero,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                      ),
-                      onPressed: isDisabled ? null : onRedeem,
-                      child: Text(
-                        _buttonLabel,
-                        style: const TextStyle(fontSize: 12),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+          const SizedBox(width: AppDimensions.spacingS),
+          // A button only where it can work; the reason stands in the text.
+          if (item.canRedeem && canAfford)
+            N42Button.secondary(
+              text: 'Redeem',
+              expanded: false,
+              isLoading: isRedeeming,
+              onPressed: isBusy ? null : onRedeem,
             ),
-          ),
         ],
       ),
     );
   }
 
-  String get _buttonLabel {
-    if (isRedeeming) return 'Redeeming...';
+  String? get _blockedReason {
     if (!item.isAvailable) return 'Unavailable';
     if (!item.isInStock) return 'Out of stock';
-    if (!canAfford) return 'Not enough pts';
-    return 'Redeem';
+    if (isBalanceKnown && !canAfford) return 'Not enough pts';
+    return null;
   }
 
-  IconData get _categoryIcon {
-    switch (item.category) {
-      case RedemptionCategory.role:
-        return Icons.shield_outlined;
-      case RedemptionCategory.badge:
-        return Icons.military_tech_outlined;
-      case RedemptionCategory.feature:
-        return Icons.auto_awesome_outlined;
-      case RedemptionCategory.custom:
-        return Icons.card_giftcard_outlined;
-    }
-  }
-
-  Color get _categoryColor {
-    switch (item.category) {
-      case RedemptionCategory.role:
-        return AppColors.info;
-      case RedemptionCategory.badge:
-        return AppColors.warning;
-      case RedemptionCategory.feature:
-        return AppColors.primary;
-      case RedemptionCategory.custom:
-        return const Color(0xFF9C27B0);
-    }
-  }
+  IconData get _categoryIcon => switch (item.category) {
+    RedemptionCategory.role => Icons.shield_outlined,
+    RedemptionCategory.badge => Icons.military_tech_outlined,
+    RedemptionCategory.feature => Icons.auto_awesome_outlined,
+    RedemptionCategory.custom => Icons.card_giftcard_outlined,
+  };
 }

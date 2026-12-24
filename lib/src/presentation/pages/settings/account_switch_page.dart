@@ -15,6 +15,7 @@ import '../../blocs/auth/auth_bloc.dart';
 import '../../blocs/auth/auth_event.dart';
 import '../../blocs/auth/auth_state.dart';
 import '../../widgets/common/common_widgets.dart';
+import '../../widgets/settings/settings_hub_widgets.dart';
 import '../auth/login_page.dart';
 
 class AccountSwitchPage extends StatefulWidget {
@@ -178,7 +179,7 @@ class _AccountSwitchPageState extends State<AccountSwitchPage> {
                 ),
               Expanded(
                 child: _isLoading
-                    ? const Center(child: CircularProgressIndicator())
+                    ? const SettingsSkeleton(groups: [1, 1])
                     : _loadFailed
                     ? N42EmptyState(
                         icon: Icons.cloud_off_outlined,
@@ -187,9 +188,6 @@ class _AccountSwitchPageState extends State<AccountSwitchPage> {
                         onButtonPressed: _loadAccounts,
                       )
                     : ListView(
-                        padding: EdgeInsets.only(
-                          bottom: MediaQuery.paddingOf(context).bottom,
-                        ),
                         children: [
                           Padding(
                             padding: const EdgeInsets.all(
@@ -252,13 +250,6 @@ class _AccountSwitchPageState extends State<AccountSwitchPage> {
                                                       )
                                                     : BorderSide.none),
                                         ),
-                                        elevation: 0,
-                                        shadowColor: account.isCurrent
-                                            ? Colors.transparent
-                                            : AppColors.cardShadow.withValues(
-                                                alpha: 0.08,
-                                              ),
-                                        surfaceTintColor: Colors.transparent,
                                         clipBehavior: Clip.antiAlias,
                                         child: _AccountTile(
                                           account: account,
@@ -274,22 +265,30 @@ class _AccountSwitchPageState extends State<AccountSwitchPage> {
                                 ],
                               ),
                             ),
-                          const SizedBox(height: AppDimensions.spacing),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: AppDimensions.spacing,
-                            ),
-                            child: N42Button.primary(
-                              text: l10n.accountAdd,
-                              onPressed: !_busy ? _openAddAccount : null,
-                            ),
-                          ),
-                          const SizedBox(height: AppDimensions.spacingXL),
                         ],
                       ),
               ),
             ],
           ),
+          bottomNavigationBar: _isLoading || _loadFailed
+              ? null
+              : SafeArea(
+                  minimum: const EdgeInsets.fromLTRB(
+                    AppDimensions.spacing,
+                    AppDimensions.spacingS,
+                    AppDimensions.spacing,
+                    AppDimensions.spacing,
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      N42Button.primary(
+                        text: l10n!.accountAdd,
+                        onPressed: !_busy ? _openAddAccount : null,
+                      ),
+                    ],
+                  ),
+                ),
         ),
       ),
     );

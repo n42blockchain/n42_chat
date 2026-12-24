@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:path_provider/path_provider.dart';
 
@@ -102,46 +103,13 @@ class StorageManagerService {
       return _cachedStorageInfo!;
     }
 
-    try {
-      final appDir = await getApplicationDocumentsDirectory();
-      final cacheDir = await getTemporaryDirectory();
-
-      int mediaSize = 0;
-      int fileSize = 0;
-      int otherSize = 0;
-      final cacheSize = await _directorySize(cacheDir);
-
-      // 扫描应用目录
-      await for (final entity in appDir.list(recursive: true)) {
-        if (entity is File) {
-          final size = await entity.length();
-          final ext = entity.path.split('.').last.toLowerCase();
-
-          if (MediaExtensions.isMedia(ext)) {
-            mediaSize += size;
-          } else if (MediaExtensions.isDocument(ext)) {
-            fileSize += size;
-          } else {
-            otherSize += size;
-          }
-        }
-      }
-
-      final info = StorageInfo(
-        totalSize: mediaSize + fileSize + cacheSize + otherSize,
-        mediaSize: mediaSize,
-        fileSize: fileSize,
-        cacheSize: cacheSize,
-        otherSize: otherSize,
-      );
-
-      _cachedStorageInfo = info;
-      _cacheTimestamp = DateTime.now();
-      return info;
-    } catch (e) {
-      debugLog('StorageManagerService: Failed to get storage usage: $e');
-      return const StorageInfo();
-    }
+    final appDir = await getApplicationDocumentsDirectory();
+    final cacheDir = await getTemporaryDirectory();
+    // Not caught: the caller must tell "could not read" from "0 bytes used".
+    final info = await _scanUsageInBackground(appDir.path, cacheDir.path);
+    _cachedStorageInfo = info;
+    _cacheTimestamp = DateTime.now();
+    return info;
   }
 
   /// 清除存储使用缓存（清理操作后应调用）
@@ -281,40 +249,25 @@ class StorageManagerService {
       final client = _clientManager?.client;
       if (client == null) return [];
 
-      final rooms = client.rooms;
+      final rooms = client.rooms.toList();
       final appDir = await getApplicationDocumentsDirectory();
       final results = <RoomStorageInfo>[];
 
-      for (final room in rooms) {
-        final roomCacheDir =
-            Directory('${appDir.path}/matrix_cache/${room.id}');
-        int totalSize = 0;
-        int mediaCount = 0;
-        int fileCount = 0;
-
-        if (roomCacheDir.existsSync()) {
-          await for (final entity in roomCacheDir.list(recursive: true)) {
-            if (entity is File) {
-              totalSize += await entity.length();
-              final ext = entity.path.split('.').last.toLowerCase();
-              if (MediaExtensions.isMedia(ext)) {
-                mediaCount++;
-              } else {
-                fileCount++;
-              }
-            }
-          }
-        }
-
-        if (totalSize > 0) {
-          results.add(RoomStorageInfo(
-            roomId: room.id,
-            roomName: room.getLocalizedDisplayname(),
-            totalSize: totalSize,
-            mediaCount: mediaCount,
-            fileCount: fileCount,
-          ));
-        }
+      final usage = await _scanRoomsInBackground([
+        for (final room in rooms) '${appDir.path}/matrix_cache/${room.id}',
+      ]);
+      for (var i = 0; i < usage.length; i++) {
+        final (:size, :media, :other) = usage[i];
+        if (size == 0) continue;
+        results.add(
+          RoomStorageInfo(
+            roomId: rooms[i].id,
+            roomName: rooms[i].getLocalizedDisplayname(),
+            totalSize: size,
+            mediaCount: media,
+            fileCount: other,
+          ),
+        );
       }
 
       results.sort((a, b) => b.totalSize.compareTo(a.totalSize));
@@ -324,18 +277,75 @@ class StorageManagerService {
       return [];
     }
   }
+}
 
-  Future<int> _directorySize(Directory dir) async {
-    int size = 0;
+// The scans visit every file, so they run in a background isolate. These are
+// top-level functions so that only the paths are sent, never the service.
+
+Future<StorageInfo> _scanUsageInBackground(String appPath, String cachePath) =>
+    Isolate.run(() => _scanUsage(appPath, cachePath));
+
+Future<List<({int size, int media, int other})>> _scanRoomsInBackground(
+  List<String> paths,
+) => Isolate.run(() => [for (final path in paths) _scanRoom(path)]);
+
+StorageInfo _scanUsage(String appPath, String cachePath) {
+  var media = 0, file = 0, cache = 0, other = 0;
+  _visitFiles(appPath, (extension, size) {
+    if (MediaExtensions.isMedia(extension)) {
+      media += size;
+    } else if (MediaExtensions.isDocument(extension)) {
+      file += size;
+    } else {
+      other += size;
+    }
+  });
+  if (Directory(cachePath).existsSync()) {
+    _visitFiles(cachePath, (_, size) => cache += size);
+  }
+  return StorageInfo(
+    totalSize: media + file + cache + other,
+    mediaSize: media,
+    fileSize: file,
+    cacheSize: cache,
+    otherSize: other,
+  );
+}
+
+({int size, int media, int other}) _scanRoom(String path) {
+  var size = 0, media = 0, other = 0;
+  if (Directory(path).existsSync()) {
+    _visitFiles(path, (extension, bytes) {
+      size += bytes;
+      MediaExtensions.isMedia(extension) ? media++ : other++;
+    });
+  }
+  return (size: size, media: media, other: other);
+}
+
+/// Visits every file below [root]. Entries that disappear or cannot be read
+/// during the walk are skipped; only an unreadable [root] throws.
+void _visitFiles(String root, void Function(String extension, int size) visit) {
+  final pending = [Directory(root)];
+  while (pending.isNotEmpty) {
+    final dir = pending.removeLast();
+    final List<FileSystemEntity> entries;
     try {
-      await for (final entity in dir.list(recursive: true)) {
-        if (entity is File) {
-          size += await entity.length();
+      entries = dir.listSync(followLinks: false);
+    } on FileSystemException {
+      if (dir.path == root) rethrow;
+      continue;
+    }
+    for (final entry in entries) {
+      if (entry is Directory) {
+        pending.add(entry);
+      } else if (entry is File) {
+        try {
+          visit(entry.path.split('.').last, entry.lengthSync());
+        } on FileSystemException {
+          // Deleted since the listing.
         }
       }
-    } catch (e) {
-      debugLog('StorageManagerService: Failed to calculate directory size: $e');
     }
-    return size;
   }
 }

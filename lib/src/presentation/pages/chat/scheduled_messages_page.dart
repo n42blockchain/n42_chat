@@ -12,7 +12,6 @@ import 'package:n42_chat/l10n/app_localizations.dart';
 import '../../../core/di/injection.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/app_icons.dart';
 import '../../../data/datasources/local/preferences_datasource.dart';
 import '../../../domain/entities/message_entity.dart';
 import '../../../data/services/scheduled_draft_operation.dart';
@@ -26,6 +25,9 @@ import '../../blocs/chat/chat_bloc.dart';
 import '../../blocs/chat/chat_event.dart';
 import '../../blocs/chat/scheduled_message_origin.dart';
 import '../../../core/theme/app_dimensions.dart';
+import '../../../core/theme/app_text_styles.dart';
+import '../../../core/theme/chat_card_decoration.dart';
+import '../../widgets/common/common_widgets.dart';
 
 class ScheduledMessagesPage extends StatefulWidget {
   final String roomId;
@@ -899,21 +901,10 @@ class _ScheduledMessagesPageState extends State<ScheduledMessagesPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: context.pageBackground,
-      appBar: AppBar(
-        backgroundColor: context.navBarColor,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        title: Text(
-          S.of(context)?.scheduledMessagesTitle ?? 'Scheduled messages',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            color: context.textPrimary,
-            fontSize: 17,
-            fontWeight: FontWeight.w600,
-            height: 1.3,
-          ),
-        ),
+      appBar: N42AppBar(
+        title: S.of(context)?.scheduledMessagesTitle ?? 'Scheduled messages',
+        showBackButton: true,
+        onBackPressed: () => Navigator.pop(context),
         actions: [
           IconButton(
             key: const ValueKey('scheduled-recovery-import'),
@@ -934,16 +925,11 @@ class _ScheduledMessagesPageState extends State<ScheduledMessagesPage> {
             onPressed: _savingRecovery ? null : _openRecoveryCopies,
           ),
         ],
-        leading: IconButton(
-          icon: Icon(AppIcons.back, color: context.textPrimary, size: 20),
-          tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-          onPressed: () => Navigator.pop(context),
-        ),
       ),
       body: RefreshIndicator(
         onRefresh: _loadDrafts,
         child: _isLoading
-            ? const Center(child: CircularProgressIndicator())
+            ? const _DraftListSkeleton()
             : (_loadFailed
                   ? _buildLoadError()
                   : _drafts.isEmpty
@@ -974,7 +960,9 @@ class _ScheduledMessagesPageState extends State<ScheduledMessagesPage> {
         Text(
           S.of(context)?.commonLoadFailed ?? 'Failed to load',
           textAlign: TextAlign.center,
-          style: TextStyle(color: context.textPrimary),
+          style: AppTextStyles.headlineMedium.copyWith(
+            color: context.textPrimary,
+          ),
         ),
         const SizedBox(height: AppDimensions.spacing),
         Center(
@@ -1025,10 +1013,7 @@ class _ScheduledMessagesPageState extends State<ScheduledMessagesPage> {
             S.of(context)?.scheduledMessagesEmpty ??
                 'No scheduled messages yet',
             textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w600,
-              height: 1.3,
+            style: AppTextStyles.headlineMedium.copyWith(
               color: context.textPrimary,
             ),
           ),
@@ -1041,11 +1026,8 @@ class _ScheduledMessagesPageState extends State<ScheduledMessagesPage> {
           child: Text(
             S.of(context)?.scheduledMessagesHint ?? 'Long press Send, Photos, Files, a GIF or a sticker to schedule a message.',
             textAlign: TextAlign.center,
-
-            style: TextStyle(
-              fontSize: 13,
-              height: 1.4,
-              color: context.textSecondary,
+            style: AppTextStyles.bodyMedium.copyWith(
+              color: context.textSupporting,
             ),
           ),
         ),
@@ -1063,27 +1045,28 @@ class _ScheduledMessagesPageState extends State<ScheduledMessagesPage> {
                   messageId: draft.messageId,
                 ) !=
                 null);
-    final cardColor = context.surfaceColor;
-    final secondaryColor = context.textSecondary;
+    final secondary = AppTextStyles.bodySmall.copyWith(
+      color: context.textSupporting,
+    );
 
     return Container(
       padding: const EdgeInsets.all(AppDimensions.spacing),
-      decoration: BoxDecoration(
-        color: cardColor,
-        borderRadius: BorderRadius.circular(AppDimensions.radiusXL),
-      ),
+      decoration: chatCardDecoration(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(_iconForDraft(draft), size: 18, color: AppColors.info),
+              Icon(
+                _iconForDraft(draft),
+                size: AppDimensions.spacingL,
+                color: context.textSecondary,
+              ),
               const SizedBox(width: AppDimensions.spacingS),
               Expanded(
                 child: Text(
                   _formatScheduledAt(draft.scheduledAt),
-                  style: TextStyle(
-                    fontSize: 14,
+                  style: AppTextStyles.bodyMedium.copyWith(
                     fontWeight: FontWeight.w600,
                     color: context.textPrimary,
                   ),
@@ -1091,41 +1074,50 @@ class _ScheduledMessagesPageState extends State<ScheduledMessagesPage> {
               ),
             ],
           ),
-          Align(
-            alignment: AlignmentDirectional.centerEnd,
-            child: TextButton(
-              onPressed: accepted || _cancelling.contains(draft.messageId)
-                  ? null
-                  : () => _cancelDraft(draft),
-              child: Text(S.of(context)?.commonCancel ?? 'Cancel'),
+          const SizedBox(height: AppDimensions.spacingM),
+          Text(
+            draft.text,
+            style: AppTextStyles.bodyLarge.copyWith(color: context.textPrimary),
+          ),
+          const SizedBox(height: AppDimensions.spacingM),
+          // Side by side, or on two lines when large text needs the width.
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                _buildChip(label: _localizedType(draft)),
+                TextButton(
+                  onPressed: accepted || _cancelling.contains(draft.messageId)
+                      ? null
+                      : () => _cancelDraft(draft),
+                  child: Text(S.of(context)?.commonCancel ?? 'Cancel'),
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: 10),
-          _buildChip(label: _localizedType(draft)),
           if (accepted) ...[
-            const SizedBox(height: 10),
-            Text(S.of(context)?.chatMessageSent ?? 'Sent'),
+            const SizedBox(height: AppDimensions.spacingS),
+            Text(S.of(context)?.chatMessageSent ?? 'Sent', style: secondary),
           ],
           if (!accepted && draft.deliveryUnconfirmed) ...[
-            const SizedBox(height: 10),
+            const SizedBox(height: AppDimensions.spacingS),
             Text(
               S.of(context)?.scheduledDeliveryUnconfirmed ??
                   'Delivery not confirmed',
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
+              style: AppTextStyles.bodySmall.copyWith(
+                color: AppColors.errorTextOf(context),
+              ),
             ),
           ],
           if (!accepted && draft.retryAt != null) ...[
-            const SizedBox(height: 6),
+            const SizedBox(height: AppDimensions.spacingXS),
             Text(
               '${S.of(context)?.commonRetry ?? 'Retry'}: ${_formatScheduledAt(draft.retryAt!)}',
-              style: TextStyle(color: secondaryColor),
+              style: secondary,
             ),
           ],
-          const SizedBox(height: 10),
-          Text(
-            draft.text,
-            style: TextStyle(fontSize: 15, color: context.textPrimary),
-          ),
           if (draft.pollOptions.isNotEmpty ||
               draft.mentionsRoom ||
               draft.mentionedUserIds.isNotEmpty ||
@@ -1154,7 +1146,7 @@ class _ScheduledMessagesPageState extends State<ScheduledMessagesPage> {
               ],
             ),
           ],
-          const SizedBox(height: 10),
+          const SizedBox(height: AppDimensions.spacingS),
           Text(
             S
                     .of(context)
@@ -1162,7 +1154,7 @@ class _ScheduledMessagesPageState extends State<ScheduledMessagesPage> {
                       _formatScheduledAt(draft.createdAt),
                     ) ??
                 'Created ${_formatScheduledAt(draft.createdAt)}',
-            style: TextStyle(fontSize: 12, color: secondaryColor),
+            style: secondary,
           ),
         ],
       ),
@@ -1188,12 +1180,12 @@ class _ScheduledMessagesPageState extends State<ScheduledMessagesPage> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: AppColors.primaryOf(context).withValues(alpha: 0.1),
+        color: context.pageBackground,
         borderRadius: BorderRadius.circular(AppDimensions.radiusFull),
       ),
       child: Text(
         label,
-        style: TextStyle(fontSize: 12, color: context.textPrimary),
+        style: AppTextStyles.bodySmall.copyWith(color: context.textPrimary),
       ),
     );
   }
@@ -1225,5 +1217,46 @@ class _ScheduledMessagesPageState extends State<ScheduledMessagesPage> {
       alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
     );
     return '$date $time';
+  }
+}
+
+/// Placeholder with the shape of the draft cards.
+class _DraftListSkeleton extends StatelessWidget {
+  const _DraftListSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    Widget bar(double width) => Container(
+      width: width,
+      height: 14,
+      decoration: BoxDecoration(
+        color: AppColors.placeholderOf(context.isDarkMode),
+        borderRadius: BorderRadius.circular(AppDimensions.radiusS),
+      ),
+    );
+    return Semantics(
+      label: S.of(context)?.commonLoading ?? 'Loading...',
+      child: ListView.separated(
+        physics: const NeverScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(AppDimensions.spacing),
+        itemCount: 3,
+        separatorBuilder: (_, _) =>
+            const SizedBox(height: AppDimensions.spacingM),
+        itemBuilder: (context, _) => Container(
+          padding: const EdgeInsets.all(AppDimensions.spacing),
+          decoration: chatCardDecoration(context),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              bar(148),
+              const SizedBox(height: AppDimensions.spacing),
+              bar(232),
+              const SizedBox(height: AppDimensions.spacing),
+              bar(96),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }

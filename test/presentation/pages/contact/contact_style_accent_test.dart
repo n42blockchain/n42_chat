@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:n42_chat/l10n/app_localizations.dart';
+import 'package:n42_chat/src/core/theme/app_colors.dart';
 import 'package:n42_chat/src/core/di/injection.dart';
 import 'package:n42_chat/src/core/theme/app_dimensions.dart';
 import 'package:n42_chat/src/domain/entities/contact_entity.dart';
@@ -230,8 +231,16 @@ void main() {
             child: const TokenGateSettingsPage(roomId: '!g:example.org'),
           ),
         );
-        final saveText = tester.widget<Text>(find.text('Save'));
-        expect((saveText.style?.color), seed);
+        // Save is the filled primary button; its fill carries the accent.
+        final save = find.ancestor(
+          of: find.text('Save'),
+          matching: find.byType(ElevatedButton),
+        );
+        expect(
+          tester.widget<ElevatedButton>(save).style?.backgroundColor
+              ?.resolve({}),
+          AppColors.primaryFillOf(tester.element(save)),
+        );
       },
     );
   }

@@ -3,13 +3,15 @@ import 'package:flutter/material.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/di/injection.dart';
 import '../../../core/extensions/context_extension.dart';
-import '../../../core/theme/chat_contrast.dart';
 import 'services/game_score_service.dart';
 import 'game_2048/game_2048_page.dart';
 import 'minesweeper/minesweeper_page.dart';
 import 'block_drop/block_drop_page.dart';
 import 'match3/match3_page.dart';
 import '../../../core/theme/app_dimensions.dart';
+import '../../../core/theme/app_text_styles.dart';
+import '../../../core/theme/chat_card_decoration.dart';
+import '../../widgets/common/n42_app_bar.dart';
 
 class GameCenterPage extends StatefulWidget {
   const GameCenterPage({super.key});
@@ -79,38 +81,31 @@ class _GameCenterPageState extends State<GameCenterPage> {
     ];
 
     return Scaffold(
-      appBar: AppBar(title: Text(l10n?.gameCenter ?? 'Games')),
-      body: Padding(
+      backgroundColor: context.pageBackground,
+      appBar: N42AppBar(title: l10n?.gameCenter ?? 'Games'),
+      body: GridView.builder(
         padding: const EdgeInsets.all(AppDimensions.spacing),
-        child: GridView.builder(
-          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 2,
-            crossAxisSpacing: 12,
-            mainAxisSpacing: 12,
-            childAspectRatio: _cardAspectRatio(context),
-          ),
-          itemCount: games.length,
-          itemBuilder: (context, index) {
-            final game = games[index];
-            final high = _highScores[game.id];
-
-            return _buildGameCard(context, game, high, l10n);
-          },
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 2,
+          crossAxisSpacing: 12,
+          mainAxisSpacing: 12,
+          mainAxisExtent: _cardHeight(context),
         ),
+        itemCount: games.length,
+        itemBuilder: (context, index) {
+          final game = games[index];
+          final high = _highScores[game.id];
+
+          return _buildGameCard(context, game, high, l10n);
+        },
       ),
     );
   }
 
-  /// 0.85 by default; taller cards when narrow screens or large text would
-  /// clip the icon + name + two-line description + best score column.
-  double _cardAspectRatio(BuildContext context) {
-    final width = MediaQuery.sizeOf(context).width;
-    final cardWidth = (width - AppDimensions.spacing * 2 - 12) / 2;
-    // 56 icon + 22 gaps + 32 padding + 8 slack; ~61pt of text at 100%.
-    final needed = 118 + MediaQuery.textScalerOf(context).scale(61);
-    final ratio = cardWidth / needed;
-    return ratio < 0.85 ? ratio : 0.85;
-  }
+  /// Fixed chrome (padding, icon, gaps) plus the scaled lines: a name, a
+  /// two-line description and the best score.
+  double _cardHeight(BuildContext context) =>
+      120 + MediaQuery.textScalerOf(context).scale(88);
 
   Widget _buildGameCard(
     BuildContext context,
@@ -118,68 +113,67 @@ class _GameCenterPageState extends State<GameCenterPage> {
     int? highScore,
     S? l10n,
   ) {
-    return Card(
-      elevation: 3,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppDimensions.radiusXL),
-      ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(AppDimensions.radiusXL),
-        onTap: () async {
-          await Navigator.push(
-            context,
-            MaterialPageRoute<void>(builder: (_) => game.page),
-          );
-          await _loadHighScores();
-        },
-        child: Padding(
-          padding: const EdgeInsets.all(AppDimensions.spacing),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Container(
-                width: 56,
-                height: 56,
-                decoration: BoxDecoration(
-                  color: game.color.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(AppDimensions.radiusXL),
+    final radius = BorderRadius.circular(AppDimensions.cardRadius);
+    return DecoratedBox(
+      decoration: chatCardDecoration(context),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: radius,
+          onTap: () async {
+            await Navigator.push(
+              context,
+              MaterialPageRoute<void>(builder: (_) => game.page),
+            );
+            await _loadHighScores();
+          },
+          child: Padding(
+            padding: const EdgeInsets.all(AppDimensions.spacing),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Container(
+                  width: 56,
+                  height: 56,
+                  decoration: BoxDecoration(
+                    color: game.color.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(AppDimensions.radiusL),
+                  ),
+                  child: Icon(game.icon, size: 32, color: game.color),
                 ),
-                child: Icon(game.icon, size: 32, color: game.color),
-              ),
-              const SizedBox(height: AppDimensions.spacingM),
-              Text(
-                game.name,
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: AppDimensions.spacingXS),
-              Text(
-                game.desc,
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 11, color: context.textSecondary),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
-              if (highScore != null) ...[
-                const SizedBox(height: 6),
+                const SizedBox(height: AppDimensions.spacingM),
                 Text(
-                  '${l10n?.gameHighScore ?? 'Best'}: $highScore',
-                  style: TextStyle(
-                    fontSize: 12,
-                    // Game accent shaded to 4.5:1 on the card.
-                    color: ChatContrast.onTint(
-                      game.color,
-                      [Theme.of(context).cardColor],
-                      dark: context.isDarkMode,
-                      alpha: 0,
-                    ),
-                    fontWeight: FontWeight.w600,
+                  game.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTextStyles.headlineSmall.copyWith(
+                    color: context.textPrimary,
                   ),
                 ),
+                const SizedBox(height: AppDimensions.spacingXS),
+                Text(
+                  game.desc,
+                  textAlign: TextAlign.center,
+                  style: AppTextStyles.bodySmall.copyWith(
+                    color: context.textSecondary,
+                  ),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                if (highScore != null) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    '${l10n?.gameHighScore ?? 'Best'}: $highScore',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTextStyles.bodySmall.copyWith(
+                      color: context.textPrimary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ),

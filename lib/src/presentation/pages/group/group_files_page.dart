@@ -3,6 +3,7 @@ import 'package:get_it/get_it.dart';
 
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/extensions/context_extension.dart';
+import '../../../core/extensions/string_extension.dart';
 import '../../../core/services/download_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/matrix_utils.dart' as mx_utils;
@@ -10,6 +11,9 @@ import '../../../data/datasources/matrix/matrix_client_manager.dart';
 import '../../../domain/entities/group_file_entity.dart';
 import '../../../domain/repositories/message_repository.dart';
 import '../../widgets/common/common_widgets.dart';
+import '../../widgets/common/me_style_widgets.dart';
+import '../../widgets/community/community_parts.dart';
+import '../media/media_preview_page.dart';
 import '../../../core/theme/app_dimensions.dart';
 
 /// 群文件页面
@@ -31,80 +35,57 @@ class GroupFilesPage extends StatefulWidget {
   State<GroupFilesPage> createState() => _GroupFilesPageState();
 }
 
-class _GroupFilesPageState extends State<GroupFilesPage>
-    with SingleTickerProviderStateMixin {
+class _GroupFilesPageState extends State<GroupFilesPage> {
   final IMessageRepository _messageRepository =
       GetIt.instance<IMessageRepository>();
   final DownloadService _downloadService = GetIt.instance<DownloadService>();
 
-  late TabController _tabController;
+  static const _filters = [
+    null,
+    GroupFileType.document,
+    GroupFileType.image,
+    GroupFileType.video,
+  ];
+
   List<GroupFileEntity> _files = [];
   bool _isLoading = true;
-  String? _error;
+  bool _loadFailed = false;
   GroupFileType? _currentFilter;
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 4, vsync: this);
-    _tabController.addListener(_onTabChanged);
     _loadFiles();
   }
 
-  @override
-  void dispose() {
-    _tabController.removeListener(_onTabChanged);
-    _tabController.dispose();
-    super.dispose();
-  }
-
-  void _onTabChanged() {
-    if (!_tabController.indexIsChanging) {
-      setState(() {
-        switch (_tabController.index) {
-          case 0:
-            _currentFilter = null;
-          case 1:
-            _currentFilter = GroupFileType.document;
-          case 2:
-            _currentFilter = GroupFileType.image;
-          case 3:
-            _currentFilter = GroupFileType.video;
-        }
-      });
-    }
-  }
-
+  /// Always loads every type: the chips filter this one list.
   Future<void> _loadFiles() async {
     setState(() {
-      _isLoading = true;
-      _error = null;
+      _isLoading = _files.isEmpty;
+      _loadFailed = false;
     });
 
     try {
-      final files = await _messageRepository.getRoomFiles(
-        widget.roomId,
-        type: _currentFilter,
-      );
-      if (mounted) {
-        setState(() {
-          _files = files;
-          _isLoading = false;
-        });
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          _error = e.toString();
-          _isLoading = false;
-        });
+      final files = await _messageRepository.getRoomFiles(widget.roomId);
+      if (!mounted) return;
+      setState(() {
+        _files = files;
+        _isLoading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        _loadFailed = true;
+      });
+      if (_files.isNotEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(S.of(context)?.commonLoadFailed ?? 'Load failed'),
+          ),
+        );
       }
     }
-  }
-
-  List<GroupFileEntity> get _filteredFiles {
-    if (_currentFilter == null) return _files;
-    return _files.where((f) => f.fileType == _currentFilter).toList();
   }
 
   Map<String, String> _buildAuthHeaders(String? url) {
@@ -114,181 +95,98 @@ class _GroupFilesPageState extends State<GroupFilesPage>
     );
   }
 
-  Widget _buildTabBar(BuildContext context) {
-    return TabBar(
-      controller: _tabController,
-      labelColor: AppColors.primaryOf(context),
-      unselectedLabelColor: context.textSecondary,
-      indicatorColor: AppColors.primaryOf(context),
-      tabs: [
-        Tab(text: S.of(context)?.commonAll ?? 'All'),
-        Tab(text: S.of(context)?.groupDocuments ?? 'Docs'),
-        Tab(text: S.of(context)?.groupImages ?? 'Images'),
-        Tab(text: S.of(context)?.groupVideos ?? 'Videos'),
-      ],
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
-    final bgColor = context.pageBackground;
-    final cardColor = context.surfaceColor;
-    final textColor = context.textPrimary;
-
-    // 嵌入模式：不显示 Scaffold+AppBar，仅返回 TabBar + body
-    if (widget.embedded) {
-      return Column(
-        children: [
-          Material(color: cardColor, child: _buildTabBar(context)),
-          Expanded(child: _buildBody(cardColor, textColor)),
-        ],
-      );
-    }
+    final l10n = S.of(context);
+    final content = Column(
+      children: [
+        CommunityFilterBar(
+          labels: [
+            l10n?.commonAll ?? 'All',
+            l10n?.groupDocuments ?? 'Docs',
+            l10n?.groupImages ?? 'Images',
+            l10n?.groupVideos ?? 'Videos',
+          ],
+          selectedIndex: _filters.indexOf(_currentFilter),
+          onSelected: (index) =>
+              setState(() => _currentFilter = _filters[index]),
+        ),
+        Expanded(child: _buildBody()),
+      ],
+    );
+    // 嵌入模式：不显示 Scaffold+AppBar，仅返回内容部分
+    if (widget.embedded) return content;
 
     return Scaffold(
-      backgroundColor: bgColor,
-      appBar: AppBar(
-        backgroundColor: context.navBarColor,
-        elevation: 0,
-        title: Text(
-          S.of(context)?.groupFiles ?? 'Group Files',
-          style: TextStyle(
-            color: textColor,
-            fontSize: 17,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        leading: IconButton(
-          icon: Icon(Icons.arrow_back_rounded, color: textColor),
-          tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-          onPressed: () => Navigator.pop(context),
-        ),
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(46),
-          child: _buildTabBar(context),
-        ),
-      ),
-      body: _buildBody(cardColor, textColor),
+      backgroundColor: context.pageBackground,
+      appBar: N42AppBar(title: l10n?.groupFiles ?? 'Group Files'),
+      body: content,
     );
   }
 
-  Widget _buildBody(Color cardColor, Color textColor) {
-    if (_isLoading) {
-      return Center(
-        child: N42Loading(
-          message: S.of(context)?.commonLoading ?? 'Loading...',
-        ),
-      );
+  Widget _buildBody() {
+    if (_isLoading) return const CommunityListSkeleton();
+    if (_loadFailed && _files.isEmpty) {
+      return CommunityErrorState(onRetry: _loadFiles);
     }
 
-    if (_error != null) {
-      return Center(
-        child: N42EmptyState.error(
-          title: S.of(context)?.commonLoadFailed ?? 'Load failed',
-          description: _error,
-          buttonText: S.of(context)?.commonRetry ?? 'Retry',
-          onButtonPressed: _loadFiles,
-        ),
-      );
-    }
-
-    final files = _filteredFiles;
+    final files = [
+      for (final file in _files)
+        if (_currentFilter == null || file.fileType == _currentFilter) file,
+    ];
     if (files.isEmpty) {
-      return Center(
-        child: N42EmptyState.noData(
-          title: S.of(context)?.groupNoFiles ?? 'No files',
-          description:
-              S.of(context)?.groupNoFilesDescription ??
-              'No files in this group yet',
-        ),
+      return N42EmptyState(
+        icon: Icons.folder_open_outlined,
+        iconSize: 56,
+        title: S.of(context)?.groupNoFiles ?? 'No files',
+        description:
+            S.of(context)?.groupNoFilesDescription ??
+            'No files in this group yet',
       );
     }
 
     return RefreshIndicator(
       onRefresh: _loadFiles,
-      child: ListView.builder(
-        itemCount: files.length,
-        itemBuilder: (context, index) {
-          final file = files[index];
-          return _buildFileItem(file, cardColor, textColor);
-        },
-      ),
-    );
-  }
-
-  Widget _buildFileItem(
-    GroupFileEntity file,
-    Color cardColor,
-    Color textColor,
-  ) {
-    final secondaryTextColor = context.textSecondary;
-
-    return Material(
-      color: cardColor,
-      child: ListTile(
-        leading: _buildFileIcon(file),
-        title: Text(
-          file.name,
-          style: TextStyle(
-            color: textColor,
-            fontSize: 15,
-            fontWeight: FontWeight.w500,
+      child: CustomScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        slivers: [
+          CommunitySliverCard(
+            itemCount: files.length,
+            itemBuilder: (context, index) => _buildFileItem(files[index]),
           ),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-        subtitle: Row(
-          children: [
-            Text(
-              file.formattedSize,
-              style: TextStyle(color: secondaryTextColor, fontSize: 12),
-            ),
-            const SizedBox(width: AppDimensions.spacingS),
-            Text(
-              _formatDate(file.sentAt),
-              style: TextStyle(color: secondaryTextColor, fontSize: 12),
-            ),
-            if (file.senderName != null) ...[
-              const SizedBox(width: AppDimensions.spacingS),
-              Flexible(
-                child: Text(
-                  file.senderName!,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: secondaryTextColor, fontSize: 12),
-                ),
-              ),
-            ],
-          ],
-        ),
-        trailing: IconButton(
-          icon: Icon(Icons.download, color: AppColors.primaryOf(context)),
-          tooltip: S.of(context)?.chatDownload ?? 'Download',
-          onPressed: () => _downloadFile(file),
-        ),
-        onTap: () => _openFile(file),
+          const SliverToBoxAdapter(
+            child: SizedBox(height: AppDimensions.spacingXL),
+          ),
+        ],
       ),
     );
   }
 
-  Widget _buildFileIcon(GroupFileEntity file) {
-    final (IconData icon, Color color) = switch (file.fileType) {
-      GroupFileType.image => (Icons.image, AppColors.info),
-      GroupFileType.video => (Icons.videocam, AppColors.error),
-      GroupFileType.audio => (Icons.audiotrack, Colors.purple),
-      GroupFileType.document => (Icons.description, AppColors.warning),
-      GroupFileType.archive => (Icons.folder_zip, Colors.brown),
-      GroupFileType.other => (Icons.insert_drive_file, AppColors.textTertiary),
-    };
-
-    return Container(
-      width: 48,
-      height: 48,
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(AppDimensions.radiusM),
+  Widget _buildFileItem(GroupFileEntity file) {
+    return CommunityRow(
+      leading: meIconBox(context, switch (file.fileType) {
+        GroupFileType.image => Icons.image_outlined,
+        GroupFileType.video => Icons.videocam_outlined,
+        GroupFileType.audio => Icons.audiotrack_outlined,
+        GroupFileType.document => Icons.description_outlined,
+        GroupFileType.archive => Icons.folder_zip_outlined,
+        GroupFileType.other => Icons.insert_drive_file_outlined,
+      }),
+      title: file.name,
+      subtitle: [
+        file.formattedSize,
+        _formatDate(file.sentAt),
+        if (file.senderName != null) file.senderName!,
+      ].join(' · '),
+      trailing: IconButton(
+        icon: Icon(
+          Icons.download_outlined,
+          color: AppColors.primaryOf(context),
+        ),
+        tooltip: S.of(context)?.chatDownload ?? 'Download',
+        onPressed: () => _downloadFile(file),
       ),
-      child: Icon(icon, color: color, size: 24),
+      onTap: () => _openFile(file),
     );
   }
 
@@ -306,23 +204,43 @@ class _GroupFilesPageState extends State<GroupFilesPage>
   }
 
   void _openFile(GroupFileEntity file) {
-    if (file.httpUrl != null) {
-      // 对于图片和视频，可以使用媒体预览
-      if (file.isImage || file.isVideo) {
-        Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (_) => Scaffold(
-              appBar: AppBar(title: Text(file.name)),
-              body: Center(
-                child: file.isImage
-                    ? InteractiveViewer(child: Image.network(file.httpUrl!))
-                    : const Icon(Icons.videocam, size: 64),
-              ),
-            ),
-          ),
-        );
-      }
+    final url = file.httpUrl;
+    if (url == null) return;
+    if (!file.isImage && !file.isVideo) {
+      _downloadFile(file);
+      return;
     }
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => file.isVideo
+            ? MediaPreviewPage(
+                items: [
+                  MediaItem(
+                    url: url,
+                    thumbnailUrl: file.thumbnailUrl,
+                    isVideo: true,
+                    senderName: file.senderName,
+                    sentAt: file.sentAt,
+                  ),
+                ],
+              )
+            : Scaffold(
+                appBar: N42AppBar(title: file.name),
+                body: Center(
+                  child: InteractiveViewer(
+                    child: Image.network(
+                      url,
+                      headers: _buildAuthHeaders(url),
+                      errorBuilder: (context, _, _) => Text(
+                        S.of(context)?.ui3ImageUnavailable ??
+                            'Image unavailable',
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+      ),
+    );
   }
 
   void _downloadFile(GroupFileEntity file) async {
@@ -339,7 +257,8 @@ class _GroupFilesPageState extends State<GroupFilesPage>
 
     try {
       final downloadDir = await DownloadService.getDownloadDirectory();
-      final savePath = '$downloadDir/${file.name}';
+      // The name comes from the sender and must not leave the directory.
+      final savePath = '$downloadDir/${file.name.asSafeFileName}';
       final taskId = await _downloadService.download(
         url: file.httpUrl!,
         savePath: savePath,

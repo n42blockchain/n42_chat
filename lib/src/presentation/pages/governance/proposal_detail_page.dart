@@ -1,16 +1,21 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../l10n/app_localizations.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/chat_colors.dart';
-import '../../../core/theme/chat_contrast.dart';
+import '../../../core/theme/app_text_styles.dart';
 import '../../../domain/entities/governance/proposal_entity.dart';
 import '../../../domain/entities/governance/vote_entity.dart';
 import '../../blocs/governance/governance_bloc.dart';
 import '../../blocs/governance/governance_event.dart';
 import '../../blocs/governance/governance_state.dart';
+import '../../widgets/common/common_widgets.dart';
+import '../../widgets/community/community_parts.dart';
 import '../../widgets/governance/vote_progress_bar.dart';
+import 'governance_parts.dart';
 import '../../../core/theme/app_dimensions.dart';
 
 /// Page displaying detailed information about a single governance proposal.
@@ -39,6 +44,9 @@ class ProposalDetailPage extends StatefulWidget {
 class _ProposalDetailPageState extends State<ProposalDetailPage> {
   int? _selectedChoice;
   bool _isLoadingDetail = false;
+
+  /// Why the last load failed; null while loading or loaded.
+  String? _loadError;
   bool _voteInFlight = false;
 
   /// True while the vote confirm dialog is open (blocks a second dialog).
@@ -47,7 +55,12 @@ class _ProposalDetailPageState extends State<ProposalDetailPage> {
   @override
   void initState() {
     super.initState();
+    _load();
+  }
+
+  void _load() {
     _isLoadingDetail = true;
+    _loadError = null;
     context.read<GovernanceBloc>().add(
       GovernanceLoadProposalDetail(widget.proposalId),
     );
@@ -57,11 +70,7 @@ class _ProposalDetailPageState extends State<ProposalDetailPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: context.pageBackground,
-      appBar: AppBar(
-        title: const Text('Proposal'),
-        backgroundColor: context.navBarColor,
-        elevation: 0.5,
-      ),
+      appBar: const N42AppBar(title: 'Proposal'),
       body: BlocConsumer<GovernanceBloc, GovernanceState>(
         listenWhen: (previous, current) =>
             previous.status != current.status ||
@@ -82,10 +91,7 @@ class _ProposalDetailPageState extends State<ProposalDetailPage> {
               state.status == GovernanceStatus.voted &&
               matchesCurrentProposal) {
             ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('Vote submitted successfully!'),
-                backgroundColor: AppColors.success,
-              ),
+              const SnackBar(content: Text('Vote submitted successfully!')),
             );
             setState(() {
               _voteInFlight = false;
@@ -94,11 +100,13 @@ class _ProposalDetailPageState extends State<ProposalDetailPage> {
           } else if (state.status == GovernanceStatus.error &&
               (_voteInFlight || _isLoadingDetail)) {
             final wasVoting = _voteInFlight;
-            if (state.errorMessage != null) {
+            // A failed first load has its own full-page state.
+            if (state.errorMessage != null &&
+                (wasVoting || matchesCurrentProposal)) {
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
                   content: Text(state.errorMessage!),
-                  backgroundColor: AppColors.error,
+                  backgroundColor: AppColors.errorFill,
                 ),
               );
             }
@@ -107,6 +115,7 @@ class _ProposalDetailPageState extends State<ProposalDetailPage> {
                 _voteInFlight = false;
                 if (!wasVoting) {
                   _isLoadingDetail = false;
+                  _loadError = state.errorMessage ?? '';
                 }
               });
             }
@@ -118,393 +127,164 @@ class _ProposalDetailPageState extends State<ProposalDetailPage> {
               : null;
 
           if (_isLoadingDetail && proposal == null) {
-            return const Center(child: CircularProgressIndicator());
+            return const CommunityListSkeleton(leading: false);
           }
 
           if (proposal == null) {
-            return Center(
-              child: Text(
-                'Proposal not found',
-                style: TextStyle(color: context.textSecondary),
-              ),
+            final reason = _loadError;
+            if (reason != null) {
+              return CommunityErrorState(
+                reason: reason.isEmpty ? null : reason,
+                onRetry: () => setState(_load),
+              );
+            }
+            return const N42EmptyState(
+              icon: Icons.how_to_vote_outlined,
+              iconSize: 56,
+              title: 'Proposal not found',
             );
           }
 
-          return SingleChildScrollView(
-            padding: const EdgeInsets.all(AppDimensions.spacing),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _buildHeader(proposal),
-                const SizedBox(height: AppDimensions.spacing),
-                _buildBody(proposal),
-                const SizedBox(height: AppDimensions.spacingXL),
-                _buildVoteResults(proposal),
-                const SizedBox(height: AppDimensions.spacingXL),
-                if (proposal.isActive) ...[
-                  _buildVotingSection(proposal, state),
-                  const SizedBox(height: AppDimensions.spacingXL),
-                ],
-                _buildRecentVotes(state.votes, proposal),
-                const SizedBox(height: AppDimensions.spacingXXL),
-              ],
-            ),
+          return Column(
+            children: [
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppDimensions.spacing,
+                    AppDimensions.spacingS,
+                    AppDimensions.spacing,
+                    AppDimensions.spacingM,
+                  ),
+                  children: [
+                    _buildHeader(proposal),
+                    _buildVoteResults(proposal),
+                    if (proposal.isActive) _buildVotingSection(proposal),
+                    if (proposal.body.isNotEmpty)
+                      GovernanceCard(
+                        title:
+                            S.of(context)?.spacesDescription ?? 'Description',
+                        child: Text(
+                          proposal.body,
+                          style: AppTextStyles.bodyMedium.copyWith(
+                            color: context.textSecondary,
+                          ),
+                        ),
+                      ),
+                    if (state.votes.isNotEmpty)
+                      _buildRecentVotes(state.votes, proposal),
+                  ],
+                ),
+              ),
+              if (proposal.isActive)
+                CommunityBottomBar(
+                  child: N42Button.primary(
+                    text: 'Cast Vote',
+                    size: N42ButtonSize.large,
+                    // The whole request counts as in flight, not only the
+                    // bloc's voting state, so a vote is never sent twice.
+                    isLoading: _voteInFlight,
+                    onPressed: _selectedChoice != null && !_voteInFlight
+                        ? () => _castVote(proposal)
+                        : null,
+                  ),
+                ),
+            ],
           );
         },
       ),
     );
   }
 
-  // -- Header: title, state badge, time, author --
-
   Widget _buildHeader(ProposalEntity proposal) {
-    return Container(
-      padding: const EdgeInsets.all(AppDimensions.spacing),
-      decoration: BoxDecoration(
-        color: context.surfaceColor,
-        borderRadius: BorderRadius.circular(AppDimensions.radiusL),
-      ),
+    final note = AppTextStyles.bodySmall.copyWith(color: context.textSecondary);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppDimensions.spacing),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // State badge and time remaining
           Row(
             children: [
-              _buildStateBadge(proposal),
-              const Spacer(),
-              _buildTimeIndicator(proposal),
+              ProposalStateTag(proposal.state),
+              const SizedBox(width: AppDimensions.spacingS),
+              Expanded(
+                child: Text(
+                  proposalTimeText(context, proposal),
+                  textAlign: TextAlign.end,
+                  style: note,
+                ),
+              ),
             ],
           ),
           const SizedBox(height: AppDimensions.spacingM),
-          // Title
           Text(
             proposal.title,
-            maxLines: 3,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 20,
-              height: 1.3,
-              fontWeight: FontWeight.w700,
+            style: AppTextStyles.headlineLarge.copyWith(
               color: context.textPrimary,
             ),
           ),
-          const SizedBox(height: 10),
-          // Author
-          Row(
-            children: [
-              Icon(Icons.person_outline, size: 16, color: context.textTertiary),
-              const SizedBox(width: 6),
-              Flexible(
-                child: Text(
-                  'by ${_shortenAddress(proposal.author)}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 14,
-                    height: 1.3,
-                    color: context.textSecondary,
-                  ),
-                ),
-              ),
-              const Spacer(),
-              Icon(
-                Icons.how_to_vote_outlined,
-                size: 16,
-                color: context.textTertiary,
-              ),
-              const SizedBox(width: AppDimensions.spacingXS),
-              Text(
-                '${proposal.votesCount} votes',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 14,
-                  height: 1.3,
-                  color: context.textSecondary,
-                ),
-              ),
-            ],
+          const SizedBox(height: AppDimensions.spacingS),
+          Text(
+            'by ${shortenAddress(proposal.author)} · '
+            '${proposal.votesCount} votes',
+            style: note,
           ),
         ],
       ),
     );
   }
-
-  Widget _buildStateBadge(ProposalEntity proposal) {
-    Color badgeColor;
-    String label;
-
-    switch (proposal.state) {
-      case ProposalState.active:
-        badgeColor = AppColors.success;
-        label = 'Active';
-      case ProposalState.pending:
-        badgeColor = AppColors.warning;
-        label = 'Pending';
-      case ProposalState.closed:
-        badgeColor = AppColors.textSecondary;
-        label = 'Closed';
-      case ProposalState.executed:
-        badgeColor = AppColors.info;
-        label = 'Executed';
-    }
-
-    // Text-safe shade of the state color on its 15% tint.
-    final labelColor = ChatContrast.onTint(
-      badgeColor,
-      [context.surfaceColor],
-      dark: context.isDarkMode,
-    );
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: badgeColor.withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(AppDimensions.radiusS),
-      ),
-      child: Text(
-        label,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(
-          fontSize: 12,
-          height: 1.3,
-          fontWeight: FontWeight.w600,
-          color: labelColor,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildTimeIndicator(ProposalEntity proposal) {
-    final text = proposal.hasEnded
-        ? 'Ended'
-        : _formatDuration(proposal.timeRemaining);
-    final color = proposal.isActive
-        ? ChatContrast.onTint(
-            AppColors.success,
-            [context.surfaceColor],
-            dark: context.isDarkMode,
-            alpha: 0,
-          )
-        : context.textSupporting;
-
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(Icons.schedule, size: 14, color: color),
-        const SizedBox(width: AppDimensions.spacingXS),
-        Text(
-          text,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(fontSize: 13, height: 1.3, color: color),
-        ),
-      ],
-    );
-  }
-
-  // -- Body: proposal description --
-
-  Widget _buildBody(ProposalEntity proposal) {
-    if (proposal.body.isEmpty) return const SizedBox.shrink();
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(AppDimensions.spacing),
-      decoration: BoxDecoration(
-        color: context.surfaceColor,
-        borderRadius: BorderRadius.circular(AppDimensions.radiusL),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Description',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 15,
-              height: 1.3,
-              fontWeight: FontWeight.w600,
-              color: context.textPrimary,
-            ),
-          ),
-          const SizedBox(height: 10),
-          Text(
-            proposal.body,
-            style: TextStyle(
-              fontSize: 14,
-              height: 1.5,
-              color: context.textSecondary,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // -- Vote results: progress bars --
 
   Widget _buildVoteResults(ProposalEntity proposal) {
-    final winningChoice = proposal.winningChoice;
-
-    return Container(
-      padding: const EdgeInsets.all(AppDimensions.spacing),
-      decoration: BoxDecoration(
-        color: context.surfaceColor,
-        borderRadius: BorderRadius.circular(AppDimensions.radiusL),
+    final best = proposal.scores.values.fold(0.0, math.max);
+    return GovernanceCard(
+      title: 'Results',
+      trailing: Text(
+        '${proposal.scoresTotal.toStringAsFixed(0)} total VP',
+        style: AppTextStyles.bodySmall.copyWith(color: context.textSecondary),
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Text(
-                'Results',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 15,
-                  height: 1.3,
-                  fontWeight: FontWeight.w600,
-                  color: context.textPrimary,
-                ),
-              ),
-              const Spacer(),
-              Text(
-                '${proposal.scoresTotal.toStringAsFixed(0)} total VP',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 12,
-                  height: 1.3,
-                  color: context.textSupporting,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppDimensions.spacingM),
-          ...proposal.choices.map((choice) {
-            final score = proposal.scores[choice] ?? 0;
-            return VoteProgressBar(
+          for (final (index, choice) in proposal.choices.indexed)
+            VoteProgressBar(
               choiceName: choice,
-              voteCount: score,
+              voteCount: proposal.scores[choice] ?? 0,
               totalVotes: proposal.scoresTotal,
-              isWinner: choice == winningChoice,
-              isSelected:
-                  _selectedChoice != null &&
-                  proposal.choices.indexOf(choice) + 1 == _selectedChoice,
-            );
-          }),
+              // Without any voting power nothing leads.
+              isWinner: best > 0 && proposal.scores[choice] == best,
+              isSelected: index + 1 == _selectedChoice,
+            ),
         ],
       ),
     );
   }
 
-  // -- Voting section: choice selection + cast vote button --
-
-  Widget _buildVotingSection(ProposalEntity proposal, GovernanceState state) {
-    // Treat the whole request as in flight (not only the bloc's voting
-    // state) so the vote cannot be submitted twice.
-    final isVoting = _voteInFlight;
-
-    return Container(
-      padding: const EdgeInsets.all(AppDimensions.spacing),
-      decoration: BoxDecoration(
-        color: context.surfaceColor,
-        borderRadius: BorderRadius.circular(AppDimensions.radiusL),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Cast Your Vote',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 15,
-              height: 1.3,
-              fontWeight: FontWeight.w600,
-              color: context.textPrimary,
-            ),
-          ),
-          const SizedBox(height: AppDimensions.spacingM),
-          // Radio buttons for each choice
-          IgnorePointer(
-            ignoring: isVoting,
-            child: RadioGroup<int>(
-              groupValue: _selectedChoice ?? -1,
-              onChanged: (value) => setState(() => _selectedChoice = value),
+  Widget _buildVotingSection(ProposalEntity proposal) {
+    return GovernanceCard(
+      title: 'Cast Your Vote',
+      child: IgnorePointer(
+        ignoring: _voteInFlight,
+        child: RadioGroup<int>(
+          groupValue: _selectedChoice ?? -1,
+          onChanged: (value) => setState(() => _selectedChoice = value),
+          child: CommunityTileTheme(
+            child: Material(
+              type: MaterialType.transparency,
               child: Column(
-                children: proposal.choices.asMap().entries.map((entry) {
-                  final index = entry.key;
-                  final choice = entry.value;
+                children: [
                   // Snapshot uses 1-based choice index
-                  final choiceValue = index + 1;
-
-                  return ListTile(
-                    leading: Radio<int>(value: choiceValue),
-                    title: Text(
-                      choice,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 14,
-                        height: 1.3,
-                        color: context.textPrimary,
-                      ),
+                  for (final (index, choice) in proposal.choices.indexed)
+                    ListTile(
+                      leading: Radio<int>(value: index + 1),
+                      title: Text(choice),
+                      contentPadding: EdgeInsets.zero,
+                      onTap: _voteInFlight
+                          ? null
+                          : () => setState(() => _selectedChoice = index + 1),
                     ),
-                    contentPadding: EdgeInsets.zero,
-                    dense: true,
-                    onTap: isVoting
-                        ? null
-                        : () => setState(() => _selectedChoice = choiceValue),
-                  );
-                }).toList(),
+                ],
               ),
             ),
           ),
-          const SizedBox(height: AppDimensions.spacing),
-          // Cast Vote button
-          SizedBox(
-            width: double.infinity,
-            height: 48,
-            child: ElevatedButton(
-              onPressed: _selectedChoice != null && !isVoting
-                  ? () => _castVote(proposal)
-                  : null,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primaryFillOf(context),
-                disabledBackgroundColor: ChatColors.of(context)
-                    .buttonDisabledBg,
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(AppDimensions.radiusM),
-                ),
-              ),
-              child: isVoting
-                  ? const SizedBox(
-                      width: AppDimensions.spacingXL,
-                      height: 24,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                      ),
-                    )
-                  : const Text(
-                      'Cast Vote',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 16,
-                        height: 1.3,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -526,11 +306,11 @@ class _ProposalDetailPageState extends State<ProposalDetailPage> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
+            child: Text(S.of(ctx)?.commonCancel ?? 'Cancel'),
           ),
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Confirm'),
+            child: Text(S.of(ctx)?.commonConfirm ?? 'Confirm'),
           ),
         ],
       ),
@@ -549,112 +329,60 @@ class _ProposalDetailPageState extends State<ProposalDetailPage> {
     });
   }
 
-  // -- Recent votes list --
-
   Widget _buildRecentVotes(List<VoteEntity> votes, ProposalEntity proposal) {
-    if (votes.isEmpty) return const SizedBox.shrink();
-
-    return Container(
-      padding: const EdgeInsets.all(AppDimensions.spacing),
-      decoration: BoxDecoration(
-        color: context.surfaceColor,
-        borderRadius: BorderRadius.circular(AppDimensions.radiusL),
-      ),
+    return GovernanceCard(
+      title: 'Recent Votes (${votes.length})',
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Recent Votes (${votes.length})',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 15,
-              height: 1.3,
-              fontWeight: FontWeight.w600,
-              color: context.textPrimary,
-            ),
-          ),
-          const SizedBox(height: AppDimensions.spacingM),
-          ...votes.take(20).map((vote) {
-            final choiceName = _resolveChoiceName(vote.choice, proposal);
-            return Padding(
-              padding: const EdgeInsets.symmetric(vertical: 6),
+          for (final vote in votes.take(20))
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                vertical: AppDimensions.spacingS,
+              ),
               child: Row(
                 children: [
-                  // Voter address
                   Expanded(
-                    flex: 3,
-                    child: Text(
-                      _shortenAddress(vote.voter),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 13,
-                        height: 1.3,
-                        color: context.textPrimary,
-                        fontFamily: 'monospace',
-                      ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          _resolveChoiceName(vote.choice, proposal),
+                          style: AppTextStyles.bodyMedium.copyWith(
+                            color: context.textPrimary,
+                          ),
+                        ),
+                        Text(
+                          shortenAddress(vote.voter),
+                          style: AppTextStyles.bodySmall.copyWith(
+                            color: context.textSecondary,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  // Choice
-                  Expanded(
-                    flex: 3,
-                    child: Text(
-                      choiceName,
-                      textAlign: TextAlign.center,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 13,
-                        height: 1.3,
-                        color: context.textSecondary,
-                      ),
-                    ),
-                  ),
-                  // Voting power
-                  Expanded(
-                    flex: 2,
-                    child: Text(
-                      '${vote.votingPower.toStringAsFixed(vote.votingPower == vote.votingPower.roundToDouble() ? 0 : 2)} VP',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 13,
-                        height: 1.3,
-                        fontWeight: FontWeight.w500,
-                        color: context.textPrimary,
-                      ),
-                      textAlign: TextAlign.right,
+                  const SizedBox(width: AppDimensions.spacingM),
+                  Text(
+                    '${_exactPower(vote.votingPower)} VP',
+                    style: AppTextStyles.bodyMedium.copyWith(
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                      color: context.textPrimary,
                     ),
                   ),
                 ],
               ),
-            );
-          }),
+            ),
         ],
       ),
     );
   }
 
-  // -- Helper methods --
+  String _exactPower(double power) =>
+      power.toStringAsFixed(power == power.roundToDouble() ? 0 : 2);
 
-  String _resolveChoiceName(dynamic choice, ProposalEntity proposal) {
+  String _resolveChoiceName(Object choice, ProposalEntity proposal) {
     if (choice is int && choice >= 1 && choice <= proposal.choices.length) {
       return proposal.choices[choice - 1];
     }
     return choice.toString();
-  }
-
-  String _shortenAddress(String address) {
-    if (address.length <= 12) return address;
-    return '${address.substring(0, 6)}...${address.substring(address.length - 4)}';
-  }
-
-  String _formatDuration(Duration duration) {
-    if (duration.isNegative) return 'Ended';
-    if (duration.inDays > 0) return '${duration.inDays}d left';
-    if (duration.inHours > 0) return '${duration.inHours}h left';
-    if (duration.inMinutes > 0) return '${duration.inMinutes}m left';
-    return 'Ending soon';
   }
 }

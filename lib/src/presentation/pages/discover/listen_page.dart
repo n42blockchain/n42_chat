@@ -19,6 +19,7 @@ import '../../../data/datasources/matrix/matrix_client_manager.dart';
 import '../../../domain/entities/story_entity.dart';
 import '../../../domain/repositories/story_repository.dart';
 import '../../widgets/common/common_widgets.dart';
+import 'directory_list.dart';
 
 /// WeChat-style social listening feed backed by music attached to Stories.
 /// Likes are device-local preferences; the media itself remains sourced from
@@ -47,13 +48,16 @@ class _ListenPageState extends State<ListenPage> {
   List<_ListenTrack> _tracks = const [];
   Set<String> _favorites = <String>{};
   _ListenTrack? _current;
-  Duration _position = Duration.zero;
+  // The player reports its position several times a second; only the slider
+  // listens to it.
+  final ValueNotifier<Duration> _position = ValueNotifier(Duration.zero);
   Duration _duration = Duration.zero;
   bool _playing = false;
   bool _loading = true;
   bool _favoritesOnly = false;
   String _query = '';
-  String? _error;
+  bool _loadFailed = false;
+  String? _playError;
   int _playGeneration = 0;
 
   IStoryRepository get _repository =>
@@ -64,7 +68,7 @@ class _ListenPageState extends State<ListenPage> {
     super.initState();
     _player = widget.audioPlayer ?? AudioPlayer();
     _positionSubscription = _player.onPositionChanged.listen((value) {
-      if (mounted) setState(() => _position = value);
+      _position.value = value;
     });
     _durationSubscription = _player.onDurationChanged.listen((value) {
       if (mounted) setState(() => _duration = value);
@@ -73,7 +77,7 @@ class _ListenPageState extends State<ListenPage> {
       if (!mounted) return;
       setState(() {
         _playing = false;
-        _position = Duration.zero;
+        _position.value = Duration.zero;
       });
       unawaited(_playNext());
     });
@@ -88,6 +92,7 @@ class _ListenPageState extends State<ListenPage> {
     _durationSubscription?.cancel();
     _completionSubscription?.cancel();
     _searchController.dispose();
+    _position.dispose();
     _player.dispose();
     for (final file in _temporaryFiles) {
       file.delete().ignore();
@@ -101,12 +106,13 @@ class _ListenPageState extends State<ListenPage> {
       _favorites = (preferences.getStringList(_favoriteKey) ?? const <String>[])
           .toSet();
       final stories = await _repository.getStories();
+      if (!mounted) return;
       _applyStories(stories);
       _storySubscription = _repository.watchStories().listen(
         _applyStories,
         onError: (Object error) {
           if (mounted && _tracks.isEmpty) {
-            setState(() => _error = error.toString());
+            setState(() => _loadFailed = true);
           }
         },
       );
@@ -114,7 +120,7 @@ class _ListenPageState extends State<ListenPage> {
       if (mounted) {
         setState(() {
           _loading = false;
-          _error = error.toString();
+          _loadFailed = true;
         });
       }
     }
@@ -134,8 +140,22 @@ class _ListenPageState extends State<ListenPage> {
     setState(() {
       _tracks = tracks;
       _loading = false;
-      _error = null;
+      _loadFailed = false;
     });
+  }
+
+  String _titleOf(_ListenTrack track) {
+    final title = track.story.musicTitle?.trim() ?? '';
+    return title.isNotEmpty
+        ? title
+        : S.of(context)?.chatUnknownSong ?? 'Unknown Song';
+  }
+
+  String _artistOf(_ListenTrack track) {
+    final artist = track.story.musicArtist?.trim() ?? '';
+    return artist.isNotEmpty
+        ? artist
+        : S.of(context)?.chatUnknownArtist ?? 'Unknown Artist';
   }
 
   List<_ListenTrack> get _visibleTracks {
@@ -143,18 +163,20 @@ class _ListenPageState extends State<ListenPage> {
     return _tracks.where((track) {
       if (_favoritesOnly && !_favorites.contains(track.story.id)) return false;
       if (query.isEmpty) return true;
-      return track.title.toLowerCase().contains(query) ||
-          track.artist.toLowerCase().contains(query) ||
+      return _titleOf(track).toLowerCase().contains(query) ||
+          _artistOf(track).toLowerCase().contains(query) ||
           track.story.userName.toLowerCase().contains(query);
     }).toList();
   }
 
   Future<void> _refresh() async {
+    // The first load failed before the live feed was attached.
+    if (_storySubscription == null) return _initialize();
     try {
       final stories = await _repository.getStories();
       _applyStories(stories);
     } catch (error) {
-      if (mounted) setState(() => _error = error.toString());
+      if (mounted) setState(() => _loadFailed = true);
     }
   }
 
@@ -183,9 +205,9 @@ class _ListenPageState extends State<ListenPage> {
     setState(() {
       _current = track;
       _playing = false;
-      _position = Duration.zero;
+      _position.value = Duration.zero;
       _duration = Duration.zero;
-      _error = null;
+      _playError = null;
     });
 
     try {
@@ -203,10 +225,12 @@ class _ListenPageState extends State<ListenPage> {
     } catch (error) {
       if (mounted && generation == _playGeneration) {
         setState(() {
+          // Nothing is loaded, so a second tap has to load it again.
+          _current = null;
           _playing = false;
-          _error =
-              S.of(context)?.ui3UnableToPlay(track.title, '$error') ??
-              'Unable to play ${track.title}: $error';
+          _playError =
+              S.of(context)?.ui3UnableToPlay(_titleOf(track), '$error') ??
+              'Unable to play ${_titleOf(track)}: $error';
         });
       }
     }
@@ -267,7 +291,7 @@ class _ListenPageState extends State<ListenPage> {
       body: Column(
         children: [
           _buildControls(context),
-          if (_error != null)
+          if (_playError != null || (_loadFailed && _tracks.isNotEmpty))
             Padding(
               padding: const EdgeInsets.fromLTRB(
                 AppDimensions.screenPaddingH,
@@ -276,7 +300,7 @@ class _ListenPageState extends State<ListenPage> {
                 0,
               ),
               child: DecoratedBox(
-                decoration: chatCardDecoration(context, elevated: false),
+                decoration: chatCardDecoration(context),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
                     horizontal: AppDimensions.spacingM,
@@ -291,16 +315,19 @@ class _ListenPageState extends State<ListenPage> {
                       const SizedBox(width: AppDimensions.spacingS),
                       Expanded(
                         child: Text(
-                          _error!,
+                          _playError ??
+                              S.of(context)?.commonLoadFailed ??
+                              'Failed to load',
                           style: AppTextStyles.bodySmall.copyWith(
                             color: AppColors.errorTextOf(context),
                           ),
                         ),
                       ),
-                      N42Button.text(
-                        text: S.of(context)?.commonRetry ?? 'Retry',
-                        onPressed: _refresh,
-                      ),
+                      if (_playError == null)
+                        N42Button.text(
+                          text: S.of(context)?.commonRetry ?? 'Retry',
+                          onPressed: _refresh,
+                        ),
                     ],
                   ),
                 ),
@@ -314,61 +341,60 @@ class _ListenPageState extends State<ListenPage> {
   }
 
   Widget _buildControls(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: context.pageBackground,
-        border: Border(
-          bottom: BorderSide(
-            color: context.dividerThin,
-            width: AppDimensions.dividerThickness,
-          ),
-        ),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppDimensions.screenPaddingH,
+        AppDimensions.spacingS,
+        AppDimensions.screenPaddingH,
+        AppDimensions.spacingM,
       ),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          AppDimensions.screenPaddingH,
-          AppDimensions.spacingS,
-          AppDimensions.screenPaddingH,
-          AppDimensions.spacingM,
-        ),
-        child: Column(
-          children: [
-            N42SearchBar(
-              controller: _searchController,
-              hintText:
-                  S.of(context)?.ui3SearchMusicHint ??
-                  'Search songs, artists, or friends',
-              onChanged: (value) => setState(() => _query = value),
-              showCancelButton: false,
+      child: Column(
+        children: [
+          N42SearchBar(
+            controller: _searchController,
+            hintText:
+                S.of(context)?.ui3SearchMusicHint ??
+                'Search songs, artists, or friends',
+            onChanged: (value) => setState(() => _query = value),
+            showCancelButton: false,
+          ),
+          const SizedBox(height: AppDimensions.spacingS),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Wrap(
+              spacing: AppDimensions.spacingS,
+              runSpacing: AppDimensions.spacingS,
+              children: [
+                ChatFilterChip(
+                  label: S.of(context)?.ui3ForYou ?? 'For You',
+                  selected: !_favoritesOnly,
+                  onSelected: (_) => setState(() => _favoritesOnly = false),
+                ),
+                ChatFilterChip(
+                  label: S.of(context)?.ui3Liked ?? 'Liked',
+                  selected: _favoritesOnly,
+                  onSelected: (_) => setState(() => _favoritesOnly = true),
+                ),
+              ],
             ),
-            const SizedBox(height: AppDimensions.spacingS),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Wrap(
-                spacing: AppDimensions.spacingS,
-                runSpacing: AppDimensions.spacingS,
-                children: [
-                  ChatFilterChip(
-                    label: S.of(context)?.ui3ForYou ?? 'For You',
-                    selected: !_favoritesOnly,
-                    onSelected: (_) => setState(() => _favoritesOnly = false),
-                  ),
-                  ChatFilterChip(
-                    label: S.of(context)?.ui3Liked ?? 'Liked',
-                    selected: _favoritesOnly,
-                    onSelected: (_) => setState(() => _favoritesOnly = true),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 
   Widget _buildFeed(BuildContext context) {
-    if (_loading) return const N42Loading();
+    if (_loading) return const DirectorySkeleton();
+    if (_loadFailed && _tracks.isEmpty) {
+      return N42EmptyState.error(
+        title: S.of(context)?.commonLoadFailed ?? 'Failed to load',
+        description:
+            S.of(context)?.ui3CheckNetworkRetry ??
+            'Check your network and try again',
+        buttonText: S.of(context)?.commonRetry ?? 'Retry',
+        onButtonPressed: _refresh,
+      );
+    }
     final tracks = _visibleTracks;
     if (tracks.isEmpty) {
       return N42EmptyState(
@@ -437,19 +463,22 @@ class _ListenPageState extends State<ListenPage> {
                       imageUrl: track.story.userAvatarUrl,
                       size: 48,
                     ),
-                    Container(
-                      width: 48,
-                      height: 48,
-                      decoration: BoxDecoration(
-                        color: AppColors.primaryFillOf(context)
-                            .withValues(alpha: 0.72),
-                        shape: BoxShape.circle,
+                    if (selected)
+                      Container(
+                        width: 48,
+                        height: 48,
+                        decoration: BoxDecoration(
+                          color: AppColors.primaryFillOf(context)
+                              .withValues(alpha: 0.72),
+                          borderRadius: BorderRadius.circular(
+                            AppDimensions.radiusM,
+                          ),
+                        ),
+                        child: Icon(
+                          _playing ? Icons.pause : Icons.play_arrow,
+                          color: Colors.white,
+                        ),
                       ),
-                      child: Icon(
-                        selected && _playing ? Icons.pause : Icons.play_arrow,
-                        color: Colors.white,
-                      ),
-                    ),
                   ],
                 ),
                 const SizedBox(width: AppDimensions.spacingM),
@@ -458,7 +487,7 @@ class _ListenPageState extends State<ListenPage> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        track.title,
+                        _titleOf(track),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: AppTextStyles.bodyMedium.copyWith(
@@ -473,10 +502,10 @@ class _ListenPageState extends State<ListenPage> {
                         S
                                 .of(context)
                                 ?.ui3SharedBy(
-                                  track.artist,
+                                  _artistOf(track),
                                   track.story.userName,
                                 ) ??
-                            '${track.artist} · shared by ${track.story.userName}',
+                            '${_artistOf(track)} · shared by ${track.story.userName}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: AppTextStyles.bodySmall.copyWith(
@@ -512,34 +541,17 @@ class _ListenPageState extends State<ListenPage> {
     final max = _duration.inMilliseconds > 0
         ? _duration.inMilliseconds.toDouble()
         : 1.0;
-    final value = _position.inMilliseconds.clamp(0, max.toInt()).toDouble();
     return Material(
       color: context.surfaceColor,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          border: Border(
-            top: BorderSide(
-              color: context.dividerColor.withAlpha(80),
-              width: AppDimensions.dividerThickness,
-            ),
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: context.isDarkMode
-                  ? Colors.black.withAlpha(60)
-                  : Colors.black.withAlpha(12),
-              blurRadius: 16,
-              offset: const Offset(0, -4),
-            ),
-          ],
-        ),
-        child: SafeArea(
-          top: false,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Slider(
-                value: value,
+      child: SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ValueListenableBuilder(
+              valueListenable: _position,
+              builder: (context, position, _) => Slider(
+                value: position.inMilliseconds.clamp(0, max.toInt()).toDouble(),
                 max: max,
                 activeColor: AppColors.primaryOf(context),
                 inactiveColor: context.dividerColor,
@@ -550,68 +562,68 @@ class _ListenPageState extends State<ListenPage> {
                         Duration(milliseconds: milliseconds.round()),
                       ),
               ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppDimensions.screenPaddingH,
-                  0,
-                  AppDimensions.spacingS,
-                  AppDimensions.spacingS,
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            track.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTextStyles.bodyMedium.copyWith(
-                              color: context.textPrimary,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          Text(
-                            track.artist,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTextStyles.bodySmall.copyWith(
-                              color: context.textSecondary,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    IconButton(
-                      onPressed: _playPrevious,
-                      color: context.textPrimary,
-                      tooltip:
-                          S.of(context)?.a11yPreviousTrack ?? 'Previous track',
-                      icon: const Icon(Icons.skip_previous),
-                    ),
-                    IconButton.filled(
-                      onPressed: () => _play(track),
-                      style: IconButton.styleFrom(
-                        backgroundColor: AppColors.primaryFillOf(context),
-                        foregroundColor: Colors.white,
-                      ),
-                      tooltip: _playing
-                          ? S.of(context)?.a11yPause ?? 'Pause'
-                          : S.of(context)?.a11yPlay ?? 'Play',
-                      icon: Icon(_playing ? Icons.pause : Icons.play_arrow),
-                    ),
-                    IconButton(
-                      onPressed: _playNext,
-                      color: context.textPrimary,
-                      tooltip: S.of(context)?.a11yNextTrack ?? 'Next track',
-                      icon: const Icon(Icons.skip_next),
-                    ),
-                  ],
-                ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppDimensions.screenPaddingH,
+                0,
+                AppDimensions.spacingS,
+                AppDimensions.spacingS,
               ),
-            ],
-          ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          _titleOf(track),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTextStyles.bodyMedium.copyWith(
+                            color: context.textPrimary,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        Text(
+                          _artistOf(track),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTextStyles.bodySmall.copyWith(
+                            color: context.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: _playPrevious,
+                    color: context.textPrimary,
+                    tooltip:
+                        S.of(context)?.a11yPreviousTrack ?? 'Previous track',
+                    icon: const Icon(Icons.skip_previous),
+                  ),
+                  IconButton.filled(
+                    onPressed: () => _play(track),
+                    style: IconButton.styleFrom(
+                      backgroundColor: AppColors.primaryFillOf(context),
+                      foregroundColor: Colors.white,
+                    ),
+                    tooltip: _playing
+                        ? S.of(context)?.a11yPause ?? 'Pause'
+                        : S.of(context)?.a11yPlay ?? 'Play',
+                    icon: Icon(_playing ? Icons.pause : Icons.play_arrow),
+                  ),
+                  IconButton(
+                    onPressed: _playNext,
+                    color: context.textPrimary,
+                    tooltip: S.of(context)?.a11yNextTrack ?? 'Next track',
+                    icon: const Icon(Icons.skip_next),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -622,12 +634,4 @@ class _ListenTrack {
   final StoryEntity story;
 
   const _ListenTrack(this.story);
-
-  String get title => story.musicTitle?.trim().isNotEmpty == true
-      ? story.musicTitle!.trim()
-      : 'Shared music';
-
-  String get artist => story.musicArtist?.trim().isNotEmpty == true
-      ? story.musicArtist!.trim()
-      : 'Unknown artist';
 }

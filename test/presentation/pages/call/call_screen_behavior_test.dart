@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:n42_chat/l10n/app_localizations.dart';
@@ -275,5 +276,71 @@ void main() {
     await tester.tap(find.text(l10n.callSwitchCameraLabel));
     expect(service.cameraSwitches, 1);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a duration tick repaints the timer, not the video', (
+    tester,
+  ) async {
+    final service = _CallService()..currentState = CallState.connected;
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: S.localizationsDelegates,
+        supportedLocales: S.supportedLocales,
+        home: CallScreen(
+          webRTCService: service,
+          session: _session(type: CallType.video),
+        ),
+      ),
+    );
+    await tester.pump();
+    final before = tester.widgetList(find.byType(RTCVideoView)).toList();
+
+    service.emitDuration(const Duration(seconds: 7));
+    await tester.pump();
+
+    expect(find.text('00:07'), findsOneWidget);
+    final after = tester.widgetList(find.byType(RTCVideoView)).toList();
+    expect(identical(after.first, before.first), isTrue);
+  });
+
+  testWidgets('reconnecting keeps the speaker the user turned on', (
+    tester,
+  ) async {
+    final routes = <Object?>[];
+    const channel = MethodChannel('FlutterWebRTC.Method');
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (
+      call,
+    ) async {
+      if (call.method == 'enableSpeakerphone') {
+        routes.add((call.arguments as Map)['enable']);
+      }
+      return null;
+    });
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        channel,
+        null,
+      ),
+    );
+    final service = _CallService();
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: S.localizationsDelegates,
+        supportedLocales: S.supportedLocales,
+        home: CallScreen(webRTCService: service, session: _session()),
+      ),
+    );
+    service.emitState(CallState.connected);
+    await tester.pump();
+    expect(routes, [false]);
+
+    final l10n = S.of(tester.element(find.byType(CallScreen)))!;
+    await tester.tap(find.text(l10n.chatSpeakerOn));
+    await tester.pump();
+    service.emitState(CallState.reconnecting);
+    service.emitState(CallState.connected);
+    await tester.pump();
+    expect(routes.last, isTrue);
   });
 }

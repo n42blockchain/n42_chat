@@ -287,7 +287,11 @@ class _ForwardDialogState extends State<ForwardDialog> {
                         ? NetworkImage(target.avatarUrl!)
                         : null,
                     child: target.avatarUrl == null
-                        ? Text(target.name.isNotEmpty ? target.name[0] : '?')
+                        ? Text(
+                            target.name.isNotEmpty
+                                ? target.name.characters.first
+                                : '?',
+                          )
                         : null,
                   ),
                   title: Text(target.name),

@@ -4,13 +4,14 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_text_styles.dart';
 import '../../../core/theme/chat_card_decoration.dart';
 import '../../../domain/entities/conversation_entity.dart';
 import '../../blocs/conversation/conversation_bloc.dart';
 import '../../blocs/conversation/conversation_event.dart';
 import '../../blocs/conversation/conversation_state.dart';
 import '../../widgets/common/common_widgets.dart';
-import '../../widgets/common/me_style_widgets.dart';
+import '../../widgets/settings/settings_hub_widgets.dart';
 import '../../../core/theme/app_dimensions.dart';
 
 /// 隐藏聊天列表页面
@@ -25,11 +26,19 @@ class HiddenChatsPage extends StatefulWidget {
 }
 
 class _HiddenChatsPageState extends State<HiddenChatsPage> {
+  bool _loadFailed = false;
+  List<ConversationEntity>? _listBefore;
+
   @override
   void initState() {
     super.initState();
-    // 加载隐藏的会话
-    context.read<ConversationBloc>().add(const LoadHiddenConversations());
+    _load();
+  }
+
+  void _load() {
+    final bloc = context.read<ConversationBloc>();
+    _listBefore = bloc.state.hiddenConversations;
+    bloc.add(const LoadHiddenConversations());
   }
 
   @override
@@ -43,10 +52,33 @@ class _HiddenChatsPageState extends State<HiddenChatsPage> {
         showBackButton: true,
         onBackPressed: () => Navigator.pop(context),
       ),
-      body: BlocBuilder<ConversationBloc, ConversationState>(
+      body: BlocConsumer<ConversationBloc, ConversationState>(
+        listenWhen: (previous, current) =>
+            previous.isLoadingHidden && !current.isLoadingHidden,
+        // Only a successful load replaces the list, and `error` also holds
+        // unrelated conversation errors.
+        listener: (context, state) => setState(
+          () => _loadFailed = identical(_listBefore, state.hiddenConversations),
+        ),
+        // Shared with the conversation list, whose sync updates are frequent.
+        buildWhen: (previous, current) =>
+            previous.isLoadingHidden != current.isLoadingHidden ||
+            previous.hiddenConversations != current.hiddenConversations,
         builder: (context, state) {
-          if (state.isLoadingHidden) {
-            return N42Loading(message: l10n?.commonLoading ?? 'Loading...');
+          // Keep the rows while a refresh runs.
+          if (state.isLoadingHidden && state.hiddenConversations.isEmpty) {
+            return const SettingsSkeleton(groups: [1, 1, 1, 1]);
+          }
+
+          if (state.hiddenConversations.isEmpty && _loadFailed) {
+            return N42EmptyState.error(
+              title: l10n?.commonLoadFailed ?? 'Failed to load',
+              description:
+                  l10n?.ui3CheckNetworkRetry ??
+                  'Please check your network and try again',
+              buttonText: l10n?.commonRetry ?? 'Retry',
+              onButtonPressed: _load,
+            );
           }
 
           if (state.hiddenConversations.isEmpty) {
@@ -59,7 +91,7 @@ class _HiddenChatsPageState extends State<HiddenChatsPage> {
           }
 
           return ListView.separated(
-            padding: mePagePadding,
+            padding: settingsPagePadding(context),
             itemCount: state.hiddenConversations.length,
             separatorBuilder: (_, _) =>
                 const SizedBox(height: AppDimensions.spacingM),
@@ -82,51 +114,47 @@ class _HiddenChatsPageState extends State<HiddenChatsPage> {
     return Container(
       decoration: chatCardDecoration(context),
       clipBehavior: Clip.antiAlias,
-      child: ListTile(
-        leading: N42Avatar(
-          imageUrl: conversation.avatarUrl,
-          name: conversation.name,
-          size: 48,
-        ),
-        title: Text(
-          conversation.name,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w500,
-            height: 1.3,
-            color: context.textPrimary,
+      // The row's ink needs a Material above the card color.
+      child: Material(
+        type: MaterialType.transparency,
+        child: ListTile(
+          leading: N42Avatar(
+            imageUrl: conversation.avatarUrl,
+            name: conversation.name,
+            size: 48,
           ),
-        ),
-        subtitle: conversation.lastMessage != null
-            ? Text(
-                conversation.lastMessage!,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 13,
-                  height: 1.3,
-                  color: context.textSecondary,
-                ),
-              )
-            : null,
-        trailing: TextButton(
-          onPressed: () => _unhideChat(context, conversation),
-          child: Text(
-            l10n?.settingsUnhideChat ?? 'Unhide',
+          title: Text(
+            conversation.name,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: AppColors.primaryOnTintOf(context),
-              fontSize: 14,
-              fontWeight: FontWeight.w500,
-              height: 1.3,
+            style: AppTextStyles.conversationName.copyWith(
+              color: context.textPrimary,
             ),
           ),
+          subtitle: conversation.lastMessage != null
+              ? Text(
+                  conversation.lastMessage!,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTextStyles.listSubtitle.copyWith(
+                    color: context.textSecondary,
+                  ),
+                )
+              : null,
+          trailing: TextButton(
+            onPressed: () => _unhideChat(context, conversation),
+            child: Text(
+              l10n?.settingsUnhideChat ?? 'Unhide',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTextStyles.buttonText.copyWith(
+                color: AppColors.primaryOnTintOf(context),
+              ),
+            ),
+          ),
+          onTap: () => widget.onConversationTap?.call(conversation),
+          onLongPress: () => _showOptions(context, conversation),
         ),
-        onTap: () => widget.onConversationTap?.call(conversation),
-        onLongPress: () => _showOptions(context, conversation),
       ),
     );
   }

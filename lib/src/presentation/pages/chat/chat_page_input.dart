@@ -4,9 +4,15 @@ part of 'chat_page.dart';
 /// 输入栏、表情选择器、贴纸选择器、更多面板、录音浮层相关方法
 extension _ChatPageInputMethods on _ChatPageState {
   Widget _buildInputBar() {
+    return BlocSelector<ChatBloc, ChatState, bool>(
+      selector: (state) => state.canSendMessages,
+      builder: (_, canSendMessages) => _buildComposer(canSendMessages),
+    );
+  }
+
+  Widget _buildComposer(bool canSendMessages) {
     // 频道只读模式：非管理员不能在公告频道发言
-    final chatState = context.read<ChatBloc>().state;
-    if (!chatState.canSendMessages) {
+    if (!canSendMessages) {
       final isDark = Theme.of(context).brightness == Brightness.dark;
       return Container(
         padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
@@ -47,21 +53,26 @@ extension _ChatPageInputMethods on _ChatPageState {
       );
     }
 
-    return ChatInputBar(
-      key: _inputBarKey,
-      controller: _inputController,
-      focusNode: _inputFocusNode,
-      onSendText: _sendMessage,
-      clearTextOnSend: false,
-      onSendVoice: _sendVoiceMessage,
-      onRecordingStateChanged: _onRecordingStateChanged,
-      onChanged: _onInputChanged,
-      onVoicePressed: _onVoicePressed,
-      onEmojiPressed: _onEmojiPressed,
-      onMorePressed: _onMorePressed,
-      isMorePanelOpen: _showMorePanel,
-      onCommandPoll: _createPoll,
-      onScheduledSend: _scheduleComposerText,
+    // An open panel below already covers the bottom safe area.
+    return MediaQuery.removePadding(
+      context: context,
+      removeBottom: _showEmojiPicker || _showStickerPicker || _showMorePanel,
+      child: ChatInputBar(
+        key: _inputBarKey,
+        controller: _inputController,
+        focusNode: _inputFocusNode,
+        onSendText: _sendMessage,
+        clearTextOnSend: false,
+        onSendVoice: _sendVoiceMessage,
+        onRecordingStateChanged: _onRecordingStateChanged,
+        onChanged: _onInputChanged,
+        onVoicePressed: _onVoicePressed,
+        onEmojiPressed: _onEmojiPressed,
+        onMorePressed: _onMorePressed,
+        isMorePanelOpen: _showMorePanel,
+        onCommandPoll: _createPoll,
+        onScheduledSend: _scheduleComposerText,
+      ),
     );
   }
 
@@ -101,17 +112,6 @@ extension _ChatPageInputMethods on _ChatPageState {
                         ? AppColors.error
                         : AppColors.primaryOf(context),
                     shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                        color:
-                            (_isRecordingCancelled
-                                    ? AppColors.error
-                                    : AppColors.primaryOf(context))
-                                .withValues(alpha: 0.4),
-                        blurRadius: 30,
-                        spreadRadius: 10,
-                      ),
-                    ],
                   ),
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -126,11 +126,9 @@ extension _ChatPageInputMethods on _ChatPageState {
                         _formatDuration(_recordingDuration),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: AppTextStyles.headlineMedium.copyWith(
                           color: Colors.white,
-                          fontSize: 20,
-                          height: 1.3,
-                          fontWeight: FontWeight.w700,
+                          fontFeatures: const [FontFeature.tabularFigures()],
                         ),
                       ),
                     ],
@@ -158,12 +156,10 @@ extension _ChatPageInputMethods on _ChatPageState {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: _isRecordingCancelled
-                          ? AppColors.error
-                          : Colors.white,
-                      fontSize: 16,
-                      height: 1.4,
+                    // Red text on the dark scrim is too dim; the red circle
+                    // and the label already carry the cancelled state.
+                    style: AppTextStyles.bodyMedium.copyWith(
+                      color: Colors.white,
                     ),
                   ),
                 ),
@@ -801,7 +797,6 @@ extension _ChatPageInputMethods on _ChatPageState {
 
   /// 构建 @ 提醒成员选择器
   Widget _buildMentionPicker() {
-    final isDark = context.isDarkMode;
     final bgColor = context.surfaceColor;
     final textColor = context.textPrimary;
     final subtextColor = context.textSecondary;
@@ -863,42 +858,26 @@ extension _ChatPageInputMethods on _ChatPageState {
                       horizontal: AppDimensions.spacing,
                       vertical: 10,
                     ),
-                    decoration: BoxDecoration(
-                      border: Border(
-                        bottom: BorderSide(color: borderColor, width: 0.5),
-                      ),
-                    ),
                     child: Row(
                       children: [
-                        CircleAvatar(
-                          radius: 18,
-                          backgroundColor: isRoomMention
-                              ? AppColors.primaryOf(context)
-                                    .withValues(alpha: 0.12)
-                              : AppColors.placeholderOf(isDark),
-                          backgroundImage:
-                              !isRoomMention && avatarUrl.isNotEmpty
-                              ? NetworkImage(avatarUrl)
-                              : null,
-                          child: isRoomMention
-                              ? Icon(
-                                  Icons.alternate_email,
-                                  size: 18,
-                                  color: AppColors.primaryOf(context),
-                                )
-                              : (avatarUrl.isEmpty
-                                    ? Text(
-                                        name.isNotEmpty
-                                            ? name[0].toUpperCase()
-                                            : '?',
-                                        style: TextStyle(
-                                          color: textColor,
-                                          fontSize: 14,
-                                          fontWeight: FontWeight.w500,
-                                        ),
-                                      )
-                                    : null),
-                        ),
+                        if (isRoomMention)
+                          CircleAvatar(
+                            radius: 18,
+                            backgroundColor: AppColors.primaryOf(context)
+                                .withValues(alpha: 0.12),
+                            child: Icon(
+                              Icons.alternate_email,
+                              size: 18,
+                              color: AppColors.primaryOf(context),
+                            ),
+                          )
+                        else
+                          N42Avatar(
+                            imageUrl: avatarUrl,
+                            name: name,
+                            size: 36,
+                            borderRadius: 18,
+                          ),
                         const SizedBox(width: AppDimensions.spacingM),
                         Expanded(
                           child: Column(

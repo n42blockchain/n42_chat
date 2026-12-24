@@ -18,11 +18,15 @@ import '../../../../core/services/ai_service.dart';
 import '../../../../core/services/chat_media_bytes_resolver.dart';
 import '../../../../core/services/image_text_recognition_service.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_dimensions.dart';
+import '../../../../core/theme/app_text_styles.dart';
+import '../../../../core/theme/chat_contrast.dart';
 import '../../../../core/utils/image_text_l10n.dart';
 import '../../../../core/utils/matrix_utils.dart' as mx_utils;
 import '../../../../data/datasources/matrix/matrix_client_manager.dart';
 import '../../../../core/utils/debug_log.dart';
 import '../../../../domain/entities/message_entity.dart';
+import '../../../widgets/media/media_load_error.dart';
 import 'image_text_page.dart';
 
 /// 图片查看器页面
@@ -50,7 +54,8 @@ class ImageViewerPage extends StatefulWidget {
 
 class _ImageViewerPageState extends State<ImageViewerPage> {
   bool _isSaving = false;
-  late final Future<ChatMediaData> _mediaFuture = _loadMedia();
+  int _attempt = 0;
+  late Future<ChatMediaData> _mediaFuture = _loadMedia();
 
   Future<ChatMediaData> _loadMedia() {
     final resolver = getIt<ChatMediaBytesResolver>();
@@ -81,7 +86,7 @@ class _ImageViewerPageState extends State<ImageViewerPage> {
               content: Text(
                 S.of(context)?.commonSavedToGallery ?? 'Saved to gallery',
               ),
-              backgroundColor: AppColors.success,
+              backgroundColor: ChatContrast.fillForWhiteText(AppColors.success),
             ),
           );
         } else {
@@ -90,7 +95,7 @@ class _ImageViewerPageState extends State<ImageViewerPage> {
               content: Text(
                 S.of(context)?.commonFailedToSave ?? 'Failed to save',
               ),
-              backgroundColor: AppColors.error,
+              backgroundColor: AppColors.errorFill,
             ),
           );
         }
@@ -103,7 +108,7 @@ class _ImageViewerPageState extends State<ImageViewerPage> {
             content: Text(
               S.of(context)?.chatErrorWithMessage(e.toString()) ?? 'Error: $e',
             ),
-            backgroundColor: AppColors.error,
+            backgroundColor: AppColors.errorFill,
           ),
         );
       }
@@ -118,10 +123,12 @@ class _ImageViewerPageState extends State<ImageViewerPage> {
   void _describeWithAi() {
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: Colors.grey[900],
+      backgroundColor: AppColors.surfaceDark,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AppDimensions.dialogRadius),
+        ),
       ),
       builder: (_) => _AiDescribeSheet(mediaFuture: _mediaFuture),
     );
@@ -148,16 +155,18 @@ class _ImageViewerPageState extends State<ImageViewerPage> {
       final media = await _mediaFuture;
       // 创建临时文件
       final tempDir = await Directory.systemTemp.createTemp('n42_share');
-      final tempFile = File('${tempDir.path}/image.jpg');
-      await tempFile.writeAsBytes(media.bytes);
+      try {
+        final tempFile = File('${tempDir.path}/image.jpg');
+        await tempFile.writeAsBytes(media.bytes);
 
-      // 分享
-      await SharePlus.instance.share(
-        ShareParams(files: [XFile(tempFile.path)]),
-      );
-
-      // 清理临时文件
-      await tempDir.delete(recursive: true);
+        // 分享
+        await SharePlus.instance.share(
+          ShareParams(files: [XFile(tempFile.path)]),
+        );
+      } finally {
+        // The copy is decrypted: remove it even when sharing fails.
+        await tempDir.delete(recursive: true);
+      }
     } catch (e) {
       debugLog('Share image error: $e');
       if (mounted) {
@@ -167,7 +176,7 @@ class _ImageViewerPageState extends State<ImageViewerPage> {
               S.of(context)?.commonShareFailed(e.toString()) ??
                   'Share failed: $e',
             ),
-            backgroundColor: AppColors.error,
+            backgroundColor: AppColors.errorFill,
           ),
         );
       }
@@ -184,6 +193,9 @@ class _ImageViewerPageState extends State<ImageViewerPage> {
         !protected &&
         getIt.isRegistered<ImageTextRecognitionService>() &&
         getIt<ImageTextRecognitionService>().isSupported;
+    final aiAvailable =
+        getIt.isRegistered<AiProviderRouter>() &&
+        getIt<AiProviderRouter>().supportsVision;
     final imageText = ImageTextL10n.of(context);
     final headers = mx_utils.MatrixUtils.buildAuthenticatedMediaHeaders(
       widget.imageUrl,
@@ -220,11 +232,11 @@ class _ImageViewerPageState extends State<ImageViewerPage> {
               onPressed: _shareImage,
               tooltip: S.of(context)?.commonShare ?? 'Share',
             ),
-          // 更多选项
-          if (!protected)
+          // 更多选项（没有可用项时不显示，避免点了没反应）
+          if (!protected && (imageTextAvailable || aiAvailable))
             PopupMenuButton<String>(
               icon: const Icon(Icons.more_vert, color: Colors.white),
-              color: Colors.grey[900],
+              color: AppColors.surfaceDark,
               onSelected: (value) {
                 switch (value) {
                   case 'save':
@@ -281,7 +293,7 @@ class _ImageViewerPageState extends State<ImageViewerPage> {
                       ],
                     ),
                   ),
-                if (!protected && getIt<AiProviderRouter>().supportsVision)
+                if (aiAvailable)
                   PopupMenuItem(
                     value: 'ai_describe',
                     child: Row(
@@ -306,22 +318,24 @@ class _ImageViewerPageState extends State<ImageViewerPage> {
       ),
       body: GestureDetector(
         onTap: () => Navigator.pop(context),
-        child: Center(
-          child: InteractiveViewer(
-            minScale: 0.5,
-            maxScale: 4.0,
+        // The viewer fills the screen; sized to the image, a zoomed landscape
+        // photo would stay clipped to its original strip.
+        child: InteractiveViewer(
+          minScale: 0.5,
+          maxScale: 4.0,
+          child: Center(
             child: Hero(
               tag: widget.heroTag,
               child: widget.message == null
                   ? CachedNetworkImage(
+                      key: ValueKey(_attempt),
                       imageUrl: widget.imageUrl,
                       fit: BoxFit.contain,
                       httpHeaders: headers,
                       placeholder: (context, url) => const Center(
                         child: CircularProgressIndicator(color: Colors.white),
                       ),
-                      errorWidget: (context, url, error) =>
-                          _imageError(context),
+                      errorWidget: (context, url, error) => _imageError(),
                     )
                   : FutureBuilder<ChatMediaData>(
                       future: _mediaFuture,
@@ -332,7 +346,9 @@ class _ImageViewerPageState extends State<ImageViewerPage> {
                             fit: BoxFit.contain,
                           );
                         }
-                        if (snapshot.hasError) return _imageError(context);
+                        if (snapshot.hasError) {
+                          return _imageError();
+                        }
                         return const Center(
                           child: CircularProgressIndicator(color: Colors.white),
                         );
@@ -345,17 +361,15 @@ class _ImageViewerPageState extends State<ImageViewerPage> {
     );
   }
 
-  Widget _imageError(BuildContext context) => Column(
-    mainAxisAlignment: MainAxisAlignment.center,
-    children: [
-      const Icon(Icons.error, color: AppColors.error, size: 48),
-      const SizedBox(height: 16),
-      Text(
-        S.of(context)?.chatFailedToLoadImage ?? 'Failed to load image',
-        style: const TextStyle(color: Colors.white),
-      ),
-    ],
+  Widget _imageError() => MediaLoadError(
+    message: S.of(context)?.chatFailedToLoadImage ?? 'Failed to load image',
+    onRetry: _retry,
   );
+
+  void _retry() => setState(() {
+    _attempt++;
+    _mediaFuture = _loadMedia();
+  });
 }
 
 /// AI 图像理解 / OCR 结果底部弹层。下载图片字节后交云端视觉模型描述/转写。
@@ -388,7 +402,7 @@ class _AiDescribeSheetState extends State<_AiDescribeSheet> {
       );
       if (!mounted) return;
       setState(() {
-        _result = text.isEmpty ? '(empty result)' : text;
+        _result = text.isEmpty ? ImageTextL10n.of(context).noText : text;
         _loading = false;
       });
     } on AiServiceException catch (e) {
@@ -428,7 +442,7 @@ class _AiDescribeSheetState extends State<_AiDescribeSheet> {
                   S.of(context)?.ui3AiDescribeOcr ?? 'AI describe / OCR',
                   style: const TextStyle(
                     color: Colors.white,
-                    fontSize: 16,
+                    fontSize: AppFontSize.body,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -443,7 +457,17 @@ class _AiDescribeSheetState extends State<_AiDescribeSheet> {
                 ),
               )
             else if (_error != null)
-              Text(_error!, style: const TextStyle(color: AppColors.error))
+              Text(
+                _error!,
+                style: TextStyle(
+                  color: ChatContrast.onTint(
+                    AppColors.error,
+                    const [AppColors.surfaceDark],
+                    dark: true,
+                    alpha: 0,
+                  ),
+                ),
+              )
             else
               ConstrainedBox(
                 constraints: BoxConstraints(
@@ -457,15 +481,13 @@ class _AiDescribeSheetState extends State<_AiDescribeSheet> {
                 ),
               ),
             if (!_loading && _result != null) ...[
-              const SizedBox(height: 12),
+              const SizedBox(height: AppDimensions.spacingM),
               Align(
                 alignment: Alignment.centerRight,
                 child: TextButton.icon(
                   onPressed: () {
                     Clipboard.setData(ClipboardData(text: _result!));
-                    ScaffoldMessenger.of(
-                      context,
-                    ).showSnackBar(
+                    ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
                         content: Text(S.of(context)?.chatCopied ?? 'Copied'),
                       ),

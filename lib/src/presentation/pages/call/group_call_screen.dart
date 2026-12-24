@@ -4,6 +4,7 @@
 library;
 
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -14,6 +15,7 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../services/voip/livekit_service.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_text_styles.dart';
 import '../../../core/theme/chat_contrast.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../widgets/chat/in_call_chat_panel.dart';
@@ -39,7 +41,8 @@ class GroupCallScreen extends StatefulWidget {
 class _GroupCallScreenState extends State<GroupCallScreen> {
   MeetingState _state = MeetingState.idle;
   List<MeetingParticipant> _participants = [];
-  Duration _duration = Duration.zero;
+  // Not setState: a tick must only repaint the timer, not the video tiles.
+  final _duration = ValueNotifier<Duration>(Duration.zero);
 
   bool _isMuted = false;
   bool _isVideoEnabled = true;
@@ -54,13 +57,25 @@ class _GroupCallScreenState extends State<GroupCallScreen> {
   static const double _controlButtonGap = 6;
   static const double _controlButtonLabelHeight = 15;
   static const double _bottomBarVerticalPadding = 16;
-  static const double _controlButtonHeight =
-      _controlButtonCircleSize + _controlButtonGap + _controlButtonLabelHeight;
-  static const double _bottomBarHeight =
-      _bottomBarVerticalPadding * 2 + _controlButtonHeight;
+  static const double _topBarHeight = 64;
+  static const double _tileGap = 8;
+
+  double get _scaledLabelHeight =>
+      MediaQuery.textScalerOf(context).scale(_controlButtonLabelHeight);
+  double get _bottomBarHeight =>
+      _bottomBarVerticalPadding * 2 +
+      _controlButtonCircleSize +
+      _controlButtonGap +
+      _scaledLabelHeight;
+
+  /// Area between the two control bars. Constant, so tiles do not jump when
+  /// the bars fade.
+  EdgeInsets get _stagePadding =>
+      MediaQuery.paddingOf(context) +
+      EdgeInsets.fromLTRB(_tileGap, _topBarHeight, _tileGap, _bottomBarHeight);
 
   // 当前焦点参与者（全屏显示）
-  MeetingParticipant? _focusedParticipant;
+  String? _focusedParticipantId;
 
   Timer? _hideControlsTimer;
 
@@ -112,6 +127,7 @@ class _GroupCallScreenState extends State<GroupCallScreen> {
     widget.liveKitService.onDurationUpdate = _previousOnDurationUpdate;
     widget.liveKitService.onError = _previousOnError;
     _hideControlsTimer?.cancel();
+    _duration.dispose();
     WakelockPlus.disable();
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     super.dispose();
@@ -125,8 +141,16 @@ class _GroupCallScreenState extends State<GroupCallScreen> {
     });
 
     if (state == MeetingState.disconnected || state == MeetingState.failed) {
+      // Close this page only, not a sheet or dialog opened above it.
+      final route = ModalRoute.of(context);
       Future.delayed(const Duration(seconds: 2), () {
-        if (mounted) Navigator.of(context).pop();
+        if (!mounted || route == null || !route.isActive) return;
+        final navigator = Navigator.of(context);
+        if (route.isCurrent) {
+          navigator.pop();
+        } else {
+          navigator.removeRoute(route);
+        }
       });
     }
   }
@@ -140,9 +164,7 @@ class _GroupCallScreenState extends State<GroupCallScreen> {
 
   void _onDurationUpdate(Duration duration) {
     if (!mounted) return;
-    setState(() {
-      _duration = duration;
-    });
+    _duration.value = duration;
   }
 
   void _onError(MeetingErrorType type, [String? details]) {
@@ -166,7 +188,7 @@ class _GroupCallScreenState extends State<GroupCallScreen> {
           message = details ?? (s?.qrcodeUnknownError ?? 'Unknown error');
       }
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(message), backgroundColor: AppColors.error),
+        SnackBar(content: Text(message), backgroundColor: AppColors.errorFill),
       );
     }
   }
@@ -206,11 +228,11 @@ class _GroupCallScreenState extends State<GroupCallScreen> {
         onTap: _toggleControls,
         child: Stack(
           children: [
-            // 参与者视频网格
-            _buildVideoGrid(),
-
-            // 屏幕共享覆盖层
-            if (_hasScreenShare) _buildScreenShareOverlay(),
+            // 屏幕共享时整屏让给共享内容，下面的网格不再渲染
+            if (_hasScreenShare)
+              _buildScreenShareOverlay()
+            else
+              _buildVideoGrid(),
 
             // 顶部栏
             _buildTopBar(),
@@ -228,9 +250,9 @@ class _GroupCallScreenState extends State<GroupCallScreen> {
                   onTap: _toggleControls,
                   // 恢复层盖住整屏，瓦片上的双击聚焦/退出聚焦会被它一并吞掉，
                   // 这里把双击语义转回去，否则控制栏隐藏时双击就是失效的。
-                  onDoubleTap: _focusedParticipant == null
+                  onDoubleTap: _focusedParticipantId == null
                       ? null
-                      : () => setState(() => _focusedParticipant = null),
+                      : () => setState(() => _focusedParticipantId = null),
                   child: const SizedBox.expand(),
                 ),
               ),
@@ -255,7 +277,8 @@ class _GroupCallScreenState extends State<GroupCallScreen> {
 
     if (visibleParticipants.isEmpty) {
       return Container(
-        color: Colors.grey[900],
+        color: Colors.black,
+        padding: const EdgeInsets.all(AppDimensions.spacingXXL),
         child: Center(
           child: Text(
             S.of(context)?.callWaitingForParticipants ??
@@ -264,8 +287,8 @@ class _GroupCallScreenState extends State<GroupCallScreen> {
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(
-              color: Colors.white54,
-              fontSize: 16,
+              color: Colors.white70,
+              fontSize: AppFontSize.body,
               height: 1.4,
             ),
           ),
@@ -274,31 +297,42 @@ class _GroupCallScreenState extends State<GroupCallScreen> {
     }
 
     // 焦点模式：一个大视频 + 小视频条
-    final focusedParticipant =
-        _focusedParticipant != null &&
-            visibleParticipants.any((p) => p.id == _focusedParticipant!.id)
-        ? _focusedParticipant
-        : null;
+    final focusedParticipant = visibleParticipants
+        .where((p) => p.id == _focusedParticipantId)
+        .firstOrNull;
     if (focusedParticipant != null) {
       return _buildFocusedLayout(visibleParticipants, focusedParticipant);
     }
 
     if (visibleParticipants.length == 1) {
       return SizedBox.expand(
-        child: _buildParticipantTile(visibleParticipants.single),
+        child: _buildParticipantTile(
+          visibleParticipants.single,
+          fullScreen: true,
+        ),
       );
     }
 
-    // 网格布局
-    final crossAxisCount = _getGridColumns(visibleParticipants.length);
+    // 网格布局：人少时铺满上下控制栏之间的空间，人多时滚动，
+    // 只有可见的画面会被渲染。
+    final padding = _stagePadding;
+    final size = padding.deflateSize(MediaQuery.sizeOf(context));
+    final landscape = size.width > size.height;
+    final columns = _getGridColumns(visibleParticipants.length, landscape);
+    final rows = (visibleParticipants.length / columns).ceil();
+    final tileWidth = (size.width - _tileGap * (columns - 1)) / columns;
+    final tileHeight = math.max(
+      (size.height - _tileGap * (rows - 1)) / rows,
+      tileWidth * 0.75,
+    );
 
     return GridView.builder(
-      physics: const NeverScrollableScrollPhysics(),
+      padding: padding,
       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: crossAxisCount,
-        childAspectRatio: 16 / 9,
-        crossAxisSpacing: 2,
-        mainAxisSpacing: 2,
+        crossAxisCount: columns,
+        mainAxisExtent: tileHeight,
+        crossAxisSpacing: _tileGap,
+        mainAxisSpacing: _tileGap,
       ),
       itemCount: visibleParticipants.length,
       itemBuilder: (context, index) {
@@ -315,61 +349,74 @@ class _GroupCallScreenState extends State<GroupCallScreen> {
         .where((p) => p.id != focusedParticipant.id)
         .toList();
 
-    return Column(
-      children: [
-        // 焦点视频
-        Expanded(
-          child: GestureDetector(
-            onDoubleTap: () {
-              setState(() {
-                _focusedParticipant = null;
-              });
-            },
-            child: _buildParticipantTile(focusedParticipant, showName: true),
-          ),
-        ),
+    return Padding(
+      padding: _stagePadding,
+      child: Column(
+        children: [
+          // 焦点视频
+          Expanded(child: _buildParticipantTile(focusedParticipant)),
 
-        // 其他参与者横向列表
-        if (others.isNotEmpty)
-          SizedBox(
-            height: 120,
-            child: ListView.builder(
-              scrollDirection: Axis.horizontal,
-              itemCount: others.length,
-              itemBuilder: (context, index) {
-                return SizedBox(
-                  width: 160,
-                  child: _buildParticipantTile(others[index], compact: true),
-                );
-              },
+          // 其他参与者横向列表
+          if (others.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: _tileGap),
+              child: SizedBox(
+                height: 112,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: others.length,
+                  separatorBuilder: (_, _) => const SizedBox(width: _tileGap),
+                  itemBuilder: (context, index) {
+                    return SizedBox(
+                      width: 120,
+                      child: _buildParticipantTile(
+                        others[index],
+                        compact: true,
+                      ),
+                    );
+                  },
+                ),
+              ),
             ),
-          ),
-      ],
+        ],
+      ),
     );
   }
 
   Widget _buildParticipantTile(
     MeetingParticipant participant, {
-    bool showName = true,
     bool compact = false,
+    bool fullScreen = false,
   }) {
+    final isFocused = participant.id == _focusedParticipantId;
     return GestureDetector(
       key: ValueKey('group-call-participant-${participant.id}'),
       behavior: HitTestBehavior.opaque,
       onTap: _toggleControls,
       onDoubleTap: () {
         setState(() {
-          _focusedParticipant = participant;
+          _focusedParticipantId = isFocused ? null : participant.id;
         });
       },
       child: Container(
-        margin: const EdgeInsets.all(1),
+        clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
-          color: Colors.grey[900],
-          border: participant.isSpeaking
-              ? Border.all(color: AppColors.primaryOf(context), width: 2)
-              : null,
+          color: AppColors.surfaceDark,
+          borderRadius: fullScreen
+              ? null
+              : BorderRadius.circular(AppDimensions.radiusL),
         ),
+        foregroundDecoration: participant.isSpeaking
+            ? BoxDecoration(
+                borderRadius: fullScreen
+                    ? null
+                    : BorderRadius.circular(AppDimensions.radiusL),
+                border: Border.all(
+                  color: AppColors.primaryOf(context),
+                  width: 3,
+                ),
+              )
+            : null,
         child: Stack(
           children: [
             // 视频
@@ -383,87 +430,84 @@ class _GroupCallScreenState extends State<GroupCallScreen> {
             else
               // 无视频时显示头像
               Positioned.fill(
-                child: Container(
-                  color: Colors.grey[850],
-                  child: Center(
-                    child: N42Avatar(
-                      name: participant.name,
-                      imageUrl: participant.avatarUrl,
-                      size: compact ? 40 : 80,
-                      borderRadius: compact ? 20 : 40,
-                    ),
+                child: Center(
+                  child: N42Avatar(
+                    name: participant.name,
+                    imageUrl: participant.avatarUrl,
+                    size: compact ? 40 : 80,
+                    borderRadius: compact ? 20 : 40,
                   ),
                 ),
               ),
 
             // 名称和状态
-            if (showName)
-              AnimatedPositioned(
-                // 与底栏同步渐变，否则底栏 200ms 淡出期间名条位置会瞬跳。
-                duration: _controlsFadeDuration,
-                curve: Curves.easeOut,
-                left: 8,
-                bottom: _showControls && !compact
-                    ? MediaQuery.of(context).padding.bottom +
-                          _bottomBarHeight +
-                          8
-                    : 8,
-                right: 8,
-                child: Row(
-                  children: [
-                    // 静音图标
-                    if (participant.isMuted)
-                      Container(
-                        padding: const EdgeInsets.all(AppDimensions.spacingXS),
-                        decoration: BoxDecoration(
-                          color: AppColors.error.withValues(alpha: 0.8),
-                          borderRadius: BorderRadius.circular(
-                            AppDimensions.radiusS,
-                          ),
-                        ),
-                        child: const Icon(
-                          Icons.mic_off,
-                          color: Colors.white,
-                          size: 14,
+            AnimatedPositioned(
+              // 与底栏同步渐变，否则底栏 200ms 淡出期间名条位置会瞬跳。
+              duration: _controlsFadeDuration,
+              curve: Curves.easeOut,
+              left: 8,
+              bottom: _showControls && fullScreen
+                  ? MediaQuery.of(context).padding.bottom + _bottomBarHeight + 8
+                  : 8,
+              right: 8,
+              child: Row(
+                children: [
+                  // 静音图标
+                  // 静音/说话都有图标，不只靠边框颜色区分
+                  if (participant.isMuted || participant.isSpeaking) ...[
+                    Container(
+                      padding: const EdgeInsets.all(AppDimensions.spacingXS),
+                      decoration: BoxDecoration(
+                        color: participant.isMuted
+                            ? AppColors.errorFill
+                            : AppColors.primaryFillOf(context),
+                        borderRadius: BorderRadius.circular(
+                          AppDimensions.radiusM,
                         ),
                       ),
-
+                      child: Icon(
+                        participant.isMuted ? Icons.mic_off : Icons.graphic_eq,
+                        color: Colors.white,
+                        size: 14,
+                      ),
+                    ),
                     const SizedBox(width: AppDimensions.spacingXS),
+                  ],
 
-                    // 名称
-                    Expanded(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppDimensions.spacingS,
-                          vertical: AppDimensions.spacingXS,
+                  // 名称
+                  Flexible(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppDimensions.spacingS,
+                        vertical: AppDimensions.spacingXS,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.black54,
+                        borderRadius: BorderRadius.circular(
+                          AppDimensions.radiusM,
                         ),
-                        decoration: BoxDecoration(
-                          color: Colors.black54,
-                          borderRadius: BorderRadius.circular(
-                            AppDimensions.radiusS,
-                          ),
-                        ),
-                        child: Text(
-                          participant.isLocal
-                              ? (S
-                                        .of(context)
-                                        ?.callParticipantMe(participant.name) ??
-                                    '${participant.name} (Me)')
-                              : participant.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 12,
-                            height: 1.3,
-                            fontWeight: FontWeight.w500,
-                          ),
+                      ),
+                      child: Text(
+                        participant.isLocal
+                            ? (S
+                                      .of(context)
+                                      ?.callParticipantMe(participant.name) ??
+                                  '${participant.name} (Me)')
+                            : participant.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: AppFontSize.footnote,
+                          height: 1.3,
+                          fontWeight: FontWeight.w500,
                         ),
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
+            ),
 
             // 屏幕共享标识
             if (participant.isScreenSharing)
@@ -476,8 +520,8 @@ class _GroupCallScreenState extends State<GroupCallScreen> {
                     vertical: AppDimensions.spacingXS,
                   ),
                   decoration: BoxDecoration(
-                    color: AppColors.primaryOf(context).withValues(alpha: 0.9),
-                    borderRadius: BorderRadius.circular(AppDimensions.radiusS),
+                    color: AppColors.primaryFillOf(context),
+                    borderRadius: BorderRadius.circular(AppDimensions.radiusM),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -494,7 +538,7 @@ class _GroupCallScreenState extends State<GroupCallScreen> {
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           color: Colors.white,
-                          fontSize: 11,
+                          fontSize: AppFontSize.footnote,
                           height: 1.3,
                           fontWeight: FontWeight.w500,
                         ),
@@ -531,46 +575,51 @@ class _GroupCallScreenState extends State<GroupCallScreen> {
 
             // 共享者信息
             Positioned(
-              top: MediaQuery.of(context).padding.top + 60,
+              top: MediaQuery.of(context).padding.top + _topBarHeight,
               left: 16,
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppDimensions.spacingM,
-                  vertical: AppDimensions.spacingS,
-                ),
-                decoration: BoxDecoration(
-                  color: Colors.black54,
-                  borderRadius: BorderRadius.circular(AppDimensions.radiusM),
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.screen_share,
-                      color: AppColors.primaryOf(context),
-                      size: 18,
-                    ),
-                    const SizedBox(width: AppDimensions.spacingS),
-                    Flexible(
-                      child: Text(
-                        S.of(context)?.callScreenSharingBy(sharer.name) ??
-                            '${sharer.name} is sharing screen',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 14,
-                          height: 1.3,
+              right: 16,
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppDimensions.spacingM,
+                    vertical: AppDimensions.spacingS,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.black54,
+                    borderRadius: BorderRadius.circular(AppDimensions.radiusM),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.screen_share,
+                        color: Colors.white,
+                        size: 18,
+                      ),
+                      const SizedBox(width: AppDimensions.spacingS),
+                      Flexible(
+                        child: Text(
+                          S.of(context)?.callScreenSharingBy(sharer.name) ??
+                              '${sharer.name} is sharing screen',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: AppFontSize.subheadline,
+                            height: 1.3,
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
 
             // 小视频窗口（右下角）
             Positioned(
-              bottom: 120,
+              bottom: _stagePadding.bottom + _tileGap,
               right: 16,
               child: SizedBox(
                 width: 120,
@@ -635,7 +684,7 @@ class _GroupCallScreenState extends State<GroupCallScreen> {
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           color: Colors.white,
-                          fontSize: 16,
+                          fontSize: AppFontSize.body,
                           height: 1.3,
                           fontWeight: FontWeight.w600,
                         ),
@@ -653,34 +702,32 @@ class _GroupCallScreenState extends State<GroupCallScreen> {
                                   '${_participants.length} participants',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: Colors.white.withValues(alpha: 0.7),
-                                fontSize: 12,
+                              style: const TextStyle(
+                                color: Colors.white70,
+                                fontSize: AppFontSize.footnote,
                                 height: 1.3,
                               ),
                             ),
                           ),
-                          const SizedBox(width: AppDimensions.spacingS),
-                          Container(
-                            width: 6,
-                            height: 6,
-                            decoration: BoxDecoration(
-                              color: AppColors.primaryOf(context),
-                              shape: BoxShape.circle,
+                          const Text(
+                            ' · ',
+                            style: TextStyle(
+                              color: Colors.white70,
+                              fontSize: AppFontSize.footnote,
+                              height: 1.3,
                             ),
                           ),
-                          const SizedBox(width: AppDimensions.spacingXS),
-                          Text(
-                            _formatDuration(_duration),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: Colors.white.withValues(alpha: 0.7),
-                              fontSize: 12,
-                              height: 1.3,
-                              fontFeatures: const [
-                                FontFeature.tabularFigures(),
-                              ],
+                          ValueListenableBuilder<Duration>(
+                            valueListenable: _duration,
+                            builder: (context, duration, _) => Text(
+                              _formatDuration(duration),
+                              maxLines: 1,
+                              style: const TextStyle(
+                                color: Colors.white70,
+                                fontSize: AppFontSize.footnote,
+                                height: 1.3,
+                                fontFeatures: [FontFeature.tabularFigures()],
+                              ),
                             ),
                           ),
                         ],
@@ -692,20 +739,20 @@ class _GroupCallScreenState extends State<GroupCallScreen> {
                 // 切换布局
                 IconButton(
                   icon: Icon(
-                    _focusedParticipant != null
+                    _focusedParticipantId != null
                         ? Icons.grid_view
                         : Icons.fullscreen,
                     color: Colors.white,
                   ),
-                  tooltip: _focusedParticipant != null
+                  tooltip: _focusedParticipantId != null
                       ? (S.of(context)?.a11yCallGridView ?? 'Grid view')
                       : (S.of(context)?.a11yCallFocusView ?? 'Focus view'),
                   onPressed: () {
                     setState(() {
-                      if (_focusedParticipant != null) {
-                        _focusedParticipant = null;
+                      if (_focusedParticipantId != null) {
+                        _focusedParticipantId = null;
                       } else if (_participants.isNotEmpty) {
-                        _focusedParticipant = _participants.first;
+                        _focusedParticipantId = _participants.first.id;
                       }
                     });
                   },
@@ -855,6 +902,7 @@ class _GroupCallScreenState extends State<GroupCallScreen> {
     return Semantics(
       button: true,
       label: label,
+      onTap: onPressed,
       child: ExcludeSemantics(
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
@@ -885,15 +933,15 @@ class _GroupCallScreenState extends State<GroupCallScreen> {
                 const SizedBox(height: _controlButtonGap),
                 SizedBox(
                   width: double.infinity,
-                  height: _controlButtonLabelHeight,
+                  height: _scaledLabelHeight,
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
                     child: Text(
                       label,
                       maxLines: 1,
-                      style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.8),
-                        fontSize: 11,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: AppFontSize.caption2,
                         height: 1.3,
                       ),
                     ),
@@ -912,37 +960,32 @@ class _GroupCallScreenState extends State<GroupCallScreen> {
       right: 0,
       top: 0,
       bottom: 0,
-      child: Container(
-        width: 280,
-        color: Colors.black.withValues(alpha: 0.9),
+      width: 280,
+      child: Material(
+        color: AppColors.surfaceDark,
         child: Column(
           children: [
             // 标题栏
-            Container(
+            Padding(
               padding: EdgeInsets.only(
                 top: MediaQuery.of(context).padding.top + 16,
                 left: 16,
-                right: 16,
-                bottom: 16,
-              ),
-              decoration: BoxDecoration(
-                border: Border(
-                  bottom: BorderSide(
-                    color: Colors.white.withValues(alpha: 0.1),
-                  ),
-                ),
+                right: 8,
+                bottom: 8,
               ),
               child: Row(
                 children: [
-                  Text(
-                    S.of(context)?.callParticipantsLabel ?? 'Participants',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 18,
-                      height: 1.3,
-                      fontWeight: FontWeight.w600,
+                  Flexible(
+                    child: Text(
+                      S.of(context)?.callParticipantsLabel ?? 'Participants',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: AppFontSize.body,
+                        height: 1.3,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                   const SizedBox(width: AppDimensions.spacingS),
@@ -952,7 +995,8 @@ class _GroupCallScreenState extends State<GroupCallScreen> {
                       vertical: 2,
                     ),
                     decoration: BoxDecoration(
-                      color: AppColors.primaryOf(context).withValues(alpha: 0.2),
+                      color: AppColors.primaryOf(context)
+                          .withValues(alpha: 0.2),
                       borderRadius: BorderRadius.circular(
                         AppDimensions.radiusL,
                       ),
@@ -970,7 +1014,7 @@ class _GroupCallScreenState extends State<GroupCallScreen> {
                           dark: true,
                           alpha: 0.2,
                         ),
-                        fontSize: 14,
+                        fontSize: AppFontSize.footnote,
                         height: 1.3,
                         fontWeight: FontWeight.w500,
                       ),
@@ -983,9 +1027,8 @@ class _GroupCallScreenState extends State<GroupCallScreen> {
                       color: Colors.white,
                       size: 22,
                     ),
-                    tooltip: MaterialLocalizations.of(
-                      context,
-                    ).closeButtonTooltip,
+                    tooltip: MaterialLocalizations.of(context)
+                        .closeButtonTooltip,
                     onPressed: () {
                       setState(() {
                         _showParticipantsList = false;
@@ -1030,7 +1073,11 @@ class _GroupCallScreenState extends State<GroupCallScreen> {
             : participant.name,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: const TextStyle(color: Colors.white, fontSize: 14, height: 1.3),
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: AppFontSize.callout,
+          height: 1.3,
+        ),
       ),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
@@ -1055,7 +1102,7 @@ class _GroupCallScreenState extends State<GroupCallScreen> {
       ),
       onTap: () {
         setState(() {
-          _focusedParticipant = participant;
+          _focusedParticipantId = participant.id;
           _showParticipantsList = false;
         });
       },
@@ -1078,7 +1125,7 @@ class _GroupCallScreenState extends State<GroupCallScreen> {
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   color: Colors.white,
-                  fontSize: 16,
+                  fontSize: AppFontSize.body,
                   height: 1.3,
                 ),
               ),
@@ -1089,11 +1136,10 @@ class _GroupCallScreenState extends State<GroupCallScreen> {
     );
   }
 
-  int _getGridColumns(int count) {
-    if (count <= 1) return 1;
-    if (count <= 4) return 2;
-    if (count <= 9) return 3;
-    return 4;
+  int _getGridColumns(int count, bool landscape) {
+    if (landscape) return count <= 4 ? count : 4;
+    if (count <= 2) return 1;
+    return count <= 8 ? 2 : 3;
   }
 
   String _formatDuration(Duration duration) {

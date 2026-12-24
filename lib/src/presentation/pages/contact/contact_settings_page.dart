@@ -1,7 +1,10 @@
 import '../../../data/datasources/matrix/message/encrypted_send_guard.dart';
+
 import 'package:flutter/material.dart';
+
 import '../../../core/services/friend_details_store.dart';
 import '../../../data/datasources/local/secure_storage_datasource.dart';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../l10n/app_localizations.dart';
@@ -9,7 +12,7 @@ import '../../../core/di/injection.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/chat_contrast.dart';
-import '../../../core/theme/app_icons.dart';
+import '../../../core/theme/app_dimensions.dart';
 import '../../../domain/repositories/contact_repository.dart';
 import '../../../domain/repositories/message_repository.dart';
 import '../../blocs/contact/contact_block_origin.dart';
@@ -17,6 +20,9 @@ import '../../blocs/contact/contact_bloc.dart';
 import '../../blocs/contact/contact_event.dart';
 import '../../blocs/contact/contact_state.dart';
 import '../../widgets/chat/contact_card_select_sheet.dart';
+import '../../widgets/common/common_widgets.dart';
+import '../../widgets/common/detail_group.dart';
+import '../../widgets/common/me_style_widgets.dart';
 import '../../widgets/common/user_report_dialog.dart';
 import 'contact_detail_page.dart';
 import 'contact_permissions_page.dart';
@@ -163,11 +169,8 @@ class _ContactSettingsPageState extends State<ContactSettingsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final bgColor = context.pageBackground;
-    final cardColor = context.surfaceColor;
-    final textColor = context.textPrimary;
-    final secondaryTextColor = context.textSecondary;
-    final dividerColor = context.dividerThin;
+    final l10n = S.of(context);
+    const gap = SizedBox(height: AppDimensions.spacingXL);
 
     return BlocListener<ContactBloc, ContactState>(
       listenWhen: (previous, current) =>
@@ -203,154 +206,74 @@ class _ContactSettingsPageState extends State<ContactSettingsPage> {
         }
       },
       child: Scaffold(
-        backgroundColor: bgColor,
-        appBar: AppBar(
-          backgroundColor: bgColor,
-          elevation: 0,
-          leading: IconButton(
-            icon: Icon(AppIcons.back, color: textColor, size: 20),
-            tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-            onPressed: () => Navigator.of(context).pop(),
-          ),
-          title: Text(
-            S.of(context)?.commonSettings ?? 'Settings',
-            style: TextStyle(
-              fontSize: 17,
-              fontWeight: FontWeight.w600,
-              color: textColor,
-            ),
-          ),
-          centerTitle: true,
+        backgroundColor: context.pageBackground,
+        appBar: N42AppBar(
+          title: l10n?.commonSettings ?? 'Settings',
+          backgroundColor: context.pageBackground,
+          onBackPressed: () => Navigator.of(context).pop(),
         ),
         body: Stack(
           children: [
             SingleChildScrollView(
+              padding: mePagePadding,
               child: Column(
                 children: [
-                  const SizedBox(height: 8),
-
-                  // 编辑备注
-                  _buildMenuSection(
-                    cardColor: cardColor,
-                    dividerColor: dividerColor,
+                  DetailGroup(
                     children: [
-                      _buildMenuItem(
+                      DetailRow(
+                        icon: Icons.edit_outlined,
+                        title: l10n?.contactEditRemark ?? 'Edit Remark',
+                        onTap: _openEditRemark,
+                      ),
+                      DetailRow(
+                        icon: Icons.visibility_outlined,
+                        title: l10n?.contactSetPermissions ?? 'Set Permissions',
+                        onTap: _openPermissions,
+                      ),
+                      DetailRow(
+                        icon: Icons.ios_share_rounded,
                         title:
-                            S.of(context)?.contactEditRemark ?? 'Edit Remark',
-                        textColor: textColor,
-                        secondaryTextColor: secondaryTextColor,
-                        onTap: () => _openEditRemark(),
+                            l10n?.contactRecommendToFriend ?? 'Share contact',
+                        onTap: _shareContact,
                       ),
                     ],
                   ),
-
-                  const SizedBox(height: 8),
-
-                  // 设置权限
-                  _buildMenuSection(
-                    cardColor: cardColor,
-                    dividerColor: dividerColor,
+                  gap,
+                  DetailGroup(
                     children: [
-                      _buildMenuItem(
-                        title:
-                            S.of(context)?.contactSetPermissions ??
-                            'Set Permissions',
-                        textColor: textColor,
-                        secondaryTextColor: secondaryTextColor,
-                        onTap: () => _openPermissions(),
-                      ),
-                    ],
-                  ),
-
-                  const SizedBox(height: 8),
-
-                  // 把他(她)推荐给朋友
-                  _buildMenuSection(
-                    cardColor: cardColor,
-                    dividerColor: dividerColor,
-                    children: [
-                      _buildMenuItem(
-                        title:
-                            S.of(context)?.contactRecommendToFriend ??
-                            'Share contact',
-                        textColor: textColor,
-                        secondaryTextColor: secondaryTextColor,
-                        onTap: () => _shareContact(),
-                      ),
-                    ],
-                  ),
-
-                  const SizedBox(height: 8),
-
-                  // 设为星标朋友 & 加入黑名单
-                  _buildMenuSection(
-                    cardColor: cardColor,
-                    dividerColor: dividerColor,
-                    children: [
-                      _buildSwitchItem(
-                        title:
-                            S.of(context)?.contactSetAsStarred ??
-                            'Set as Starred',
+                      DetailSwitchRow(
+                        icon: Icons.star_outline_rounded,
+                        title: l10n?.contactSetAsStarred ?? 'Set as Starred',
                         value: _isStarred,
-                        textColor: textColor,
                         onChanged: _isUpdatingStar || !_starLoaded
                             ? null
                             : _updateStar,
                       ),
-                      _buildDivider(dividerColor),
-                      _buildSwitchItem(
+                      DetailSwitchRow(
+                        icon: Icons.block_rounded,
                         title:
-                            S.of(context)?.contactAddToBlocklist ??
-                            'Add to Blocklist',
+                            l10n?.contactAddToBlocklist ?? 'Add to Blocklist',
                         value: _isBlocked,
-                        textColor: textColor,
                         onChanged: _isUpdatingBlock ? null : _updateBlock,
                       ),
                     ],
                   ),
-
-                  const SizedBox(height: 8),
-
-                  // 投诉
-                  _buildMenuSection(
-                    cardColor: cardColor,
-                    dividerColor: dividerColor,
+                  gap,
+                  DetailGroup(
                     children: [
-                      _buildMenuItem(
-                        title: S.of(context)?.commonReport ?? 'Report',
-                        textColor: textColor,
-                        secondaryTextColor: secondaryTextColor,
-                        onTap: () => _showReportDialog(),
+                      DetailRow(
+                        icon: Icons.flag_outlined,
+                        title: l10n?.commonReport ?? 'Report',
+                        onTap: _showReportDialog,
+                      ),
+                      DetailRow(
+                        icon: Icons.delete_outline_rounded,
+                        title: l10n?.contactDeleteContact ?? 'Delete Contact',
+                        destructive: true,
+                        onTap: _showDeleteConfirm,
                       ),
                     ],
                   ),
-
-                  const SizedBox(height: 24),
-
-                  // 删除联系人
-                  _buildMenuSection(
-                    cardColor: cardColor,
-                    dividerColor: dividerColor,
-                    children: [
-                      InkWell(
-                        onTap: () => _showDeleteConfirm(),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          alignment: Alignment.center,
-                          child: Text(
-                            S.of(context)?.contactDeleteContact ??
-                                'Delete Contact',
-                            style: TextStyle(
-                              fontSize: 16,
-                              color: AppColors.errorTextOf(context),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-
-                  const SizedBox(height: 32),
                 ],
               ),
             ),
@@ -363,86 +286,6 @@ class _ContactSettingsPageState extends State<ContactSettingsPage> {
           ],
         ),
       ),
-    );
-  }
-
-  Widget _buildMenuSection({
-    required Color cardColor,
-    required Color dividerColor,
-    required List<Widget> children,
-  }) {
-    return Container(
-      decoration: BoxDecoration(
-        color: cardColor,
-        border: Border(
-          top: BorderSide(color: dividerColor, width: 0.5),
-          bottom: BorderSide(color: dividerColor, width: 0.5),
-        ),
-      ),
-      // Ink needs a Material at the card color; on the decorated
-      // Container it would paint underneath and stay invisible.
-      child: Material(
-        color: cardColor,
-        child: Column(children: children),
-      ),
-    );
-  }
-
-  Widget _buildMenuItem({
-    required String title,
-    required Color textColor,
-    required Color secondaryTextColor,
-    required VoidCallback onTap,
-  }) {
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                title,
-                style: TextStyle(fontSize: 16, color: textColor),
-              ),
-            ),
-            Icon(AppIcons.chevron, color: secondaryTextColor, size: 20),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSwitchItem({
-    required String title,
-    required bool value,
-    required Color textColor,
-    required ValueChanged<bool>? onChanged,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              title,
-              style: TextStyle(fontSize: 16, color: textColor),
-            ),
-          ),
-          Switch(
-            value: value,
-            onChanged: onChanged,
-            activeTrackColor: AppColors.primaryOf(context),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildDivider(Color color) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 16),
-      child: Divider(height: 0.5, thickness: 0.5, color: color),
     );
   }
 

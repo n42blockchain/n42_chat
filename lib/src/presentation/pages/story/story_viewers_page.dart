@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_icons.dart';
+import '../../../core/theme/app_text_styles.dart';
 import '../../../domain/entities/story_entity.dart';
 import '../../widgets/common/n42_avatar.dart';
 import '../../widgets/common/n42_empty_state.dart';
@@ -43,7 +44,7 @@ class StoryViewersPage extends StatelessWidget {
               Text(
                 '${viewers.length}',
                 style: TextStyle(
-                  fontSize: 12,
+                  fontSize: AppFontSize.footnote,
                   fontWeight: FontWeight.normal,
                   color: context.textSecondary,
                 ),
@@ -59,8 +60,13 @@ class StoryViewersPage extends StatelessWidget {
           ? N42EmptyState(
               icon: Icons.visibility_off_outlined,
               title: l10n?.storyNoViewers ?? 'No viewers yet',
+              iconSize: 64,
             )
           : ListView.builder(
+              padding: EdgeInsets.only(
+                top: AppDimensions.spacingS,
+                bottom: MediaQuery.paddingOf(context).bottom,
+              ),
               itemCount: viewers.length,
               itemBuilder: (context, index) {
                 final viewer = viewers[index];
@@ -113,8 +119,8 @@ class _ViewerListTile extends StatelessWidget {
                     Text(
                       viewer.userName,
                       style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w500,
+                        fontSize: AppFontSize.body,
+                        fontWeight: FontWeight.w600,
                         color: context.textPrimary,
                       ),
                       maxLines: 1,
@@ -124,7 +130,7 @@ class _ViewerListTile extends StatelessWidget {
                     Text(
                       _formatTimeAgo(context, viewer.viewedAt),
                       style: TextStyle(
-                        fontSize: 13,
+                        fontSize: AppFontSize.footnote,
                         color: context.textSecondary,
                       ),
                     ),

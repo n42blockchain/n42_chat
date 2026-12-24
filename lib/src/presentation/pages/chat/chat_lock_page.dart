@@ -8,6 +8,8 @@ import '../../../core/extensions/context_extension.dart';
 import '../../../core/services/chat_lock_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_dimensions.dart';
+import '../../../core/theme/app_text_styles.dart';
+import '../../widgets/common/common_widgets.dart';
 
 /// 聊天锁验证页面
 ///
@@ -66,12 +68,10 @@ class _ChatLockPageState extends State<ChatLockPage> {
       // Biometric failed, show PIN input as fallback
       final hasPin = await _lockService.hasPinSet(widget.roomId);
       if (!mounted) return;
-      if (hasPin) {
-        setState(() {
-          _showPinInput = true;
-          _errorMessage = l10n?.chatLockVerifyFailed ?? 'Verification failed';
-        });
-      }
+      setState(() {
+        if (hasPin) _showPinInput = true;
+        _errorMessage = l10n?.chatLockVerifyFailed ?? 'Verification failed';
+      });
     }
   }
 
@@ -100,9 +100,7 @@ class _ChatLockPageState extends State<ChatLockPage> {
 
     return Scaffold(
       backgroundColor: context.pageBackground,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
+      appBar: N42AppBar(
         leading: IconButton(
           icon: Icon(Icons.close, color: context.textPrimary),
           tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
@@ -121,18 +119,10 @@ class _ChatLockPageState extends State<ChatLockPage> {
               mainAxisSize: MainAxisSize.min,
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Container(
-                  width: 80,
-                  height: 80,
-                  decoration: BoxDecoration(
-                    color: AppColors.primaryOf(context).withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(40),
-                  ),
-                  child: Icon(
-                    Icons.lock,
-                    size: 40,
-                    color: AppColors.primaryOf(context),
-                  ),
+                Icon(
+                  Icons.lock_outline,
+                  size: 56,
+                  color: AppColors.primaryOf(context),
                 ),
                 const SizedBox(height: AppDimensions.spacingXL),
                 Text(
@@ -140,10 +130,7 @@ class _ChatLockPageState extends State<ChatLockPage> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w700,
-                    height: 1.3,
+                  style: AppTextStyles.headlineLarge.copyWith(
                     color: context.textPrimary,
                   ),
                 ),
@@ -153,10 +140,8 @@ class _ChatLockPageState extends State<ChatLockPage> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 16,
-                    height: 1.3,
-                    color: context.textSecondary,
+                  style: AppTextStyles.bodyLarge.copyWith(
+                    color: context.textPrimary,
                   ),
                 ),
                 const SizedBox(height: AppDimensions.spacingS),
@@ -165,26 +150,24 @@ class _ChatLockPageState extends State<ChatLockPage> {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 14,
-                    height: 1.3,
-                    color: context.textSecondary,
+                  style: AppTextStyles.bodySmall.copyWith(
+                    color: context.textSupporting,
                   ),
                 ),
                 if (_errorMessage != null) ...[
                   const SizedBox(height: AppDimensions.spacingM),
                   Text(
                     _errorMessage!,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      color: AppColors.error,
+                    textAlign: TextAlign.center,
+                    style: AppTextStyles.bodySmall.copyWith(
+                      color: AppColors.errorTextOf(context),
                     ),
                   ),
                 ],
                 const SizedBox(height: AppDimensions.spacingXXL),
                 if (_showPinInput) ...[
-                  SizedBox(
-                    width: 200,
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 320),
                     child: TextField(
                       controller: _pinController,
                       keyboardType: TextInputType.number,
@@ -205,23 +188,13 @@ class _ChatLockPageState extends State<ChatLockPage> {
                     ),
                   ),
                   const SizedBox(height: AppDimensions.spacing),
-                  SizedBox(
-                    width: 200,
-                    child: ElevatedButton(
-                      onPressed: _verifyingPin ? null : _verifyPin,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.primaryFillOf(context),
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(
-                          vertical: AppDimensions.spacingM,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(
-                            AppDimensions.radiusL,
-                          ),
-                        ),
-                      ),
-                      child: Text(l10n?.commonConfirm ?? 'Confirm'),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 320),
+                    child: N42Button.primary(
+                      text: l10n?.commonConfirm ?? 'Confirm',
+                      size: N42ButtonSize.large,
+                      disabled: _verifyingPin,
+                      onPressed: _verifyPin,
                     ),
                   ),
                 ],
@@ -234,22 +207,13 @@ class _ChatLockPageState extends State<ChatLockPage> {
                   ),
                 ],
                 if (_isBiometricAvailable && !_showPinInput) ...[
-                  ElevatedButton.icon(
-                    onPressed: _verifyBiometric,
-                    icon: const Icon(Icons.fingerprint),
-                    label: Text(l10n?.chatLockUseBiometric ?? 'Use biometric'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primaryFillOf(context),
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppDimensions.spacingXL,
-                        vertical: AppDimensions.spacingM,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(
-                          AppDimensions.radiusL,
-                        ),
-                      ),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 320),
+                    child: N42Button.primary(
+                      text: l10n?.chatLockUseBiometric ?? 'Use biometric',
+                      icon: Icons.fingerprint,
+                      size: N42ButtonSize.large,
+                      onPressed: _verifyBiometric,
                     ),
                   ),
                 ],

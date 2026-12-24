@@ -166,6 +166,11 @@ class BiometricService {
     } on PlatformException catch (e) {
       debugLog('BiometricService: authenticate error - $e');
       return _handlePlatformException(e);
+    } on local_auth.LocalAuthException catch (e) {
+      // local_auth 3.x throws this, also when the user cancels. Uncaught, it
+      // would skip the caller's fallback to PIN.
+      debugLog('BiometricService: authenticate error - ${e.code.name}');
+      return _handleLocalAuthException(e);
     }
   }
 
@@ -214,6 +219,41 @@ class BiometricService {
         message = e.message ?? 'Unknown error';
     }
 
+    return BiometricResult.failure(message: message, code: code);
+  }
+
+  BiometricResult _handleLocalAuthException(local_auth.LocalAuthException e) {
+    final (code, message) = switch (e.code) {
+      local_auth.LocalAuthExceptionCode.userCanceled ||
+      local_auth.LocalAuthExceptionCode.systemCanceled ||
+      local_auth.LocalAuthExceptionCode.timeout ||
+      local_auth.LocalAuthExceptionCode.userRequestedFallback => (
+        BiometricErrorCode.userCanceled,
+        'Authentication was canceled',
+      ),
+      local_auth.LocalAuthExceptionCode.temporaryLockout => (
+        BiometricErrorCode.lockedOut,
+        'Too many attempts. Please try again later.',
+      ),
+      local_auth.LocalAuthExceptionCode.biometricLockout => (
+        BiometricErrorCode.permanentlyLockedOut,
+        'Biometric authentication is locked. Please use another method.',
+      ),
+      local_auth.LocalAuthExceptionCode.noBiometricsEnrolled ||
+      local_auth.LocalAuthExceptionCode.noCredentialsSet => (
+        BiometricErrorCode.notEnrolled,
+        'No biometrics enrolled',
+      ),
+      local_auth.LocalAuthExceptionCode.noBiometricHardware => (
+        BiometricErrorCode.notSupported,
+        'Biometric authentication is not supported on this device',
+      ),
+      local_auth.LocalAuthExceptionCode.biometricHardwareTemporarilyUnavailable => (
+        BiometricErrorCode.notAvailable,
+        'Biometric authentication not available',
+      ),
+      _ => (BiometricErrorCode.unknown, e.description ?? 'Unknown error'),
+    };
     return BiometricResult.failure(message: message, code: code);
   }
 

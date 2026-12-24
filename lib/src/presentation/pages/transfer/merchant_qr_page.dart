@@ -11,6 +11,7 @@ import '../../../core/di/injection.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_dimensions.dart';
+import '../../../core/theme/app_text_styles.dart';
 import '../../../core/theme/chat_card_decoration.dart';
 import '../../../core/utils/debug_log.dart';
 import '../../../core/utils/payment_request_uri.dart';
@@ -38,6 +39,7 @@ class _MerchantQrPageState extends State<MerchantQrPage> {
   List<TokenInfo> _tokens = const [];
   TokenInfo? _selectedToken;
   bool _loading = true;
+  bool _loadFailed = false;
 
   @override
   void initState() {
@@ -81,8 +83,28 @@ class _MerchantQrPageState extends State<MerchantQrPage> {
     } catch (e) {
       debugLog('MerchantQrPage: load failed: $e');
       if (!mounted) return;
-      setState(() => _loading = false);
+      setState(() {
+        _loading = false;
+        _loadFailed = true;
+      });
     }
+  }
+
+  void _retry() {
+    setState(() {
+      _loading = true;
+      _loadFailed = false;
+    });
+    _load();
+  }
+
+  /// The amount text is the reason no code can be made.
+  bool get _amountInvalid {
+    final amount = _amountController.text.trim();
+    final asset = _selectedToken;
+    return asset != null &&
+        amount.isNotEmpty &&
+        !isValidPaymentAmountForDecimals(amount, asset.decimals);
   }
 
   String? get _qrData {
@@ -167,6 +189,13 @@ class _MerchantQrPageState extends State<MerchantQrPage> {
                 ),
               ),
             )
+          : _loadFailed
+          ? N42EmptyState.error(
+              title: l10n?.commonLoadFailed ?? 'Failed to load',
+              description: l10n?.ui3CheckNetworkRetry,
+              buttonText: l10n?.commonRetry ?? 'Retry',
+              onButtonPressed: _retry,
+            )
           : _walletAddress == null && _selectedToken?.receiverAddress == null
           ? Center(
               child: N42EmptyState(
@@ -178,21 +207,39 @@ class _MerchantQrPageState extends State<MerchantQrPage> {
                     'Please connect your wallet first',
               ),
             )
-          : SingleChildScrollView(
-              padding: const EdgeInsets.all(AppDimensions.spacing),
-              child: Column(
-                children: [
-                  _buildQrCard(l10n),
-                  const SizedBox(height: AppDimensions.spacingM),
-                  _buildForm(l10n),
-                  const SizedBox(height: AppDimensions.spacingL),
-                  N42Button(
-                    text: l10n?.commonShare ?? 'Share',
-                    onPressed: _qrData == null ? null : _shareQr,
+          : Column(
+              children: [
+                Expanded(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(AppDimensions.spacing),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _buildQrCard(l10n),
+                        const SizedBox(height: AppDimensions.spacingM),
+                        _buildForm(l10n),
+                      ],
+                    ),
                   ),
-                  const SizedBox(height: AppDimensions.spacingS),
-                ],
-              ),
+                ),
+                SafeArea(
+                  top: false,
+                  minimum: const EdgeInsets.only(bottom: AppDimensions.spacing),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppDimensions.spacing,
+                      AppDimensions.spacingS,
+                      AppDimensions.spacing,
+                      0,
+                    ),
+                    child: N42Button(
+                      text: l10n?.commonShare ?? 'Share',
+                      size: N42ButtonSize.large,
+                      onPressed: _qrData == null ? null : _shareQr,
+                    ),
+                  ),
+                ),
+              ],
             ),
     );
   }
@@ -237,8 +284,11 @@ class _MerchantQrPageState extends State<MerchantQrPage> {
                       height: 220,
                       child: Center(
                         child: Text(
-                          l10n?.transferAssetUnavailable ??
-                              'Payment asset is unavailable',
+                          _amountInvalid
+                              ? l10n?.transferPleaseEnterValidAmount ??
+                                    'Please enter a valid amount'
+                              : l10n?.transferAssetUnavailable ??
+                                    'Payment asset is unavailable',
                           textAlign: TextAlign.center,
                           style: const TextStyle(color: _qrCardText),
                         ),
@@ -250,19 +300,20 @@ class _MerchantQrPageState extends State<MerchantQrPage> {
               amount.isNotEmpty
                   ? '$amount $symbol'
                   : (l10n?.transferScanQrToPayMe ?? 'Scan QR code to pay me'),
-              style: TextStyle(
-                fontSize: amount.isNotEmpty ? 22 : 14,
-                fontWeight: amount.isNotEmpty
-                    ? FontWeight.w700
-                    : FontWeight.w400,
-                color: context.textPrimary,
-              ),
+              textAlign: TextAlign.center,
+              style: amount.isNotEmpty
+                  ? AppTextStyles.headlineLarge.copyWith(
+                      color: context.textPrimary,
+                    )
+                  : AppTextStyles.bodyMedium.copyWith(
+                      color: context.textSecondary,
+                    ),
             ),
             const SizedBox(height: AppDimensions.spacingXS),
             Text(
               _shortAddress(_receiveAddress ?? ''),
               style: TextStyle(
-                fontSize: 12,
+                fontSize: AppFontSize.footnote,
                 fontFamily: 'monospace',
                 color: context.textSecondary,
               ),
@@ -321,7 +372,9 @@ class _MerchantQrPageState extends State<MerchantQrPage> {
                           Text(
                             token.assetId!,
                             softWrap: true,
-                            style: const TextStyle(fontSize: 11),
+                            style: AppTextStyles.bodySmall.copyWith(
+                              color: context.textSecondary,
+                            ),
                           ),
                       ],
                     ),
@@ -345,13 +398,17 @@ class _MerchantQrPageState extends State<MerchantQrPage> {
             const SizedBox(height: AppDimensions.spacingXS),
             Text(
               '${_selectedToken!.chain} / ${_selectedToken!.network} · ${_selectedToken!.assetType}',
-              style: TextStyle(fontSize: 12, color: context.textSecondary),
+              style: AppTextStyles.bodySmall.copyWith(
+                color: context.textSecondary,
+              ),
             ),
             if (_selectedToken!.assetId != null)
               Text(
                 _selectedToken!.assetId!,
                 softWrap: true,
-                style: TextStyle(fontSize: 12, color: context.textSecondary),
+                style: AppTextStyles.bodySmall.copyWith(
+                  color: context.textSecondary,
+                ),
               ),
           ],
           const Divider(height: AppDimensions.spacingL),
@@ -398,9 +455,10 @@ class _MerchantQrPageState extends State<MerchantQrPage> {
                 child: Text(
                   _receiveAddress ?? '',
                   style: TextStyle(
-                    fontSize: 12,
+                    fontSize: AppFontSize.subheadline,
+                    height: 1.4,
                     fontFamily: 'monospace',
-                    color: context.textSecondary,
+                    color: context.textPrimary,
                   ),
                 ),
               ),

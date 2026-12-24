@@ -10,7 +10,10 @@ import '../../../domain/entities/channel_entity.dart';
 import '../../blocs/group/group_bloc.dart';
 import '../../blocs/group/group_event.dart';
 import '../../blocs/group/group_state.dart';
+import '../../helpers/bloc_message_helper.dart';
 import '../../widgets/common/common_widgets.dart';
+import '../../widgets/common/me_style_widgets.dart';
+import '../../widgets/community/community_parts.dart';
 import 'group_channels_page.dart';
 import 'channel_editor_sheet.dart';
 import '../../../n42_chat.dart';
@@ -64,24 +67,27 @@ class _GroupTopicsBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = S.of(context);
 
-    return BlocBuilder<GroupBloc, GroupState>(
+    return BlocConsumer<GroupBloc, GroupState>(
+      listenWhen: (previous, current) => previous.status != current.status,
+      listener: (context, state) {
+        if (ModalRoute.of(context)?.isCurrent != true) return;
+        final message = state.status == GroupStatus.error
+            ? state.errorMessage
+            : state.successMessage;
+        // A failed first load has its own full-page state.
+        if (message == null || (state.channels.isEmpty && state.hasError)) {
+          return;
+        }
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(resolveBlocMessage(context, message))),
+        );
+      },
+      buildWhen: (previous, current) =>
+          previous.status != current.status ||
+          previous.channels != current.channels ||
+          previous.currentGroup != current.currentGroup,
       builder: (context, state) {
         final canManage = state.currentGroup?.canChangeSettings ?? false;
-        final channels = state.channels;
-
-        // 分区：置顶（order == 0 或名称含 announcement）+ 普通
-        final pinned = channels
-            .where(
-              (c) => c.order == 0 || c.name.toLowerCase().contains('announce'),
-            )
-            .toList();
-        final regular = channels.where((c) => !pinned.contains(c)).toList()
-          ..sort((a, b) => a.order.compareTo(b.order));
-        final regularByCategory = <String?, List<ChannelEntity>>{};
-        for (final channel in regular) {
-          final key = normalizeChannelCategory(channel.category);
-          regularByCategory.putIfAbsent(key, () => []).add(channel);
-        }
 
         return Scaffold(
           backgroundColor: context.pageBackground,
@@ -92,7 +98,10 @@ class _GroupTopicsBody extends StatelessWidget {
                 TextButton(
                   onPressed: () => Navigator.of(context).push(
                     MaterialPageRoute<void>(
-                      builder: (_) => GroupChannelsPage(roomId: roomId),
+                      builder: (_) => BlocProvider.value(
+                        value: context.read<GroupBloc>(),
+                        child: GroupChannelsPage(roomId: roomId),
+                      ),
                     ),
                   ),
                   child: Text(
@@ -102,207 +111,103 @@ class _GroupTopicsBody extends StatelessWidget {
                 ),
             ],
           ),
-          floatingActionButton: canManage
-              ? FloatingActionButton(
-                  onPressed: () => _showCreateTopicSheet(context),
-                  backgroundColor: AppColors.primaryFillOf(context),
-                  tooltip: l10n?.groupChannelCreate ?? 'New Topic',
-                  child: const Icon(Icons.add, color: Colors.white),
-                )
-              : null,
-          body: state.isLoading
-              ? const N42Loading()
-              : Builder(
-                  builder: (context) {
-                    // 始终插入 General 条目作为父房间入口
-                    final effectivePinned = pinned;
-
-                    return ListView(
-                      children: [
-                        // 置顶话题
-                        if (effectivePinned.isNotEmpty) ...[
-                          _buildSectionHeader(
-                            context,
-                            Icons.push_pin_outlined,
-                            l10n?.groupChannels ?? 'Pinned',
-                          ),
-                          ...effectivePinned.map(
-                            (c) => _buildTopicTile(context, c, isPinned: true),
-                          ),
-                        ],
-
-                        _buildSectionHeader(
-                          context,
-                          Icons.forum_outlined,
-                          l10n?.ui3GeneralTopic ?? 'General',
-                        ),
-                        _buildTopicTile(context, ChannelEntity.general(roomId)),
-                        ...regularByCategory.entries.expand((entry) {
-                          final label =
-                              entry.key ?? (l10n?.groupTopics ?? 'Topics');
-                          return <Widget>[
-                            _buildSectionHeader(
-                              context,
-                              entry.key == null
-                                  ? Icons.tag
-                                  : Icons.folder_outlined,
-                              label,
-                            ),
-                            ...entry.value.map(
-                              (c) => _buildTopicTile(context, c),
-                            ),
-                          ];
-                        }),
-
-                        const SizedBox(height: 80), // FAB 间距
-                      ],
-                    );
-                  },
+          body: Column(
+            children: [
+              Expanded(child: _buildList(context, state)),
+              if (canManage)
+                CommunityBottomBar(
+                  child: N42Button.primary(
+                    text: l10n?.groupChannelCreate ?? 'New Topic',
+                    size: N42ButtonSize.large,
+                    onPressed: () => _showCreateTopicSheet(context),
+                  ),
                 ),
+            ],
+          ),
         );
       },
     );
   }
 
-  Widget _buildSectionHeader(
-    BuildContext context,
-    IconData icon,
-    String label,
-  ) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 6),
-      child: Row(
-        children: [
-          Icon(icon, size: 14, color: context.textSecondary),
-          const SizedBox(width: 6),
-          Text(
-            label.toUpperCase(),
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              letterSpacing: 0.5,
-              color: context.textSecondary,
-            ),
-          ),
-        ],
+  Widget _buildList(BuildContext context, GroupState state) {
+    final l10n = S.of(context);
+    if (state.channels.isEmpty) {
+      if (state.isLoading) return const CommunityListSkeleton();
+      if (state.status == GroupStatus.error) {
+        return CommunityErrorState(
+          onRetry: () => context.read<GroupBloc>()
+            ..add(LoadGroupDetails(roomId))
+            ..add(LoadChannels(roomId)),
+        );
+      }
+    }
+
+    // 分区：置顶（order == 0 或名称含 announcement）+ 普通
+    final pinned = <ChannelEntity>[];
+    final regular = <ChannelEntity>[];
+    for (final channel in state.channels) {
+      final isPinned =
+          channel.order == 0 || channel.name.toLowerCase().contains('announce');
+      (isPinned ? pinned : regular).add(channel);
+    }
+    regular.sort((a, b) => a.order.compareTo(b.order));
+    final regularByCategory = <String?, List<ChannelEntity>>{};
+    for (final channel in regular) {
+      regularByCategory
+          .putIfAbsent(normalizeChannelCategory(channel.category), () => [])
+          .add(channel);
+    }
+
+    List<Widget> section(
+      String title,
+      List<ChannelEntity> channels, {
+      IconData icon = Icons.tag,
+    }) => [
+      SliverToBoxAdapter(child: CommunitySectionTitle(title)),
+      CommunitySliverCard(
+        itemCount: channels.length,
+        itemBuilder: (context, index) =>
+            _buildTopicTile(context, channels[index], icon),
       ),
+    ];
+
+    return CustomScrollView(
+      slivers: [
+        if (pinned.isNotEmpty)
+          ...section(
+            l10n?.groupChannels ?? 'Pinned',
+            pinned,
+            icon: Icons.campaign_outlined,
+          ),
+        // 始终插入 General 条目作为父房间入口
+        ...section(l10n?.ui3GeneralTopic ?? 'General', [
+          ChannelEntity.general(roomId),
+        ], icon: Icons.forum_outlined),
+        for (final entry in regularByCategory.entries)
+          ...section(entry.key ?? (l10n?.groupTopics ?? 'Topics'), entry.value),
+        const SliverToBoxAdapter(
+          child: SizedBox(height: AppDimensions.spacingXL),
+        ),
+      ],
     );
   }
 
   Widget _buildTopicTile(
     BuildContext context,
-    ChannelEntity channel, {
-    bool isPinned = false,
-  }) {
-    final lastMsg = channel.lastMessage;
-    final unread = channel.unreadCount;
-
-    return Material(
-      color: context.surfaceColor,
-      child: Column(
-        children: [
-          ListTile(
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: AppDimensions.spacing,
-              vertical: AppDimensions.spacingXS,
-            ),
-            leading: Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                color: isPinned
-                    ? AppColors.warning.withValues(alpha: 0.15)
-                    : AppColors.primaryOf(context).withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Icon(
-                isPinned ? Icons.campaign_outlined : Icons.tag,
-                color: isPinned
-                    ? AppColors.warning
-                    : AppColors.primaryOf(context),
-                size: 22,
-              ),
-            ),
-            title: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    channel.name,
-                    style: TextStyle(
-                      fontWeight: FontWeight.w600,
-                      fontSize: 15,
-                      color: context.textPrimary,
-                    ),
-                  ),
-                ),
-                if (channel.category != null && channel.roomId != roomId)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppDimensions.spacingS,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.primaryOf(context)
-                          .withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Text(
-                      channel.category!,
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: AppColors.primaryOnTintOf(context),
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-            subtitle: lastMsg != null
-                ? Text(
-                    lastMsg.content,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: context.textSecondary,
-                    ),
-                  )
-                : (channel.topic != null
-                      ? Text(
-                          channel.topic!,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: context.textSecondary,
-                          ),
-                        )
-                      : null),
-            trailing: unread > 0
-                ? Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 7,
-                      vertical: 3,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.primaryFillOf(context),
-                      borderRadius: BorderRadius.circular(
-                        AppDimensions.radiusL,
-                      ),
-                    ),
-                    child: Text(
-                      unread > 99 ? '99+' : '$unread',
-                      style: const TextStyle(color: Colors.white, fontSize: 12),
-                    ),
-                  )
-                : null,
-            onTap: () {
-              N42Chat.openConversation(channel.roomId, context: context);
-            },
-          ),
-          Divider(height: 1, indent: 76, color: context.dividerColor),
-        ],
-      ),
+    ChannelEntity channel,
+    IconData icon,
+  ) {
+    return CommunityRow(
+      leading: meIconBox(context, icon),
+      title: channel.roomId == roomId
+          ? S.of(context)?.ui3GeneralTopic ?? channel.name
+          : channel.name,
+      subtitle: channel.lastMessage?.content ?? channel.topic,
+      trailing: channel.unreadCount > 0
+          ? CommunityUnreadBadge(channel.unreadCount)
+          : null,
+      showChevron: true,
+      onTap: () => N42Chat.openConversation(channel.roomId, context: context),
     );
   }
 

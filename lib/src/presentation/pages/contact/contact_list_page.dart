@@ -14,6 +14,7 @@ import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/chat_contrast.dart';
 import '../../../core/theme/app_icons.dart';
+import '../../../core/theme/app_text_styles.dart';
 import '../../../domain/entities/contact_entity.dart';
 import '../../../domain/entities/conversation_entity.dart';
 import '../../../domain/entities/group_entity.dart';
@@ -27,6 +28,8 @@ import '../../blocs/group/group_bloc.dart';
 import '../../blocs/group/group_event.dart';
 import '../../blocs/group/group_state.dart';
 import '../../widgets/common/common_widgets.dart';
+import '../../widgets/common/detail_group.dart';
+import '../../widgets/common/me_style_widgets.dart';
 import '../chat/chat_page.dart';
 import '../contact/chat_only_friends_page.dart';
 import '../contact/enterprise_contacts_page.dart';
@@ -34,6 +37,7 @@ import '../contact/official_accounts_page.dart';
 import '../contact/service_accounts_page.dart';
 import '../contact/tags_management_page.dart';
 import '../group/create_group_page.dart';
+import '../qrcode/scan_qr_page.dart';
 import '../../../n42_chat.dart';
 import 'contact_tile.dart';
 import 'contact_detail_page.dart';
@@ -52,11 +56,14 @@ class ContactListPage extends StatefulWidget {
   State<ContactListPage> createState() => _ContactListPageState();
 }
 
+const _searchPause = Duration(milliseconds: 300);
+
 class _ContactListPageState extends State<ContactListPage> {
   final ScrollController _scrollController = ScrollController();
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocusNode = FocusNode();
   final Map<String, GlobalKey> _letterKeys = {};
+  Timer? _searchDebounce;
 
   late final GroupBloc _groupBloc;
 
@@ -70,6 +77,7 @@ class _ContactListPageState extends State<ContactListPage> {
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     _scrollController.dispose();
     _searchController.dispose();
     _searchFocusNode.dispose();
@@ -88,13 +96,23 @@ class _ContactListPageState extends State<ContactListPage> {
     }
   }
 
+  /// The first keystroke searches at once; the ones that follow quickly are
+  /// merged into a single search when typing pauses.
   void _onSearchChanged(String query) {
+    final typing = _searchDebounce?.isActive ?? false;
+    _searchDebounce?.cancel();
     if (query.isEmpty) {
       context.read<ContactBloc>().add(const ClearSearch());
-    } else {
-      context.read<ContactBloc>().add(SearchContacts(query));
+      return;
     }
+    if (!typing) _search(query);
+    _searchDebounce = Timer(_searchPause, () {
+      if (typing) _search(query);
+    });
   }
+
+  void _search(String query) =>
+      context.read<ContactBloc>().add(SearchContacts(query));
 
   @override
   Widget build(BuildContext context) {
@@ -150,7 +168,7 @@ class _ContactListPageState extends State<ContactListPage> {
                 if (state.isLoading &&
                     state.contacts.isEmpty &&
                     state.friendRequests.isEmpty) {
-                  return const N42Loading();
+                  return const PeopleListSkeleton();
                 }
 
                 if (state.status == ContactStatus.error &&
@@ -209,10 +227,12 @@ class _ContactListPageState extends State<ContactListPage> {
       return _buildSearchResults(state, isDark);
     }
 
-    // 准备索引字母的GlobalKey
-    _letterKeys.clear();
+    // Keep the keys: new ones would rebuild every heading on each update.
+    _letterKeys.removeWhere(
+      (letter, _) => !state.indexLetters.contains(letter),
+    );
     for (final letter in state.indexLetters) {
-      _letterKeys[letter] = GlobalKey();
+      _letterKeys.putIfAbsent(letter, GlobalKey.new);
     }
 
     // 完整的索引字母列表
@@ -269,46 +289,38 @@ class _ContactListPageState extends State<ContactListPage> {
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             slivers: [
               // 功能入口
-              SliverToBoxAdapter(child: _buildFunctionEntries(state, isDark)),
+              SliverToBoxAdapter(child: _buildFunctionEntries(state)),
 
               // 按字母分组的联系人
               for (final letter in state.indexLetters) ...[
                 // 字母标题
                 SliverToBoxAdapter(
                   key: _letterKeys[letter],
-                  child: _buildLetterHeader(letter, isDark),
+                  child: _ListHeading(
+                    letter == '☆'
+                        ? S.of(context)!.contactStarredFriends
+                        : letter,
+                  ),
                 ),
                 // 该字母下的联系人
-                SliverList(
-                  delegate: SliverChildBuilderDelegate((context, index) {
-                    final contacts = state.groupedContacts[letter]!;
-                    return Column(
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.only(
-                            right: AppDimensions.buttonHeight,
-                          ),
-                          child: ContactTile(
-                            contact: contacts[index],
-                            onTap: () => _onContactTap(contacts[index]),
-                            onLongPress: () =>
-                                _showContactMenu(contacts[index]),
-                          ),
+                SliverPadding(
+                  padding: _listInset,
+                  sliver: SliverList.builder(
+                    itemCount: state.groupedContacts[letter]?.length ?? 0,
+                    itemBuilder: (context, index) {
+                      final contacts = state.groupedContacts[letter]!;
+                      final contact = contacts[index];
+                      return LazyCardRow(
+                        isFirst: index == 0,
+                        isLast: index == contacts.length - 1,
+                        child: ContactTile(
+                          contact: contact,
+                          onTap: () => _onContactTap(contact),
+                          onLongPress: () => _showContactMenu(contact),
                         ),
-                        if (index < contacts.length - 1)
-                          Padding(
-                            padding: const EdgeInsets.only(
-                              left: 72,
-                              right: AppDimensions.buttonHeight,
-                            ),
-                            child: Divider(
-                              height: 1,
-                              color: context.dividerColor,
-                            ),
-                          ),
-                      ],
-                    );
-                  }, childCount: state.groupedContacts[letter]?.length ?? 0),
+                      );
+                    },
+                  ),
                 ),
               ],
 
@@ -361,7 +373,8 @@ class _ContactListPageState extends State<ContactListPage> {
       return N42EmptyState.error(
         title: S.of(context)!.commonLoadFailed,
         buttonText: S.of(context)!.commonRetry,
-        onButtonPressed: () => _onSearchChanged(_searchController.text),
+        description: S.of(context)!.ui3CheckNetworkRetry,
+        onButtonPressed: () => _search(_searchController.text),
       );
     }
 
@@ -387,175 +400,152 @@ class _ContactListPageState extends State<ContactListPage> {
       );
     }
 
-    return ListView(
-      children: [
-        // 本地搜索结果
-        if (localResults.isNotEmpty) ...[
-          _buildSectionHeader(
+    return CustomScrollView(
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      slivers: [
+        if (localResults.isNotEmpty)
+          ..._resultSection(
             S.of(context)?.commonContacts ?? 'Contacts',
-            isDark,
+            localResults,
           ),
-          ...localResults.map(
-            (contact) => ContactTile(
-              contact: contact,
-              onTap: () => _onContactTap(contact),
-            ),
-          ),
-        ],
-
-        // 正在搜索指示器
         if (state.isSearching || state.isGlobalSearching)
-          const Padding(
-            padding: EdgeInsets.all(16),
-            child: Center(child: CircularProgressIndicator()),
-          ),
-
-        // 全局搜索结果
-        if (globalResults.isNotEmpty) ...[
-          _buildSectionHeader(
-            S.of(context)?.contactSearchResults ?? 'Search Results',
-            isDark,
-          ),
-          ...globalResults.map(
-            (contact) => ContactTile(
-              contact: contact,
-              showOnlineStatus: false,
-              onTap: () => _onContactTap(contact),
+          const SliverToBoxAdapter(
+            child: Padding(
+              padding: EdgeInsets.all(AppDimensions.spacing),
+              child: Center(child: CircularProgressIndicator()),
             ),
           ),
-        ],
+        if (globalResults.isNotEmpty)
+          ..._resultSection(
+            S.of(context)?.contactSearchResults ?? 'Search Results',
+            globalResults,
+            showOnlineStatus: false,
+          ),
+        const SliverToBoxAdapter(
+          child: SizedBox(height: AppDimensions.spacingXL),
+        ),
       ],
     );
   }
 
-  Widget _buildFunctionEntries(ContactState state, bool isDark) {
-    // Keep the same right inset as contact tiles so the white background
-    // aligns across the whole list and leaves a uniform index-bar gutter.
+  List<Widget> _resultSection(
+    String title,
+    List<ContactEntity> contacts, {
+    bool showOnlineStatus = true,
+  }) => [
+    SliverToBoxAdapter(child: _ListHeading(title)),
+    SliverPadding(
+      padding: const EdgeInsets.symmetric(horizontal: AppDimensions.spacing),
+      sliver: SliverList.builder(
+        itemCount: contacts.length,
+        itemBuilder: (context, index) => LazyCardRow(
+          isFirst: index == 0,
+          isLast: index == contacts.length - 1,
+          child: ContactTile(
+            contact: contacts[index],
+            showOnlineStatus: showOnlineStatus,
+            onTap: () => _onContactTap(contacts[index]),
+          ),
+        ),
+      ),
+    ),
+  ];
+
+  Widget _buildFunctionEntries(ContactState state) {
+    final l10n = S.of(context);
     return Padding(
-      padding: const EdgeInsets.only(right: AppDimensions.buttonHeight),
-      child: Column(
-        children: [
-          // 新的朋友
-          _buildFunctionItem(
-            isDark: isDark,
-            icon: _NewFriendIcon(),
-            title: S.of(context)?.contactNewFriends ?? 'New Friends',
-            badgeCount: state.friendRequests.where((r) => !r.isOutgoing).length,
-            onTap: _showFriendRequestsPage,
-          ),
-          _buildItemDivider(isDark),
-
-          // 仅聊天的朋友
-          _buildFunctionItem(
-            isDark: isDark,
-            icon: _ChatOnlyFriendIcon(),
-            title: S.of(context)?.contactChatOnlyFriends ?? 'Chat-only Friends',
-            onTap: _openChatOnlyFriendsPage,
-          ),
-
-          _buildItemDivider(isDark),
-          Container(
-            color: context.surfaceColor,
-            child: Column(
-              children: [
-                // 群聊
-                BlocBuilder<GroupBloc, GroupState>(
-                  bloc: _groupBloc,
-                  builder: (context, groupState) {
-                    final inviteCount = groupState.invites.length;
-                    return _buildFunctionItem(
-                      isDark: isDark,
-                      icon: _GroupChatIcon(),
-                      title: S.of(context)?.commonGroupChat ?? 'Group Chat',
-                      badgeCount: inviteCount,
-                      onTap: _showGroupsPage,
-                    );
-                  },
-                ),
-                _buildItemDivider(isDark),
-
-                // 标签
-                _buildFunctionItem(
-                  isDark: isDark,
-                  icon: _TagIcon(),
-                  title: S.of(context)?.contactTags ?? 'Tags',
-                  onTap: _openTagsManagementPage,
-                ),
-                _buildItemDivider(isDark),
-
-                // 公众号
-                _buildFunctionItem(
-                  isDark: isDark,
-                  icon: _OfficialAccountIcon(),
-                  title:
-                      S.of(context)?.contactOfficialAccounts ??
-                      'Official Accounts',
-                  onTap: _openOfficialAccountsPage,
-                ),
-                _buildItemDivider(isDark),
-
-                // 服务号
-                _buildFunctionItem(
-                  isDark: isDark,
-                  icon: _ServiceAccountIcon(),
-                  title:
-                      S.of(context)?.contactServiceAccounts ??
-                      'Service Accounts',
-                  onTap: _openServiceAccountsPage,
-                ),
-                _buildItemDivider(isDark),
-
-                // 企业联系人
-                _buildFunctionItem(
-                  isDark: isDark,
-                  icon: _EnterpriseContactIcon(),
-                  title:
-                      S.of(context)?.contactEnterpriseContacts ??
-                      'Enterprise Contacts',
-                  onTap: _openEnterpriseContactsPage,
-                ),
-              ],
+      padding: _listInset.copyWith(top: AppDimensions.spacingS),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(AppDimensions.radiusXL),
+        child: Column(
+          children: [
+            _buildFunctionItem(
+              icon: Icons.person_add_alt_1_outlined,
+              title: l10n?.contactNewFriends ?? 'New Friends',
+              badgeCount: state.friendRequests
+                  .where((r) => !r.isOutgoing)
+                  .length,
+              onTap: _showFriendRequestsPage,
             ),
-          ),
-
-          const SizedBox(height: 8),
-        ],
+            _buildItemDivider(),
+            _buildFunctionItem(
+              icon: Icons.chat_bubble_outline,
+              title: l10n?.contactChatOnlyFriends ?? 'Chat-only Friends',
+              onTap: _openChatOnlyFriendsPage,
+            ),
+            _buildItemDivider(),
+            BlocSelector<GroupBloc, GroupState, int>(
+              bloc: _groupBloc,
+              selector: (groupState) => groupState.invites.length,
+              builder: (context, inviteCount) => _buildFunctionItem(
+                icon: Icons.groups_outlined,
+                title: l10n?.commonGroupChat ?? 'Group Chat',
+                badgeCount: inviteCount,
+                onTap: _showGroupsPage,
+              ),
+            ),
+            _buildItemDivider(),
+            _buildFunctionItem(
+              icon: Icons.sell_outlined,
+              title: l10n?.contactTags ?? 'Tags',
+              onTap: _openTagsManagementPage,
+            ),
+            _buildItemDivider(),
+            _buildFunctionItem(
+              icon: Icons.campaign_outlined,
+              title: l10n?.contactOfficialAccounts ?? 'Official Accounts',
+              onTap: _openOfficialAccountsPage,
+            ),
+            _buildItemDivider(),
+            _buildFunctionItem(
+              icon: Icons.support_agent_outlined,
+              title: l10n?.contactServiceAccounts ?? 'Service Accounts',
+              onTap: _openServiceAccountsPage,
+            ),
+            _buildItemDivider(),
+            _buildFunctionItem(
+              icon: Icons.business_outlined,
+              title: l10n?.contactEnterpriseContacts ?? 'Enterprise Contacts',
+              onTap: _openEnterpriseContactsPage,
+            ),
+          ],
+        ),
       ),
     );
   }
 
   Widget _buildFunctionItem({
-    required bool isDark,
-    required Widget icon,
+    required IconData icon,
     required String title,
     int badgeCount = 0,
     VoidCallback? onTap,
   }) {
-    final textColor = context.textPrimary;
-    final bgColor = context.surfaceColor;
-
     return Material(
-      color: bgColor,
+      color: context.surfaceColor,
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppDimensions.spacing,
+            vertical: AppDimensions.spacingS,
+          ),
           child: Row(
             children: [
-              SizedBox(width: 44, height: 44, child: icon),
-              const SizedBox(width: 12),
+              meIconBox(context, icon),
+              const SizedBox(width: AppDimensions.spacingM),
               Expanded(
                 child: Text(
                   title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 16, height: 1.3, color: textColor),
+                  style: AppTextStyles.listTitle.copyWith(
+                    color: context.textPrimary,
+                  ),
                 ),
               ),
               if (badgeCount > 0)
                 Container(
+                  constraints: const BoxConstraints(minWidth: 20),
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
+                    horizontal: 6,
                     vertical: 2,
                   ),
                   decoration: BoxDecoration(
@@ -564,16 +554,14 @@ class _ContactListPageState extends State<ContactListPage> {
                   ),
                   child: Text(
                     '$badgeCount',
-                    maxLines: 1,
-                    overflow: TextOverflow.clip,
-                    style: const TextStyle(
+                    textAlign: TextAlign.center,
+                    style: AppTextStyles.bodySmall.copyWith(
                       color: Colors.white,
-                      fontSize: 12,
                       fontWeight: FontWeight.w600,
-                      height: 1.0,
                     ),
                   ),
                 ),
+              const SizedBox(width: AppDimensions.spacingXS),
               Icon(AppIcons.chevron, color: context.textSecondary, size: 20),
             ],
           ),
@@ -582,47 +570,12 @@ class _ContactListPageState extends State<ContactListPage> {
     );
   }
 
-  Widget _buildItemDivider(bool isDark) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 72),
-      child: Divider(height: 1, color: context.dividerColor),
-    );
-  }
-
-  Widget _buildLetterHeader(String letter, bool isDark) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-      color: context.pageBackground,
-      child: Text(
-        letter == '☆' ? S.of(context)!.contactStarredFriends : letter,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(
-          fontSize: 14,
-          height: 1.3,
-          fontWeight: FontWeight.w500,
-          color: context.textSecondary,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSectionHeader(String title, bool isDark) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      color: context.pageBackground,
-      child: Text(
-        title,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(
-          fontSize: 13,
-          height: 1.3,
-          color: context.textSecondary,
-        ),
-      ),
-    );
-  }
+  Widget _buildItemDivider() => Divider(
+    height: 1,
+    indent: 68,
+    endIndent: AppDimensions.spacing,
+    color: context.dividerThin,
+  );
 
   Widget _buildFooter(int count, bool isDark) {
     return Container(
@@ -1033,26 +986,34 @@ class _ContactListPageState extends State<ContactListPage> {
   }
 
   void _showAddContactDialog() {
+    var userId = '';
+    void submit(BuildContext dialogContext) {
+      if (userId.trim().isEmpty) return;
+      Navigator.pop(dialogContext);
+      context.read<ContactBloc>().add(StartChat(userId.trim()));
+    }
+
     showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(S.of(context)?.contactAddContact ?? 'Add Contact'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              decoration: InputDecoration(
-                hintText: S.of(context)?.contactEnterUserId ?? 'Enter user ID',
-                border: const OutlineInputBorder(),
-              ),
-              onSubmitted: (value) {
-                if (value.isNotEmpty) {
-                  Navigator.pop(dialogContext);
-                  context.read<ContactBloc>().add(StartChat(value));
-                }
+        content: TextField(
+          decoration: InputDecoration(
+            hintText: S.of(context)?.contactEnterUserId ?? 'Enter user ID',
+            border: const OutlineInputBorder(),
+            suffixIcon: IconButton(
+              icon: const Icon(Icons.qr_code_scanner),
+              tooltip: S.of(context)?.commonScan ?? 'Scan',
+              onPressed: () {
+                Navigator.pop(dialogContext);
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(builder: (_) => const ScanQRPage()),
+                );
               },
             ),
-          ],
+          ),
+          onChanged: (value) => userId = value,
+          onSubmitted: (_) => submit(dialogContext),
         ),
         actions: [
           TextButton(
@@ -1060,10 +1021,8 @@ class _ContactListPageState extends State<ContactListPage> {
             child: Text(S.of(context)?.commonCancel ?? 'Cancel'),
           ),
           TextButton(
-            onPressed: () {
-              Navigator.pop(dialogContext);
-            },
-            child: Text(S.of(context)?.commonScan ?? 'Scan'),
+            onPressed: () => submit(dialogContext),
+            child: Text(S.of(context)?.commonConfirm ?? 'Confirm'),
           ),
         ],
       ),
@@ -1097,281 +1056,38 @@ class _ContactListPageState extends State<ContactListPage> {
   }
 }
 
-// ==================== 微信风格图标组件 ====================
+/// Space the letter index takes on the right of the list.
+const EdgeInsets _listInset = EdgeInsets.only(
+  left: AppDimensions.spacing,
+  right: AppDimensions.buttonHeight,
+);
 
-/// 新的朋友图标 - 橙色背景，双人+号
-class _NewFriendIcon extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: const Color(0xFFFA9D3B),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: CustomPaint(
-        size: const Size(44, 44),
-        painter: _NewFriendPainter(),
-      ),
-    );
-  }
-}
+class _ListHeading extends StatelessWidget {
+  const _ListHeading(this.title);
 
-class _NewFriendPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = Colors.white
-      ..style = PaintingStyle.fill;
-
-    final cx = size.width / 2;
-    final cy = size.height / 2;
-
-    // 主人形
-    canvas.drawCircle(Offset(cx - 4, cy - 6), 6, paint);
-    final bodyPath = Path()
-      ..moveTo(cx - 12, cy + 12)
-      ..quadraticBezierTo(cx - 4, cy + 2, cx + 4, cy + 12);
-    paint.style = PaintingStyle.stroke;
-    paint.strokeWidth = 4;
-    paint.strokeCap = StrokeCap.round;
-    canvas.drawPath(bodyPath, paint);
-
-    // 加号
-    paint.strokeWidth = 2.5;
-    canvas.drawLine(Offset(cx + 10, cy - 2), Offset(cx + 10, cy + 10), paint);
-    canvas.drawLine(Offset(cx + 4, cy + 4), Offset(cx + 16, cy + 4), paint);
-  }
+  final String title;
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
-
-/// 仅聊天的朋友图标 - 橙色背景，单人
-class _ChatOnlyFriendIcon extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: const Color(0xFFFA9D3B),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: const Center(
-        child: Icon(Icons.person, color: Colors.white, size: 26),
-      ),
-    );
-  }
-}
-
-/// 群聊图标 - 绿色背景，双人
-class _GroupChatIcon extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: const Color(0xFF57BE6A),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: const Center(
-        child: Icon(Icons.group, color: Colors.white, size: 26),
-      ),
-    );
-  }
-}
-
-/// 标签图标 - 蓝色背景，标签
-class _TagIcon extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: const Color(0xFF3E7FE1),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: CustomPaint(size: const Size(44, 44), painter: _TagPainter()),
-    );
-  }
-}
-
-class _TagPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = Colors.white
-      ..style = PaintingStyle.fill;
-
-    final cx = size.width / 2;
-    final cy = size.height / 2;
-
-    // 标签形状
-    final path = Path()
-      ..moveTo(cx - 10, cy - 10)
-      ..lineTo(cx + 6, cy - 10)
-      ..lineTo(cx + 12, cy - 4)
-      ..lineTo(cx + 12, cy + 12)
-      ..lineTo(cx - 10, cy + 12)
-      ..close();
-    canvas.drawPath(path, paint);
-
-    // 小圆孔
-    paint.color = const Color(0xFF3E7FE1);
-    canvas.drawCircle(Offset(cx - 4, cy - 4), 3, paint);
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
-
-/// 公众号图标 - 蓝色背景，文档
-class _OfficialAccountIcon extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: const Color(0xFF576B95),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: CustomPaint(
-        size: const Size(44, 44),
-        painter: _OfficialAccountPainter(),
-      ),
-    );
-  }
-}
-
-class _OfficialAccountPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = Colors.white
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2
-      ..strokeCap = StrokeCap.round;
-
-    final cx = size.width / 2;
-    final cy = size.height / 2;
-
-    // 文档外框
-    final rect = RRect.fromRectAndRadius(
-      Rect.fromCenter(center: Offset(cx, cy), width: 22, height: 26),
-      const Radius.circular(2),
-    );
-    canvas.drawRRect(rect, paint);
-
-    // 横线
-    canvas.drawLine(Offset(cx - 6, cy - 6), Offset(cx + 6, cy - 6), paint);
-    canvas.drawLine(Offset(cx - 6, cy), Offset(cx + 6, cy), paint);
-    canvas.drawLine(Offset(cx - 6, cy + 6), Offset(cx + 2, cy + 6), paint);
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
-
-/// 服务号图标 - 红色背景，信封
-class _ServiceAccountIcon extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: const Color(0xFFE64340),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: CustomPaint(
-        size: const Size(44, 44),
-        painter: _ServiceAccountPainter(),
-      ),
-    );
-  }
-}
-
-class _ServiceAccountPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = Colors.white
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-
-    final cx = size.width / 2;
-    final cy = size.height / 2;
-
-    // 信封外框
-    final rect = RRect.fromRectAndRadius(
-      Rect.fromCenter(center: Offset(cx, cy), width: 24, height: 18),
-      const Radius.circular(2),
-    );
-    canvas.drawRRect(rect, paint);
-
-    // 信封V形
-    final path = Path()
-      ..moveTo(cx - 11, cy - 7)
-      ..lineTo(cx, cy + 2)
-      ..lineTo(cx + 11, cy - 7);
-    canvas.drawPath(path, paint);
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
-
-/// 企业微信联系人图标 - 蓝色背景，对话框
-class _EnterpriseContactIcon extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: const Color(0xFF3E7FE1),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: CustomPaint(
-        size: const Size(44, 44),
-        painter: _EnterpriseContactPainter(),
-      ),
-    );
-  }
-}
-
-class _EnterpriseContactPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = Colors.white
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2
-      ..strokeCap = StrokeCap.round;
-
-    final cx = size.width / 2;
-    final cy = size.height / 2;
-
-    // 左对话框
-    final leftPath = Path()
-      ..addRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromLTWH(cx - 14, cy - 9, 14, 12),
-          const Radius.circular(3),
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(
+      AppDimensions.spacingXL,
+      AppDimensions.spacing,
+      AppDimensions.spacing,
+      AppDimensions.spacingS,
+    ),
+    child: Semantics(
+      header: true,
+      child: Text(
+        title,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: AppTextStyles.listSubtitle.copyWith(
+          fontWeight: FontWeight.w600,
+          color: context.textSecondary,
         ),
-      );
-    canvas.drawPath(leftPath, paint);
-
-    // 右对话框
-    final rightPath = Path()
-      ..addRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromLTWH(cx + 2, cy - 3, 12, 10),
-          const Radius.circular(3),
-        ),
-      );
-    canvas.drawPath(rightPath, paint);
-
-    // 箭头
-    canvas.drawLine(Offset(cx - 6, cy + 3), Offset(cx - 6, cy + 9), paint);
-    canvas.drawLine(Offset(cx + 6, cy + 7), Offset(cx + 6, cy + 11), paint);
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+      ),
+    ),
+  );
 }
 
 // ==================== 子页面组件 ====================
@@ -1396,28 +1112,24 @@ class FriendRequestsPageState extends State<FriendRequestsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = context.isDarkMode;
-
     return Scaffold(
-      appBar: AppBar(
-        title: Text(S.of(context)?.contactNewFriends ?? 'New Friends'),
-        backgroundColor: context.navBarColor,
-        foregroundColor: context.textPrimary,
-        elevation: 0.5,
+      backgroundColor: context.pageBackground,
+      appBar: N42AppBar(
+        title: S.of(context)?.contactNewFriends ?? 'New Friends',
       ),
       body: BlocBuilder<ContactBloc, ContactState>(
         builder: (context, state) {
           if (state.hasError && state.friendRequests.isEmpty) {
-            return Center(
-              child: TextButton(
-                onPressed: () =>
-                    context.read<ContactBloc>().add(const LoadFriendRequests()),
-                child: Text(S.of(context)?.commonRetry ?? 'Retry'),
-              ),
+            return N42EmptyState.error(
+              title: S.of(context)!.commonLoadFailed,
+              description: S.of(context)!.ui3CheckNetworkRetry,
+              buttonText: S.of(context)!.commonRetry,
+              onButtonPressed: () =>
+                  context.read<ContactBloc>().add(const LoadFriendRequests()),
             );
           }
           if (!state.isLoaded && state.friendRequests.isEmpty) {
-            return const Center(child: CircularProgressIndicator());
+            return const PeopleListSkeleton();
           }
 
           final requests = state.friendRequests
@@ -1425,48 +1137,31 @@ class FriendRequestsPageState extends State<FriendRequestsPage> {
               .toList();
 
           if (requests.isEmpty) {
-            return Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    Icons.person_add_disabled_rounded,
-                    size: 64,
-                    color: context.textTertiary,
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    S.of(context)?.contactNoFriendRequests ??
-                        'No friend requests',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 16,
-                      height: 1.3,
-                      color: context.textSecondary,
-                    ),
-                  ),
-                ],
-              ),
+            return N42EmptyState(
+              icon: Icons.person_add_disabled_rounded,
+              title:
+                  S.of(context)?.contactNoFriendRequests ??
+                  'No friend requests',
             );
           }
 
           final incoming = requests.where((r) => !r.isOutgoing).toList();
           final outgoing = requests.where((r) => r.isOutgoing).toList();
-          return ListView(
-            children: [
-              if (incoming.isNotEmpty) ...[
-                _requestHeading(S.of(context)!.contactRequestsIncoming),
-                ...incoming.map(
-                  (request) => _buildRequestItem(request, isDark),
+          return CustomScrollView(
+            slivers: [
+              if (incoming.isNotEmpty)
+                ..._requestSection(
+                  S.of(context)!.contactRequestsIncoming,
+                  incoming,
                 ),
-              ],
-              if (outgoing.isNotEmpty) ...[
-                _requestHeading(S.of(context)!.contactRequestsOutgoing),
-                ...outgoing.map(
-                  (request) => _buildRequestItem(request, isDark),
+              if (outgoing.isNotEmpty)
+                ..._requestSection(
+                  S.of(context)!.contactRequestsOutgoing,
+                  outgoing,
                 ),
-              ],
+              const SliverToBoxAdapter(
+                child: SizedBox(height: AppDimensions.spacingXL),
+              ),
             ],
           );
         },
@@ -1474,30 +1169,32 @@ class FriendRequestsPageState extends State<FriendRequestsPage> {
     );
   }
 
-  Widget _requestHeading(String title) => Padding(
-    padding: const EdgeInsets.all(AppDimensions.spacing),
-    child: Text(title, style: Theme.of(context).textTheme.titleSmall),
-  );
+  List<Widget> _requestSection(String title, List<FriendRequest> requests) => [
+    SliverToBoxAdapter(child: _ListHeading(title)),
+    SliverList.builder(
+      itemCount: requests.length,
+      itemBuilder: (context, index) => _buildRequestItem(requests[index]),
+    ),
+  ];
 
-  Widget _buildRequestItem(FriendRequest request, bool isDark) =>
-      FriendRequestCard(
-        request: request,
-        busy: _pendingActions.contains(request.id),
-        onAccept: () => _respondToRequest(request, accept: true),
-        onReject: () => _respondToRequest(request, accept: false),
-        onProfile: () => Navigator.of(context).push<void>(
-          MaterialPageRoute<void>(
-            builder: (_) => BlocProvider.value(
-              value: context.read<ContactBloc>(),
-              child: ContactDetailPage(
-                userId: request.userId,
-                displayName: request.userName,
-                avatarUrl: request.userAvatarUrl,
-              ),
-            ),
+  Widget _buildRequestItem(FriendRequest request) => FriendRequestCard(
+    request: request,
+    busy: _pendingActions.contains(request.id),
+    onAccept: () => _respondToRequest(request, accept: true),
+    onReject: () => _respondToRequest(request, accept: false),
+    onProfile: () => Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => BlocProvider.value(
+          value: context.read<ContactBloc>(),
+          child: ContactDetailPage(
+            userId: request.userId,
+            displayName: request.userName,
+            avatarUrl: request.userAvatarUrl,
           ),
         ),
-      );
+      ),
+    ),
+  );
 
   Future<void> _respondToRequest(
     FriendRequest request, {
@@ -1623,15 +1320,10 @@ class _GroupListPageState extends State<_GroupListPage> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = context.isDarkMode;
-
     return Scaffold(
       backgroundColor: context.pageBackground,
-      appBar: AppBar(
-        title: Text(S.of(context)?.commonGroupChat ?? 'Group Chat'),
-        backgroundColor: context.navBarColor,
-        foregroundColor: context.textPrimary,
-        elevation: 0.5,
+      appBar: N42AppBar(
+        title: S.of(context)?.commonGroupChat ?? 'Group Chat',
         actions: [
           IconButton(
             icon: Icon(Icons.add, color: AppColors.primaryOf(context)),
@@ -1652,106 +1344,80 @@ class _GroupListPageState extends State<_GroupListPage> {
           }
         },
         builder: (context, state) {
-          if (state.isLoading) {
-            return const Center(child: CircularProgressIndicator());
+          // Actions on one group report through the same state; keep the list
+          // on screen while they run or fail.
+          if (state.groups.isNotEmpty || state.invites.isNotEmpty) {
+            return _buildGroupList(state);
           }
-
-          if (state.status == GroupStatus.loaded) {
-            return _buildGroupList(state, isDark);
+          if (state.isLoading) return const PeopleListSkeleton();
+          if (state.status == GroupStatus.error) {
+            return N42EmptyState.error(
+              title: S.of(context)!.commonLoadFailed,
+              description: S.of(context)!.ui3CheckNetworkRetry,
+              buttonText: S.of(context)!.commonRetry,
+              onButtonPressed: () => _groupBloc.add(const LoadGroups()),
+            );
           }
-
-          // 初始状态或其他状态显示空状态
-          return _buildEmptyState(isDark);
+          return N42EmptyState(
+            icon: Icons.group_outlined,
+            title: S.of(context)?.commonNoGroups ?? 'No groups',
+            buttonText: S.of(context)?.commonCreateGroup ?? 'Create Group',
+            onButtonPressed: _navigateToCreateGroup,
+          );
         },
       ),
     );
   }
 
-  Widget _buildEmptyState(bool isDark) {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.group_outlined, size: 64, color: context.textTertiary),
-          const SizedBox(height: 16),
-          Text(
-            S.of(context)?.commonNoGroups ?? 'No groups',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 16,
-              height: 1.3,
-              color: context.textSecondary,
-            ),
-          ),
-          const SizedBox(height: 24),
-          ElevatedButton.icon(
-            onPressed: _navigateToCreateGroup,
-            icon: const Icon(Icons.add),
-            label: Text(S.of(context)?.commonCreateGroup ?? 'Create Group'),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primaryFillOf(context),
-              foregroundColor: Colors.white,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildGroupList(GroupState state, bool isDark) {
-    if (state.groups.isEmpty && state.invites.isEmpty) {
-      return _buildEmptyState(isDark);
-    }
-
+  Widget _buildGroupList(GroupState state) {
     return RefreshIndicator(
       onRefresh: () async {
         _groupBloc.add(const RefreshGroups());
       },
-      child: ListView(
-        children: [
-          // 群邀请
-          if (state.invites.isNotEmpty) ...[
-            _buildSectionHeader(
+      child: CustomScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        slivers: [
+          if (state.invites.isNotEmpty)
+            ..._groupSection(
               S.of(context)?.commonGroupInvites ?? 'Group Invites',
-              isDark,
+              state.invites,
+              _buildInviteTile,
             ),
-            ...state.invites.map((invite) => _buildInviteTile(invite, isDark)),
-          ],
-
-          // 我的群聊
-          if (state.groups.isNotEmpty) ...[
-            _buildSectionHeader(
+          if (state.groups.isNotEmpty)
+            ..._groupSection(
               S.of(context)?.commonMyGroups(state.groups.length) ??
                   'My Groups (${state.groups.length})',
-              isDark,
+              state.groups,
+              _buildGroupTile,
             ),
-            ...state.groups.map((group) => _buildGroupTile(group, isDark)),
-          ],
+          const SliverToBoxAdapter(
+            child: SizedBox(height: AppDimensions.spacingXL),
+          ),
         ],
       ),
     );
   }
 
-  Widget _buildSectionHeader(String title, bool isDark) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      color: context.pageBackground,
-      child: Text(
-        title,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(
-          fontSize: 13,
-          height: 1.3,
-          fontWeight: FontWeight.w500,
-          color: context.textSecondary,
+  List<Widget> _groupSection(
+    String title,
+    List<GroupEntity> groups,
+    Widget Function(GroupEntity) tile,
+  ) => [
+    SliverToBoxAdapter(child: _ListHeading(title)),
+    SliverPadding(
+      padding: const EdgeInsets.symmetric(horizontal: AppDimensions.spacing),
+      sliver: SliverList.builder(
+        itemCount: groups.length,
+        itemBuilder: (context, index) => LazyCardRow(
+          isFirst: index == 0,
+          isLast: index == groups.length - 1,
+          child: tile(groups[index]),
         ),
       ),
-    );
-  }
+    ),
+  ];
 
-  Widget _buildGroupTile(GroupEntity group, bool isDark) {
+  Widget _buildGroupTile(GroupEntity group) {
     return Material(
       color: context.surfaceColor,
       child: ListTile(
@@ -1791,7 +1457,7 @@ class _GroupListPageState extends State<_GroupListPage> {
     );
   }
 
-  Widget _buildInviteTile(GroupEntity group, bool isDark) {
+  Widget _buildInviteTile(GroupEntity group) {
     return Material(
       color: context.surfaceColor,
       child: ListTile(
@@ -1968,6 +1634,7 @@ class _RecommendContactSheetState extends State<_RecommendContactSheet> {
   String _searchQuery = '';
   List<ContactEntity> _contacts = [];
   bool _isLoading = true;
+  bool _loadFailed = false;
 
   @override
   void initState() {
@@ -1981,6 +1648,7 @@ class _RecommendContactSheetState extends State<_RecommendContactSheet> {
       final contacts = await contactRepository.getContacts();
       if (mounted) {
         setState(() {
+          _loadFailed = false;
           _contacts = contacts
               .where((c) => c.userId != widget.excludeUserId)
               .toList();
@@ -1992,6 +1660,7 @@ class _RecommendContactSheetState extends State<_RecommendContactSheet> {
       if (mounted) {
         setState(() {
           _isLoading = false;
+          _loadFailed = true;
         });
       }
     }
@@ -2012,8 +1681,9 @@ class _RecommendContactSheetState extends State<_RecommendContactSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final contacts = _filteredContacts;
     return Container(
-      height: MediaQuery.of(context).size.height * 0.75,
+      height: MediaQuery.sizeOf(context).height * 0.75,
       decoration: BoxDecoration(
         color: context.surfaceColor,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
@@ -2023,11 +1693,6 @@ class _RecommendContactSheetState extends State<_RecommendContactSheet> {
           // 顶部标题栏
           Container(
             padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              border: Border(
-                bottom: BorderSide(color: AppColors.dividerOf(widget.isDark)),
-              ),
-            ),
             child: Row(
               children: [
                 Expanded(
@@ -2068,7 +1733,7 @@ class _RecommendContactSheetState extends State<_RecommendContactSheet> {
                 filled: true,
                 fillColor: AppColors.inputBgOf(widget.isDark),
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(AppDimensions.radiusM),
                   borderSide: BorderSide.none,
                 ),
               ),
@@ -2082,8 +1747,18 @@ class _RecommendContactSheetState extends State<_RecommendContactSheet> {
           // 联系人列表
           Expanded(
             child: _isLoading
-                ? const Center(child: CircularProgressIndicator())
-                : _filteredContacts.isEmpty
+                ? const PeopleListSkeleton()
+                : _loadFailed
+                ? N42EmptyState.error(
+                    title: S.of(context)!.commonLoadFailed,
+                    description: S.of(context)!.ui3CheckNetworkRetry,
+                    buttonText: S.of(context)!.commonRetry,
+                    onButtonPressed: () {
+                      setState(() => _isLoading = true);
+                      _loadContacts();
+                    },
+                  )
+                : contacts.isEmpty
                 ? Center(
                     child: Text(
                       S.of(context)?.contactNoContactsFound ??
@@ -2092,9 +1767,9 @@ class _RecommendContactSheetState extends State<_RecommendContactSheet> {
                     ),
                   )
                 : ListView.builder(
-                    itemCount: _filteredContacts.length,
+                    itemCount: contacts.length,
                     itemBuilder: (context, index) {
-                      final contact = _filteredContacts[index];
+                      final contact = contacts[index];
                       return ListTile(
                         leading: N42Avatar(
                           imageUrl: contact.avatarUrl,

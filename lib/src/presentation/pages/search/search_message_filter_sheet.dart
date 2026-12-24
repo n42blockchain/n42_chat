@@ -10,6 +10,8 @@ import '../../../core/theme/app_text_styles.dart';
 import '../../widgets/common/chat_filter_chip.dart';
 import '../../widgets/common/common_widgets.dart';
 
+/// Returns null when the sheet is dismissed and an empty filter when it was
+/// applied without conditions.
 Future<MessageSearchFilter?> showMessageSearchFilterSheet(
   BuildContext context, {
   required MessageSearchFilter currentFilter,
@@ -84,7 +86,7 @@ class _SearchMessageFilterSheetState extends State<_SearchMessageFilterSheet> {
           top: false,
           child: SingleChildScrollView(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+              padding: const EdgeInsets.all(AppDimensions.spacing),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -122,19 +124,19 @@ class _SearchMessageFilterSheetState extends State<_SearchMessageFilterSheet> {
                       ),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(
-                          AppDimensions.radiusM,
+                          AppDimensions.radiusL,
                         ),
                         borderSide: BorderSide(color: context.dividerColor),
                       ),
                       enabledBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(
-                          AppDimensions.radiusM,
+                          AppDimensions.radiusL,
                         ),
                         borderSide: BorderSide(color: context.dividerColor),
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(
-                          AppDimensions.radiusM,
+                          AppDimensions.radiusL,
                         ),
                         borderSide: BorderSide(
                           color: Theme.of(context).colorScheme.primary,
@@ -142,7 +144,7 @@ class _SearchMessageFilterSheetState extends State<_SearchMessageFilterSheet> {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: AppDimensions.spacing),
                   Text(
                     l10n?.ui3FilterType ?? 'Type',
                     style: AppTextStyles.bodySmall.copyWith(
@@ -191,7 +193,7 @@ class _SearchMessageFilterSheetState extends State<_SearchMessageFilterSheet> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: AppDimensions.spacing),
                   Text(
                     l10n?.ui3FilterTime ?? 'Time',
                     style: AppTextStyles.bodySmall.copyWith(
@@ -205,9 +207,16 @@ class _SearchMessageFilterSheetState extends State<_SearchMessageFilterSheet> {
                     children: _RelativeDateFilter.values.map((value) {
                       final selected = value == _relativeDate;
                       return ChatFilterChip(
-                        label: value == _RelativeDateFilter.anytime
-                            ? l10n?.ui3AnyTime ?? value.label
-                            : value.label,
+                        label:
+                            switch (value) {
+                              _RelativeDateFilter.anytime => l10n?.ui3AnyTime,
+                              _RelativeDateFilter.last24Hours => null,
+                              _RelativeDateFilter.last7Days =>
+                                l10n?.storageDays(7),
+                              _RelativeDateFilter.last30Days =>
+                                l10n?.storageDays(30),
+                            } ??
+                            value.label,
                         selected: selected,
                         onSelected: (_) =>
                             setState(() => _relativeDate = value),
@@ -299,7 +308,7 @@ class _SearchMessageFilterSheetState extends State<_SearchMessageFilterSheet> {
       hasMediaOnly: _hasMediaOnly,
     );
 
-    Navigator.of(context).pop(filter.isEmpty ? null : filter);
+    Navigator.of(context).pop(filter);
   }
 }
 
@@ -318,16 +327,11 @@ enum _RelativeDateFilter {
       return _RelativeDateFilter.anytime;
     }
 
-    final delta = DateTime.now().difference(sentAfter);
-    if (delta <= const Duration(hours: 24)) {
-      return _RelativeDateFilter.last24Hours;
-    }
-    if (delta <= const Duration(days: 7)) {
-      return _RelativeDateFilter.last7Days;
-    }
-    if (delta <= const Duration(days: 30)) {
-      return _RelativeDateFilter.last30Days;
-    }
-    return _RelativeDateFilter.anytime;
+    // The start time was fixed when the filter was applied, so the distance to
+    // it keeps growing: match the closest range instead of an exact one.
+    final days = DateTime.now().difference(sentAfter).inDays;
+    if (days < 3) return _RelativeDateFilter.last24Hours;
+    if (days < 18) return _RelativeDateFilter.last7Days;
+    return _RelativeDateFilter.last30Days;
   }
 }

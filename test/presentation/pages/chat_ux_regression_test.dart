@@ -360,6 +360,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.textContaining('Could not switch accounts'), findsOneWidget);
       expect(find.byType(CircularProgressIndicator), findsNothing);
+      // The pinned button and the error leave less room for the list.
+      await tester.ensureVisible(find.text('Carol'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Carol'));
       verify(
         () => auth.add(

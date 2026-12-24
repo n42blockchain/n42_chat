@@ -1,9 +1,12 @@
 import 'dart:async';
+
 import 'package:mocktail/mocktail.dart';
 import 'package:n42_chat/src/core/di/injection.dart';
 import 'package:n42_chat/src/domain/repositories/story_repository.dart';
 import 'package:flutter/material.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:matrix/matrix.dart' show Client;
 import 'package:n42_chat/l10n/app_localizations.dart';
 import 'package:n42_chat/src/domain/entities/story_entity.dart';
 import 'package:n42_chat/src/presentation/pages/story/story_viewer_page.dart';
@@ -24,6 +27,8 @@ StoryEntity makeStory(String id) {
 }
 
 class _StoryRepository extends Mock implements IStoryRepository {}
+
+class _Client extends Mock implements Client {}
 
 void main() {
   testWidgets('revoked status disappears from an already-open viewer', (
@@ -218,5 +223,107 @@ void main() {
 
     expect(deleteCalls, ['story-1']);
     expect(find.text('Open'), findsOneWidget);
+  });
+
+  Future<void> openViewer(
+    WidgetTester tester,
+    List<StoryEntity> stories,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: S.localizationsDelegates,
+        supportedLocales: S.supportedLocales,
+        locale: const Locale('en'),
+        home: StoryViewerPage(
+          allUserStories: [
+            UserStories(
+              userId: '@alice:server',
+              userName: 'Alice',
+              stories: stories,
+              lastUpdated: DateTime(2025, 6, 1, 12),
+            ),
+          ],
+          currentUserId: '@bob:server',
+          onReply: (_, _, _) async => true,
+        ),
+      ),
+    );
+    await tester.pump();
+  }
+
+  testWidgets('the story waits while a reply is being typed', (tester) async {
+    await openViewer(tester, [makeStory('one'), makeStory('two')]);
+    await tester.enterText(find.byType(TextField), 'half a thought');
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pump();
+
+    expect(find.text('Story one'), findsOneWidget);
+    expect(find.text('half a thought'), findsOneWidget);
+  });
+
+  testWidgets('untouched stories still advance on their own', (tester) async {
+    await openViewer(tester, [makeStory('one'), makeStory('two')]);
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pump();
+    expect(find.text('Story two'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('a story revoked in the background is not shown later', (
+    tester,
+  ) async {
+    final changes = StreamController<List<UserStories>>.broadcast();
+    final repository = _StoryRepository();
+    when(() => repository.watchStories()).thenAnswer((_) => changes.stream);
+    getIt.registerSingleton<IStoryRepository>(repository);
+    addTearDown(() async {
+      await changes.close();
+      await getIt.unregister<IStoryRepository>();
+    });
+    await openViewer(tester, [makeStory('one'), makeStory('two')]);
+    changes.add([
+      UserStories(
+        userId: '@alice:server',
+        userName: 'Alice',
+        stories: [makeStory('one')],
+        lastUpdated: DateTime(2025, 6, 1, 12),
+      ),
+    ]);
+    await tester.pump();
+    expect(find.text('Story one'), findsOneWidget);
+
+    await tester.tapAt(const Offset(700, 300));
+    await tester.pump();
+    expect(find.text('Story two'), findsNothing);
+    expect(find.text('Failed to load'), findsOneWidget);
+  });
+
+  testWidgets('the caption of a photo story is shown', (tester) async {
+    await openViewer(tester, [
+      makeStory('photo').copyWith(
+        content: 'Sunset at the pier',
+        media: const [StoryMedia(type: StoryMediaType.image, url: '')],
+      ),
+    ]);
+    expect(find.text('Sunset at the pier'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  test('the access token only goes to our own homeserver', () {
+    final client = _Client();
+    when(() => client.homeserver).thenReturn(Uri.parse('https://home.test'));
+    when(() => client.accessToken).thenReturn('secret');
+    Map<String, String>? headers(String url) =>
+        ((storyImageProvider(url, client: client, decodeSide: 100)!
+                        as ResizeImage)
+                    .imageProvider
+                as CachedNetworkImageProvider)
+            .headers;
+
+    expect(headers('https://evil.test/pixel.jpg'), isEmpty);
+    expect(headers('https://home.test/media/1'), {
+      'Authorization': 'Bearer secret',
+    });
   });
 }

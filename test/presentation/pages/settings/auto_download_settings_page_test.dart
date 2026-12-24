@@ -39,6 +39,11 @@ void main() {
       expect(find.text('Wi-Fi'), findsOneWidget);
       expect(find.text('Mobile Data'), findsOneWidget);
       expect(find.text('Roaming'), findsNothing);
+      // The note is the last item, below the fold on the 600px test surface.
+      await tester.scrollUntilVisible(
+        find.text('Roaming uses Mobile Data rules'),
+        200,
+      );
       expect(find.text('Roaming uses Mobile Data rules'), findsOneWidget);
       expect(
         find.textContaining('Dedicated roaming detection is not available yet'),

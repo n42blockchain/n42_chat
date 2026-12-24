@@ -11,6 +11,7 @@ import '../../blocs/search/search_bloc.dart';
 import '../../blocs/search/search_event.dart';
 import '../../blocs/search/search_state.dart';
 import '../../widgets/common/common_widgets.dart';
+import '../../widgets/common/detail_group.dart';
 import 'search_result_tile.dart';
 import 'search_message_filter_sheet.dart';
 import '../../../n42_chat.dart';
@@ -60,12 +61,19 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
       context,
       currentFilter: _messageFilter ?? const MessageSearchFilter(),
     );
-    if (!mounted) {
-      return;
-    }
-    setState(() => _messageFilter = nextFilter);
+    if (!mounted || nextFilter == null) return;
+    setState(() => _messageFilter = nextFilter.isEmpty ? null : nextFilter);
     final query = _searchController.text.trim();
     if (query.isNotEmpty) {
+      _onSearch(query);
+    }
+  }
+
+  void _retry() {
+    final query = _searchController.text;
+    if (query.trim().isEmpty) {
+      context.read<SearchBloc>().add(const LoadSearchHistory());
+    } else {
       _onSearch(query);
     }
   }
@@ -82,11 +90,7 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
       body: BlocBuilder<SearchBloc, SearchState>(
         builder: (context, state) {
           if (state is SearchLoading) {
-            return Center(
-              child: CircularProgressIndicator(
-                color: AppColors.primaryOf(context),
-              ),
-            );
+            return const PeopleListSkeleton();
           }
 
           if (state is SearchLoaded) {
@@ -94,12 +98,11 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
           }
 
           if (state is SearchError) {
-            return Center(
-              child: N42EmptyState(
-                icon: Icons.error_outline,
-                title: S.of(context)?.searchError ?? 'Search Error',
-                description: state.message,
-              ),
+            return N42EmptyState.error(
+              title: S.of(context)?.searchError ?? 'Search Error',
+              description: S.of(context)?.ui3CheckNetworkRetry,
+              buttonText: S.of(context)?.commonRetry,
+              onButtonPressed: _retry,
             );
           }
 
@@ -116,12 +119,11 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
 
   Widget _buildSearchBar() {
     final accent = AppColors.primaryOf(context);
-    return Container(
+    return Padding(
       padding: const EdgeInsets.symmetric(
         horizontal: AppDimensions.spacingS,
         vertical: AppDimensions.spacingS,
       ),
-      color: context.navBarColor,
       child: Row(
         children: [
           // 工具性返回保持中性色
@@ -255,25 +257,25 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
             minHeight: AppDimensions.buttonHeight,
           ),
           child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppDimensions.spacingS,
-            ),
+            padding: const EdgeInsets.only(left: AppDimensions.spacing),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
-                  query,
-                  style: AppTextStyles.bodyMedium.copyWith(
-                    color: context.textPrimary,
+                Flexible(
+                  child: Text(
+                    query,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTextStyles.bodyMedium.copyWith(
+                      color: context.textPrimary,
+                    ),
                   ),
                 ),
-                const SizedBox(width: AppDimensions.spacingXS),
                 IconButton(
-                  visualDensity: VisualDensity.compact,
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(
-                    minWidth: 24,
-                    minHeight: 24,
+                    minWidth: AppDimensions.buttonHeight,
+                    minHeight: AppDimensions.buttonHeight,
                   ),
                   icon: Icon(
                     Icons.close,
@@ -299,6 +301,7 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
     if (state.results.isEmpty) {
       return Center(
         child: N42EmptyState.noSearchResult(
+          title: S.of(context)?.searchNoResults ?? 'No results',
           description:
               S.of(context)?.searchNoResultsForQuery(state.results.query) ??
               'No results found for "${state.results.query}"',
@@ -322,7 +325,9 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
                           state.results.messageFilter!.activeCount,
                         ) ??
                     'Message filters active: ${state.results.messageFilter!.activeCount}',
-                style: TextStyle(fontSize: 12, color: context.textSecondary),
+                style: AppTextStyles.bodySmall.copyWith(
+                  color: context.textSecondary,
+                ),
               ),
             ),
           ),
@@ -334,9 +339,8 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
   }
 
   Widget _buildTypeSelector(SearchLoaded state) {
-    return Container(
+    return SizedBox(
       height: AppDimensions.buttonHeight + 8,
-      color: context.navBarColor,
       child: ListView(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(
@@ -361,6 +365,12 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
             SearchResultType.group,
             state.selectedType,
             state.results.groups.length,
+          ),
+          _buildTypeChip(
+            S.of(context)?.searchConversationLabel ?? 'Conversations',
+            SearchResultType.conversation,
+            state.selectedType,
+            state.results.conversations.length,
           ),
           _buildTypeChip(
             S.of(context)?.commonMessages ?? 'Messages',
@@ -404,10 +414,21 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
     }
 
     return ListView.builder(
+      padding: const EdgeInsets.fromLTRB(
+        AppDimensions.spacing,
+        AppDimensions.spacingS,
+        AppDimensions.spacing,
+        AppDimensions.spacingXL,
+      ),
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       itemCount: results.length,
       itemBuilder: (context, index) {
         final item = results[index];
-        return SearchResultTile(item: item, onTap: () => _onResultTap(item));
+        return LazyCardRow(
+          isFirst: index == 0,
+          isLast: index == results.length - 1,
+          child: SearchResultTile(item: item, onTap: () => _onResultTap(item)),
+        );
       },
     );
   }

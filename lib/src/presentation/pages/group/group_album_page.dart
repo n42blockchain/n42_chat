@@ -5,15 +5,18 @@ import 'package:get_it/get_it.dart';
 
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/extensions/context_extension.dart';
-import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_text_styles.dart';
 import '../../../core/theme/chat_colors.dart';
 import '../../../core/utils/a11y_l10n.dart';
+import '../../../core/utils/matrix_utils.dart' as mx_utils;
+import '../../../data/datasources/matrix/matrix_client_manager.dart';
 import '../../../domain/entities/group_album_entity.dart';
 import '../../../domain/repositories/message_repository.dart';
 import '../../blocs/group_album/group_album_bloc.dart';
 import '../../blocs/group_album/group_album_event.dart';
 import '../../blocs/group_album/group_album_state.dart';
 import '../../widgets/common/common_widgets.dart';
+import '../../widgets/community/community_parts.dart';
 import '../media/media_preview_page.dart';
 import '../../../core/theme/app_dimensions.dart';
 
@@ -53,317 +56,325 @@ class _GroupAlbumView extends StatefulWidget {
   State<_GroupAlbumView> createState() => _GroupAlbumViewState();
 }
 
-class _GroupAlbumViewState extends State<_GroupAlbumView>
-    with SingleTickerProviderStateMixin {
-  late TabController _tabController;
-
-  @override
-  void initState() {
-    super.initState();
-    _tabController = TabController(length: 3, vsync: this);
-    _tabController.addListener(_onTabChanged);
-  }
-
-  @override
-  void dispose() {
-    _tabController.removeListener(_onTabChanged);
-    _tabController.dispose();
-    super.dispose();
-  }
-
-  void _onTabChanged() {
-    if (!_tabController.indexIsChanging) {
-      final bloc = context.read<GroupAlbumBloc>();
-      switch (_tabController.index) {
-        case 0:
-          bloc.add(const ChangeAlbumFilter(AlbumFilter.none));
-        case 1:
-          bloc.add(const ChangeAlbumFilter(AlbumFilter.imagesOnly));
-        case 2:
-          bloc.add(const ChangeAlbumFilter(AlbumFilter.videosOnly));
+class _GroupAlbumViewState extends State<_GroupAlbumView> {
+  void _loadMoreIfNeeded(ScrollMetrics metrics) {
+    if (metrics.extentAfter < 600) {
+      final state = context.read<GroupAlbumBloc>().state;
+      if (state.hasMore &&
+          !state.isLoading &&
+          !state.isLoadingMore &&
+          state.error == null) {
+        context.read<GroupAlbumBloc>().add(const LoadMoreAlbum());
       }
     }
   }
 
-  Widget _buildTabBar(BuildContext context) {
-    return TabBar(
-      controller: _tabController,
-      labelColor: AppColors.primaryOf(context),
-      unselectedLabelColor: context.textSecondary,
-      indicatorColor: AppColors.primaryOf(context),
-      tabs: [
-        Tab(text: S.of(context)?.commonAll ?? 'All'),
-        Tab(text: S.of(context)?.groupImages ?? 'Images'),
-        Tab(text: S.of(context)?.groupVideos ?? 'Videos'),
-      ],
+  Widget _buildFilters(BuildContext context) {
+    final l10n = S.of(context);
+    final filters = [
+      (l10n?.commonAll ?? 'All', AlbumFilter.none),
+      (l10n?.groupImages ?? 'Images', AlbumFilter.imagesOnly),
+      (l10n?.groupVideos ?? 'Videos', AlbumFilter.videosOnly),
+    ];
+    return BlocSelector<GroupAlbumBloc, GroupAlbumState, AlbumFilter>(
+      selector: (state) => state.filter,
+      builder: (context, current) => CommunityFilterBar(
+        labels: [for (final (label, _) in filters) label],
+        selectedIndex: filters.indexWhere((f) => f.$2 == current),
+        onSelected: (index) => context.read<GroupAlbumBloc>().add(
+          ChangeAlbumFilter(filters[index].$2),
+        ),
+      ),
     );
   }
 
   Widget _buildContent(BuildContext context) {
     return BlocBuilder<GroupAlbumBloc, GroupAlbumState>(
       builder: (context, state) {
-        if (state.isLoading) {
-          return Center(
-            child: N42Loading(
-              message: S.of(context)?.commonLoading ?? 'Loading...',
-            ),
-          );
+        final l10n = S.of(context);
+        if (state.media.isEmpty) {
+          if (state.isLoading) return const _AlbumSkeleton();
+          if (state.error != null) {
+            return CommunityErrorState(
+              onRetry: () =>
+                  context.read<GroupAlbumBloc>().add(const RefreshGroupAlbum()),
+            );
+          }
         }
 
-        if (state.error != null) {
-          return Center(
-            child: N42EmptyState.error(
-              title: S.of(context)?.commonLoadFailed ?? 'Load failed',
-              description: state.error,
-              buttonText: S.of(context)?.commonRetry ?? 'Retry',
-              onButtonPressed: () {
-                context.read<GroupAlbumBloc>().add(const RefreshGroupAlbum());
-              },
-            ),
-          );
-        }
-
-        final filteredGroups = state.filteredDateGroups;
-        if (filteredGroups.isEmpty) {
-          return Center(
-            child: N42EmptyState.noData(
-              title: S.of(context)?.groupNoMedia ?? 'No media',
-              description:
-                  S.of(context)?.groupNoMediaDescription ??
-                  'No photos or videos in this group yet',
-            ),
+        final groups = state.filteredDateGroups;
+        if (groups.isEmpty && !state.hasMore) {
+          return N42EmptyState(
+            icon: Icons.photo_library_outlined,
+            iconSize: 56,
+            title: l10n?.groupNoMedia ?? 'No media',
+            description:
+                l10n?.groupNoMediaDescription ??
+                'No photos or videos in this group yet',
           );
         }
 
         return RefreshIndicator(
           onRefresh: () async {
-            context.read<GroupAlbumBloc>().add(const RefreshGroupAlbum());
+            final bloc = context.read<GroupAlbumBloc>();
+            final done = bloc.stream
+                .firstWhere((s) => !s.isLoading)
+                .timeout(
+                  const Duration(seconds: 15),
+                  onTimeout: () => bloc.state,
+                );
+            bloc.add(const RefreshGroupAlbum());
+            await done;
           },
-          child: CustomScrollView(
-            slivers: [
-              // 统计信息
-              SliverToBoxAdapter(child: _buildStats(context, state)),
-              // 按日期分组显示
-              ...filteredGroups.map((group) => _buildDateGroup(context, group)),
-            ],
+          // Also fires when the content is too short to scroll.
+          child: NotificationListener<ScrollMetricsNotification>(
+            onNotification: (notification) {
+              _loadMoreIfNeeded(notification.metrics);
+              return false;
+            },
+            child: NotificationListener<ScrollUpdateNotification>(
+              onNotification: (notification) {
+                _loadMoreIfNeeded(notification.metrics);
+                return false;
+              },
+              child: CustomScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                slivers: [
+                  SliverToBoxAdapter(child: _buildStats(context, state)),
+                  for (final group in groups) ..._buildDateGroup(group),
+                  SliverToBoxAdapter(child: _buildFooter(state)),
+                ],
+              ),
+            ),
           ),
         );
       },
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final bgColor = context.pageBackground;
-    final cardColor = context.surfaceColor;
-    final textColor = context.textPrimary;
-
-    // 嵌入模式：不显示 Scaffold+AppBar，仅返回 TabBar + body
-    if (widget.embedded) {
-      return Column(
-        children: [
-          Material(color: cardColor, child: _buildTabBar(context)),
-          Expanded(child: _buildContent(context)),
-        ],
-      );
-    }
-
-    return Scaffold(
-      backgroundColor: bgColor,
-      appBar: AppBar(
-        backgroundColor: context.navBarColor,
-        elevation: 0,
-        title: Text(
-          S.of(context)?.groupAlbum ?? 'Group Album',
-          style: TextStyle(
-            color: textColor,
-            fontSize: 17,
-            fontWeight: FontWeight.w600,
+  Widget _buildFooter(GroupAlbumState state) {
+    if (state.error != null) {
+      return Center(
+        child: N42Button.text(
+          text: S.of(context)?.commonTapToRetry ?? 'Tap to retry',
+          onPressed: () => context.read<GroupAlbumBloc>().add(
+            state.hasMore ? const LoadMoreAlbum() : const RefreshGroupAlbum(),
           ),
         ),
-        leading: IconButton(
-          icon: Icon(Icons.arrow_back_rounded, color: textColor),
-          tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-          onPressed: () => Navigator.pop(context),
+      );
+    }
+    if (state.hasMore && !state.isLoadingMore) {
+      return Center(
+        child: N42Button.text(
+          text: S.of(context)?.ui3LoadMore ?? 'Load more',
+          onPressed: () =>
+              context.read<GroupAlbumBloc>().add(const LoadMoreAlbum()),
         ),
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(46),
-          child: _buildTabBar(context),
-        ),
-      ),
-      body: _buildContent(context),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.all(AppDimensions.spacingL),
+      child: state.isLoadingMore ? const N42Loading(size: 20) : null,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final content = Column(
+      children: [
+        _buildFilters(context),
+        Expanded(child: _buildContent(context)),
+      ],
+    );
+    // 嵌入模式：不显示 Scaffold+AppBar，仅返回内容部分
+    if (widget.embedded) return content;
+
+    return Scaffold(
+      backgroundColor: context.pageBackground,
+      appBar: N42AppBar(title: S.of(context)?.groupAlbum ?? 'Group Album'),
+      body: content,
     );
   }
 
   Widget _buildStats(BuildContext context, GroupAlbumState state) {
+    final l10n = S.of(context);
     final stats = state.stats;
-    final textColor = context.textSecondary;
-
-    return Container(
-      padding: const EdgeInsets.all(AppDimensions.spacing),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
+    // Only loaded media is counted, so the figures are lower bounds until
+    // the whole history is in.
+    final suffix = state.hasMore ? '+' : '';
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppDimensions.spacing,
+        AppDimensions.spacingS,
+        AppDimensions.spacing,
+        AppDimensions.spacingXS,
+      ),
+      child: Wrap(
+        spacing: AppDimensions.spacingL,
+        runSpacing: AppDimensions.spacingS,
+        crossAxisAlignment: WrapCrossAlignment.end,
         children: [
           _buildStatItem(
-            context,
-            '${stats.totalCount}',
-            S.of(context)?.groupTotal ?? 'Total',
-            textColor,
+            '${stats.totalCount}$suffix',
+            l10n?.groupTotal ?? 'Total',
           ),
           _buildStatItem(
-            context,
-            '${stats.imageCount}',
-            S.of(context)?.groupImages ?? 'Images',
-            textColor,
+            '${stats.imageCount}$suffix',
+            l10n?.groupImages ?? 'Images',
           ),
           _buildStatItem(
-            context,
-            '${stats.videoCount}',
-            S.of(context)?.groupVideos ?? 'Videos',
-            textColor,
+            '${stats.videoCount}$suffix',
+            l10n?.groupVideos ?? 'Videos',
           ),
-          _buildStatItem(
-            context,
-            stats.formattedTotalSize,
-            S.of(context)?.groupSize ?? 'Size',
-            textColor,
-          ),
+          _buildStatItem(stats.formattedTotalSize, l10n?.groupSize ?? 'Size'),
         ],
       ),
     );
   }
 
-  Widget _buildStatItem(
-    BuildContext context,
-    String value,
-    String label,
-    Color textColor,
-  ) {
-    return Column(
-      children: [
-        Text(
-          value,
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
-            color: AppColors.primaryOf(context),
+  Widget _buildStatItem(String value, String label) {
+    return Text.rich(
+      TextSpan(
+        children: [
+          TextSpan(
+            text: value,
+            style: AppTextStyles.headlineSmall.copyWith(
+              color: context.textPrimary,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+          TextSpan(text: ' $label'),
+        ],
+      ),
+      style: AppTextStyles.bodySmall.copyWith(color: context.textSecondary),
+    );
+  }
+
+  String _dateTitle(DateTime date) {
+    final now = DateTime.now();
+    final days = DateTime.utc(
+      now.year,
+      now.month,
+      now.day,
+    ).difference(DateTime.utc(date.year, date.month, date.day)).inDays;
+    if (days == 0) return S.of(context)?.favoriteToday ?? 'Today';
+    if (days == 1) return S.of(context)?.favoriteYesterday ?? 'Yesterday';
+    return MaterialLocalizations.of(context).formatShortDate(date);
+  }
+
+  List<Widget> _buildDateGroup(AlbumDateGroup group) {
+    return [
+      SliverToBoxAdapter(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppDimensions.spacing,
+            AppDimensions.spacing,
+            AppDimensions.spacing,
+            AppDimensions.spacingS,
+          ),
+          child: Semantics(
+            header: true,
+            child: Text(
+              _dateTitle(group.date),
+              style: AppTextStyles.headlineSmall.copyWith(
+                color: context.textPrimary,
+              ),
+            ),
           ),
         ),
-        const SizedBox(height: AppDimensions.spacingXS),
-        Text(label, style: TextStyle(fontSize: 12, color: textColor)),
-      ],
-    );
-  }
-
-  Widget _buildDateGroup(BuildContext context, AlbumDateGroup group) {
-    final textColor = context.textPrimary;
-
-    return SliverToBoxAdapter(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // 日期标题
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-            child: Text(
-              group.displayTitle,
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-                color: textColor,
-              ),
-            ),
-          ),
-          // 媒体网格
-          Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppDimensions.spacingS,
-            ),
-            child: GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 4,
-                mainAxisSpacing: 2,
-                crossAxisSpacing: 2,
-              ),
-              itemCount: group.media.length,
-              itemBuilder: (context, index) {
-                final media = group.media[index];
-                return _buildMediaItem(context, media);
-              },
-            ),
-          ),
-        ],
       ),
-    );
+      SliverPadding(
+        padding: const EdgeInsets.symmetric(horizontal: AppDimensions.spacing),
+        sliver: SliverGrid.builder(
+          gridDelegate: _albumGrid,
+          itemCount: group.media.length,
+          itemBuilder: (context, index) =>
+              _buildMediaItem(context, group.media[index]),
+        ),
+      ),
+    ];
   }
 
   Widget _buildMediaItem(BuildContext context, AlbumMediaEntity media) {
+    // A video without a thumbnail must not download the clip as an image.
+    final url = media.thumbnailUrl ?? (media.isVideo ? null : media.httpUrl);
+    final cacheWidth =
+        (context.screenWidth / _albumGrid.crossAxisCount) *
+        context.devicePixelRatio;
+    final placeholder = ColoredBox(
+      color: ChatColors.of(context).placeholderTile,
+      child: Icon(
+        media.isVideo ? Icons.videocam_outlined : Icons.image_outlined,
+        color: context.textSupporting,
+      ),
+    );
+
     return Semantics(
       button: true,
-      label: A11yL10n.of(context).image,
+      label: media.isVideo
+          ? S.of(context)?.groupVideos ?? 'Videos'
+          : A11yL10n.of(context).image,
       child: GestureDetector(
         onTap: () => _viewMedia(context, media),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            // 缩略图
-            CachedNetworkImage(
-              imageUrl: media.thumbnailUrl ?? media.httpUrl ?? '',
-              fit: BoxFit.cover,
-              placeholder: (_, _) => Container(
-                color: ChatColors.of(context).placeholderTile,
-                child: const Center(
-                  child: SizedBox(
-                    width: AppDimensions.spacingL,
-                    height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
-                ),
-              ),
-              errorWidget: (_, _, _) => Container(
-                color: ChatColors.of(context).placeholderTile,
-                child: Icon(Icons.broken_image, color: context.textSupporting),
-              ),
-            ),
-            // 视频标识
-            if (media.isVideo)
-              Positioned(
-                right: 4,
-                bottom: 4,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppDimensions.spacingXS,
-                    vertical: 2,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: 0.6),
-                    borderRadius: BorderRadius.circular(AppDimensions.radiusS),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(
-                        Icons.play_arrow,
-                        color: Colors.white,
-                        size: 12,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(AppDimensions.radiusM),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              if (url == null || url.isEmpty)
+                placeholder
+              else
+                CachedNetworkImage(
+                  imageUrl: url,
+                  httpHeaders:
+                      mx_utils.MatrixUtils.buildAuthenticatedMediaHeaders(
+                        url,
+                        client: MatrixClientManager.instance.client,
                       ),
-                      if (media.formattedDuration != null) ...[
-                        const SizedBox(width: 2),
-                        Text(
-                          media.formattedDuration!,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 10,
-                          ),
+                  memCacheWidth: cacheWidth.round(),
+                  fit: BoxFit.cover,
+                  placeholder: (_, _) =>
+                      ColoredBox(color: ChatColors.of(context).placeholderTile),
+                  errorWidget: (_, _, _) => placeholder,
+                ),
+              if (media.isVideo)
+                Positioned(
+                  right: 6,
+                  bottom: 6,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.6),
+                      borderRadius: BorderRadius.circular(
+                        AppDimensions.radiusFull,
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.play_arrow_rounded,
+                          color: Colors.white,
+                          size: 14,
                         ),
+                        if (media.formattedDuration != null) ...[
+                          const SizedBox(width: 2),
+                          Text(
+                            media.formattedDuration!,
+                            style: AppTextStyles.caption.copyWith(
+                              color: Colors.white,
+                            ),
+                          ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -390,6 +401,35 @@ class _GroupAlbumViewState extends State<_GroupAlbumView>
               )
               .toList(),
           initialIndex: index >= 0 ? index : 0,
+        ),
+      ),
+    );
+  }
+}
+
+const _albumGrid = SliverGridDelegateWithFixedCrossAxisCount(
+  crossAxisCount: 3,
+  mainAxisSpacing: AppDimensions.spacingXS,
+  crossAxisSpacing: AppDimensions.spacingXS,
+);
+
+class _AlbumSkeleton extends StatelessWidget {
+  const _AlbumSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: S.of(context)?.commonLoading ?? 'Loading...',
+      child: GridView.builder(
+        physics: const NeverScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(AppDimensions.spacing),
+        gridDelegate: _albumGrid,
+        itemCount: 15,
+        itemBuilder: (context, _) => DecoratedBox(
+          decoration: BoxDecoration(
+            color: ChatColors.of(context).placeholderTile,
+            borderRadius: BorderRadius.circular(AppDimensions.radiusM),
+          ),
         ),
       ),
     );

@@ -17,12 +17,15 @@ import '../../blocs/auth/auth_bloc.dart';
 import '../../blocs/auth/auth_event.dart';
 import '../../blocs/auth/auth_state.dart';
 import '../main/chat_main_page.dart';
+import '../../widgets/auth/auth_form_widgets.dart';
 import '../../widgets/auth/social_login_buttons.dart';
+import '../../widgets/common/n42_button.dart';
 import 'register_page.dart';
 import 'reset_password_page.dart';
 import '../../../core/utils/debug_log.dart';
 import '../../helpers/bloc_message_helper.dart';
 import '../../../core/theme/app_dimensions.dart';
+import '../../../core/theme/app_text_styles.dart';
 
 /// 登录页面
 ///
@@ -51,8 +54,18 @@ class _LoginPageState extends State<LoginPage> {
   final _passwordController = TextEditingController();
   final _biometricService = BiometricService();
   final _secureStorage = SecureStorageDataSource();
+  final _termsRecognizer = TapGestureRecognizer()
+    ..onTap = () => _openLink('https://www.n42.world/static/terms_of_use.html');
+  final _privacyRecognizer = TapGestureRecognizer()
+    ..onTap = () => _openLink('https://www.n42.world/static/terms_of_use.html');
 
-  bool _obscurePassword = true;
+  static Future<void> _openLink(String link) async {
+    final url = Uri.parse(link);
+    if (await canLaunchUrl(url)) {
+      await launchUrl(url, mode: LaunchMode.externalApplication);
+    }
+  }
+
   bool _isBiometricAvailable = false;
   bool _isBiometricEnabled = false;
   bool _hasCredentials = false;
@@ -112,6 +125,8 @@ class _LoginPageState extends State<LoginPage> {
     _homeserverController.dispose();
     _usernameController.dispose();
     _passwordController.dispose();
+    _termsRecognizer.dispose();
+    _privacyRecognizer.dispose();
     super.dispose();
   }
 
@@ -209,14 +224,26 @@ class _LoginPageState extends State<LoginPage> {
           S.of(context)?.authLogin ?? 'Log In',
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            color: textColor,
-            fontSize: 17,
-            height: 1.3,
-            fontWeight: FontWeight.w600,
-          ),
+          style: AppTextStyles.headlineSmall.copyWith(color: textColor),
         ),
         centerTitle: true,
+      ),
+      bottomNavigationBar: AuthFormFooter(
+        child: BlocBuilder<AuthBloc, AuthState>(
+          builder: (context, state) => Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              N42Button.primary(
+                key: const ValueKey<String>('chat_login_submit'),
+                text: S.of(context)?.authLogin ?? 'Log In',
+                isLoading: state.isLoading,
+                onPressed: _onLogin,
+              ),
+              const SizedBox(height: AppDimensions.spacingM),
+              _buildAgreement(),
+            ],
+          ),
+        ),
       ),
       body: BlocConsumer<AuthBloc, AuthState>(
         listener: (context, state) {
@@ -237,81 +264,80 @@ class _LoginPageState extends State<LoginPage> {
           }
         },
         builder: (context, state) {
-          final isDarkMode = context.isDarkMode;
-          return SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppDimensions.spacingXL,
-            ),
-            child: Form(
-              key: _formKey,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const SizedBox(height: AppDimensions.spacingL),
-
-                  // Logo（紧凑版）
-                  _buildCompactLogo(context),
-
-                  const SizedBox(height: AppDimensions.spacingXL),
-
-                  // 服务器输入
-                  _buildServerInput(context, state, isDarkMode),
-
-                  const SizedBox(height: AppDimensions.spacingM),
-
-                  // 用户名输入
-                  _buildUsernameInput(context, isDarkMode),
-
-                  const SizedBox(height: AppDimensions.spacingM),
-
-                  // 密码输入
-                  _buildPasswordInput(context, isDarkMode),
-
-                  const SizedBox(height: AppDimensions.spacingL),
-
-                  // 生物识别快捷登录（如果已启用且有凭据）- 显示在登录按钮上方
-                  if (_isBiometricAvailable &&
-                      _isBiometricEnabled &&
-                      _hasCredentials &&
-                      _hasSession) ...[
-                    _buildBiometricQuickLogin(),
-                    const SizedBox(height: AppDimensions.spacingM),
-                    _buildOrDivider(),
-                    const SizedBox(height: AppDimensions.spacingM),
-                  ],
-
-                  if (_isBiometricEnabled && !_hasSession) ...[
-                    Text(
-                      S.of(context)?.blocAuthSessionExpired ??
-                          'Session expired, please login again',
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 12),
-                  ],
-
-                  // 登录按钮
-                  _buildLoginButton(state),
-
-                  const SizedBox(height: AppDimensions.spacing),
-
-                  // 注册和忘记密码链接
-                  _buildQuickLinks(),
-
-                  const SizedBox(height: AppDimensions.spacing),
-
-                  // 第三方登录
-                  SocialLoginButtons(
-                    isAgreedToTerms: true,
-                    homeserverBuilder: () => _homeserverController.text.trim(),
-                  ),
-
-                  const SizedBox(height: AppDimensions.spacing),
-
-                  // 底部协议
-                  _buildAgreement(isDarkMode),
-                ],
+          return AuthFormBody(
+            formKey: _formKey,
+            children: [
+              _buildCompactLogo(context),
+              const SizedBox(height: AppDimensions.spacingXL),
+              AuthServerField(
+                fieldKey: const ValueKey<String>('chat_login_server'),
+                controller: _homeserverController,
+                state: state,
+                onCheck: _checkHomeserver,
+                fallbackHint:
+                    N42Chat.config?.defaultHomeserver ??
+                    AppConstants.defaultHomeserver,
+                validator: (value) {
+                  if (value == null || value.isEmpty) {
+                    return S.of(context)?.authEnterServerAddress ??
+                        'Please enter server address';
+                  }
+                  if (!value.startsWith('http://') &&
+                      !value.startsWith('https://')) {
+                    return S.of(context)?.authEnterValidServerAddress ??
+                        'Please enter a valid server address';
+                  }
+                  return null;
+                },
               ),
-            ),
+              const SizedBox(height: AppDimensions.spacing),
+              _buildUsernameInput(context),
+              const SizedBox(height: AppDimensions.spacing),
+              AuthPasswordField(
+                fieldKey: const ValueKey<String>('chat_login_password'),
+                label: S.of(context)?.authPassword ?? 'Password',
+                controller: _passwordController,
+                hint: S.of(context)?.authEnterPassword ?? 'Enter password',
+                textInputAction: TextInputAction.done,
+                onSubmitted: (_) => _onLogin(),
+                validator: (value) {
+                  if (value == null || value.isEmpty) {
+                    return S.of(context)?.authEnterPassword ??
+                        'Please enter password';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: AppDimensions.spacingS),
+              _buildQuickLinks(),
+
+              // 生物识别快捷登录（如果已启用且有凭据）
+              if (_isBiometricAvailable &&
+                  _isBiometricEnabled &&
+                  _hasCredentials &&
+                  _hasSession) ...[
+                const SizedBox(height: AppDimensions.spacingS),
+                _buildBiometricQuickLogin(),
+              ],
+
+              if (_isBiometricEnabled && !_hasSession) ...[
+                const SizedBox(height: AppDimensions.spacingS),
+                Text(
+                  S.of(context)?.blocAuthSessionExpired ??
+                      'Session expired, please login again',
+                  textAlign: TextAlign.center,
+                  style: AppTextStyles.bodySmall.copyWith(
+                    color: context.textSecondary,
+                  ),
+                ),
+              ],
+
+              // 第三方登录
+              SocialLoginButtons(
+                isAgreedToTerms: true,
+                homeserverBuilder: () => _homeserverController.text.trim(),
+              ),
+            ],
           );
         },
       ),
@@ -321,47 +347,40 @@ class _LoginPageState extends State<LoginPage> {
   /// 紧凑版 Logo
   Widget _buildCompactLogo(BuildContext context) {
     return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
       children: [
         Container(
-          width: 48,
-          height: 48,
+          width: 56,
+          height: 56,
           decoration: BoxDecoration(
-            color: AppColors.primaryOf(context),
+            color: AppColors.primaryFillOf(context),
             borderRadius: BorderRadius.circular(AppDimensions.radiusL),
           ),
           child: const Icon(
             Icons.chat_bubble_rounded,
             color: Colors.white,
-            size: 24,
+            size: AppDimensions.iconSize,
           ),
         ),
-        const SizedBox(width: AppDimensions.spacingM),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'N42 Chat',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w600,
-                color: context.textPrimary,
+        const SizedBox(width: AppDimensions.spacing),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'N42 Chat',
+                style: AppTextStyles.headlineLarge.copyWith(
+                  color: context.textPrimary,
+                ),
               ),
-            ),
-            Text(
-              S.of(context)?.authSecureDecentralizedChat ??
-                  'Secure, decentralized messaging',
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 12,
-                height: 1.4,
-                color: context.textSecondary,
+              Text(
+                S.of(context)?.authSecureDecentralizedChat ??
+                    'Secure, decentralized messaging',
+                style: AppTextStyles.bodySmall.copyWith(
+                  color: context.textSecondary,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ],
     );
@@ -369,8 +388,8 @@ class _LoginPageState extends State<LoginPage> {
 
   /// 快速链接（注册和忘记密码）
   Widget _buildQuickLinks() {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
+    return Wrap(
+      alignment: WrapAlignment.spaceBetween,
       children: [
         TextButton(
           onPressed: () {
@@ -384,281 +403,40 @@ class _LoginPageState extends State<LoginPage> {
               ),
             );
           },
-          child: Text(
-            S.of(context)?.authRegisterAccount ?? 'Sign Up',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 14,
-              height: 1.3,
-              color: AppColors.link,
-            ),
-          ),
+          child: Text(S.of(context)?.authRegisterAccount ?? 'Sign Up'),
         ),
-        const Text('|', style: TextStyle(color: AppColors.textTertiary)),
         TextButton(
           onPressed: _showForgotPasswordHelp,
-          child: Text(
-            S.of(context)?.authForgotPassword ?? 'Forgot Password',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 14,
-              height: 1.3,
-              color: AppColors.link,
-            ),
-          ),
+          child: Text(S.of(context)?.authForgotPassword ?? 'Forgot Password'),
         ),
       ],
     );
   }
 
-  Widget _buildServerInput(BuildContext context, AuthState state, bool isDark) {
-    final labelColor = context.textSecondary;
-    final inputBgColor = AppColors.inputBgOf(isDark);
-    final textColor = context.textPrimary;
-    final hintColor = context.textSecondary;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          S.of(context)?.authServerAddress ?? 'Server Address',
-          style: TextStyle(fontSize: 14, height: 1.3, color: labelColor),
+  Widget _buildUsernameInput(BuildContext context) {
+    return AuthFormField(
+      fieldKey: const ValueKey<String>('chat_login_username'),
+      label: S.of(context)?.authUsernameOrEmail ?? 'Username or Email',
+      controller: _usernameController,
+      hint:
+          S.of(context)?.authEnterUsernameOrEmail ?? 'Enter username or email',
+      prefixIcon: ValueListenableBuilder<TextEditingValue>(
+        valueListenable: _usernameController,
+        builder: (context, value, _) => Icon(
+          value.text.contains('@')
+              ? Icons.email_outlined
+              : Icons.person_outline,
+          color: context.textSecondary,
         ),
-        const SizedBox(height: AppDimensions.spacingS),
-        TextFormField(
-          key: const ValueKey<String>('chat_login_server'),
-          controller: _homeserverController,
-          style: TextStyle(color: textColor, fontSize: 16, height: 1.3),
-          decoration: InputDecoration(
-            hintText:
-                S.of(context)?.authServerAddressHint ??
-                (N42Chat.config?.defaultHomeserver ??
-                    AppConstants.defaultHomeserver),
-            hintStyle: TextStyle(color: hintColor),
-            filled: true,
-            fillColor: inputBgColor,
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(AppDimensions.radiusM),
-              borderSide: BorderSide.none,
-            ),
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: AppDimensions.spacing,
-              vertical: 14,
-            ),
-            suffixIcon: state.isCheckingHomeserver
-                ? Padding(
-                    padding: const EdgeInsets.all(AppDimensions.spacingM),
-                    child: SizedBox(
-                      width: AppDimensions.spacingL,
-                      height: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        valueColor: AlwaysStoppedAnimation<Color>(
-                          AppColors.primaryOf(context),
-                        ),
-                      ),
-                    ),
-                  )
-                : state.isHomeserverValid
-                ? const Icon(Icons.check_circle, color: AppColors.success)
-                : IconButton(
-                    icon: Icon(Icons.refresh, color: hintColor),
-                    tooltip: S.of(context)?.a11yCheckServer ?? 'Check server',
-                    onPressed: _checkHomeserver,
-                  ),
-          ),
-          keyboardType: TextInputType.url,
-          textInputAction: TextInputAction.next,
-          onChanged: (_) => setState(() {}),
-          onEditingComplete: _checkHomeserver,
-          validator: (value) {
-            if (value == null || value.isEmpty) {
-              return S.of(context)?.authEnterServerAddress ??
-                  'Please enter server address';
-            }
-            if (!value.startsWith('http://') && !value.startsWith('https://')) {
-              return S.of(context)?.authEnterValidServerAddress ??
-                  'Please enter a valid server address';
-            }
-            return null;
-          },
-        ),
-        if (state.isHomeserverValid && state.homeserverInfo != null) ...[
-          const SizedBox(height: AppDimensions.spacingXS),
-          Text(
-            '✓ ${S.of(context)?.authConnectedTo(state.homeserverInfo!.serverName) ?? 'Connected to ${state.homeserverInfo!.serverName}'}',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 12,
-              height: 1.3,
-              color: AppColors.success,
-            ),
-          ),
-        ],
-      ],
-    );
-  }
-
-  Widget _buildUsernameInput(BuildContext context, bool isDark) {
-    final labelColor = context.textSecondary;
-    final inputBgColor = AppColors.inputBgOf(isDark);
-    final textColor = context.textPrimary;
-    final hintColor = context.textSecondary;
-
-    final isEmail = _usernameController.text.contains('@');
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          S.of(context)?.authUsernameOrEmail ?? 'Username or Email',
-          style: TextStyle(fontSize: 14, height: 1.3, color: labelColor),
-        ),
-        const SizedBox(height: AppDimensions.spacingS),
-        TextFormField(
-          key: const ValueKey<String>('chat_login_username'),
-          controller: _usernameController,
-          style: TextStyle(color: textColor, fontSize: 16, height: 1.3),
-          decoration: InputDecoration(
-            hintText:
-                S.of(context)?.authEnterUsernameOrEmail ??
-                'Enter username or email',
-            hintStyle: TextStyle(color: hintColor),
-            filled: true,
-            fillColor: inputBgColor,
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(AppDimensions.radiusM),
-              borderSide: BorderSide.none,
-            ),
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: AppDimensions.spacing,
-              vertical: 14,
-            ),
-            prefixIcon: Icon(
-              isEmail ? Icons.email_outlined : Icons.person_outline,
-              color: hintColor,
-            ),
-          ),
-          keyboardType: TextInputType.emailAddress,
-          textInputAction: TextInputAction.next,
-          onChanged: (_) => setState(() {}),
-          validator: (value) {
-            if (value == null || value.isEmpty) {
-              return S.of(context)?.authEnterUsernameOrEmail ??
-                  'Please enter username or email';
-            }
-            return null;
-          },
-        ),
-      ],
-    );
-  }
-
-  Widget _buildPasswordInput(BuildContext context, bool isDark) {
-    final labelColor = context.textSecondary;
-    final inputBgColor = AppColors.inputBgOf(isDark);
-    final textColor = context.textPrimary;
-    final hintColor = context.textSecondary;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          S.of(context)?.authPassword ?? 'Password',
-          style: TextStyle(fontSize: 14, height: 1.3, color: labelColor),
-        ),
-        const SizedBox(height: AppDimensions.spacingS),
-        TextFormField(
-          key: const ValueKey<String>('chat_login_password'),
-          controller: _passwordController,
-          style: TextStyle(color: textColor, fontSize: 16, height: 1.3),
-          decoration: InputDecoration(
-            hintText: S.of(context)?.authEnterPassword ?? 'Enter password',
-            hintStyle: TextStyle(color: hintColor),
-            filled: true,
-            fillColor: inputBgColor,
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(AppDimensions.radiusM),
-              borderSide: BorderSide.none,
-            ),
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: AppDimensions.spacing,
-              vertical: 14,
-            ),
-            prefixIcon: Icon(Icons.lock_outline, color: hintColor),
-            suffixIcon: IconButton(
-              icon: Icon(
-                _obscurePassword ? Icons.visibility_off : Icons.visibility,
-                color: hintColor,
-              ),
-              tooltip: _obscurePassword
-                  ? (S.of(context)?.a11yShowPassword ?? 'Show password')
-                  : (S.of(context)?.a11yHidePassword ?? 'Hide password'),
-              onPressed: () {
-                setState(() {
-                  _obscurePassword = !_obscurePassword;
-                });
-              },
-            ),
-          ),
-          obscureText: _obscurePassword,
-          textInputAction: TextInputAction.done,
-          onFieldSubmitted: (_) => _onLogin(),
-          validator: (value) {
-            if (value == null || value.isEmpty) {
-              return S.of(context)?.authEnterPassword ??
-                  'Please enter password';
-            }
-            return null;
-          },
-        ),
-      ],
-    );
-  }
-
-  // _buildRememberMe 已移除 - 微信策略默认始终保持登录
-
-  Widget _buildLoginButton(AuthState state) {
-    final isEnabled = !state.isLoading;
-
-    return SizedBox(
-      height: 48,
-      child: ElevatedButton(
-        key: const ValueKey<String>('chat_login_submit'),
-        onPressed: isEnabled ? _onLogin : null,
-        style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.primaryFillOf(context),
-          disabledBackgroundColor: AppColors.primaryOf(context)
-              .withValues(alpha: 0.5),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppDimensions.radiusM),
-          ),
-          elevation: 0,
-        ),
-        child: state.isLoading
-            ? const SizedBox(
-                width: AppDimensions.spacingL,
-                height: 20,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                ),
-              )
-            : Text(
-                S.of(context)?.authLogin ?? 'Log In',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 17,
-                  height: 1.3,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.white,
-                ),
-              ),
       ),
+      keyboardType: TextInputType.emailAddress,
+      validator: (value) {
+        if (value == null || value.isEmpty) {
+          return S.of(context)?.authEnterUsernameOrEmail ??
+              'Please enter username or email';
+        }
+        return null;
+      },
     );
   }
 
@@ -675,49 +453,12 @@ class _LoginPageState extends State<LoginPage> {
       biometricIcon = Icons.security;
     }
 
-    return ElevatedButton.icon(
+    return N42Button.secondary(
       onPressed: _loginWithBiometric,
-      icon: Icon(biometricIcon, size: 24),
-      label: Text(
-        S.of(context)?.authLoginWithBiometric(_biometricTypeDescription) ??
-            'Login with $_biometricTypeDescription',
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: const TextStyle(
-          fontSize: 16,
-          height: 1.3,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-      style: ElevatedButton.styleFrom(
-        backgroundColor: AppColors.primaryFillOf(context),
-        foregroundColor: Colors.white,
-        minimumSize: const Size(double.infinity, 52),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppDimensions.radiusL),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildOrDivider() {
-    final dividerColor = context.dividerColor;
-    final textColor = context.textSecondary;
-
-    return Row(
-      children: [
-        Expanded(child: Divider(color: dividerColor)),
-        Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppDimensions.spacing,
-          ),
-          child: Text(
-            S.of(context)?.authOr ?? 'OR',
-            style: TextStyle(color: textColor, fontSize: 12, height: 1.3),
-          ),
-        ),
-        Expanded(child: Divider(color: dividerColor)),
-      ],
+      icon: biometricIcon,
+      text:
+          S.of(context)?.authLoginWithBiometric(_biometricTypeDescription) ??
+          'Login with $_biometricTypeDescription',
     );
   }
 
@@ -727,50 +468,28 @@ class _LoginPageState extends State<LoginPage> {
     bloc.add(const AuthBiometricLoginRequested());
   }
 
-  Widget _buildAgreement(bool isDark) {
-    // captionText is textTertiary in light mode (1.56:1 on the page).
-    final textColor = context.textSecondary;
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppDimensions.spacing),
-      child: Text.rich(
-        TextSpan(
-          text:
-              S.of(context)?.authLoginAgreement ??
-              'By logging in, you agree to ',
-          style: TextStyle(fontSize: 12, color: textColor),
-          children: [
-            TextSpan(
-              text: S.of(context)?.authTermsOfService ?? 'Terms of Service',
-              style: const TextStyle(color: AppColors.link),
-              recognizer: TapGestureRecognizer()
-                ..onTap = () async {
-                  final url = Uri.parse(
-                    'https://www.n42.world/static/terms_of_use.html',
-                  );
-                  if (await canLaunchUrl(url)) {
-                    await launchUrl(url, mode: LaunchMode.externalApplication);
-                  }
-                },
-            ),
-            TextSpan(text: S.of(context)?.authAnd ?? ' and '),
-            TextSpan(
-              text: S.of(context)?.authPrivacyPolicy ?? 'Privacy Policy',
-              style: const TextStyle(color: AppColors.link),
-              recognizer: TapGestureRecognizer()
-                ..onTap = () async {
-                  final url = Uri.parse(
-                    'https://www.n42.world/static/terms_of_use.html',
-                  );
-                  if (await canLaunchUrl(url)) {
-                    await launchUrl(url, mode: LaunchMode.externalApplication);
-                  }
-                },
-            ),
-          ],
-        ),
-        textAlign: TextAlign.center,
+  Widget _buildAgreement() {
+    final linkStyle = TextStyle(color: AppColors.primaryOnTintOf(context));
+    return Text.rich(
+      TextSpan(
+        text:
+            S.of(context)?.authLoginAgreement ?? 'By logging in, you agree to ',
+        children: [
+          TextSpan(
+            text: S.of(context)?.authTermsOfService ?? 'Terms of Service',
+            style: linkStyle,
+            recognizer: _termsRecognizer,
+          ),
+          TextSpan(text: S.of(context)?.authAnd ?? ' and '),
+          TextSpan(
+            text: S.of(context)?.authPrivacyPolicy ?? 'Privacy Policy',
+            style: linkStyle,
+            recognizer: _privacyRecognizer,
+          ),
+        ],
       ),
+      textAlign: TextAlign.center,
+      style: AppTextStyles.bodySmall.copyWith(color: context.textSecondary),
     );
   }
 }

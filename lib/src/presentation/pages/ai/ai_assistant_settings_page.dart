@@ -4,12 +4,13 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/chat_card_decoration.dart';
+import '../../../core/theme/app_text_styles.dart';
 import '../../../core/theme/chat_contrast.dart';
 import '../../../domain/entities/ai_assistant_entity.dart';
 import '../../blocs/ai_assistant/ai_assistant_bloc.dart';
 import '../../blocs/ai_assistant/ai_assistant_state.dart';
 import '../../widgets/common/common_widgets.dart';
+import '../../widgets/common/me_style_widgets.dart';
 import '../../../core/theme/app_dimensions.dart';
 
 /// AI 助手设置页面
@@ -22,6 +23,9 @@ class AiAssistantSettingsPage extends StatelessWidget {
     final l10n = S.of(context);
 
     return BlocBuilder<AiAssistantBloc, AiAssistantState>(
+      buildWhen: (previous, current) =>
+          previous.assistant != current.assistant ||
+          previous.isAvailable != current.isAvailable,
       builder: (context, state) {
         final assistant = state.assistant ?? AiAssistantEntity.defaultAssistant;
 
@@ -29,9 +33,8 @@ class AiAssistantSettingsPage extends StatelessWidget {
           backgroundColor: context.pageBackground,
           appBar: N42AppBar(title: l10n?.aiAssistantSettings ?? 'AI Settings'),
           body: ListView(
+            padding: mePagePadding,
             children: [
-              const SizedBox(height: AppDimensions.spacingS),
-
               // 助手信息
               _buildSection(
                 context,
@@ -50,12 +53,12 @@ class AiAssistantSettingsPage extends StatelessWidget {
                     isDark,
                     icon: Icons.memory_outlined,
                     title: l10n?.aiAssistantModel ?? 'Model',
-                    subtitle: assistant.model ?? 'Default',
+                    subtitle: assistant.model ?? '—',
                   ),
                 ],
               ),
 
-              const SizedBox(height: AppDimensions.spacingS),
+              const SizedBox(height: AppDimensions.spacingXL),
 
               // 参数设置
               _buildSection(
@@ -82,12 +85,13 @@ class AiAssistantSettingsPage extends StatelessWidget {
                     isDark,
                     icon: Icons.history_outlined,
                     title: l10n?.aiAssistantContextWindow ?? 'Context Window',
-                    subtitle: '${assistant.contextWindow} messages',
+                    subtitle:
+                        '${assistant.contextWindow} ${l10n?.chatHistoryMessages ?? 'messages'}',
                   ),
                 ],
               ),
 
-              const SizedBox(height: AppDimensions.spacingS),
+              const SizedBox(height: AppDimensions.spacingXL),
 
               // 服务状态
               _buildSection(
@@ -111,8 +115,6 @@ class AiAssistantSettingsPage extends StatelessWidget {
                   ),
                 ],
               ),
-
-              const SizedBox(height: AppDimensions.spacingXL),
             ],
           ),
         );
@@ -129,37 +131,21 @@ class AiAssistantSettingsPage extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppDimensions.spacing,
-            vertical: AppDimensions.spacingS,
-          ),
-          child: Text(
-            title,
-            style: TextStyle(
-              fontSize: 13,
-              color: context.textSecondary,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ),
-        Container(
-          margin: const EdgeInsets.symmetric(horizontal: AppDimensions.spacing),
-          decoration: chatCardDecoration(context),
-          child: Column(
-            children: [
-              for (var i = 0; i < children.length; i++) ...[
-                if (i > 0)
-                  Divider(
-                    height: 1,
-                    color: context.dividerThin,
-                    indent: 56,
-                    endIndent: AppDimensions.spacing,
-                  ),
-                children[i],
-              ],
+        meSectionTitle(context, title),
+        meGroupCard(
+          context,
+          children: [
+            for (var i = 0; i < children.length; i++) ...[
+              if (i > 0)
+                Divider(
+                  height: 1,
+                  color: context.dividerThin,
+                  indent: 56,
+                  endIndent: AppDimensions.spacing,
+                ),
+              children[i],
             ],
-          ),
+          ],
         ),
       ],
     );
@@ -173,31 +159,47 @@ class AiAssistantSettingsPage extends StatelessWidget {
     required String subtitle,
     Color? subtitleColor,
   }) {
-    return ListTile(
-      minLeadingWidth: 24,
-      contentPadding: const EdgeInsets.symmetric(
-        horizontal: AppDimensions.spacing,
-        vertical: 2,
-      ),
-      leading: Icon(icon, color: AppColors.primaryOf(context), size: 22),
-      title: Text(
-        title,
-        style: TextStyle(fontSize: 15, color: context.textPrimary),
-      ),
-      trailing: Text(
-        subtitle,
-        style: TextStyle(
-          fontSize: 14,
-          // Status colors are shaded to 4.5:1 on the card.
-          color: subtitleColor == null
-              ? context.textSecondary
-              : ChatContrast.onTint(
-                  subtitleColor,
-                  [context.surfaceColor],
-                  dark: isDark,
-                  alpha: 0,
-                ),
-        ),
+    return Padding(
+      padding: const EdgeInsets.all(AppDimensions.spacing),
+      child: Row(
+        children: [
+          Icon(
+            icon,
+            color: context.textSecondary,
+            size: AppDimensions.iconSize,
+          ),
+          const SizedBox(width: AppDimensions.spacing),
+          ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: MediaQuery.sizeOf(context).width * 0.45,
+            ),
+            child: Text(
+              title,
+              style: AppTextStyles.bodyLarge.copyWith(
+                color: context.textPrimary,
+              ),
+            ),
+          ),
+          const SizedBox(width: AppDimensions.spacingM),
+          // Model names can be long: wrap them instead of cutting.
+          Expanded(
+            child: Text(
+              subtitle,
+              textAlign: TextAlign.end,
+              style: AppTextStyles.bodyMedium.copyWith(
+                // Status colors are shaded to 4.5:1 on the card.
+                color: subtitleColor == null
+                    ? context.textSecondary
+                    : ChatContrast.onTint(
+                        subtitleColor,
+                        [context.surfaceColor],
+                        dark: isDark,
+                        alpha: 0,
+                      ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

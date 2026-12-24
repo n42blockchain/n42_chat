@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/theme/app_dimensions.dart';
 import '../../../core/theme/app_text_styles.dart';
@@ -6,7 +7,6 @@ import '../../../core/theme/app_text_styles.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/services/remark_service.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/chat_colors.dart';
 import '../../../core/utils/a11y_l10n.dart';
 import '../../../core/utils/bridge_detection_utils.dart';
 import '../../../core/utils/date_utils.dart';
@@ -31,6 +31,9 @@ class ConversationTile extends StatelessWidget {
   /// 是否已锁定（显示锁图标）
   final bool isLocked;
 
+  /// Hairline under the row, off for the last one.
+  final bool showDivider;
+
   const ConversationTile({
     super.key,
     required this.conversation,
@@ -38,6 +41,7 @@ class ConversationTile extends StatelessWidget {
     this.onLongPress,
     this.isSelected = false,
     this.isLocked = false,
+    this.showDivider = true,
   });
 
   /// 获取显示名称（私聊时优先使用备注名）
@@ -81,7 +85,6 @@ class ConversationTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = context.isDarkMode;
     final Color bgColor;
     if (isSelected) {
       bgColor = Color.alphaBlend(
@@ -97,58 +100,63 @@ class ConversationTile extends StatelessWidget {
       bgColor = context.surfaceColor;
     }
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Material(
-          color: bgColor,
-          // 整条会话作为单个可点按语义节点播报（名称+最后消息+时间+未读/锁/免打扰），
-          // 避免屏幕阅读器把名称、图标、消息、时间拆成多段零碎播报。
-          child: MergeSemantics(
-            child: Semantics(
-              key: ValueKey<String>('chat_conversation_${conversation.id}'),
-              button: true,
-              selected: isSelected,
-              label: _semanticLabel(context),
-              child: InkWell(
-                onTap: onTap,
-                onLongPress: onLongPress,
-                child: ExcludeSemantics(
-                  child: Container(
-                    constraints: const BoxConstraints(
-                      minHeight: AppDimensions.conversationItemHeight,
+    return Material(
+      color: bgColor,
+      // 整条会话作为单个可点按语义节点播报（名称+最后消息+时间+未读/锁/免打扰），
+      // 避免屏幕阅读器把名称、图标、消息、时间拆成多段零碎播报。
+      child: MergeSemantics(
+        child: Semantics(
+          key: ValueKey<String>('chat_conversation_${conversation.id}'),
+          button: true,
+          selected: isSelected,
+          label: _semanticLabel(context),
+          child: InkWell(
+            onTap: onTap,
+            onLongPress: onLongPress,
+            child: ExcludeSemantics(
+              child: Padding(
+                padding: const EdgeInsetsDirectional.only(
+                  start: AppDimensions.spacing,
+                ),
+                child: Row(
+                  children: [
+                    _buildAvatar(),
+                    const SizedBox(width: AppDimensions.spacingM),
+                    Expanded(
+                      child: Container(
+                        constraints: const BoxConstraints(
+                          minHeight: AppDimensions.conversationItemHeight,
+                        ),
+                        padding: const EdgeInsetsDirectional.only(
+                          top: AppDimensions.spacingM,
+                          end: AppDimensions.spacing,
+                          bottom: AppDimensions.spacingM,
+                        ),
+                        // Hairline starts under the text, not the avatar.
+                        decoration: showDivider
+                            ? BoxDecoration(
+                                border: Border(
+                                  bottom: BorderSide(
+                                    color: context.dividerColor,
+                                    width: AppDimensions.dividerThickness,
+                                  ),
+                                ),
+                              )
+                            : null,
+                        child: _buildContent(context),
+                      ),
                     ),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppDimensions.spacing,
-                      vertical: AppDimensions.spacingM,
-                    ),
-                    child: Row(
-                      children: [
-                        // 头像（带未读红点）
-                        _buildAvatar(isDark),
-                        const SizedBox(width: AppDimensions.spacingM),
-
-                        // 内容
-                        Expanded(child: _buildContent(context, isDark)),
-                      ],
-                    ),
-                  ),
+                  ],
                 ),
               ),
             ),
           ),
         ),
-        // 分割线（左边距与头像对齐）
-        Container(
-          margin: const EdgeInsets.only(left: 80),
-          height: 0.5,
-          color: context.dividerColor,
-        ),
-      ],
+      ),
     );
   }
 
-  Widget _buildAvatar(bool isDark) {
+  Widget _buildAvatar() {
     Widget avatarWidget;
 
     // 三人及以上群聊：使用九宫格头像
@@ -180,178 +188,132 @@ class ConversationTile extends StatelessWidget {
       conversation,
     );
 
-    final hasUnread = conversation.unreadCount > 0;
-    final hasBridge = bridgePlatform != null;
-
-    if (!hasUnread && !hasBridge) return avatarWidget;
+    if (bridgePlatform == null) return avatarWidget;
 
     return Stack(
       clipBehavior: Clip.none,
       children: [
         avatarWidget,
-        // 未读红点
-        if (hasUnread)
-          Positioned(top: -4, right: -4, child: _buildUnreadBadge()),
-        // 桥接平台 badge
-        if (hasBridge)
-          Positioned(
-            bottom: -2,
-            right: -2,
-            child: _BridgeBadge(platform: bridgePlatform),
-          ),
+        Positioned(
+          bottom: -2,
+          right: -2,
+          child: _BridgeBadge(platform: bridgePlatform),
+        ),
       ],
     );
   }
 
-  Widget _buildUnreadBadge() {
-    // 免打扰时显示灰色小圆点（无边框）
-    if (conversation.isMuted) {
-      return Container(
-        width: 8,
-        height: 8,
-        decoration: const BoxDecoration(
-          color: AppColors.textSecondary,
-          shape: BoxShape.circle,
-        ),
-      );
-    }
-
-    // 未读数 > 99 显示 99+
+  /// Unread count. Muted chats keep the number on a quiet fill, so the state
+  /// never depends on color alone.
+  Widget _buildUnreadBadge(BuildContext context) {
     final count = conversation.unreadCount;
-    final text = count > 99 ? '99+' : '$count';
-
-    // 根据数字位数调整宽度
-    final minWidth = text.length > 2 ? 26.0 : (text.length > 1 ? 20.0 : 18.0);
-
+    final muted = conversation.isMuted;
     return Container(
-      constraints: BoxConstraints(minWidth: minWidth, minHeight: 18),
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-      decoration: BoxDecoration(
-        color: AppColors.errorFill,
-        borderRadius: BorderRadius.circular(4),
-        border: Border.all(color: Colors.white, width: 1.5),
+      constraints: const BoxConstraints(
+        minWidth: AppDimensions.badgeMinWidth,
+        minHeight: AppDimensions.badgeHeight,
       ),
-      child: Center(
-        child: Text(
-          text,
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-          ),
+      margin: const EdgeInsetsDirectional.only(start: AppDimensions.spacingS),
+      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+      decoration: BoxDecoration(
+        color: muted
+            ? AppColors.disabledBgOf(context.isDarkMode)
+            : AppColors.errorFill,
+        borderRadius: BorderRadius.circular(AppDimensions.radiusFull),
+      ),
+      child: Text(
+        count > 99 ? '99+' : '$count',
+        maxLines: 1,
+        textAlign: TextAlign.center,
+        style: AppTextStyles.badge.copyWith(
+          color: muted ? context.textSupporting : Colors.white,
+          fontWeight: FontWeight.w600,
         ),
       ),
     );
   }
 
-  Widget _buildContent(BuildContext context, bool isDark) {
-    final displayName = _getDisplayName();
+  Widget _statusIcon(BuildContext context, IconData icon) => Padding(
+    padding: const EdgeInsetsDirectional.only(start: AppDimensions.spacingXS),
+    child: Icon(icon, size: 14, color: context.textSecondary),
+  );
+
+  Widget _buildContent(BuildContext context) {
+    final hasDraft = conversation.draft?.isNotEmpty ?? false;
+    final hasUnread = conversation.unreadCount > 0;
 
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // 标题行：名称 + 时间
         Row(
           children: [
-            // 名称
             Expanded(
               child: Row(
                 children: [
-                  // 聊天锁标识
-                  if (isLocked)
-                    Padding(
-                      padding: const EdgeInsets.only(right: 4),
-                      child: Icon(
-                        Icons.lock_outline,
-                        size: 14,
-                        color: AppColors.primaryOf(context),
-                      ),
-                    ),
-                  // 加密标识
-                  if (conversation.isEncrypted)
-                    const Padding(
-                      padding: EdgeInsets.only(right: 4),
-                      child: Icon(
-                        Icons.lock,
-                        size: 14,
-                        color: AppColors.encrypted,
-                      ),
-                    ),
-                  Expanded(
+                  Flexible(
                     child: Text(
-                      displayName,
+                      _getDisplayName(),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: AppTextStyles.bodyLarge.copyWith(
-                        fontWeight: conversation.unreadCount > 0
+                      style: AppTextStyles.conversationName.copyWith(
+                        fontWeight: hasUnread
                             ? FontWeight.w600
                             : FontWeight.w500,
                         color: context.textPrimary,
                       ),
                     ),
                   ),
+                  if (conversation.isEncrypted)
+                    _statusIcon(context, Icons.lock),
+                  if (isLocked) _statusIcon(context, Icons.fingerprint),
+                  if (conversation.isMuted)
+                    _statusIcon(context, Icons.notifications_off),
                 ],
               ),
             ),
-
-            // 时间
             if (conversation.lastMessageTime != null)
-              Text(
-                N42DateUtils.formatConversationTime(
-                  conversation.lastMessageTime!,
+              Padding(
+                padding: const EdgeInsetsDirectional.only(
+                  start: AppDimensions.spacingS,
                 ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 12,
-                  height: 1.3,
-                  color: context.textSupporting,
+                child: Text(
+                  N42DateUtils.formatConversationTime(
+                    conversation.lastMessageTime!,
+                  ),
+                  maxLines: 1,
+                  style: AppTextStyles.conversationTime.copyWith(
+                    color: context.textSecondary,
+                  ),
                 ),
               ),
           ],
         ),
-
-        const SizedBox(height: 4),
-
-        // 副标题行：消息内容 + 免打扰图标
+        const SizedBox(height: 2),
         Row(
           children: [
-            // 草稿标识
-            if (conversation.draft != null && conversation.draft!.isNotEmpty)
+            if (hasDraft)
               Text(
                 '${S.of(context)?.chatDraftLabel ?? 'Draft'} ',
                 maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppTextStyles.bodySmall.copyWith(
-                  color: Theme.of(context).colorScheme.error,
+                style: AppTextStyles.bodyMedium.copyWith(
+                  color: AppColors.errorTextOf(context),
                 ),
               ),
-
-            // 最后消息
             Expanded(
               child: Text(
                 _getLastMessageText(),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 13,
-                  height: 1.3,
-                  color: context.textSupporting,
+                style: AppTextStyles.bodyMedium.copyWith(
+                  color: context.textSecondary,
                 ),
               ),
             ),
-
-            // 免打扰图标（在右侧）
-            if (conversation.isMuted)
-              Padding(
-                padding: const EdgeInsets.only(left: 4),
-                child: Icon(
-                  Icons.notifications_off,
-                  size: 16,
-                  color: ChatColors.of(context).mutedIcon,
-                ),
-              ),
+            if (hasUnread)
+              _buildUnreadBadge(context)
+            else if (conversation.isPinned)
+              _statusIcon(context, Icons.push_pin),
           ],
         ),
       ],
@@ -394,13 +356,7 @@ class _BridgeBadge extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         shape: BoxShape.circle,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.15),
-            blurRadius: 2,
-            offset: const Offset(0, 1),
-          ),
-        ],
+        border: Border.all(color: AppColors.divider, width: 0.5),
       ),
       child: Center(child: Icon(info.icon, size: 11, color: info.brandColor)),
     );

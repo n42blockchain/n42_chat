@@ -4,13 +4,12 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../core/di/injection.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/chat_card_decoration.dart';
-import '../../../core/theme/chat_colors.dart';
 import '../../../core/theme/chat_contrast.dart';
 import '../../../core/utils/debug_log.dart';
 import '../../../data/datasources/local/preferences_datasource.dart';
 import '../../../n42_chat.dart';
 import '../../widgets/common/common_widgets.dart';
+import '../../widgets/settings/settings_hub_widgets.dart';
 import '../../../core/theme/app_dimensions.dart';
 
 /// 语言设置页面
@@ -220,11 +219,11 @@ class _LanguageSettingsPageState extends State<LanguageSettingsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final bgColor = context.pageBackground;
+    const radius = Radius.circular(AppDimensions.cardRadius);
     final resolvedCurrentLocale = _resolveLanguageOption(_currentLocale).locale;
 
     return Scaffold(
-      backgroundColor: bgColor,
+      backgroundColor: context.pageBackground,
       appBar: N42AppBar(
         title: S.of(context)?.settingsLanguage ?? 'Language',
         showBackButton: true,
@@ -235,14 +234,16 @@ class _LanguageSettingsPageState extends State<LanguageSettingsPage> {
           AbsorbPointer(
             absorbing: _isSaving,
             child: ListView.separated(
-              padding: const EdgeInsets.fromLTRB(
-                AppDimensions.spacing,
-                AppDimensions.spacingM,
-                AppDimensions.spacing,
-                AppDimensions.spacingXL,
+              padding: settingsPagePadding(context),
+              separatorBuilder: (_, _) => ColoredBox(
+                color: context.surfaceColor,
+                child: Divider(
+                  height: 1,
+                  color: context.dividerThin,
+                  indent: AppDimensions.spacing,
+                  endIndent: AppDimensions.spacing,
+                ),
               ),
-              separatorBuilder: (_, _) =>
-                  const SizedBox(height: AppDimensions.spacingS),
               itemCount: _languages.length,
               itemBuilder: (context, index) {
                 final language = _languages[index];
@@ -251,10 +252,24 @@ class _LanguageSettingsPageState extends State<LanguageSettingsPage> {
                   language.locale,
                 );
 
-                return _LanguageItem(
-                  language: language,
-                  isSelected: isSelected,
-                  onTap: () => _setLanguage(language.locale),
+                // One card drawn row by row, so the long list stays lazy.
+                return Material(
+                  color: context.surfaceColor,
+                  clipBehavior: Clip.antiAlias,
+                  borderRadius: BorderRadius.vertical(
+                    top: index == 0 ? radius : Radius.zero,
+                    bottom: index == _languages.length - 1
+                        ? radius
+                        : Radius.zero,
+                  ),
+                  child: SettingsChoiceRow(
+                    title: language.nativeName,
+                    subtitle: language.name == language.nativeName
+                        ? null
+                        : language.name,
+                    selected: isSelected,
+                    onTap: () => _setLanguage(language.locale),
+                  ),
                 );
               },
             ),
@@ -283,112 +298,4 @@ class LanguageOption {
     required this.name,
     required this.nativeName,
   });
-}
-
-/// 语言列表项
-class _LanguageItem extends StatelessWidget {
-  final LanguageOption language;
-  final bool isSelected;
-  final VoidCallback onTap;
-
-  const _LanguageItem({
-    required this.language,
-    required this.isSelected,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final textColor = context.textPrimary;
-    final subtitleColor = context.textSecondary;
-
-    final base = chatCardDecoration(context);
-    return Container(
-      decoration: isSelected
-          ? base.copyWith(
-              color: ChatColors.of(context)
-                  .brandTintSoft(AppColors.primaryOf(context)),
-              border: Border.all(color: AppColors.primaryOf(context)),
-            )
-          : base,
-      clipBehavior: Clip.antiAlias,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppDimensions.spacing,
-              vertical: AppDimensions.spacingS,
-            ),
-            child: Row(
-              children: [
-                // 语言图标/标识
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: ChatColors.of(context)
-                        .brandTintSoft(AppColors.primaryOf(context)),
-                    borderRadius: BorderRadius.circular(AppDimensions.radiusL),
-                  ),
-                  child: Center(
-                    child: Text(
-                      language.locale.languageCode.toUpperCase(),
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.primaryOf(context),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: AppDimensions.spacingM),
-                // 语言名称
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        language.nativeName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 16,
-                          height: 1.3,
-                          fontWeight: isSelected
-                              ? FontWeight.w600
-                              : FontWeight.normal,
-                          color: isSelected
-                              ? AppColors.primaryOnTintOf(context)
-                              : textColor,
-                        ),
-                      ),
-                      if (language.name != language.nativeName)
-                        Text(
-                          language.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 13,
-                            height: 1.3,
-                            color: subtitleColor,
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                if (isSelected)
-                  Icon(
-                    Icons.check_circle_rounded,
-                    color: AppColors.primaryOf(context),
-                    size: 24,
-                  ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }

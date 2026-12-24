@@ -1,6 +1,8 @@
 import 'dart:async';
+
 import '../../../core/di/injection.dart';
 import '../../../domain/repositories/story_repository.dart';
+
 import 'dart:io';
 
 import 'package:audioplayers/audioplayers.dart';
@@ -8,6 +10,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
+import 'package:matrix/matrix.dart' show Client;
 import 'package:path_provider/path_provider.dart';
 
 import '../../../core/theme/app_colors.dart';
@@ -22,6 +25,9 @@ import '../../widgets/story/story_progress_bar.dart';
 import 'story_viewers_page.dart';
 import '../../../core/utils/debug_log.dart';
 import '../../../core/theme/app_dimensions.dart';
+import '../../../core/theme/app_text_styles.dart';
+import '../../widgets/media/media_load_error.dart';
+import '../chat/viewers/video_player_page.dart';
 
 /// Story 查看器页面
 ///
@@ -72,6 +78,9 @@ class _StoryViewerPageState extends State<StoryViewerPage> {
   StreamSubscription<List<UserStories>>? _privacySubscription;
   bool _accessRevoked = false;
 
+  /// Ids the repository still allows; null until it has reported once.
+  Set<String>? _allowedIds;
+
   /// 用户切换 PageView 控制器
   late PageController _pageController;
 
@@ -108,22 +117,17 @@ class _StoryViewerPageState extends State<StoryViewerPage> {
 
     _pageController = PageController(initialPage: _currentUserIndex);
 
-    // 设置状态栏样式为亮色内容（用于深色背景）
-    SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle.light);
-
     // 触发初始 Story 的查看回调
     _notifyStoryViewed();
     if (getIt.isRegistered<IStoryRepository>()) {
       _privacySubscription = getIt<IStoryRepository>().watchStories().listen(
         (groups) {
           if (!mounted) return;
-          final allowed = groups
+          _allowedIds = groups
               .expand((g) => g.stories)
               .map((s) => s.id)
               .toSet();
-          final visible = _currentUserStories.stories[_currentStoryIndex];
-          if (!allowed.contains(visible.id))
-            setState(() => _accessRevoked = true);
+          if (!_isVisibleStoryAllowed) setState(() => _accessRevoked = true);
         },
         onError: (Object _) {
           if (mounted) setState(() => _accessRevoked = true);
@@ -136,8 +140,6 @@ class _StoryViewerPageState extends State<StoryViewerPage> {
   void dispose() {
     _privacySubscription?.cancel();
     _pageController.dispose();
-    // 恢复状态栏样式
-    SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle.dark);
     super.dispose();
   }
 
@@ -148,8 +150,31 @@ class _StoryViewerPageState extends State<StoryViewerPage> {
   /// 获取当前用户的当前 Story 索引
   int get _currentStoryIndex => _userStoryIndices[_currentUserIndex];
 
+  bool get _isVisibleStoryAllowed =>
+      _allowedIds?.contains(
+        _currentUserStories.stories[_currentStoryIndex].id,
+      ) ??
+      true;
+
+  /// 当前用户的下一条，或下一位用户将显示的那一条
+  StoryEntity? get _nextStory {
+    final stories = _currentUserStories.stories;
+    if (_currentStoryIndex + 1 < stories.length) {
+      return stories[_currentStoryIndex + 1];
+    }
+    if (_currentUserIndex + 1 >= widget.allUserStories.length) return null;
+    return widget
+        .allUserStories[_currentUserIndex + 1]
+        .stories[_userStoryIndices[_currentUserIndex + 1]];
+  }
+
   /// 通知 Story 被查看
   void _notifyStoryViewed() {
+    if (!_isVisibleStoryAllowed) {
+      // Revoked while another story was on screen.
+      setState(() => _accessRevoked = true);
+      return;
+    }
     widget.onStoryViewed?.call(_currentUserStories.stories[_currentStoryIndex]);
   }
 
@@ -302,54 +327,92 @@ class _StoryViewerPageState extends State<StoryViewerPage> {
 
   @override
   Widget build(BuildContext context) {
-    if (_accessRevoked)
+    if (_accessRevoked) {
       return Scaffold(
-        appBar: AppBar(),
-        body: Center(
-          child: Text(S.of(context)?.commonLoadFailed ?? 'Failed to load'),
+        backgroundColor: Colors.black,
+        appBar: AppBar(
+          backgroundColor: Colors.black,
+          foregroundColor: Colors.white,
+        ),
+        body: MediaLoadError(
+          message: S.of(context)?.commonLoadFailed ?? 'Failed to load',
         ),
       );
-    return Scaffold(
-      backgroundColor: Colors.black,
-      body: PageView.builder(
-        controller: _pageController,
-        itemCount: widget.allUserStories.length,
-        onPageChanged: _onUserPageChanged,
-        itemBuilder: (context, userIndex) {
-          final userStories = widget.allUserStories[userIndex];
-          final storyIndex = _userStoryIndices[userIndex];
-          final story = userStories.stories[storyIndex];
-          final isCurrentUser = userIndex == _currentUserIndex;
+    }
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        backgroundColor: Colors.black,
+        body: PageView.builder(
+          controller: _pageController,
+          itemCount: widget.allUserStories.length,
+          onPageChanged: _onUserPageChanged,
+          itemBuilder: (context, userIndex) {
+            final userStories = widget.allUserStories[userIndex];
+            final storyIndex = _userStoryIndices[userIndex];
+            final story = userStories.stories[storyIndex];
+            final isCurrentUser = userIndex == _currentUserIndex;
 
-          final isMyStory =
-              widget.currentUserId != null &&
-              userStories.userId == widget.currentUserId;
+            final isMyStory =
+                widget.currentUserId != null &&
+                userStories.userId == widget.currentUserId;
 
-          return _StoryContent(
-            userStories: userStories,
-            story: story,
-            storyIndex: storyIndex,
-            storyDuration: _storyDuration,
-            isPaused: _isPaused || !isCurrentUser,
-            isMyStory: isMyStory,
-            onTap: _handleTap,
-            onLongPressStart: _handleLongPressStart,
-            onLongPressEnd: _handleLongPressEnd,
-            onStoryComplete: _onStoryComplete,
-            onProgressTap: _jumpToStory,
-            onClose: _close,
-            onViewersPressed: isMyStory ? () => _showViewers(story) : null,
-            onDeleteStory: isMyStory && widget.onDeleteStory != null
-                ? () => widget.onDeleteStory!(story)
-                : null,
-            onReply: !isMyStory
-                ? (message) => _sendReply(userStories.userId, story.id, message)
-                : null,
-          );
-        },
+            return _StoryContent(
+              userStories: userStories,
+              story: story,
+              storyIndex: storyIndex,
+              storyDuration: _storyDuration,
+              isPaused: _isPaused || !isCurrentUser,
+              isMyStory: isMyStory,
+              onTap: _handleTap,
+              onLongPressStart: _handleLongPressStart,
+              onLongPressEnd: _handleLongPressEnd,
+              onStoryComplete: _onStoryComplete,
+              onProgressTap: _jumpToStory,
+              onClose: _close,
+              onViewersPressed: isMyStory ? () => _showViewers(story) : null,
+              onDeleteStory: isMyStory && widget.onDeleteStory != null
+                  ? () => widget.onDeleteStory!(story)
+                  : null,
+              onReply: !isMyStory
+                  ? (message) =>
+                        _sendReply(userStories.userId, story.id, message)
+                  : null,
+              nextStory: isCurrentUser ? _nextStory : null,
+            );
+          },
+        ),
       ),
     );
   }
+}
+
+/// Image of a story, decoded to fit a [decodeSide] pixel square.
+@visibleForTesting
+ImageProvider? storyImageProvider(
+  String? source, {
+  required Client? client,
+  required int decodeSide,
+}) {
+  if (source == null || source.isEmpty) return null;
+  final url = source.startsWith('mxc://')
+      ? mx_utils.MatrixUtils.getMediaDownloadUrl(source, client: client)
+      : source;
+  if (url == null || url.isEmpty) return null;
+  return ResizeImage(
+    CachedNetworkImageProvider(
+      url,
+      // The URL comes from the poster: the access token may only go to our
+      // own homeserver.
+      headers: mx_utils.MatrixUtils.buildAuthenticatedMediaHeaders(
+        url,
+        client: client,
+      ),
+    ),
+    width: decodeSide,
+    height: decodeSide,
+    policy: ResizeImagePolicy.fit,
+  );
 }
 
 /// Story 内容组件
@@ -370,6 +433,9 @@ class _StoryContent extends StatefulWidget {
   final Future<bool> Function()? onDeleteStory;
   final Future<bool> Function(String)? onReply;
 
+  /// Shown next; its image is fetched ahead, and only this one.
+  final StoryEntity? nextStory;
+
   const _StoryContent({
     required this.userStories,
     required this.story,
@@ -386,6 +452,7 @@ class _StoryContent extends StatefulWidget {
     this.onViewersPressed,
     this.onDeleteStory,
     this.onReply,
+    this.nextStory,
   });
 
   @override
@@ -403,10 +470,91 @@ class _StoryContentState extends State<_StoryContent> {
   bool _isSendingReply = false;
   int _musicLoadGeneration = 0;
 
+  /// A dialog or a page opened from this story is on top.
+  bool _isCovered = false;
+  bool _isImageReady = true;
+  bool _imageFailed = false;
+
+  /// The timer waits while the user types, decides or still sees a spinner;
+  /// otherwise the story would change under a half-written reply.
+  bool get _isHeld =>
+      _isCovered ||
+      _isSendingReply ||
+      _isDeletingStory ||
+      !_isImageReady ||
+      _replyFocusNode.hasFocus ||
+      _replyController.text.isNotEmpty;
+
   @override
   void initState() {
     super.initState();
     unawaited(_startMusicIfAvailable());
+    _replyFocusNode.addListener(_onReplyChanged);
+    _replyController.addListener(_onReplyChanged);
+  }
+
+  bool _wasHeld = false;
+  void _onReplyChanged() {
+    if (_wasHeld != _isHeld) setState(() {});
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _loadImage();
+  }
+
+  /// Longest screen side in physical pixels; images are decoded to fit it.
+  int get _decodeSide =>
+      (MediaQuery.sizeOf(context).longestSide *
+              MediaQuery.devicePixelRatioOf(context))
+          .round();
+
+  ImageProvider? _providerFor(StoryEntity story) {
+    final media = story.media.firstOrNull;
+    if (media == null) return null;
+    return storyImageProvider(
+      // A video URL is not an image; without a thumbnail there is no poster.
+      media.type == StoryMediaType.video
+          ? media.thumbnailUrl
+          : (media.httpUrl ?? media.url),
+      client: MatrixClientManager.instance.client,
+      decodeSide: _decodeSide,
+    );
+  }
+
+  ImageProvider? _image;
+  (String, int)? _imageKey;
+  void _loadImage({bool force = false}) {
+    final key = (story.id, _decodeSide);
+    if (key == _imageKey && !force) return;
+    _imageKey = key;
+    final provider = _image = _providerFor(story);
+    _imageFailed = false;
+    _isImageReady = provider == null;
+    if (provider == null) {
+      _preloadNext();
+      return;
+    }
+    precacheImage(
+      provider,
+      context,
+      onError: (_, _) {
+        if (mounted && _image == provider) _imageFailed = true;
+      },
+    ).then((_) {
+      if (!mounted || _image != provider) return;
+      setState(() => _isImageReady = true);
+      _preloadNext();
+    });
+  }
+
+  void _preloadNext() {
+    final next = widget.nextStory;
+    final provider = next == null ? null : _providerFor(next);
+    if (provider != null) {
+      precacheImage(provider, context, onError: (_, _) {}).ignore();
+    }
   }
 
   @override
@@ -420,6 +568,10 @@ class _StoryContentState extends State<_StoryContent> {
       _replyFocusNode.unfocus();
       _isDeletingStory = false;
       _isSendingReply = false;
+      _loadImage();
+    } else if (oldWidget.nextStory?.id != widget.nextStory?.id &&
+        _isImageReady) {
+      _preloadNext();
     }
     // 暂停/恢复
     if (oldWidget.isPaused != widget.isPaused && _musicPlayer != null) {
@@ -455,6 +607,8 @@ class _StoryContentState extends State<_StoryContent> {
         return;
       }
       setState(() => _isMusicPlaying = true);
+      // Swiped away or paused while the track was loading.
+      if (widget.isPaused) await player.pause();
 
       // Seek to start position if specified
       final startAt = widget.story.musicStartAt;
@@ -467,6 +621,7 @@ class _StoryContentState extends State<_StoryContent> {
         if (mounted) setState(() => _isMusicPlaying = false);
       });
     } catch (e) {
+      if (_musicPlayer == player) _musicPlayer = null;
       await player.dispose();
       debugLog('StoryViewer: Music playback failed: $e');
     }
@@ -566,7 +721,7 @@ class _StoryContentState extends State<_StoryContent> {
   StoryEntity get story => widget.story;
   int get storyIndex => widget.storyIndex;
   Duration get storyDuration => widget.storyDuration;
-  bool get isPaused => widget.isPaused;
+  bool get isPaused => widget.isPaused || _isHeld;
   void Function(TapUpDetails) get onTap => widget.onTap;
   void Function(LongPressStartDetails) get onLongPressStart =>
       widget.onLongPressStart;
@@ -578,8 +733,11 @@ class _StoryContentState extends State<_StoryContent> {
 
   @override
   Widget build(BuildContext context) {
+    _wasHeld = _isHeld;
     return GestureDetector(
-      onTapUp: onTap,
+      // While typing, a tap on the story only closes the keyboard.
+      onTapUp: (details) =>
+          _replyFocusNode.hasFocus ? _replyFocusNode.unfocus() : onTap(details),
       onLongPressStart: onLongPressStart,
       onLongPressEnd: onLongPressEnd,
       behavior: HitTestBehavior.opaque,
@@ -609,6 +767,27 @@ class _StoryContentState extends State<_StoryContent> {
                 // 占位（非纯文字 Story 时）
                 if (!story.isTextOnly) const Spacer(),
 
+                // 图片/视频 Story 的配文
+                if (!story.isTextOnly && (story.content ?? '').isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppDimensions.spacing,
+                      vertical: AppDimensions.spacingS,
+                    ),
+                    child: Text(
+                      story.content!,
+                      maxLines: 4,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: AppColors.onMedia,
+                        fontSize: AppFontSize.body,
+                        height: 1.4,
+                        shadows: [Shadow(color: Colors.black54, blurRadius: 6)],
+                      ),
+                    ),
+                  ),
+
                 // 底部区域（可选：回复输入框）
                 _buildBottomSection(context),
               ],
@@ -630,77 +809,65 @@ class _StoryContentState extends State<_StoryContent> {
     }
 
     if (story.hasMedia) {
-      final media = story.media.first;
-
-      // 图片类型
-      if (media.type == StoryMediaType.image) {
-        final imageUrl = media.httpUrl ?? media.url;
-
-        // 获取认证头
-        final accessToken = MatrixClientManager.instance.client?.accessToken;
-        final headers = <String, String>{};
-        if (accessToken != null && accessToken.isNotEmpty) {
-          headers['Authorization'] = 'Bearer $accessToken';
-        }
-
-        return CachedNetworkImage(
-          imageUrl: imageUrl,
-          fit: BoxFit.cover,
-          httpHeaders: headers,
-          placeholder: (context, url) => Container(
-            color: Colors.grey[900],
-            child: const Center(
-              child: CircularProgressIndicator(
-                valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          if (_image == null || _imageFailed)
+            story.media.first.type == StoryMediaType.image
+                ? MediaLoadError(
+                    message:
+                        S.of(context)?.chatFailedToLoadImage ??
+                        'Failed to load image',
+                    onRetry: _image == null
+                        ? null
+                        : () => setState(() => _loadImage(force: true)),
+                  )
+                : const SizedBox.shrink()
+          else if (!_isImageReady)
+            const Center(child: CircularProgressIndicator(color: Colors.white))
+          else
+            // Whole photo, as in the preview before posting.
+            Image(
+              image: _image!,
+              fit: BoxFit.contain,
+              gaplessPlayback: true,
+              errorBuilder: (_, _, _) => const SizedBox.shrink(),
+            ),
+          if (story.media.first.type == StoryMediaType.video)
+            Center(
+              child: N42TapArea(
+                onTap: () => _playVideo(story.media.first),
+                tooltip: S.of(context)?.a11yPlay ?? 'Play',
+                customBorder: const CircleBorder(),
+                child: const Icon(
+                  Icons.play_circle_outline,
+                  color: Colors.white,
+                  size: 80,
+                ),
               ),
             ),
-          ),
-          errorWidget: (context, url, error) => Container(
-            color: Colors.grey[900],
-            child: const Center(
-              child: Icon(Icons.broken_image, color: Colors.white54, size: 64),
-            ),
-          ),
-        );
-      }
-
-      // 视频类型：显示缩略图和播放图标
-      if (media.type == StoryMediaType.video) {
-        final thumbnailUrl = media.thumbnailUrl ?? media.httpUrl ?? media.url;
-
-        // 获取认证头
-        final accessToken = MatrixClientManager.instance.client?.accessToken;
-        final headers = <String, String>{};
-        if (accessToken != null && accessToken.isNotEmpty) {
-          headers['Authorization'] = 'Bearer $accessToken';
-        }
-
-        return Stack(
-          fit: StackFit.expand,
-          children: [
-            CachedNetworkImage(
-              imageUrl: thumbnailUrl,
-              fit: BoxFit.cover,
-              httpHeaders: headers,
-              placeholder: (context, url) => Container(color: Colors.grey[900]),
-              errorWidget: (context, url, error) =>
-                  Container(color: Colors.grey[900]),
-            ),
-            // 视频播放图标
-            const Center(
-              child: Icon(
-                Icons.play_circle_outline,
-                color: Colors.white70,
-                size: 80,
-              ),
-            ),
-          ],
-        );
-      }
+        ],
+      );
     }
 
     // 默认背景
-    return Container(color: Colors.grey[900]);
+    return Container(color: AppColors.surfaceDark);
+  }
+
+  Future<void> _playVideo(StoryMedia media) async {
+    final raw = media.httpUrl ?? media.url;
+    final url = raw.startsWith('mxc://')
+        ? mx_utils.MatrixUtils.getMediaDownloadUrl(
+            raw,
+            client: MatrixClientManager.instance.client,
+          )
+        : raw;
+    if (url == null || url.isEmpty) return;
+    setState(() => _isCovered = true);
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(builder: (_) => VideoPlayerPage(videoUrl: url)),
+    );
+    if (mounted) setState(() => _isCovered = false);
   }
 
   /// 构建渐变遮罩
@@ -738,10 +905,7 @@ class _StoryContentState extends State<_StoryContent> {
   /// 构建顶部区域（进度条 + 用户信息）
   Widget _buildTopSection(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppDimensions.spacingM,
-        vertical: AppDimensions.spacingS,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: AppDimensions.spacing),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -756,8 +920,6 @@ class _StoryContentState extends State<_StoryContent> {
             height: 2.5,
             segmentGap: 4,
           ),
-
-          const SizedBox(height: AppDimensions.spacingM),
 
           // 用户信息行
           _buildUserInfoRow(context),
@@ -774,8 +936,8 @@ class _StoryContentState extends State<_StoryContent> {
         N42Avatar(
           imageUrl: userStories.avatarUrl,
           name: userStories.userName,
-          size: 36,
-          borderRadius: 18, // 圆形
+          size: AppDimensions.avatarSizeChat,
+          borderRadius: AppDimensions.avatarSizeChat / 2, // 圆形
         ),
 
         const SizedBox(width: 10),
@@ -790,8 +952,9 @@ class _StoryContentState extends State<_StoryContent> {
                 userStories.userName,
                 style: const TextStyle(
                   color: Colors.white,
-                  fontSize: 14,
+                  fontSize: AppFontSize.subheadline,
                   fontWeight: FontWeight.w600,
+                  shadows: [Shadow(color: Colors.black45, blurRadius: 4)],
                 ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -801,7 +964,7 @@ class _StoryContentState extends State<_StoryContent> {
                 _formatTimeAgo(context, story.createdAt),
                 style: TextStyle(
                   color: Colors.white.withValues(alpha: 0.85),
-                  fontSize: 12,
+                  fontSize: AppFontSize.footnote,
                   shadows: const [Shadow(color: Colors.black45, blurRadius: 4)],
                 ),
               ),
@@ -848,7 +1011,10 @@ class _StoryContentState extends State<_StoryContent> {
                     constraints: const BoxConstraints(maxWidth: 80),
                     child: Text(
                       story.musicTitle ?? S.of(context)?.commonMusic ?? 'Music',
-                      style: const TextStyle(color: Colors.white, fontSize: 11),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: AppFontSize.footnote,
+                      ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -885,7 +1051,7 @@ class _StoryContentState extends State<_StoryContent> {
         textAlign: TextAlign.center,
         style: TextStyle(
           color: textColor,
-          fontSize: 24,
+          fontSize: 28,
           fontWeight: FontWeight.w600,
           height: 1.4,
           shadows: const [
@@ -916,9 +1082,9 @@ class _StoryContentState extends State<_StoryContent> {
                 borderRadius: BorderRadius.circular(AppDimensions.radiusS),
                 child: Row(
                   children: [
-                    Icon(
+                    const Icon(
                       Icons.visibility_outlined,
-                      color: Colors.white.withValues(alpha: 0.8),
+                      color: Colors.white,
                       size: 20,
                     ),
                     const SizedBox(width: AppDimensions.spacingS),
@@ -926,9 +1092,9 @@ class _StoryContentState extends State<_StoryContent> {
                       viewCount > 0
                           ? '$viewCount ${l10n?.storyViewers ?? "viewers"}'
                           : (l10n?.storyNoViewers ?? 'No viewers yet'),
-                      style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.8),
-                        fontSize: 14,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: AppFontSize.subheadline,
                       ),
                     ),
                     const SizedBox(width: AppDimensions.spacingXS),
@@ -980,27 +1146,31 @@ class _StoryContentState extends State<_StoryContent> {
             Expanded(
               child: Container(
                 // minHeight keeps the field from clipping at large text.
-                constraints: const BoxConstraints(minHeight: 40),
+                constraints: const BoxConstraints(minHeight: 44),
                 decoration: BoxDecoration(
                   color: Colors.white.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.3),
-                    width: 0.5,
-                  ),
+                  borderRadius: BorderRadius.circular(22),
                 ),
                 child: TextField(
                   controller: _replyController,
                   focusNode: _replyFocusNode,
                   enabled: !_isSendingReply,
-                  style: const TextStyle(color: Colors.white, fontSize: 14),
+                  cursorColor: Colors.white,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: AppFontSize.callout,
+                  ),
                   decoration: InputDecoration(
                     hintText: l10n?.storyReplyToStory ?? 'Reply to story...',
                     hintStyle: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.5),
-                      fontSize: 14,
+                      color: Colors.white.withValues(alpha: 0.8),
+                      fontSize: AppFontSize.callout,
                     ),
+                    filled: false,
                     border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    disabledBorder: InputBorder.none,
                     contentPadding: const EdgeInsets.symmetric(
                       horizontal: AppDimensions.spacing,
                       vertical: 10,
@@ -1076,6 +1246,7 @@ class _StoryContentState extends State<_StoryContent> {
       return;
     }
     final l10n = S.of(context);
+    setState(() => _isCovered = true);
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -1095,6 +1266,8 @@ class _StoryContentState extends State<_StoryContent> {
       ),
     );
 
+    if (!mounted) return;
+    setState(() => _isCovered = false);
     if (confirmed != true) {
       return;
     }

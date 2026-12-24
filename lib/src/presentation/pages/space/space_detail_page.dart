@@ -1,4 +1,3 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -6,9 +5,8 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../core/di/injection.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/chat_colors.dart';
-import '../../../core/theme/chat_contrast.dart';
-import '../../../core/theme/app_icons.dart';
+import '../../../core/theme/app_text_styles.dart';
+import '../../../core/theme/chat_card_decoration.dart';
 import '../../../data/datasources/matrix/matrix_client_manager.dart';
 import '../../../domain/entities/conversation_entity.dart';
 import '../../../domain/entities/group_entity.dart' show GroupMember, GroupRole;
@@ -22,8 +20,11 @@ import '../../blocs/space/space_bloc.dart';
 import '../../blocs/space/space_event.dart';
 import '../../blocs/space/space_state.dart';
 import '../../widgets/common/common_widgets.dart';
+import '../../widgets/common/me_style_widgets.dart';
+import '../../widgets/community/community_parts.dart';
 import '../chat/chat_page.dart';
 import '../governance/proposals_list_page.dart';
+import 'space_feedback.dart';
 import '../../../core/theme/app_dimensions.dart';
 
 enum _PendingSpaceNavigationAction { leave, delete }
@@ -45,15 +46,39 @@ class SpaceDetailPage extends StatefulWidget {
 class _SpaceDetailPageState extends State<SpaceDetailPage> {
   _PendingSpaceNavigationAction? _pendingNavigationAction;
 
+  /// Last content of this page. The bloc is shared with the sub-communities
+  /// opened from here, so its current Space may belong to one of them.
+  SpaceEntity? _space;
+  List<GroupMember> _members = const [];
+  bool _childOpen = false;
+
   @override
   void initState() {
     super.initState();
     // 进入页面时加载详情（含子频道层级）
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      context.read<SpaceBloc>().add(LoadSpaceDetail(widget.spaceId));
-      context.read<SpaceBloc>().add(LoadSpaceMembers(widget.spaceId));
-    });
+    _load();
+  }
+
+  void _load() {
+    context.read<SpaceBloc>()
+      ..add(LoadSpaceDetail(widget.spaceId))
+      ..add(LoadSpaceMembers(widget.spaceId));
+  }
+
+  Future<void> _openSubSpace(SpaceChild child) async {
+    final bloc = context.read<SpaceBloc>();
+    _childOpen = true;
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => BlocProvider.value(
+          value: bloc,
+          child: SpaceDetailPage(spaceId: child.roomId),
+        ),
+      ),
+    );
+    _childOpen = false;
+    if (mounted) _load();
   }
 
   @override
@@ -64,50 +89,57 @@ class _SpaceDetailPageState extends State<SpaceDetailPage> {
           curr.operationSuccess != null &&
               prev.operationSuccess != curr.operationSuccess,
       listener: (context, state) {
+        if (_childOpen) return;
         if (state.errorMessage != null) {
           _pendingNavigationAction = null;
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(state.errorMessage!),
-              backgroundColor: AppColors.errorFill,
-            ),
-          );
-          context.read<SpaceBloc>().add(const ClearSpaceError());
-        }
-        if (state.operationSuccess != null) {
-          ScaffoldMessenger.of(context)
-              .showSnackBar(SnackBar(content: Text(state.operationSuccess!)));
-          if (_pendingNavigationAction != null) {
-            _pendingNavigationAction = null;
-            Navigator.of(context).maybePop();
+          // A failed first load has its own full-page state.
+          if (state.detailFailed && _space == null) {
+            context.read<SpaceBloc>().add(const ClearSpaceError());
+            return;
           }
-          context.read<SpaceBloc>().add(const ClearSpaceError());
+        }
+        showSpaceFeedback(context, state);
+        if (state.operationSuccess != null &&
+            _pendingNavigationAction != null) {
+          _pendingNavigationAction = null;
+          Navigator.of(context).maybePop();
         }
       },
+      buildWhen: (_, _) => !_childOpen,
       builder: (context, state) {
-        if (state.isLoadingDetail && state.currentSpace == null) {
-          return const Scaffold(
-            body: Center(child: CircularProgressIndicator()),
-          );
+        final isMine = state.detailSpaceId == widget.spaceId;
+        if (isMine && state.currentSpace?.id == widget.spaceId) {
+          _space = state.currentSpace;
+          _members = state.currentMembers;
         }
 
-        final space = state.currentSpace;
+        final space = _space;
         if (space == null) {
           return Scaffold(
-            appBar: AppBar(),
-            body: Center(
-              child: Text(
-                S.of(context)?.spacesNotFound ?? 'Community not found',
-              ),
-            ),
+            backgroundColor: context.pageBackground,
+            appBar: const N42AppBar(),
+            body: !isMine || state.isLoadingDetail
+                ? const CommunityListSkeleton()
+                : state.detailFailed
+                ? CommunityErrorState(onRetry: _load)
+                : N42EmptyState(
+                    icon: Icons.groups_outlined,
+                    iconSize: 56,
+                    title:
+                        S.of(context)?.spacesNotFound ?? 'Community not found',
+                  ),
           );
         }
 
         return _SpaceDetailScaffold(
           space: space,
-          members: state.currentMembers,
+          // Joining updates the joined list, not the loaded detail.
+          isJoined:
+              space.isJoined || state.joinedSpaces.any((s) => s.id == space.id),
+          members: _members,
           isOperating: state.isOperating,
-          isLoadingMembers: state.isLoadingMembers,
+          isLoadingMembers: state.isLoadingMembers && _members.isEmpty,
+          onOpenSubSpace: _openSubSpace,
           onLeaveConfirmed: _handleLeaveConfirmed,
           onDeleteConfirmed: _handleDeleteConfirmed,
         );
@@ -132,17 +164,21 @@ class _SpaceDetailPageState extends State<SpaceDetailPage> {
 
 class _SpaceDetailScaffold extends StatelessWidget {
   final SpaceEntity space;
+  final bool isJoined;
   final List<GroupMember> members;
   final bool isOperating;
   final bool isLoadingMembers;
+  final ValueChanged<SpaceChild> onOpenSubSpace;
   final VoidCallback onLeaveConfirmed;
   final VoidCallback onDeleteConfirmed;
 
   const _SpaceDetailScaffold({
     required this.space,
+    required this.isJoined,
     required this.members,
     required this.isOperating,
     required this.isLoadingMembers,
+    required this.onOpenSubSpace,
     required this.onLeaveConfirmed,
     required this.onDeleteConfirmed,
   });
@@ -159,7 +195,8 @@ class _SpaceDetailScaffold extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = context.isDarkMode;
+    final l10n = S.of(context);
+    final isAdmin = _isAdmin;
 
     final channels =
         space.children.where((c) => c.type == SpaceChildType.channel).toList()
@@ -171,165 +208,223 @@ class _SpaceDetailScaffold extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: context.pageBackground,
-      body: CustomScrollView(
-        slivers: [
-          _buildHeader(context, isDark),
+      body: Column(
+        children: [
+          Expanded(
+            child: CustomScrollView(
+              slivers: [
+                _buildAppBar(context, isAdmin),
+                SliverToBoxAdapter(child: _buildIdentity(context)),
 
-          // 描述
-          if (space.description != null)
-            SliverToBoxAdapter(
-              child: Container(
-                padding: const EdgeInsets.all(AppDimensions.spacing),
-                color: context.surfaceColor,
-                child: Text(
-                  space.description!,
-                  maxLines: 6,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: context.textSecondary,
-                    height: 1.5,
+                // 子 Space 区域
+                if (subSpaces.isNotEmpty) ...[
+                  _buildSectionHeader(
+                    context,
+                    title: l10n?.spacesSubSpaces ?? 'Sub-Communities',
+                    count: subSpaces.length,
                   ),
-                ),
-              ),
-            ),
-
-          // 标签
-          if (space.topics.isNotEmpty)
-            SliverToBoxAdapter(
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppDimensions.spacing,
-                  vertical: AppDimensions.spacingS,
-                ),
-                color: context.surfaceColor,
-                child: Wrap(
-                  spacing: 8,
-                  runSpacing: 4,
-                  children: space.topics
-                      .map(
-                        (topic) => Chip(
-                          label: Text(
-                            topic,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 12, height: 1.3),
-                          ),
-                          padding: EdgeInsets.zero,
-                          materialTapTargetSize:
-                              MaterialTapTargetSize.shrinkWrap,
-                          backgroundColor: ChatColors.of(context)
-                              .brandTintStrong(AppColors.primaryOf(context)),
-                        ),
-                      )
-                      .toList(),
-                ),
-              ),
-            ),
-
-          const SliverToBoxAdapter(
-            child: SizedBox(height: AppDimensions.spacing),
-          ),
-
-          // 操作区（加入/离开按钮）
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppDimensions.spacing,
-                vertical: AppDimensions.spacingS,
-              ),
-              child: _buildActionRow(context),
-            ),
-          ),
-
-          const SliverToBoxAdapter(
-            child: SizedBox(height: AppDimensions.spacingS),
-          ),
-
-          // 子 Space 区域
-          if (subSpaces.isNotEmpty) ...[
-            _buildSectionHeader(
-              context,
-              isDark,
-              icon: Icons.folder_outlined,
-              title: S.of(context)?.spacesSubSpaces ?? 'Sub-Communities',
-              count: subSpaces.length,
-            ),
-            SliverList(
-              delegate: SliverChildBuilderDelegate(
-                (ctx, i) => _buildSubSpaceItem(ctx, subSpaces[i], isDark),
-                childCount: subSpaces.length,
-              ),
-            ),
-            const SliverToBoxAdapter(
-              child: SizedBox(height: AppDimensions.spacing),
-            ),
-          ],
-
-          // 频道区域（含管理员「新建频道」按钮）
-          _buildSectionHeader(
-            context,
-            isDark,
-            icon: Icons.tag,
-            title: S.of(context)?.spacesChannels ?? 'Channels',
-            count: channels.length,
-            trailing: _isAdmin
-                ? IconButton(
-                    icon: const Icon(Icons.add, size: 20),
-                    onPressed: () => _showCreateChannelDialog(context),
-                    tooltip:
-                        S.of(context)?.spacesCreateChannel ?? 'Add Channel',
-                  )
-                : null,
-          ),
-          channels.isEmpty
-              ? SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.all(AppDimensions.spacingXXL),
-                    child: Center(
-                      child: Text(
-                        S.of(context)?.spacesNoChannels ?? 'No channels yet',
-                        style: TextStyle(color: context.textSecondary),
-                      ),
+                  CommunitySliverCard(
+                    itemCount: subSpaces.length,
+                    itemBuilder: (context, index) => CommunityRow(
+                      leading: meIconBox(context, Icons.folder_outlined),
+                      title: subSpaces[index].name,
+                      subtitle: subSpaces[index].description,
+                      showChevron: true,
+                      onTap: () => onOpenSubSpace(subSpaces[index]),
                     ),
                   ),
-                )
-              : SliverList(
-                  delegate: SliverChildBuilderDelegate(
-                    (ctx, i) => _buildChannelItem(ctx, channels[i], isDark),
-                    childCount: channels.length,
-                  ),
+                ],
+
+                // 频道区域（含管理员「新建频道」按钮）
+                _buildSectionHeader(
+                  context,
+                  title: l10n?.spacesChannels ?? 'Channels',
+                  count: channels.length,
+                  trailing: isAdmin
+                      ? IconButton(
+                          icon: Icon(
+                            Icons.add,
+                            color: AppColors.primaryOf(context),
+                          ),
+                          onPressed: () => _showCreateChannelDialog(context),
+                          tooltip: l10n?.spacesCreateChannel ?? 'Add Channel',
+                        )
+                      : null,
                 ),
+                if (channels.isEmpty)
+                  SliverToBoxAdapter(
+                    child: _card(
+                      context,
+                      Text(
+                        l10n?.spacesNoChannels ?? 'No channels yet',
+                        style: AppTextStyles.bodyMedium.copyWith(
+                          color: context.textSecondary,
+                        ),
+                      ),
+                    ),
+                  )
+                else
+                  CommunitySliverCard(
+                    itemCount: channels.length,
+                    itemBuilder: (context, index) =>
+                        _buildChannelItem(context, channels[index], isAdmin),
+                  ),
 
-          // 成员区域
-          const SliverToBoxAdapter(
-            child: SizedBox(height: AppDimensions.spacing),
+                // 成员区域
+                _buildSectionHeader(
+                  context,
+                  title: l10n?.spacesMembers ?? 'Members',
+                  count: space.memberCount,
+                ),
+                SliverToBoxAdapter(
+                  child: _card(context, _buildMembersPreview(context)),
+                ),
+                const SliverToBoxAdapter(
+                  child: SizedBox(height: AppDimensions.spacingXL),
+                ),
+              ],
+            ),
           ),
-          _buildSectionHeader(
-            context,
-            isDark,
-            icon: Icons.people_outline,
-            title: S.of(context)?.spacesMembers ?? 'Members',
-            count: space.memberCount,
-          ),
-          SliverToBoxAdapter(child: _buildMembersPreview(context, isDark)),
-
-          const SliverToBoxAdapter(child: SizedBox(height: 48)),
+          if (!isJoined)
+            CommunityBottomBar(
+              child: N42Button.primary(
+                text: l10n?.spacesJoin ?? 'Join Community',
+                size: N42ButtonSize.large,
+                isLoading: isOperating,
+                onPressed: () =>
+                    context.read<SpaceBloc>().add(JoinSpace(space.id)),
+              ),
+            ),
         ],
       ),
     );
   }
 
-  Widget _buildHeader(BuildContext context, bool isDark) {
-    final accessToken = MatrixClientManager.instance.client?.accessToken;
-    final headers = <String, String>{};
-    if (accessToken != null) {
-      headers['Authorization'] = 'Bearer $accessToken';
-    }
+  Widget _card(BuildContext context, Widget child) => Container(
+    width: double.infinity,
+    margin: const EdgeInsets.symmetric(horizontal: AppDimensions.spacing),
+    padding: const EdgeInsets.all(AppDimensions.spacing),
+    decoration: chatCardDecoration(context),
+    child: child,
+  );
 
+  Widget _buildIdentity(BuildContext context) {
+    final l10n = S.of(context);
+    final isPublic = space.type == SpaceType.public;
+    final note = AppTextStyles.bodySmall.copyWith(color: context.textSecondary);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppDimensions.spacing,
+        AppDimensions.spacingS,
+        AppDimensions.spacing,
+        AppDimensions.spacingS,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              N42Avatar(
+                imageUrl: space.avatarUrl,
+                name: space.name,
+                size: 72,
+                borderRadius: AppDimensions.cardRadius,
+              ),
+              const SizedBox(width: AppDimensions.spacing),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      space.name,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyles.headlineLarge.copyWith(
+                        color: context.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: AppDimensions.spacingXS),
+                    Row(
+                      children: [
+                        Icon(
+                          isPublic ? Icons.public : Icons.lock_outline,
+                          size: AppDimensions.iconSizeXSmall,
+                          color: context.textSecondary,
+                        ),
+                        const SizedBox(width: AppDimensions.spacingXS),
+                        Flexible(
+                          child: Text(
+                            [
+                              isPublic
+                                  ? l10n?.spacesPublic ?? 'Public'
+                                  : l10n?.spacesPrivate ?? 'Private',
+                              l10n?.spacesMembersCount(space.memberCount) ??
+                                  '${space.memberCount} members',
+                            ].join(' · '),
+                            style: note,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (space.description?.isNotEmpty ?? false) ...[
+            const SizedBox(height: AppDimensions.spacing),
+            Text(
+              space.description!,
+              maxLines: 6,
+              overflow: TextOverflow.ellipsis,
+              style: AppTextStyles.bodyMedium.copyWith(
+                color: context.textSecondary,
+              ),
+            ),
+          ],
+          if (space.topics.isNotEmpty) ...[
+            const SizedBox(height: AppDimensions.spacingM),
+            Wrap(
+              spacing: AppDimensions.spacingS,
+              runSpacing: AppDimensions.spacingS,
+              children: [for (final topic in space.topics) CommunityTag(topic)],
+            ),
+          ],
+          const SizedBox(height: AppDimensions.spacing),
+          Row(
+            children: [
+              Expanded(
+                child: N42Button.secondary(
+                  text: l10n?.commonShare ?? 'Share',
+                  icon: Icons.share_outlined,
+                  onPressed: () => _showSpaceLinkActions(context),
+                ),
+              ),
+              if (isJoined) ...[
+                const SizedBox(width: AppDimensions.spacingM),
+                Expanded(
+                  child: N42Button(
+                    type: N42ButtonType.text,
+                    text: l10n?.spacesLeave ?? 'Leave Community',
+                    icon: Icons.exit_to_app,
+                    foregroundColor: AppColors.errorTextOf(context),
+                    isLoading: isOperating,
+                    onPressed: () => _confirmLeave(context),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAppBar(BuildContext context, bool isAdmin) {
     return SliverAppBar(
-      expandedHeight: 200,
       pinned: true,
+      elevation: 0,
+      scrolledUnderElevation: 0,
       backgroundColor: context.navBarColor,
       foregroundColor: context.textPrimary,
       actions: [
@@ -355,7 +450,7 @@ class _SpaceDetailScaffold extends StatelessWidget {
               ),
             ),
           ),
-        if (_isAdmin)
+        if (isAdmin)
           PopupMenuButton<String>(
             icon: Icon(Icons.more_vert, color: AppColors.primaryOf(context)),
             onSelected: (action) => _handleAdminAction(context, action),
@@ -381,148 +476,6 @@ class _SpaceDetailScaffold extends StatelessWidget {
             ],
           ),
       ],
-      flexibleSpace: FlexibleSpaceBar(
-        title: Text(
-          space.name,
-          style: const TextStyle(fontWeight: FontWeight.bold),
-        ),
-        background: Stack(
-          fit: StackFit.expand,
-          children: [
-            if (space.avatarUrl != null)
-              CachedNetworkImage(
-                imageUrl: space.avatarUrl!,
-                fit: BoxFit.cover,
-                httpHeaders: headers,
-                errorWidget: (_, _, _) => Container(
-                  color: AppColorPalettes.getAvatarColor(space.name),
-                ),
-              )
-            else
-              Container(
-                color: AppColorPalettes.getAvatarColor(space.name),
-                child: Center(
-                  child: Text(
-                    space.name.isNotEmpty ? space.name[0].toUpperCase() : '?',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 64,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-              ),
-            const DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [Colors.transparent, Colors.black54],
-                ),
-              ),
-            ),
-            Positioned(
-              bottom: 56,
-              left: 16,
-              child: Row(
-                children: [
-                  const Icon(Icons.people, size: 16, color: Colors.white70),
-                  const SizedBox(width: AppDimensions.spacingXS),
-                  Text(
-                    S.of(context)?.spacesMembersCount(space.memberCount) ??
-                        '${space.memberCount} members',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white70,
-                      fontSize: 13,
-                      height: 1.3,
-                    ),
-                  ),
-                  const SizedBox(width: AppDimensions.spacing),
-                  Icon(
-                    space.type == SpaceType.public ? Icons.public : Icons.lock,
-                    size: 16,
-                    color: Colors.white70,
-                  ),
-                  const SizedBox(width: AppDimensions.spacingXS),
-                  Text(
-                    space.type == SpaceType.public
-                        ? (S.of(context)?.spacesPublic ?? 'Public')
-                        : (S.of(context)?.spacesPrivate ?? 'Private'),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white70,
-                      fontSize: 13,
-                      height: 1.3,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildActionRow(BuildContext context) {
-    final shareButton = Expanded(
-      child: OutlinedButton.icon(
-        onPressed: () => _showSpaceLinkActions(context),
-        icon: const Icon(Icons.share_outlined),
-        label: Text(S.of(context)?.commonShare ?? 'Share'),
-      ),
-    );
-
-    if (space.isJoined) {
-      return Row(
-        children: [
-          shareButton,
-          const SizedBox(width: AppDimensions.spacingM),
-          Expanded(
-            child: OutlinedButton.icon(
-              onPressed: isOperating ? null : () => _confirmLeave(context),
-              icon: isOperating
-                  ? const SizedBox(
-                      width: AppDimensions.spacing,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.exit_to_app),
-              label: Text(S.of(context)?.spacesLeave ?? 'Leave Community'),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: AppColors.errorTextOf(context),
-              ),
-            ),
-          ),
-        ],
-      );
-    }
-    return Row(
-      children: [
-        shareButton,
-        const SizedBox(width: AppDimensions.spacingM),
-        Expanded(
-          child: FilledButton.icon(
-            onPressed: isOperating
-                ? null
-                : () => context.read<SpaceBloc>().add(JoinSpace(space.id)),
-            icon: isOperating
-                ? const SizedBox(
-                    width: AppDimensions.spacing,
-                    height: 16,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Colors.white,
-                    ),
-                  )
-                : const Icon(Icons.add),
-            label: Text(S.of(context)?.spacesJoin ?? 'Join Community'),
-          ),
-        ),
-      ],
     );
   }
 
@@ -547,80 +500,67 @@ class _SpaceDetailScaffold extends StatelessWidget {
     );
   }
 
-  Widget _buildMembersPreview(BuildContext context, bool isDark) {
+  Widget _buildMembersPreview(BuildContext context) {
     if (isLoadingMembers) {
-      return const Padding(
-        padding: EdgeInsets.all(AppDimensions.spacing),
-        child: Center(child: CircularProgressIndicator()),
-      );
+      return const N42Loading(size: AppDimensions.iconSize);
     }
-    final preview = members.take(6).toList();
-    return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppDimensions.spacing,
-        vertical: AppDimensions.spacingS,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Wrap(
-            spacing: 8,
-            children: preview.map((m) => _MemberAvatar(member: m)).toList(),
-          ),
-          if (members.length > 6)
-            Padding(
-              padding: const EdgeInsets.only(top: AppDimensions.spacingS),
-              child: TextButton(
-                onPressed: () => _showAllMembers(context),
-                child: Text(
-                  S.of(context)?.spacesViewAllMembers(members.length) ??
-                      'View all ${members.length} members',
-                ),
-              ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (members.isEmpty)
+          Text(
+            S.of(context)?.spacesMembersCount(space.memberCount) ??
+                '${space.memberCount} members',
+            style: AppTextStyles.bodyMedium.copyWith(
+              color: context.textSecondary,
             ),
-        ],
-      ),
+          )
+        else
+          Wrap(
+            spacing: AppDimensions.spacingS,
+            runSpacing: AppDimensions.spacingS,
+            children: [
+              for (final member in members.take(6))
+                Tooltip(
+                  message: _memberName(member),
+                  child: N42Avatar(
+                    imageUrl: member.avatarUrl,
+                    name: _memberName(member),
+                    size: AppDimensions.avatarSizeChat,
+                  ),
+                ),
+            ],
+          ),
+        // Admins manage members from the full list, however short it is.
+        if (members.length > 6 || (_isAdmin && members.isNotEmpty))
+          N42Button.text(
+            text:
+                S.of(context)?.spacesViewAllMembers(members.length) ??
+                'View all ${members.length} members',
+            onPressed: () => _showAllMembers(context),
+          ),
+      ],
     );
   }
 
   Widget _buildSectionHeader(
-    BuildContext context,
-    bool isDark, {
-    required IconData icon,
+    BuildContext context, {
     required String title,
     required int count,
     Widget? trailing,
   }) {
     return SliverToBoxAdapter(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
-        child: Row(
+      child: CommunitySectionTitle(
+        title,
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 18, color: AppColors.textSecondaryOf(isDark)),
-            const SizedBox(width: AppDimensions.spacingS),
-            Text(
-              title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 13,
-                height: 1.3,
-                fontWeight: FontWeight.w600,
-                color: AppColors.textSecondaryOf(isDark),
-              ),
-            ),
-            const SizedBox(width: AppDimensions.spacingXS),
             Text(
               '($count)',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 12,
-                height: 1.3,
-                color: context.textSupporting,
+              style: AppTextStyles.bodySmall.copyWith(
+                color: context.textSecondary,
               ),
             ),
-            const Spacer(),
             ?trailing,
           ],
         ),
@@ -631,129 +571,31 @@ class _SpaceDetailScaffold extends StatelessWidget {
   Widget _buildChannelItem(
     BuildContext context,
     SpaceChild child,
-    bool isDark,
+    bool isAdmin,
   ) {
-    return Material(
-      color: context.surfaceColor,
-      child: ListTile(
-        leading: Container(
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(
-            color: AppColors.primaryOf(context).withValues(alpha: 0.1),
-            borderRadius: BorderRadius.circular(AppDimensions.radiusM),
-          ),
-          child: Icon(Icons.tag, color: AppColors.primaryOf(context), size: 20),
-        ),
-        title: Text(
-          child.name,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            color: context.textPrimary,
-            fontWeight: FontWeight.w500,
-          ),
-        ),
-        subtitle: child.description != null
-            ? Text(
-                child.description!,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 12, color: context.textSecondary),
-              )
-            : null,
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (child.isSuggested)
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppDimensions.spacingS,
-                  vertical: 2,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.success.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(AppDimensions.radiusS),
-                ),
-                child: Text(
-                  S.of(context)?.spacesSuggested ?? 'Suggested',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 10,
-                    height: 1.3,
-                    fontWeight: FontWeight.w500,
-                    color: AppColors.success,
-                  ),
-                ),
-              ),
-            if (_isAdmin)
-              IconButton(
-                icon: const Icon(Icons.delete_outline, size: 18),
-                color: AppColors.errorTextOf(context),
-                tooltip: S.of(context)?.spacesDeleteChannel ?? 'Delete Channel',
-                onPressed: () => _confirmDeleteChannel(context, child),
-              ),
-            Icon(AppIcons.chevron, color: context.textSecondary),
-          ],
-        ),
-        onTap: () => _navigateToChannelChat(context, child),
-      ),
-    );
-  }
-
-  Widget _buildSubSpaceItem(
-    BuildContext context,
-    SpaceChild child,
-    bool isDark,
-  ) {
-    return Material(
-      color: context.surfaceColor,
-      child: ListTile(
-        leading: Container(
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(
-            color: Colors.purple.withValues(alpha: 0.1),
-            borderRadius: BorderRadius.circular(AppDimensions.radiusM),
-          ),
-          child: const Icon(
-            Icons.folder_outlined,
-            color: Colors.purple,
-            size: 20,
-          ),
-        ),
-        title: Text(
-          child.name,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            color: context.textPrimary,
-            fontWeight: FontWeight.w500,
-          ),
-        ),
-        subtitle: child.description != null
-            ? Text(
-                child.description!,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 12, color: context.textSecondary),
-              )
-            : null,
-        trailing: Icon(AppIcons.chevron, color: context.textSecondary),
-        onTap: () {
-          // 进入子 Space 详情
-          Navigator.push<void>(
-            context,
-            MaterialPageRoute(
-              builder: (_) => BlocProvider.value(
-                value: context.read<SpaceBloc>(),
-                child: SpaceDetailPage(spaceId: child.roomId),
-              ),
+    return CommunityRow(
+      leading: meIconBox(context, Icons.tag),
+      title: child.name,
+      subtitle: child.description,
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (child.isSuggested)
+            CommunityTag(
+              S.of(context)?.spacesSuggested ?? 'Suggested',
+              emphasized: true,
             ),
-          );
-        },
+          if (isAdmin)
+            IconButton(
+              icon: const Icon(Icons.delete_outline),
+              color: AppColors.errorTextOf(context),
+              tooltip: S.of(context)?.spacesDeleteChannel ?? 'Delete Channel',
+              onPressed: () => _confirmDeleteChannel(context, child),
+            ),
+        ],
       ),
+      showChevron: true,
+      onTap: () => _navigateToChannelChat(context, child),
     );
   }
 
@@ -964,6 +806,7 @@ class _SpaceDetailScaffold extends StatelessWidget {
 
   void _showAllMembers(BuildContext context) {
     // 展示成员列表底部弹出
+    final bloc = context.read<SpaceBloc>();
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -972,11 +815,15 @@ class _SpaceDetailScaffold extends StatelessWidget {
         maxChildSize: 0.9,
         minChildSize: 0.4,
         expand: false,
-        builder: (ctx, scrollCtrl) => _MembersBottomSheet(
-          members: members,
-          spaceId: space.id,
-          isAdmin: _isAdmin,
-          scrollController: scrollCtrl,
+        // The sheet is its own route, above this page's provider.
+        builder: (ctx, scrollCtrl) => BlocProvider.value(
+          value: bloc,
+          child: _MembersBottomSheet(
+            members: members,
+            spaceId: space.id,
+            isAdmin: _isAdmin,
+            scrollController: scrollCtrl,
+          ),
         ),
       ),
     );
@@ -1011,33 +858,8 @@ class _SpaceDetailScaffold extends StatelessWidget {
   }
 }
 
-// ──────────────────────────────────────────────────────────────
-// 成员头像（小）
-// ──────────────────────────────────────────────────────────────
-
-class _MemberAvatar extends StatelessWidget {
-  final GroupMember member;
-
-  const _MemberAvatar({required this.member});
-
-  @override
-  Widget build(BuildContext context) {
-    final displayName = member.displayName.isNotEmpty
-        ? member.displayName
-        : member.userId;
-    return Tooltip(
-      message: displayName,
-      child: CircleAvatar(
-        radius: 20,
-        backgroundColor: AppColorPalettes.getAvatarColor(displayName),
-        child: Text(
-          displayName[0].toUpperCase(),
-          style: const TextStyle(color: Colors.white, fontSize: 14),
-        ),
-      ),
-    );
-  }
-}
+String _memberName(GroupMember member) =>
+    member.displayName.isNotEmpty ? member.displayName : member.userId;
 
 // ──────────────────────────────────────────────────────────────
 // 成员列表底部弹窗
@@ -1100,12 +922,12 @@ class _MembersBottomSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = context.isDarkMode;
-
     return Container(
       decoration: BoxDecoration(
         color: context.surfaceColor,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+        borderRadius: const BorderRadius.vertical(
+          top: Radius.circular(AppDimensions.dialogRadius),
+        ),
       ),
       child: Column(
         children: [
@@ -1131,10 +953,8 @@ class _MembersBottomSheet extends StatelessWidget {
                   S.of(context)?.spacesMembers ?? 'Members',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 18,
-                    height: 1.3,
+                  style: AppTextStyles.headlineMedium.copyWith(
+                    color: context.textPrimary,
                   ),
                 ),
                 const SizedBox(width: AppDimensions.spacingS),
@@ -1161,39 +981,42 @@ class _MembersBottomSheet extends StatelessWidget {
               itemCount: members.length,
               itemBuilder: (ctx, i) {
                 final m = members[i];
-                final name = m.displayName.isNotEmpty
-                    ? m.displayName
-                    : m.userId;
-                return ListTile(
-                  leading: CircleAvatar(
-                    backgroundColor: AppColorPalettes.getAvatarColor(name),
-                    child: Text(
-                      name[0].toUpperCase(),
-                      style: const TextStyle(color: Colors.white),
-                    ),
+                final canAct =
+                    _canManageMember(m) ||
+                    _canPromoteToAdmin(m) ||
+                    _canDemoteAdmin(m);
+                void showActions() => _showMemberActions(ctx, m);
+                return CommunityRow(
+                  leading: N42Avatar(
+                    imageUrl: m.avatarUrl,
+                    name: _memberName(m),
+                    size: AppDimensions.avatarSizeChat,
                   ),
-                  title: Text(
-                    name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                  title: _memberName(m),
+                  subtitle: m.userId,
+                  subtitleMaxLines: 2,
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (m.role == GroupRole.owner)
+                        CommunityTag(
+                          S.of(context)?.groupOwner ?? 'Owner',
+                          emphasized: true,
+                        )
+                      else if (m.role == GroupRole.admin)
+                        CommunityTag(S.of(context)?.groupAdmin ?? 'Admin'),
+                      if (canAct)
+                        IconButton(
+                          icon: Icon(
+                            Icons.more_horiz,
+                            color: context.textSecondary,
+                          ),
+                          tooltip: S.of(context)?.commonMore ?? 'More',
+                          onPressed: showActions,
+                        ),
+                    ],
                   ),
-                  subtitle: Text(
-                    m.userId,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 12,
-                      height: 1.3,
-                      color: context.textSecondary,
-                    ),
-                  ),
-                  trailing: _buildRoleBadge(ctx, m.role, isDark),
-                  onLongPress:
-                      _canManageMember(m) ||
-                          _canPromoteToAdmin(m) ||
-                          _canDemoteAdmin(m)
-                      ? () => _showMemberActions(ctx, m)
-                      : null,
+                  onLongPress: canAct ? showActions : null,
                 );
               },
             ),
@@ -1203,48 +1026,7 @@ class _MembersBottomSheet extends StatelessWidget {
     );
   }
 
-  Widget _buildRoleBadge(BuildContext context, GroupRole role, bool isDark) {
-    Color color;
-    String label;
-    switch (role) {
-      case GroupRole.owner:
-        color = AppColors.warning;
-        label = S.of(context)?.groupOwner ?? 'Owner';
-      case GroupRole.admin:
-        color = AppColors.info;
-        label = S.of(context)?.groupAdmin ?? 'Admin';
-      case GroupRole.member:
-        return const SizedBox.shrink();
-    }
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppDimensions.spacingS,
-        vertical: 2,
-      ),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(AppDimensions.radiusS),
-      ),
-      child: Text(
-        label,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(
-          fontSize: 11,
-          height: 1.3,
-          fontWeight: FontWeight.w500,
-          // Readable shade on the 15% tint (orange/blue are 2.2/3.6:1).
-          color: ChatContrast.onTint(
-            color,
-            [context.surfaceColor],
-            dark: isDark,
-            alpha: 0.15,
-          ),
-        ),
-      ),
-    );
-  }
-
+  // [context] stays the member list's own, which has the SpaceBloc.
   void _showMemberActions(BuildContext context, GroupMember member) {
     showModalBottomSheet<void>(
       context: context,
@@ -1361,9 +1143,6 @@ class _MembersBottomSheet extends StatelessWidget {
       ),
     );
   }
-
-  String _memberName(GroupMember member) =>
-      member.displayName.isNotEmpty ? member.displayName : member.userId;
 
   void _showInviteDialog(BuildContext context) {
     final ctrl = TextEditingController();

@@ -7,10 +7,14 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_dimensions.dart';
+import '../../../core/theme/app_text_styles.dart';
+import '../../../core/theme/chat_card_decoration.dart';
 import '../../../domain/entities/contact_entity.dart';
 import '../../blocs/contact/contact_bloc.dart';
 import '../../widgets/common/chat_filter_chip.dart';
 import '../../widgets/common/n42_avatar.dart';
+import '../../widgets/common/n42_empty_state.dart';
 import '../contact/tags_management_page.dart';
 import '../../../core/utils/debug_log.dart';
 
@@ -112,6 +116,10 @@ class _VisibilitySelectionPageState extends State<VisibilitySelectionPage> {
     final secondaryColor = context.textSecondary;
 
     final contacts = _filteredContacts;
+    final searchBorder = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(AppDimensions.radiusL),
+      borderSide: BorderSide.none,
+    );
 
     return Scaffold(
       backgroundColor: bgColor,
@@ -130,20 +138,23 @@ class _VisibilitySelectionPageState extends State<VisibilitySelectionPage> {
       body: Column(
         children: [
           // 搜索栏
-          Container(
-            color: cardColor,
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppDimensions.spacing,
+              AppDimensions.spacingXS,
+              AppDimensions.spacing,
+              AppDimensions.spacingM,
+            ),
             child: TextField(
               onChanged: (v) => setState(() => _searchQuery = v),
               decoration: InputDecoration(
                 hintText: s?.commonSearch ?? 'Search',
+                hintStyle: TextStyle(color: secondaryColor),
                 prefixIcon: const Icon(Icons.search, size: 20),
                 filled: true,
-                fillColor: AppColors.inputBgOf(isDark),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(8),
-                  borderSide: BorderSide.none,
-                ),
+                fillColor: cardColor,
+                border: searchBorder,
+                enabledBorder: searchBorder,
                 contentPadding: const EdgeInsets.symmetric(vertical: 8),
               ),
             ),
@@ -153,17 +164,21 @@ class _VisibilitySelectionPageState extends State<VisibilitySelectionPage> {
           if (_tags.isNotEmpty && _searchQuery.isEmpty) ...[
             Container(
               width: double.infinity,
-              color: cardColor,
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+              margin: const EdgeInsets.fromLTRB(
+                AppDimensions.spacing,
+                0,
+                AppDimensions.spacing,
+                AppDimensions.spacing,
+              ),
+              padding: const EdgeInsets.all(AppDimensions.spacing),
+              decoration: chatCardDecoration(context),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     s?.momentSelectTags ?? 'Select by Tags',
-                    style: TextStyle(
-                      fontSize: 13,
+                    style: AppTextStyles.sectionHeader.copyWith(
                       color: secondaryColor,
-                      fontWeight: FontWeight.w500,
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -186,55 +201,64 @@ class _VisibilitySelectionPageState extends State<VisibilitySelectionPage> {
                 ],
               ),
             ),
-            const SizedBox(height: 8),
           ],
 
           // 联系人列表
           Expanded(
-            child: ListView.builder(
-              itemCount: contacts.length,
-              itemBuilder: (context, index) {
-                final contact = contacts[index];
-                final isSelected = _selectedIds.contains(contact.userId);
+            child: contacts.isEmpty
+                ? N42EmptyState(
+                    icon: Icons.people_outline,
+                    iconSize: 64,
+                    title: _searchQuery.isEmpty
+                        ? s?.commonNoContacts ?? 'No contacts'
+                        : s?.searchNoResults ?? 'No results',
+                  )
+                : ListView.builder(
+                    itemCount: contacts.length,
+                    itemBuilder: (context, index) {
+                      final contact = contacts[index];
+                      final isSelected = _selectedIds.contains(contact.userId);
 
-                return Material(
-                  color: cardColor,
-                  child: ListTile(
-                    leading: N42Avatar(
-                      name: contact.effectiveDisplayName,
-                      imageUrl: contact.avatarUrl,
-                      size: 40,
-                    ),
-                    title: Text(
-                      contact.effectiveDisplayName,
-                      style: TextStyle(color: textColor),
-                    ),
-                    trailing: Checkbox(
-                      value: isSelected,
-                      activeColor: AppColors.primaryOf(context),
-                      onChanged: (value) {
-                        setState(() {
-                          if (value == true) {
-                            _selectedIds.add(contact.userId);
-                          } else {
-                            _selectedIds.remove(contact.userId);
-                          }
-                        });
-                      },
-                    ),
-                    onTap: () {
-                      setState(() {
-                        if (isSelected) {
-                          _selectedIds.remove(contact.userId);
-                        } else {
-                          _selectedIds.add(contact.userId);
-                        }
-                      });
+                      return Material(
+                        color: cardColor,
+                        child: ListTile(
+                          leading: N42Avatar(
+                            name: contact.effectiveDisplayName,
+                            imageUrl: contact.avatarUrl,
+                            size: 40,
+                          ),
+                          title: Text(
+                            contact.effectiveDisplayName,
+                            style: AppTextStyles.bodyLarge.copyWith(
+                              color: textColor,
+                            ),
+                          ),
+                          trailing: Checkbox(
+                            value: isSelected,
+                            activeColor: AppColors.primaryOf(context),
+                            onChanged: (value) {
+                              setState(() {
+                                if (value == true) {
+                                  _selectedIds.add(contact.userId);
+                                } else {
+                                  _selectedIds.remove(contact.userId);
+                                }
+                              });
+                            },
+                          ),
+                          onTap: () {
+                            setState(() {
+                              if (isSelected) {
+                                _selectedIds.remove(contact.userId);
+                              } else {
+                                _selectedIds.add(contact.userId);
+                              }
+                            });
+                          },
+                        ),
+                      );
                     },
                   ),
-                );
-              },
-            ),
           ),
 
           // 底部确认栏
@@ -245,18 +269,18 @@ class _VisibilitySelectionPageState extends State<VisibilitySelectionPage> {
               top: 12,
               bottom: MediaQuery.of(context).padding.bottom + 12,
             ),
-            decoration: BoxDecoration(
-              color: cardColor,
-              border: Border(top: BorderSide(color: context.dividerColor)),
-            ),
+            decoration: BoxDecoration(color: cardColor),
             child: Row(
               children: [
-                Text(
-                  s?.momentSelectedCount(_selectedIds.length) ??
-                      'Selected (${_selectedIds.length})',
-                  style: TextStyle(color: secondaryColor, fontSize: 14),
+                Expanded(
+                  child: Text(
+                    s?.momentSelectedCount(_selectedIds.length) ??
+                        'Selected (${_selectedIds.length})',
+                    style: AppTextStyles.bodyMedium.copyWith(
+                      color: secondaryColor,
+                    ),
+                  ),
                 ),
-                const Spacer(),
                 ElevatedButton(
                   onPressed: _selectedIds.isEmpty
                       ? null
@@ -264,9 +288,11 @@ class _VisibilitySelectionPageState extends State<VisibilitySelectionPage> {
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.primaryFillOf(context),
                     foregroundColor: Colors.white,
-                    disabledBackgroundColor: AppColors.inputBgOf(isDark),
+                    disabledBackgroundColor: AppColors.disabledBgOf(isDark),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(
+                        AppDimensions.buttonRadius,
+                      ),
                     ),
                     padding: const EdgeInsets.symmetric(
                       horizontal: 32,

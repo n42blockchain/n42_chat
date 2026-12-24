@@ -18,7 +18,6 @@ import '../../../integration/bridge/bridge_manager.dart';
 import '../../../n42_chat.dart';
 import '../../helpers/system_account_summary_helper.dart';
 import '../../widgets/common/common_widgets.dart';
-import '../../widgets/common/me_style_widgets.dart';
 import '../../widgets/settings/settings_hub_widgets.dart';
 import '../bridge/bridge_list_page.dart';
 import '../profile/set_username_page.dart';
@@ -48,13 +47,16 @@ class _SystemAccountsPageState extends State<SystemAccountsPage> {
   final MatrixAuthDataSource _authDataSource = MatrixAuthDataSource();
 
   bool _isLoading = true;
+  bool _loadedOnce = false;
   List<StoredAccountEntity> _accounts = const [];
   NotificationSettings _notificationSettings = const NotificationSettings();
   String? _username;
   String? _currentUserId;
   String? _currentHomeserver;
   String? _currentDeviceId;
-  int _deviceCount = 0;
+
+  /// Null when the device list could not be loaded.
+  int? _deviceCount = 0;
   int _loadVersion = 0;
 
   @override
@@ -82,7 +84,10 @@ class _SystemAccountsPageState extends State<SystemAccountsPage> {
         const NotificationSettings(),
       ),
       _safeLoad<String?>(_usernameService.getMyUsername(), null),
-      _safeLoad(_loadDeviceCount(client != null && client.isLogged()), 0),
+      _safeLoad<int?>(
+        _loadDeviceCount(client != null && client.isLogged()),
+        null,
+      ),
     ]);
 
     if (!mounted || loadVersion != _loadVersion) {
@@ -93,11 +98,12 @@ class _SystemAccountsPageState extends State<SystemAccountsPage> {
       _accounts = results[0] as List<StoredAccountEntity>;
       _notificationSettings = results[1] as NotificationSettings;
       _username = results[2] as String?;
-      _deviceCount = results[3] as int;
+      _deviceCount = results[3] as int?;
       _currentUserId = currentUserId;
       _currentHomeserver = currentHomeserver;
       _currentDeviceId = currentDeviceId;
       _isLoading = false;
+      _loadedOnce = true;
     });
   }
 
@@ -109,17 +115,8 @@ class _SystemAccountsPageState extends State<SystemAccountsPage> {
     }
   }
 
-  Future<int> _loadDeviceCount(bool isLoggedIn) async {
-    if (!isLoggedIn) {
-      return 0;
-    }
-    try {
-      final devices = await _authDataSource.getDevices();
-      return devices.length;
-    } catch (_) {
-      return 0;
-    }
-  }
+  Future<int> _loadDeviceCount(bool isLoggedIn) async =>
+      isLoggedIn ? (await _authDataSource.getDevices()).length : 0;
 
   Future<bool> _runExternalFlow(Future<void> Function()? action) async {
     if (action == null) {
@@ -262,6 +259,9 @@ class _SystemAccountsPageState extends State<SystemAccountsPage> {
   @override
   Widget build(BuildContext context) {
     final l10n = S.of(context);
+    // Defaults must not be shown as facts while the first load runs.
+    String summary(String Function() text) =>
+        _loadedOnce ? text() : (l10n?.commonLoading ?? 'Loading...');
 
     return Scaffold(
       backgroundColor: context.pageBackground,
@@ -283,63 +283,74 @@ class _SystemAccountsPageState extends State<SystemAccountsPage> {
       body: RefreshIndicator(
         onRefresh: _loadSummary,
         child: ListView(
-          padding: mePagePadding,
+          padding: settingsPagePadding(context),
           physics: const AlwaysScrollableScrollPhysics(),
           children: [
-            const SizedBox(height: AppDimensions.spacingM),
             _buildOverviewCard(),
-            const SizedBox(height: AppDimensions.spacingM),
-            SettingsHubSection(
+            const SizedBox(height: AppDimensions.spacingXL),
+            SettingsGroup(
               title: l10n?.ui3AccountIdentity ?? 'Account & Identity',
               children: [
-                SettingsHubActionTile(
+                SettingsRow(
                   icon: Icons.manage_accounts_outlined,
                   title: l10n?.ui3Accounts ?? 'Accounts',
-                  subtitle: SystemAccountSummaryHelper.accountSummary(
-                    _accounts,
+                  subtitle: summary(
+                    () => SystemAccountSummaryHelper.accountSummary(
+                      _accounts,
+                      l10n: l10n,
+                    ),
                   ),
                   onTap: _isLoading ? null : _openAccounts,
                 ),
-                SettingsHubActionTile(
+                SettingsRow(
                   icon: Icons.devices_outlined,
                   title: l10n?.ui3DevicesSessions ?? 'Devices & Sessions',
-                  subtitle: SystemAccountSummaryHelper.deviceSummary(
-                    deviceCount: _deviceCount,
-                    currentDeviceId: _currentDeviceId,
+                  subtitle: summary(
+                    () => _deviceCount == null
+                        ? '— ${l10n?.commonLoadFailed ?? 'Failed to load'}'
+                        : SystemAccountSummaryHelper.deviceSummary(
+                            deviceCount: _deviceCount!,
+                            currentDeviceId: _currentDeviceId,
+                            l10n: l10n,
+                          ),
                   ),
                   onTap: _isLoading ? null : _openSecurity,
                 ),
-                SettingsHubActionTile(
+                SettingsRow(
                   icon: Icons.alternate_email,
                   title: l10n?.usernameTitle ?? 'Username',
-                  subtitle: SystemAccountSummaryHelper.usernameSummary(
-                    _username,
+                  subtitle: summary(
+                    () => SystemAccountSummaryHelper.usernameSummary(
+                      _username,
+                      l10n: l10n,
+                    ),
                   ),
                   onTap: _isLoading ? null : _openUsername,
                 ),
               ],
             ),
-            const SizedBox(height: AppDimensions.spacingM),
-            SettingsHubSection(
+            SettingsGroup(
               title: l10n?.settingsNotificationSettings ?? 'Notifications',
               children: [
-                SettingsHubActionTile(
+                SettingsRow(
                   icon: Icons.notifications_outlined,
                   title:
                       l10n?.settingsMessageNotifications ??
                       'Message Notifications',
-                  subtitle: SystemAccountSummaryHelper.notificationSummary(
-                    _notificationSettings,
+                  subtitle: summary(
+                    () => SystemAccountSummaryHelper.notificationSummary(
+                      _notificationSettings,
+                      l10n: l10n,
+                    ),
                   ),
                   onTap: _isLoading ? null : _openNotifications,
                 ),
               ],
             ),
-            const SizedBox(height: AppDimensions.spacingM),
-            SettingsHubSection(
+            SettingsGroup(
               title: l10n?.ui3Integrations ?? 'Integrations',
               children: [
-                SettingsHubActionTile(
+                SettingsRow(
                   icon: Icons.hub_outlined,
                   title: l10n?.ui3ConnectedAccounts ?? 'Connected Accounts',
                   subtitle: l10n?.ui3ConnectedAccountsDesc ?? 'Telegram, WhatsApp, Discord, and API bridge integrations',
@@ -347,7 +358,6 @@ class _SystemAccountsPageState extends State<SystemAccountsPage> {
                 ),
               ],
             ),
-            const SizedBox(height: AppDimensions.spacingXL),
           ],
         ),
       ),
@@ -356,9 +366,6 @@ class _SystemAccountsPageState extends State<SystemAccountsPage> {
 
   Widget _buildOverviewCard() {
     final l10n = S.of(context);
-    final effectiveDeviceCount = _deviceCount > 0
-        ? _deviceCount
-        : (_currentUserId == null ? 0 : 1);
     final currentAccount = _accounts.cast<StoredAccountEntity?>().firstWhere(
       (account) => account?.isCurrent == true,
       orElse: () => null,
@@ -375,14 +382,15 @@ class _SystemAccountsPageState extends State<SystemAccountsPage> {
       subtitle: SystemAccountSummaryHelper.currentAccountLabel(
         userId: _currentUserId,
         homeserver: _currentHomeserver,
+        l10n: l10n,
       ),
       chips: [
-        _isLoading
-            ? (l10n?.commonLoading ?? 'Loading...')
-            : (l10n?.ui3AccountCount(_accounts.length) ??
-                  '${_accounts.length} account${_accounts.length == 1 ? '' : 's'}'),
-        l10n?.ui3DeviceCount(effectiveDeviceCount) ??
-            '$effectiveDeviceCount device${effectiveDeviceCount == 1 ? '' : 's'}',
+        if (_accounts.isNotEmpty)
+          l10n?.ui3AccountCount(_accounts.length) ??
+              '${_accounts.length} account${_accounts.length == 1 ? '' : 's'}',
+        if ((_deviceCount ?? 0) > 0)
+          l10n?.ui3DeviceCount(_deviceCount!) ??
+              '$_deviceCount device${_deviceCount == 1 ? '' : 's'}',
         if ((_username?.trim().isNotEmpty ?? false)) '@${_username!.trim()}',
       ],
     );

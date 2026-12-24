@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
 import '../../../../../l10n/app_localizations.dart';
 
 import '../../../../core/services/text_document_loader.dart';
@@ -9,6 +11,7 @@ import '../../../../core/extensions/context_extension.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../widgets/common/common_widgets.dart';
 import '../../../../core/theme/app_dimensions.dart';
+import '../../../../core/theme/app_text_styles.dart';
 
 class TextDocumentPreviewPage extends StatefulWidget {
   final String fileName;
@@ -46,6 +49,11 @@ class _TextDocumentPreviewPageState extends State<TextDocumentPreviewPage> {
   String? _error;
   String _content = '';
 
+  /// Pieces of a long document, laid out only when scrolled to.
+  List<String> _chunks = const [];
+  static const _linesPerChunk = 40;
+  static const _lazyThreshold = 20000;
+
   @override
   void initState() {
     super.initState();
@@ -68,6 +76,9 @@ class _TextDocumentPreviewPageState extends State<TextDocumentPreviewPage> {
       );
       setState(() {
         _content = content;
+        _chunks = _isMarkdown || content.length <= _lazyThreshold
+            ? const []
+            : _split(content);
         _isLoading = false;
       });
       WidgetsBinding.instance.addPostFrameCallback(
@@ -78,12 +89,34 @@ class _TextDocumentPreviewPageState extends State<TextDocumentPreviewPage> {
     } catch (_) {
       if (!mounted) return;
       setState(() {
-        _error =
-            S.of(context)?.ui3DocumentPreviewFailed ??
-            'Unable to preview this document safely. Check the connection and file size (max 2MB).';
+        _error = S.of(context)?.ui3DocumentPreviewFailed ?? 'Unable to preview this document safely. Check the connection and file size (max 2MB).';
         _isLoading = false;
       });
     }
+  }
+
+  static List<String> _split(String content) {
+    final lines = content.split('\n');
+    return [
+      for (var i = 0; i < lines.length; i += _linesPerChunk)
+        lines.skip(i).take(_linesPerChunk).join('\n'),
+    ];
+  }
+
+  void _retry() {
+    setState(() {
+      _error = null;
+      _isLoading = true;
+    });
+    _loadDocument();
+  }
+
+  Future<void> _copyAll() async {
+    await Clipboard.setData(ClipboardData(text: _content));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(S.of(context)?.chatCopied ?? 'Copied')),
+    );
   }
 
   bool get _isMarkdown {
@@ -99,6 +132,14 @@ class _TextDocumentPreviewPageState extends State<TextDocumentPreviewPage> {
         title: widget.fileName,
         showBackButton: true,
         onBackPressed: () => Navigator.pop(context),
+        actions: [
+          if (_content.isNotEmpty)
+            IconButton(
+              tooltip: S.of(context)?.chatCopy ?? 'Copy',
+              icon: const Icon(Icons.copy_outlined),
+              onPressed: _copyAll,
+            ),
+        ],
       ),
       body: _buildBody(context),
     );
@@ -116,37 +157,11 @@ class _TextDocumentPreviewPageState extends State<TextDocumentPreviewPage> {
     }
 
     if (_error != null) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppDimensions.spacingXL,
-          ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                Icons.description_outlined,
-                size: 56,
-                color: context.textSecondary,
-              ),
-              const SizedBox(height: AppDimensions.spacing),
-              Text(
-                S.of(context)?.stickerImportPreview ?? 'Preview',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                  color: context.textPrimary,
-                ),
-              ),
-              const SizedBox(height: AppDimensions.spacingS),
-              Text(
-                _error!,
-                textAlign: TextAlign.center,
-                style: TextStyle(color: context.textSupporting),
-              ),
-            ],
-          ),
-        ),
+      return N42EmptyState.error(
+        title: S.of(context)?.commonLoadFailed ?? 'Failed to load',
+        description: _error,
+        buttonText: S.of(context)?.commonRetry ?? 'Retry',
+        onButtonPressed: _retry,
       );
     }
 
@@ -155,12 +170,25 @@ class _TextDocumentPreviewPageState extends State<TextDocumentPreviewPage> {
       return SafeMarkdownDocument(data: _content);
     }
 
+    final textStyle = TextStyle(
+      fontSize: AppFontSize.subheadline,
+      height: 1.5,
+      color: context.textPrimary,
+    );
+    if (_chunks.isNotEmpty) {
+      return SelectionArea(
+        child: ListView.builder(
+          padding: padding,
+          itemCount: _chunks.length,
+          itemBuilder: (context, index) =>
+              Text(_chunks[index], style: textStyle),
+        ),
+      );
+    }
+
     return SingleChildScrollView(
       padding: padding,
-      child: SelectableText(
-        _content,
-        style: TextStyle(fontSize: 14, height: 1.5, color: context.textPrimary),
-      ),
+      child: SelectableText(_content, style: textStyle),
     );
   }
 }

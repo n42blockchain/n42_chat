@@ -1,11 +1,11 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/services/friend_details_store.dart';
-import '../../../core/utils/a11y_l10n.dart';
+import '../../../core/theme/app_dimensions.dart';
 import '../../../data/datasources/local/secure_storage_datasource.dart';
+import '../../widgets/common/detail_group.dart';
+import 'friend_photo.dart';
 
 /// Read-only preview of this account's private annotations on a friend.
 class FriendDetailsSummary extends StatefulWidget {
@@ -73,16 +73,6 @@ class _FriendDetailsSummaryState extends State<FriendDetailsSummary> {
     }
   }
 
-  Widget _row(String label, String value) => Material(
-    type: MaterialType.transparency,
-    child: ListTile(
-      title: Text(label),
-      subtitle: Text(value),
-      onTap: widget.onEdit,
-      dense: true,
-    ),
-  );
-
   @override
   Widget build(BuildContext context) {
     final strings = S.of(context);
@@ -90,76 +80,68 @@ class _FriendDetailsSummaryState extends State<FriendDetailsSummary> {
     final notes = _details['notes'] as String? ?? '';
     final tags = List<String>.from(_details['tags'] as List? ?? const []);
     final photos = List<String>.from(_details['photos'] as List? ?? const []);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    final store = _store;
+    return DetailGroup(
+      hasIcons: false,
       children: [
-        if (phone.isNotEmpty) _row(strings?.contactPhone ?? 'Phone', phone),
+        DetailRow(
+          title: strings?.contactFriendInfo ?? 'Friend Info',
+          subtitle: strings?.contactFriendInfoDesc ?? "Add friend's remark, phone, tags, notes, photos and set permissions.",
+          onTap: widget.onEdit,
+        ),
+        if (phone.isNotEmpty)
+          DetailRow(
+            title: strings?.contactPhone ?? 'Phone',
+            value: phone,
+            onTap: widget.onEdit,
+          ),
         if (tags.isNotEmpty)
-          _row(strings?.contactTags ?? 'Tags', tags.join(', ')),
-        if (notes.isNotEmpty) _row(strings?.contactNotes ?? 'Notes', notes),
-        if (photos.isNotEmpty && _store != null) ...[
-          _row(
-            strings?.contactPhotos ?? 'Photos',
-            strings?.contactPhotoCount(photos.length) ??
-                '${photos.length} photos',
+          DetailRow(
+            title: strings?.contactTags ?? 'Tags',
+            value: tags.join(', '),
+            onTap: widget.onEdit,
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-            child: Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [for (final name in photos) _thumbnail(name)],
-            ),
+        if (notes.isNotEmpty)
+          DetailRow(
+            title: strings?.contactNotes ?? 'Notes',
+            subtitle: notes,
+            onTap: widget.onEdit,
           ),
-        ],
+        if (photos.isNotEmpty && store != null)
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              DetailRow(
+                title: strings?.contactPhotos ?? 'Photos',
+                value:
+                    strings?.contactPhotoCount(photos.length) ??
+                    '${photos.length} photos',
+                onTap: widget.onEdit,
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppDimensions.spacing,
+                  0,
+                  AppDimensions.spacing,
+                  AppDimensions.spacing,
+                ),
+                child: Wrap(
+                  spacing: AppDimensions.spacingS,
+                  runSpacing: AppDimensions.spacingS,
+                  children: [
+                    for (final name in photos)
+                      FriendPhoto(
+                        key: ValueKey('${store.key}/$name'),
+                        store: store,
+                        name: name,
+                        size: 64,
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
       ],
     );
   }
-
-  Widget _thumbnail(String name) => FutureBuilder<File>(
-    key: ValueKey('${_store!.key}/$name'),
-    future: _store!.photo(name),
-    builder: (context, snapshot) {
-      final file = snapshot.data;
-      return SizedBox(
-        width: 64,
-        height: 64,
-        child: file == null
-            ? const Icon(Icons.image_outlined)
-            : InkWell(
-                onTap: () => showDialog<void>(
-                  context: context,
-                  builder: (context) => Dialog(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Flexible(
-                          child: InteractiveViewer(
-                            child: Image.file(
-                              file,
-                              errorBuilder: (_, _, _) =>
-                                  const Icon(Icons.broken_image),
-                            ),
-                          ),
-                        ),
-                        TextButton(
-                          onPressed: () => Navigator.pop(context),
-                          child: Text(
-                            MaterialLocalizations.of(context).closeButtonLabel,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                child: Image.file(
-                  file,
-                  fit: BoxFit.cover,
-                  semanticLabel: A11yL10n.of(context).image,
-                  errorBuilder: (_, _, _) => const Icon(Icons.broken_image),
-                ),
-              ),
-      );
-    },
-  );
 }

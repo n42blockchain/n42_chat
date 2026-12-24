@@ -343,6 +343,8 @@ void main() {
           )
           .first,
     );
+    await tester.ensureVisible(find.text('Alice'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Alice'));
     await tester.pumpAndSettle();
     expect(find.byType(ContactDetailPage), findsOneWidget);

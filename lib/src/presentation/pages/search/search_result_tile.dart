@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/chat_contrast.dart';
+import '../../../core/theme/app_text_styles.dart';
 import '../../../core/utils/date_utils.dart' as chat_date;
 import '../../../domain/entities/search_result_entity.dart';
 import '../../widgets/common/common_widgets.dart';
@@ -30,12 +30,14 @@ class SearchResultTile extends StatelessWidget {
           child: Row(
             children: [
               // 头像
-              _buildAvatar(),
+              N42Avatar(imageUrl: item.avatarUrl, name: item.title, size: 48),
 
               const SizedBox(width: AppDimensions.spacingM),
 
               // 内容
               Expanded(child: _buildContent(context)),
+
+              const SizedBox(width: AppDimensions.spacingM),
 
               // 时间/类型标签
               _buildTrailing(context),
@@ -46,51 +48,15 @@ class SearchResultTile extends StatelessWidget {
     );
   }
 
-  Widget _buildAvatar() {
-    IconData? icon;
-    Color? iconBgColor;
-
-    switch (item.type) {
-      case SearchResultType.contact:
-        break;
-      case SearchResultType.group:
-        icon = Icons.group;
-        iconBgColor = AppColors.primary;
-        break;
-      case SearchResultType.message:
-        icon = Icons.chat_bubble_outline;
-        iconBgColor = AppColors.warning;
-        break;
-      default:
-        break;
-    }
-
-    if (icon != null && item.avatarUrl == null) {
-      return Container(
-        width: 48,
-        height: 48,
-        decoration: BoxDecoration(
-          color: iconBgColor,
-          borderRadius: BorderRadius.circular(AppDimensions.radiusM),
-        ),
-        child: Icon(icon, color: Colors.white, size: 24),
-      );
-    }
-
-    return N42Avatar(imageUrl: item.avatarUrl, name: item.title, size: 48);
-  }
-
   Widget _buildContent(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         // 标题（带高亮）
-        _buildHighlightedText(
+        HighlightedText(
           item.title,
-          item.matchedKeyword,
-          TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w500,
+          keyword: item.matchedKeyword,
+          style: AppTextStyles.conversationName.copyWith(
             color: context.textPrimary,
           ),
         ),
@@ -100,16 +66,20 @@ class SearchResultTile extends StatelessWidget {
         // 内容（消息搜索）或副标题
         if (item.type == SearchResultType.message &&
             item.matchedContent != null)
-          _buildHighlightedText(
+          HighlightedText(
             item.matchedContent!,
-            item.matchedKeyword,
-            TextStyle(fontSize: 13, color: context.textSecondary),
+            keyword: item.matchedKeyword,
+            style: AppTextStyles.listSubtitle.copyWith(
+              color: context.textSupporting,
+            ),
             maxLines: 2,
           )
-        else if (item.subtitle != null)
+        else if (item.subtitle?.isNotEmpty ?? false)
           Text(
             item.subtitle!,
-            style: TextStyle(fontSize: 13, color: context.textSecondary),
+            style: AppTextStyles.listSubtitle.copyWith(
+              color: context.textSupporting,
+            ),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
@@ -117,97 +87,22 @@ class SearchResultTile extends StatelessWidget {
     );
   }
 
-  Widget _buildHighlightedText(
-    String text,
-    String? keyword,
-    TextStyle style, {
-    int maxLines = 1,
-  }) {
-    if (keyword == null || keyword.isEmpty) {
-      return Text(
-        text,
-        style: style,
-        maxLines: maxLines,
-        overflow: TextOverflow.ellipsis,
-      );
-    }
-
-    final lowerText = text.toLowerCase();
-    final lowerKeyword = keyword.toLowerCase();
-    final spans = <TextSpan>[];
-    var currentIndex = 0;
-
-    while (true) {
-      final matchIndex = lowerText.indexOf(lowerKeyword, currentIndex);
-      if (matchIndex == -1) {
-        // 添加剩余文本
-        if (currentIndex < text.length) {
-          spans.add(TextSpan(text: text.substring(currentIndex)));
-        }
-        break;
-      }
-
-      // 添加匹配前的文本
-      if (matchIndex > currentIndex) {
-        spans.add(TextSpan(text: text.substring(currentIndex, matchIndex)));
-      }
-
-      // 添加高亮文本
-      spans.add(
-        TextSpan(
-          text: text.substring(matchIndex, matchIndex + keyword.length),
-          style: const TextStyle(
-            color: AppColors.primary,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-      );
-
-      currentIndex = matchIndex + keyword.length;
-    }
-
-    return RichText(
-      text: TextSpan(style: style, children: spans),
-      maxLines: maxLines,
-      overflow: TextOverflow.ellipsis,
-    );
-  }
-
   Widget _buildTrailing(BuildContext context) {
+    final style = AppTextStyles.conversationTime.copyWith(
+      color: context.textSupporting,
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.end,
       mainAxisSize: MainAxisSize.min,
       children: [
-        // 时间
-        if (item.timestamp != null)
+        if (item.timestamp != null) ...[
           Text(
             chat_date.N42DateUtils.formatConversationTime(item.timestamp!),
-            style: TextStyle(fontSize: 12, color: context.textSecondary),
+            style: style,
           ),
-
-        const SizedBox(height: AppDimensions.spacingXS),
-
-        // 类型标签
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-          decoration: BoxDecoration(
-            color: _getTypeColor().withValues(alpha: 0.1),
-            borderRadius: BorderRadius.circular(AppDimensions.radiusS),
-          ),
-          child: Text(
-            _getTypeLabel(context),
-            style: TextStyle(
-              fontSize: 10,
-              // Readable shade of the type color on its 10% tint (4.5:1).
-              color: ChatContrast.onTint(
-                _getTypeColor(),
-                [context.surfaceColor],
-                dark: context.isDarkMode,
-                alpha: 0.1,
-              ),
-            ),
-          ),
-        ),
+          const SizedBox(height: AppDimensions.spacingXS),
+        ],
+        Text(_getTypeLabel(context), style: style),
       ],
     );
   }
@@ -226,19 +121,53 @@ class SearchResultTile extends StatelessWidget {
         return '';
     }
   }
+}
 
-  Color _getTypeColor() {
-    switch (item.type) {
-      case SearchResultType.contact:
-        return AppColors.info;
-      case SearchResultType.group:
-        return AppColors.primary;
-      case SearchResultType.conversation:
-        return Colors.purple;
-      case SearchResultType.message:
-        return AppColors.warning;
-      case SearchResultType.all:
-        return AppColors.textTertiary;
+/// Text with every occurrence of [keyword] in the brand color.
+class HighlightedText extends StatelessWidget {
+  const HighlightedText(
+    this.text, {
+    super.key,
+    required this.keyword,
+    required this.style,
+    this.maxLines = 1,
+  });
+
+  final String text;
+  final String? keyword;
+  final TextStyle style;
+  final int maxLines;
+
+  @override
+  Widget build(BuildContext context) {
+    final keyword = this.keyword?.trim() ?? '';
+    final spans = <TextSpan>[];
+    var end = 0;
+    if (keyword.isNotEmpty) {
+      final highlight = TextStyle(
+        color: AppColors.primaryOnTintOf(context),
+        fontWeight: FontWeight.w600,
+      );
+      // Match on the text itself: lowercasing can change its length and shift
+      // the offsets.
+      final matches = RegExp(
+        RegExp.escape(keyword),
+        caseSensitive: false,
+        unicode: true,
+      ).allMatches(text);
+      for (final match in matches) {
+        spans
+          ..add(TextSpan(text: text.substring(end, match.start)))
+          ..add(TextSpan(text: match[0], style: highlight));
+        end = match.end;
+      }
     }
+    spans.add(TextSpan(text: text.substring(end)));
+    return Text.rich(
+      TextSpan(children: spans),
+      style: style,
+      maxLines: maxLines,
+      overflow: TextOverflow.ellipsis,
+    );
   }
 }

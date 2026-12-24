@@ -1,12 +1,13 @@
 import 'moment_author_navigation.dart';
 
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_dimensions.dart';
+import '../../../core/theme/app_text_styles.dart';
 import '../../../core/theme/chat_contrast.dart';
 import '../../../data/datasources/matrix/matrix_client_manager.dart';
 import '../../../domain/entities/moment_entity.dart';
@@ -15,7 +16,9 @@ import '../../blocs/moment/moment_bloc.dart';
 import '../../blocs/moment/moment_event.dart';
 import '../../blocs/moment/moment_state.dart';
 import '../../widgets/common/n42_avatar.dart';
+import '../../widgets/common/n42_empty_state.dart';
 import 'moment_forward_sheet.dart';
+import 'moment_list_page.dart';
 import '../../widgets/common/user_report_dialog.dart';
 import '../../../core/utils/debug_log.dart';
 
@@ -71,14 +74,6 @@ class _MomentDetailPageState extends State<MomentDetailPage> {
     return {};
   }
 
-  Map<String, String> _getAuthHeaders() {
-    final accessToken = MatrixClientManager.instance.client?.accessToken;
-    if (accessToken != null && accessToken.isNotEmpty) {
-      return {'Authorization': 'Bearer $accessToken'};
-    }
-    return {};
-  }
-
   @override
   void dispose() {
     _commentController.dispose();
@@ -127,7 +122,12 @@ class _MomentDetailPageState extends State<MomentDetailPage> {
         if (moment == null) {
           return Scaffold(
             appBar: AppBar(title: Text(s?.momentMoment ?? 'Moment')),
-            body: Center(child: Text(s?.commonLoadFailed ?? 'Failed to load')),
+            body: N42EmptyState.error(
+              title: s?.commonLoadFailed ?? 'Failed to load',
+              description: '',
+              buttonText: s?.a11yBack ?? 'Back',
+              onButtonPressed: () => Navigator.of(context).pop(),
+            ),
           );
         }
 
@@ -158,230 +158,7 @@ class _MomentDetailPageState extends State<MomentDetailPage> {
           ),
           body: Column(
             children: [
-              Expanded(
-                child: SingleChildScrollView(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // 动态内容
-                      Container(
-                        padding: const EdgeInsets.all(16),
-                        decoration: chatCardDecoration(context),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            // 用户信息
-                            Row(
-                              children: [
-                                N42Avatar(
-                                  name: moment.userName,
-                                  imageUrl: moment.userAvatarUrl,
-                                  size: 48,
-                                  onTap: () => openMomentAuthor(
-                                    context,
-                                    userId: moment.userId,
-                                    displayName: moment.userName,
-                                    avatarUrl: moment.userAvatarUrl,
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        moment.userName,
-                                        style: TextStyle(
-                                          color: _nameColor(isDark),
-                                          fontWeight: FontWeight.w600,
-                                          fontSize: 16,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        moment.formattedTime,
-                                        style: TextStyle(
-                                          color: context.textSecondary,
-                                          fontSize: 12,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-
-                            // 文字内容
-                            if (moment.hasContent) ...[
-                              const SizedBox(height: 12),
-                              Text(
-                                moment.content!,
-                                style: TextStyle(
-                                  color: context.textPrimary,
-                                  fontSize: 16,
-                                ),
-                              ),
-                            ],
-
-                            // 媒体内容
-                            if (moment.hasMedia) ...[
-                              const SizedBox(height: 12),
-                              _buildMediaSection(isDark),
-                            ],
-
-                            // 位置信息
-                            if (moment.hasLocation) ...[
-                              const SizedBox(height: 12),
-                              Row(
-                                children: [
-                                  Icon(
-                                    Icons.location_on,
-                                    size: 16,
-                                    color: context.textSecondary,
-                                  ),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    moment.location!.displayText,
-                                    style: TextStyle(
-                                      color: context.textSecondary,
-                                      fontSize: 13,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-
-                      const SizedBox(height: 8),
-
-                      // 点赞区域（可见性过滤）
-                      Builder(
-                        builder: (context) {
-                          final visibleLikes = moment.getVisibleLikes(
-                            currentUserId: _currentUserId,
-                            friendIds: _getFriendIds(),
-                          );
-                          if (visibleLikes.isEmpty)
-                            return const SizedBox.shrink();
-                          return Container(
-                            padding: const EdgeInsets.all(16),
-                            decoration: chatCardDecoration(context),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    const Icon(
-                                      Icons.favorite,
-                                      size: 18,
-                                      color: AppColors.error,
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Text(
-                                      s?.momentLikesCount(
-                                            visibleLikes.length,
-                                          ) ??
-                                          '${visibleLikes.length} likes',
-                                      style: TextStyle(
-                                        color: context.textSecondary,
-                                        fontWeight: FontWeight.w500,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 8),
-                                Wrap(
-                                  spacing: 8,
-                                  runSpacing: 8,
-                                  children: visibleLikes.map((like) {
-                                    return Chip(
-                                      avatar: N42Avatar(
-                                        name: like.userName,
-                                        imageUrl: like.userAvatarUrl,
-                                        size: 24,
-                                      ),
-                                      label: Text(
-                                        like.userName,
-                                        style: const TextStyle(fontSize: 12),
-                                      ),
-                                      padding: EdgeInsets.zero,
-                                      materialTapTargetSize:
-                                          MaterialTapTargetSize.shrinkWrap,
-                                    );
-                                  }).toList(),
-                                ),
-                              ],
-                            ),
-                          );
-                        },
-                      ),
-
-                      const SizedBox(height: 8),
-
-                      // 评论区域（可见性过滤）
-                      Builder(
-                        builder: (context) {
-                          final visibleComments = moment.getVisibleComments(
-                            currentUserId: _currentUserId,
-                            friendIds: _getFriendIds(),
-                          );
-                          return Container(
-                            padding: const EdgeInsets.all(16),
-                            decoration: chatCardDecoration(context),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    Icon(
-                                      Icons.comment,
-                                      size: 18,
-                                      color: context.textSecondary,
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Text(
-                                      s?.momentCommentsCount(
-                                            visibleComments.length,
-                                          ) ??
-                                          '${visibleComments.length} comments',
-                                      style: TextStyle(
-                                        color: context.textSecondary,
-                                        fontWeight: FontWeight.w500,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 12),
-                                if (visibleComments.isEmpty)
-                                  Center(
-                                    child: Padding(
-                                      padding: const EdgeInsets.all(24),
-                                      child: Text(
-                                        s?.momentNoComments ??
-                                            'No comments yet',
-                                        style: TextStyle(
-                                          color: context.textSecondary,
-                                        ),
-                                      ),
-                                    ),
-                                  )
-                                else
-                                  ...visibleComments.map(
-                                    (comment) =>
-                                        _buildCommentItem(comment, isDark),
-                                  ),
-                              ],
-                            ),
-                          );
-                        },
-                      ),
-                    ],
-                  ),
-                ),
-              ),
+              Expanded(child: _buildContent(context, moment, isDark, s)),
 
               // 评论输入框
               _buildCommentInput(isDark, s, moment),
@@ -392,57 +169,248 @@ class _MomentDetailPageState extends State<MomentDetailPage> {
     );
   }
 
-  Widget _buildMediaSection(bool isDark) {
-    final mediaCount = widget.moment.media.length;
+  Widget _buildContent(
+    BuildContext context,
+    MomentEntity moment,
+    bool isDark,
+    S? s,
+  ) {
+    final friendIds = _getFriendIds();
+    // 点赞与评论按可见性过滤
+    final likes = moment.getVisibleLikes(
+      currentUserId: _currentUserId,
+      friendIds: friendIds,
+    );
+    final comments = moment.getVisibleComments(
+      currentUserId: _currentUserId,
+      friendIds: friendIds,
+    );
+    final heading = AppTextStyles.sectionHeader.copyWith(
+      color: context.textSecondary,
+    );
 
-    if (mediaCount == 1) {
-      final media = widget.moment.media.first;
-      return ClipRRect(
-        borderRadius: BorderRadius.circular(8),
-        child: AspectRatio(
-          aspectRatio: media.aspectRatio ?? 1.0,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              if (media.isVideo)
-                Stack(
-                  fit: StackFit.expand,
+    return CustomScrollView(
+      slivers: [
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(
+            AppDimensions.spacing,
+            AppDimensions.spacingS,
+            AppDimensions.spacing,
+            0,
+          ),
+          sliver: SliverToBoxAdapter(
+            child: _buildPost(context, moment, isDark),
+          ),
+        ),
+        if (likes.isNotEmpty)
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(
+              AppDimensions.spacing,
+              AppDimensions.spacingS,
+              AppDimensions.spacing,
+              0,
+            ),
+            sliver: SliverToBoxAdapter(
+              child: Container(
+                padding: const EdgeInsets.all(AppDimensions.spacing),
+                decoration: chatCardDecoration(context),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (media.thumbnailUrl != null)
-                      CachedNetworkImage(
-                        imageUrl: media.thumbnailUrl!,
-                        fit: BoxFit.cover,
-                        httpHeaders: _getAuthHeaders(),
-                        placeholder: (_, _) =>
-                            Container(color: AppColors.placeholderOf(isDark)),
-                        errorWidget: (_, _, _) =>
-                            Container(color: AppColors.placeholderOf(isDark)),
-                      )
-                    else
-                      Container(color: AppColors.placeholderOf(isDark)),
-                    const Center(
-                      child: Icon(
-                        Icons.play_circle_filled,
-                        color: Colors.white70,
-                        size: 64,
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.favorite,
+                          size: AppDimensions.iconSizeXSmall,
+                          color: AppColors.error,
+                        ),
+                        const SizedBox(width: AppDimensions.spacingXS),
+                        Expanded(
+                          child: Text(
+                            s?.momentLikesCount(likes.length) ??
+                                '${likes.length} likes',
+                            style: heading,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: AppDimensions.spacingS),
+                    Text(
+                      likes.map((like) => like.userName).join(', '),
+                      style: AppTextStyles.bodyMedium.copyWith(
+                        color: _nameColor(isDark),
                       ),
                     ),
                   ],
-                )
-              else if (media.httpUrl != null)
-                CachedNetworkImage(
-                  imageUrl: media.httpUrl!,
-                  fit: BoxFit.cover,
-                  httpHeaders: _getAuthHeaders(),
-                  errorWidget: (_, _, _) => Container(
-                    color: AppColors.placeholderOf(isDark),
-                    child: const Icon(Icons.image, size: 48),
+                ),
+              ),
+            ),
+          ),
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(
+            AppDimensions.spacing * 2,
+            AppDimensions.spacingXL,
+            AppDimensions.spacing * 2,
+            AppDimensions.spacingS,
+          ),
+          sliver: SliverToBoxAdapter(
+            child: Text(
+              s?.momentCommentsCount(comments.length) ??
+                  '${comments.length} comments',
+              style: heading,
+            ),
+          ),
+        ),
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(
+            AppDimensions.spacing,
+            0,
+            AppDimensions.spacing,
+            AppDimensions.spacingXL,
+          ),
+          sliver: DecoratedSliver(
+            decoration: chatCardDecoration(context),
+            sliver: comments.isEmpty
+                ? SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.all(AppDimensions.spacingXL),
+                      child: Text(
+                        s?.momentNoComments ?? 'No comments yet',
+                        textAlign: TextAlign.center,
+                        style: AppTextStyles.bodyMedium.copyWith(
+                          color: context.textSecondary,
+                        ),
+                      ),
+                    ),
+                  )
+                : SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppDimensions.spacing,
+                      AppDimensions.spacing,
+                      AppDimensions.spacing,
+                      AppDimensions.spacingXS,
+                    ),
+                    sliver: SliverList.builder(
+                      itemCount: comments.length,
+                      itemBuilder: (context, index) =>
+                          _buildCommentItem(comments[index], isDark),
+                    ),
                   ),
-                )
-              else
-                Container(
-                  color: AppColors.placeholderOf(isDark),
-                  child: const Icon(Icons.image, size: 48),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildPost(BuildContext context, MomentEntity moment, bool isDark) {
+    return Container(
+      padding: const EdgeInsets.all(AppDimensions.spacing),
+      decoration: chatCardDecoration(context),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // 用户信息
+          Row(
+            children: [
+              N42Avatar(
+                name: moment.userName,
+                imageUrl: moment.userAvatarUrl,
+                size: 48,
+                onTap: () => openMomentAuthor(
+                  context,
+                  userId: moment.userId,
+                  displayName: moment.userName,
+                  avatarUrl: moment.userAvatarUrl,
+                ),
+              ),
+              const SizedBox(width: AppDimensions.spacingM),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      moment.userName,
+                      style: AppTextStyles.headlineSmall.copyWith(
+                        color: _nameColor(isDark),
+                      ),
+                    ),
+                    Text(
+                      moment.formattedTime,
+                      style: AppTextStyles.bodySmall.copyWith(
+                        color: context.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+
+          // 文字内容
+          if (moment.hasContent) ...[
+            const SizedBox(height: AppDimensions.spacingM),
+            Text(
+              moment.content!,
+              style: AppTextStyles.bodyLarge.copyWith(
+                color: context.textPrimary,
+                height: 1.4,
+              ),
+            ),
+          ],
+
+          // 媒体内容
+          if (moment.hasMedia) ...[
+            const SizedBox(height: AppDimensions.spacingM),
+            _buildMediaSection(moment),
+          ],
+
+          // 位置信息
+          if (moment.hasLocation) ...[
+            const SizedBox(height: AppDimensions.spacingM),
+            Row(
+              children: [
+                Icon(
+                  Icons.location_on,
+                  size: AppDimensions.iconSizeXSmall,
+                  color: context.textSecondary,
+                ),
+                const SizedBox(width: AppDimensions.spacingXS),
+                Expanded(
+                  child: Text(
+                    moment.location!.displayText,
+                    style: AppTextStyles.bodySmall.copyWith(
+                      color: context.textSecondary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMediaSection(MomentEntity moment) {
+    final mediaCount = moment.media.length;
+
+    Widget tile(int index, Size size) {
+      final media = moment.media[index];
+      return GestureDetector(
+        onTap: () => openMomentMedia(context, moment, index),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(AppDimensions.radiusM),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              MomentMediaImage(media: media, size: size),
+              if (media.isVideo)
+                Center(
+                  child: Icon(
+                    Icons.play_circle_filled,
+                    color: AppColors.onMedia,
+                    size: mediaCount == 1 ? 64 : 32,
+                  ),
                 ),
             ],
           ),
@@ -450,64 +418,28 @@ class _MomentDetailPageState extends State<MomentDetailPage> {
       );
     }
 
-    return GridView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: mediaCount <= 4 ? 2 : 3,
-        crossAxisSpacing: 4,
-        mainAxisSpacing: 4,
-      ),
-      itemCount: mediaCount,
-      itemBuilder: (context, index) {
-        final media = widget.moment.media[index];
-        return ClipRRect(
-          borderRadius: BorderRadius.circular(4),
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              if (media.isVideo)
-                Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    if (media.thumbnailUrl != null)
-                      CachedNetworkImage(
-                        imageUrl: media.thumbnailUrl!,
-                        fit: BoxFit.cover,
-                        httpHeaders: _getAuthHeaders(),
-                        placeholder: (_, _) =>
-                            Container(color: AppColors.placeholderOf(isDark)),
-                        errorWidget: (_, _, _) =>
-                            Container(color: AppColors.placeholderOf(isDark)),
-                      )
-                    else
-                      Container(color: AppColors.placeholderOf(isDark)),
-                    const Center(
-                      child: Icon(
-                        Icons.play_circle_filled,
-                        color: Colors.white70,
-                        size: 32,
-                      ),
-                    ),
-                  ],
-                )
-              else if (media.httpUrl != null)
-                CachedNetworkImage(
-                  imageUrl: media.httpUrl!,
-                  fit: BoxFit.cover,
-                  httpHeaders: _getAuthHeaders(),
-                  errorWidget: (_, _, _) => Container(
-                    color: AppColors.placeholderOf(isDark),
-                    child: const Icon(Icons.image),
-                  ),
-                )
-              else
-                Container(
-                  color: AppColors.placeholderOf(isDark),
-                  child: const Icon(Icons.image),
-                ),
-            ],
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        if (mediaCount == 1) {
+          final ratio = moment.media.first.aspectRatio ?? 1.0;
+          return AspectRatio(
+            aspectRatio: ratio,
+            child: tile(0, Size(width, width / ratio)),
+          );
+        }
+        final columns = mediaCount <= 4 ? 2 : 3;
+        return GridView.builder(
+          shrinkWrap: true,
+          padding: EdgeInsets.zero,
+          physics: const NeverScrollableScrollPhysics(),
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: columns,
+            crossAxisSpacing: 4,
+            mainAxisSpacing: 4,
           ),
+          itemCount: mediaCount,
+          itemBuilder: (_, index) => tile(index, Size.square(width / columns)),
         );
       },
     );
@@ -540,24 +472,26 @@ class _MomentDetailPageState extends State<MomentDetailPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
+                  // Wraps: two long names do not fit one line at large text.
+                  Wrap(
                     children: [
                       Text(
                         comment.userName,
-                        style: TextStyle(
+                        style: AppTextStyles.bodyMedium.medium.copyWith(
                           color: _nameColor(isDark),
-                          fontWeight: FontWeight.w500,
-                          fontSize: 14,
                         ),
                       ),
                       if (comment.isReply) ...[
-                        const Text(' ▸ '),
+                        Text(
+                          ' ▸ ',
+                          style: AppTextStyles.bodyMedium.copyWith(
+                            color: context.textSecondary,
+                          ),
+                        ),
                         Text(
                           comment.replyToUserName ?? '',
-                          style: TextStyle(
+                          style: AppTextStyles.bodyMedium.medium.copyWith(
                             color: _nameColor(isDark),
-                            fontWeight: FontWeight.w500,
-                            fontSize: 14,
                           ),
                         ),
                       ],
@@ -566,14 +500,15 @@ class _MomentDetailPageState extends State<MomentDetailPage> {
                   const SizedBox(height: 2),
                   Text(
                     comment.content,
-                    style: TextStyle(color: context.textPrimary, fontSize: 14),
+                    style: AppTextStyles.bodyMedium.copyWith(
+                      color: context.textPrimary,
+                    ),
                   ),
                   const SizedBox(height: 4),
                   Text(
                     _formatCommentTime(comment.timestamp),
-                    style: TextStyle(
+                    style: AppTextStyles.bodySmall.copyWith(
                       color: context.textSecondary,
-                      fontSize: 12,
                     ),
                   ),
                 ],
@@ -593,10 +528,7 @@ class _MomentDetailPageState extends State<MomentDetailPage> {
         top: 8,
         bottom: MediaQuery.of(context).padding.bottom + 8,
       ),
-      decoration: BoxDecoration(
-        color: context.surfaceColor,
-        border: Border(top: BorderSide(color: context.dividerColor)),
-      ),
+      decoration: BoxDecoration(color: context.surfaceColor),
       child: Row(
         children: [
           // 点赞按钮
@@ -623,7 +555,7 @@ class _MomentDetailPageState extends State<MomentDetailPage> {
             child: Container(
               decoration: BoxDecoration(
                 color: AppColors.inputBgOf(isDark),
-                borderRadius: BorderRadius.circular(20),
+                borderRadius: BorderRadius.circular(AppDimensions.radiusXL),
               ),
               child: Row(
                 children: [
@@ -635,7 +567,11 @@ class _MomentDetailPageState extends State<MomentDetailPage> {
                             ? (s?.momentReplyTo(_replyToUserName!) ??
                                   'Reply to $_replyToUserName...')
                             : (s?.momentWriteComment ?? 'Write a comment...'),
+                        hintStyle: TextStyle(color: context.textSecondary),
+                        filled: false,
                         border: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
                         contentPadding: const EdgeInsets.symmetric(
                           horizontal: 16,
                           vertical: 10,
@@ -659,7 +595,7 @@ class _MomentDetailPageState extends State<MomentDetailPage> {
           IconButton(
             tooltip: s?.commonSend ?? 'Send',
             onPressed: _isSubmittingComment ? null : _sendComment,
-            icon: Icon(Icons.send, color: Theme.of(context).primaryColor),
+            icon: Icon(Icons.send, color: AppColors.primaryOf(context)),
           ),
         ],
       ),
@@ -714,12 +650,15 @@ class _MomentDetailPageState extends State<MomentDetailPage> {
     final s = S.of(context);
 
     if (diff.inMinutes < 1) return s?.momentJustNow ?? 'just now';
-    if (diff.inMinutes < 60)
+    if (diff.inMinutes < 60) {
       return s?.momentMinutesAgo(diff.inMinutes) ?? '${diff.inMinutes}m ago';
-    if (diff.inHours < 24)
+    }
+    if (diff.inHours < 24) {
       return s?.momentHoursAgo(diff.inHours) ?? '${diff.inHours}h ago';
-    if (diff.inDays < 7)
+    }
+    if (diff.inDays < 7) {
       return s?.momentDaysAgo(diff.inDays) ?? '${diff.inDays}d ago';
+    }
 
     return '${timestamp.month}/${timestamp.day}';
   }

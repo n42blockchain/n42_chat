@@ -7,14 +7,15 @@ import '../../../core/services/storage_manager_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/chat_colors.dart';
 import '../../../core/theme/chat_contrast.dart';
-import '../../../core/theme/app_icons.dart';
+import '../../../core/theme/app_text_styles.dart';
 import '../../../data/datasources/local/media_metadata_database.dart';
 import '../../blocs/storage/storage_management_bloc.dart';
 import '../../blocs/storage/storage_management_event.dart';
 import '../../blocs/storage/storage_management_state.dart';
 import '../../../core/theme/app_dimensions.dart';
-
 import '../../../core/theme/chat_card_decoration.dart';
+import '../../widgets/common/common_widgets.dart';
+import '../../widgets/settings/settings_hub_widgets.dart';
 
 /// 房间存储详情页
 class RoomStorageDetailPage extends StatefulWidget {
@@ -46,10 +47,15 @@ class _RoomStorageDetailPageState extends State<RoomStorageDetailPage>
     super.initState();
     _tabController = TabController(length: _tabs.length, vsync: this);
     _tabController.addListener(_onTabChanged);
-    context.read<StorageManagementBloc>().add(
-      LoadRoomMediaDetail(roomId: widget.roomId),
-    );
+    _load();
   }
+
+  void _load() => context.read<StorageManagementBloc>().add(
+    LoadRoomMediaDetail(
+      roomId: widget.roomId,
+      filterCategory: _currentCategory,
+    ),
+  );
 
   void _onTabChanged() {
     if (_tabController.indexIsChanging) return;
@@ -57,12 +63,7 @@ class _RoomStorageDetailPageState extends State<RoomStorageDetailPage>
       _currentCategory = _categories[_tabController.index];
       _selectedFiles.clear();
     });
-    context.read<StorageManagementBloc>().add(
-      LoadRoomMediaDetail(
-        roomId: widget.roomId,
-        filterCategory: _currentCategory,
-      ),
-    );
+    _load();
   }
 
   @override
@@ -86,34 +87,10 @@ class _RoomStorageDetailPageState extends State<RoomStorageDetailPage>
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: context.pageBackground,
-      appBar: AppBar(
-        backgroundColor: context.navBarColor,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        title: Text(
-          widget.roomName,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            color: context.textPrimary,
-            fontSize: 17,
-            fontWeight: FontWeight.w600,
-            height: 1.3,
-          ),
-        ),
-        leading: IconButton(
-          icon: Icon(AppIcons.back, color: context.textPrimary, size: 20),
-          tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-          onPressed: () => Navigator.pop(context),
-        ),
-        bottom: TabBar(
-          controller: _tabController,
-          // Brand label text needs the 4.5:1 shade on the app bar.
-          labelColor: AppColors.primaryOnTintOf(context),
-          unselectedLabelColor: context.textSecondary,
-          indicatorColor: AppColors.primaryOf(context),
-          tabs: _tabLabels(context).map((t) => Tab(text: t)).toList(),
-        ),
+      appBar: N42AppBar(
+        title: widget.roomName,
+        showBackButton: true,
+        onBackPressed: () => Navigator.pop(context),
       ),
       body: BlocConsumer<StorageManagementBloc, StorageManagementState>(
         listenWhen: (previous, current) =>
@@ -164,12 +141,28 @@ class _RoomStorageDetailPageState extends State<RoomStorageDetailPage>
         builder: (context, state) {
           return Column(
             children: [
+              TabBar(
+                controller: _tabController,
+                // Brand label text needs the 4.5:1 shade on the app bar.
+                labelColor: AppColors.primaryOnTintOf(context),
+                unselectedLabelColor: context.textSecondary,
+                indicatorColor: AppColors.primaryOf(context),
+                tabs: _tabLabels(context).map((t) => Tab(text: t)).toList(),
+              ),
               // 房间存储头部
               _RoomStorageHeader(state: state),
               // 文件列表
               Expanded(
-                child: state.isLoading
-                    ? const Center(child: CircularProgressIndicator())
+                child: state.isLoading && state.roomMediaFiles.isEmpty
+                    ? const SettingsSkeleton(groups: [5])
+                    : state.roomMediaFailed
+                    ? N42EmptyState(
+                        icon: Icons.error_outline,
+                        title:
+                            S.of(context)?.commonLoadFailed ?? 'Failed to load',
+                        buttonText: S.of(context)?.commonRetry ?? 'Retry',
+                        onButtonPressed: _load,
+                      )
                     : _MediaFileList(
                         files: state.roomMediaFiles,
                         selectedFiles: _selectedFiles,
@@ -251,16 +244,21 @@ class _RoomStorageHeader extends StatelessWidget {
     final stats = state.roomMediaStats;
     if (stats == null) return const SizedBox.shrink();
 
-    final cardColor = context.surfaceColor;
-
     return Container(
-      color: cardColor,
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppDimensions.spacing,
-        vertical: AppDimensions.spacingM,
+      width: double.infinity,
+      margin: const EdgeInsets.fromLTRB(
+        AppDimensions.spacing,
+        AppDimensions.spacingM,
+        AppDimensions.spacing,
+        AppDimensions.spacingM,
       ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
+      padding: const EdgeInsets.all(AppDimensions.spacing),
+      decoration: chatCardDecoration(context),
+      // Wraps at large text sizes instead of overflowing.
+      child: Wrap(
+        alignment: WrapAlignment.spaceAround,
+        spacing: AppDimensions.spacing,
+        runSpacing: AppDimensions.spacingM,
         children: [
           _StatItem(
             label: S.of(context)?.groupTotal ?? 'Total',
@@ -296,8 +294,7 @@ class _StatItem extends StatelessWidget {
       children: [
         Text(
           value,
-          style: TextStyle(
-            fontSize: 15,
+          style: AppTextStyles.bodyMedium.copyWith(
             fontWeight: FontWeight.w600,
             color: context.textPrimary,
           ),
@@ -305,7 +302,7 @@ class _StatItem extends StatelessWidget {
         const SizedBox(height: 2),
         Text(
           label,
-          style: TextStyle(fontSize: 11, color: context.textSecondary),
+          style: AppTextStyles.bodySmall.copyWith(color: context.textSecondary),
         ),
       ],
     );
@@ -327,11 +324,9 @@ class _MediaFileList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (files.isEmpty) {
-      return Center(
-        child: Text(
-          S.of(context)?.storageNoFiles ?? 'No files found',
-          style: TextStyle(color: context.textSecondary),
-        ),
+      return N42EmptyState(
+        icon: Icons.folder_open_outlined,
+        title: S.of(context)?.storageNoFiles ?? 'No files found',
       );
     }
 
@@ -390,7 +385,7 @@ class _MediaFileTile extends StatelessWidget {
     }
     final color = AppColors.primaryOf(context);
 
-    final fileName = file.filePath.split('/').last;
+    final fileName = file.filePath.split(RegExp(r'[/\\]')).last;
     final fileSize = StorageInfo.formatSize(file.fileSize);
 
     return ListTile(
@@ -423,14 +418,14 @@ class _MediaFileTile extends StatelessWidget {
       ),
       title: Text(
         fileName,
-        style: TextStyle(fontSize: 14, color: textColor),
+        style: AppTextStyles.listTitle.copyWith(color: textColor),
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),
       subtitle: Text(
         '$fileSize  ${_formatDate(file.downloadedAt)}'
         '${file.isPinned ? '  ${S.of(context)?.storageFilePinned ?? 'Pinned'}' : ''}',
-        style: TextStyle(fontSize: 12, color: secondaryColor),
+        style: AppTextStyles.listSubtitle.copyWith(color: secondaryColor),
       ),
       onTap: onTap,
       selected: isSelected,
@@ -460,14 +455,13 @@ class _SelectionActionBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: AppDimensions.spacing),
-      decoration: chatCardDecoration(context),
-      clipBehavior: Clip.antiAlias,
+      color: context.surfaceColor,
       padding: const EdgeInsets.symmetric(
         horizontal: AppDimensions.spacing,
         vertical: AppDimensions.spacingS,
       ),
       child: SafeArea(
+        top: false,
         child: Row(
           children: [
             TextButton(
@@ -484,15 +478,10 @@ class _SelectionActionBar extends StatelessWidget {
                 child: CircularProgressIndicator(strokeWidth: 2),
               )
             else
-              ElevatedButton.icon(
+              N42Button.danger(
+                text: S.of(context)?.commonDelete ?? 'Delete',
                 onPressed: onDelete,
-                icon: const Icon(Icons.delete_outline, size: 18),
-                label: Text(S.of(context)?.commonDelete ?? 'Delete'),
-                style: ElevatedButton.styleFrom(
-                  // White label needs the darkened red to reach 4.5:1.
-                  backgroundColor: AppColors.errorFill,
-                  foregroundColor: Colors.white,
-                ),
+                expanded: false,
               ),
           ],
         ),

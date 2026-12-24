@@ -6,6 +6,7 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_dimensions.dart';
+import '../../../core/theme/app_text_styles.dart';
 import '../../../core/theme/chat_card_decoration.dart';
 import '../../../core/theme/chat_contrast.dart';
 import '../../../domain/entities/message_entity.dart';
@@ -19,8 +20,8 @@ import '../../widgets/chat/forward_message_sheet.dart';
 import '../../blocs/favorite/favorite_bloc.dart';
 import '../../blocs/favorite/favorite_event.dart';
 import '../../blocs/favorite/favorite_state.dart';
-import '../../widgets/common/chat_filter_chip.dart';
 import '../../widgets/common/common_widgets.dart';
+import '../../widgets/profile/card_list_skeleton.dart';
 
 /// 收藏列表页面
 class FavoriteListPage extends StatelessWidget {
@@ -42,11 +43,11 @@ class _FavoriteListView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = context.isDarkMode;
-    final bgColor = context.pageBackground;
+    // Only deletes fail outside of loading.
+    var deleteFailed = false;
 
     return Scaffold(
-      backgroundColor: bgColor,
+      backgroundColor: context.pageBackground,
       appBar: N42AppBar(
         title: S.of(context)?.commonFavorites ?? 'Favorites',
         actions: [
@@ -65,47 +66,74 @@ class _FavoriteListView extends StatelessWidget {
       body: Column(
         children: [
           // 类型筛选
-          _buildFilterBar(context, isDark),
+          _buildFilterBar(context),
+          _buildSearchBar(context),
 
           // 收藏列表
           Expanded(
-            child: BlocBuilder<FavoriteBloc, FavoriteState>(
+            child: BlocConsumer<FavoriteBloc, FavoriteState>(
+              // A failed refresh or delete must not hide the loaded list.
+              listenWhen: (prev, curr) {
+                deleteFailed = !prev.isLoading;
+                return curr.error != null &&
+                    prev.error != curr.error &&
+                    curr.favorites.isNotEmpty;
+              },
+              listener: (context, state) {
+                final s = S.of(context);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      deleteFailed
+                          ? s?.ui3StickerDeleteFailed ?? 'Failed to delete'
+                          : s?.commonLoadFailed ?? 'Failed to load',
+                    ),
+                  ),
+                );
+              },
               builder: (context, state) {
-                if (state.isLoading) {
-                  return const Center(child: N42Loading());
-                }
-
-                if (state.error != null) {
-                  return Center(
-                    child: N42EmptyState.error(
+                if (state.favorites.isEmpty) {
+                  if (state.isLoading) {
+                    return Semantics(
+                      label: S.of(context)?.commonLoading ?? 'Loading...',
+                      child: const CardListSkeleton(itemCount: 5, lines: 2),
+                    );
+                  }
+                  if (state.error != null) {
+                    return N42EmptyState.error(
                       title: S.of(context)?.commonLoadFailed ?? 'Load failed',
                       description: state.error,
                       buttonText: S.of(context)?.commonRetry ?? 'Retry',
-                      onButtonPressed: () {
-                        context.read<FavoriteBloc>().add(const LoadFavorites());
-                      },
-                    ),
-                  );
+                      onButtonPressed: () => _reload(context),
+                    );
+                  }
                 }
 
                 final favorites = state.filteredFavorites;
                 if (favorites.isEmpty) {
-                  return _buildEmptyState(context, isDark);
+                  final searching = state.searchQuery?.isNotEmpty ?? false;
+                  return N42EmptyState(
+                    icon: searching ? Icons.search_off : Icons.star_border,
+                    iconSize: 64,
+                    title:
+                        S.of(context)?.favoriteNoFavorites ??
+                        'No favorites yet',
+                    description: searching
+                        ? null
+                        : S.of(context)?.favoriteLongPressToFavorite ??
+                              'Long press message to favorite',
+                  );
                 }
 
                 return RefreshIndicator(
-                  onRefresh: () async {
-                    context.read<FavoriteBloc>().add(const LoadFavorites());
-                  },
-                  child: ListView.builder(
+                  onRefresh: () => _reload(context),
+                  child: ListView.separated(
+                    padding: const EdgeInsets.all(AppDimensions.spacing),
                     itemCount: favorites.length,
-                    itemBuilder: (context, index) {
-                      return _buildFavoriteItem(
-                        context,
-                        favorites[index],
-                        isDark,
-                      );
-                    },
+                    separatorBuilder: (_, _) =>
+                        const SizedBox(height: AppDimensions.spacingS),
+                    itemBuilder: (context, index) =>
+                        _buildFavoriteItem(context, favorites[index]),
                   ),
                 );
               },
@@ -116,7 +144,57 @@ class _FavoriteListView extends StatelessWidget {
     );
   }
 
-  Widget _buildFilterBar(BuildContext context, bool isDark) {
+  /// Reloads with the current filter and completes when the data is there.
+  Future<void> _reload(BuildContext context) async {
+    final bloc = context.read<FavoriteBloc>();
+    final done = bloc.stream.firstWhere(
+      (state) => !state.isLoading,
+      orElse: () => bloc.state,
+    );
+    bloc.add(LoadFavorites(filterType: bloc.state.filterType));
+    await done;
+  }
+
+  /// The active search, with a way to leave it.
+  Widget _buildSearchBar(BuildContext context) {
+    return BlocSelector<FavoriteBloc, FavoriteState, String>(
+      selector: (state) => state.searchQuery ?? '',
+      builder: (context, query) {
+        if (query.isEmpty) return const SizedBox.shrink();
+        return Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppDimensions.spacing,
+          ),
+          child: Row(
+            children: [
+              Icon(
+                Icons.manage_search,
+                size: AppDimensions.iconSizeSmall,
+                color: context.textSecondary,
+              ),
+              const SizedBox(width: AppDimensions.spacingS),
+              Expanded(
+                child: Text(
+                  query,
+                  style: AppTextStyles.bodyMedium.copyWith(
+                    color: context.textPrimary,
+                  ),
+                ),
+              ),
+              IconButton(
+                icon: Icon(Icons.close, color: context.textSecondary),
+                tooltip: S.of(context)?.commonClear ?? 'Clear',
+                onPressed: () =>
+                    context.read<FavoriteBloc>().add(const SearchFavorites('')),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildFilterBar(BuildContext context) {
     final filters = [
       (null, S.of(context)?.commonAll ?? 'All'),
       ('text', S.of(context)?.favoriteText ?? 'Text'),
@@ -139,7 +217,8 @@ class _FavoriteListView extends StatelessWidget {
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               itemCount: filters.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 8),
+              separatorBuilder: (_, _) =>
+                  const SizedBox(width: AppDimensions.spacingS),
               itemBuilder: (context, index) {
                 final (type, label) = filters[index];
                 return ChatFilterChip(
@@ -159,22 +238,14 @@ class _FavoriteListView extends StatelessWidget {
     );
   }
 
-  Widget _buildFavoriteItem(
-    BuildContext context,
-    MessageEntity favorite,
-    bool isDark,
-  ) {
-    final cardColor = context.surfaceColor;
-    final textColor = context.textPrimary;
-    final subtitleColor = context.textSecondary;
+  Widget _buildFavoriteItem(BuildContext context, MessageEntity favorite) {
     final details = context.read<FavoriteBloc>().state.details[favorite.id];
+    final metaStyle = AppTextStyles.bodySmall.copyWith(
+      color: context.textSecondary,
+    );
 
     return Container(
-      margin: const EdgeInsets.symmetric(
-        horizontal: AppDimensions.spacing,
-        vertical: AppDimensions.spacingS / 2,
-      ),
-      decoration: chatCardDecoration(context, color: cardColor),
+      decoration: chatCardDecoration(context),
       clipBehavior: Clip.antiAlias,
       child: Material(
         color: Colors.transparent,
@@ -183,7 +254,7 @@ class _FavoriteListView extends StatelessWidget {
           onTap: () => _showFavoriteOptions(context, favorite),
           onLongPress: () => _showFavoriteOptions(context, favorite),
           child: Padding(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.all(AppDimensions.spacing),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -192,42 +263,47 @@ class _FavoriteListView extends StatelessWidget {
                   favorite.content,
                   maxLines: 3,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: textColor, height: 1.4),
+                  style: AppTextStyles.bodyMedium.copyWith(
+                    color: context.textPrimary,
+                  ),
                 ),
-
                 if (details?.remark.isNotEmpty ?? false) ...[
-                  const SizedBox(height: 8),
-                  Text(details!.remark, style: TextStyle(color: subtitleColor)),
+                  const SizedBox(height: AppDimensions.spacingS),
+                  Text(details!.remark, style: metaStyle),
                 ],
                 if (details?.tags.isNotEmpty ?? false) ...[
-                  const SizedBox(height: 8),
+                  const SizedBox(height: AppDimensions.spacingS),
                   Wrap(
-                    spacing: 6,
-                    runSpacing: 4,
+                    spacing: AppDimensions.spacingS,
+                    runSpacing: AppDimensions.spacingXS,
                     children: [
-                      for (final tag in details!.tags) Chip(label: Text(tag)),
+                      for (final tag in details!.tags) _buildTag(context, tag),
                     ],
                   ),
                 ],
-                const SizedBox(height: 8),
+                const SizedBox(height: AppDimensions.spacingM),
 
                 // 来源和时间
                 Row(
                   children: [
                     Icon(
                       _getTypeIcon(favorite.type),
-                      size: 14,
-                      color: subtitleColor,
+                      size: AppDimensions.spacing,
+                      color: context.textSecondary,
                     ),
-                    const SizedBox(width: 4),
-                    Text(
-                      favorite.senderName,
-                      style: TextStyle(fontSize: 12, color: subtitleColor),
+                    const SizedBox(width: AppDimensions.spacingXS),
+                    Expanded(
+                      child: Text(
+                        favorite.senderName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: metaStyle,
+                      ),
                     ),
-                    const Spacer(),
+                    const SizedBox(width: AppDimensions.spacingS),
                     Text(
                       _formatTime(context, favorite.timestamp),
-                      style: TextStyle(fontSize: 12, color: subtitleColor),
+                      style: metaStyle,
                     ),
                   ],
                 ),
@@ -235,6 +311,23 @@ class _FavoriteListView extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildTag(BuildContext context, String tag) {
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppDimensions.spacingS,
+        vertical: AppDimensions.spacingXS,
+      ),
+      decoration: BoxDecoration(
+        color: AppColors.disabledBgOf(context.isDarkMode),
+        borderRadius: BorderRadius.circular(AppDimensions.radiusFull),
+      ),
+      child: Text(
+        tag,
+        style: AppTextStyles.bodySmall.copyWith(color: context.textPrimary),
       ),
     );
   }
@@ -257,33 +350,12 @@ class _FavoriteListView extends StatelessWidget {
     }
   }
 
-  Widget _buildEmptyState(BuildContext context, bool isDark) {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.star_border, size: 64, color: context.textSecondary),
-          const SizedBox(height: 16),
-          Text(
-            S.of(context)?.favoriteNoFavorites ?? 'No favorites yet',
-            style: TextStyle(fontSize: 16, color: context.textSecondary),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            S.of(context)?.favoriteLongPressToFavorite ??
-                'Long press message to favorite',
-            style: TextStyle(fontSize: 14, color: context.textSecondary),
-          ),
-        ],
-      ),
-    );
-  }
-
   void _showSearch(BuildContext context) {
     showDialog<void>(
       context: context,
       builder: (_) => _FavoriteSearchDialog(
         l10n: S.of(context),
+        initialQuery: context.read<FavoriteBloc>().state.searchQuery ?? '',
         onSearch: (query) =>
             context.read<FavoriteBloc>().add(SearchFavorites(query)),
       ),
@@ -612,19 +684,24 @@ class _FavoriteListView extends StatelessWidget {
   }
 
   String _formatTime(BuildContext context, DateTime time) {
+    // Calendar days: 23:00 seen at 01:00 is "yesterday", not "today".
     final now = DateTime.now();
-    final diff = now.difference(time);
+    final local = time.toLocal();
+    final days = DateTime.utc(
+      now.year,
+      now.month,
+      now.day,
+    ).difference(DateTime.utc(local.year, local.month, local.day)).inDays;
 
-    if (diff.inDays == 0) {
+    if (days <= 0) {
       return S.of(context)?.favoriteToday ?? 'Today';
-    } else if (diff.inDays == 1) {
+    } else if (days == 1) {
       return S.of(context)?.favoriteYesterday ?? 'Yesterday';
-    } else if (diff.inDays < 7) {
-      return S.of(context)?.favoriteDaysAgoText(diff.inDays) ??
-          '${diff.inDays} days ago';
+    } else if (days < 7) {
+      return S.of(context)?.favoriteDaysAgoText(days) ?? '$days days ago';
     } else {
-      return S.of(context)?.favoriteDateFormat(time.month, time.day) ??
-          '${time.month}/${time.day}';
+      return S.of(context)?.favoriteDateFormat(local.month, local.day) ??
+          '${local.month}/${local.day}';
     }
   }
 }
@@ -643,16 +720,21 @@ Color _dangerColor(BuildContext context) {
 
 class _FavoriteSearchDialog extends StatefulWidget {
   final S? l10n;
+  final String initialQuery;
   final ValueChanged<String> onSearch;
 
-  const _FavoriteSearchDialog({required this.l10n, required this.onSearch});
+  const _FavoriteSearchDialog({
+    required this.l10n,
+    required this.initialQuery,
+    required this.onSearch,
+  });
 
   @override
   State<_FavoriteSearchDialog> createState() => _FavoriteSearchDialogState();
 }
 
 class _FavoriteSearchDialogState extends State<_FavoriteSearchDialog> {
-  final _controller = TextEditingController();
+  late final _controller = TextEditingController(text: widget.initialQuery);
 
   @override
   void dispose() {

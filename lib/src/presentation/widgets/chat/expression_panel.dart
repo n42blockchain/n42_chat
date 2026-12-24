@@ -14,6 +14,7 @@ import 'sticker_picker.dart';
 import 'sticker_thumb.dart';
 import 'gif_picker.dart';
 import '../../../core/theme/app_dimensions.dart';
+import '../../../core/theme/app_text_styles.dart';
 
 /// 统一表情面板分页
 enum ExpressionTab { recent, emoji, sticker, gif }
@@ -206,11 +207,15 @@ class _ExpressionPanelState extends State<ExpressionPanel> {
           onTap: () => _switchTab(tab),
           child: Container(
             alignment: Alignment.center,
-            color: selected
-                ? AppColors.primaryOf(context).withValues(alpha: 0.12)
-                : Colors.transparent,
+            margin: const EdgeInsets.all(AppDimensions.spacingXS),
+            decoration: BoxDecoration(
+              color: selected
+                  ? AppColors.primaryOf(context).withValues(alpha: 0.12)
+                  : null,
+              borderRadius: BorderRadius.circular(AppDimensions.radiusL),
+            ),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 4),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
@@ -226,8 +231,7 @@ class _ExpressionPanelState extends State<ExpressionPanel> {
                     _tabLabel(context, tab),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 12,
+                    style: AppTextStyles.caption.copyWith(
                       color: selected
                           ? AppColors.primaryOnTintOf(context)
                           : context.textSecondary,

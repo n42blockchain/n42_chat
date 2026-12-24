@@ -21,6 +21,8 @@ import '../../../integration/wallet_bridge.dart';
 import '../../blocs/chat/chat_bloc.dart';
 import '../../blocs/chat/chat_event.dart';
 import '../../../core/theme/app_dimensions.dart';
+import '../../../core/theme/app_text_styles.dart';
+import '../../widgets/common/n42_empty_state.dart';
 
 /// Mini App WebView 容器页面
 ///
@@ -80,7 +82,8 @@ class _MiniAppPageState extends State<MiniAppPage> with WidgetsBindingObserver {
   bool _initializing = false;
   bool _isLoading = true;
   String? _errorMessage;
-  int _loadProgress = 0;
+  // Only the bar listens: progress must not rebuild the web view.
+  final ValueNotifier<int> _loadProgress = ValueNotifier(0);
 
   @override
   void initState() {
@@ -109,6 +112,7 @@ class _MiniAppPageState extends State<MiniAppPage> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _securityTimer?.cancel();
+    _loadProgress.dispose();
     unawaited(_sessionChanges?.cancel());
     _bridge?.invalidateDocument();
     if (_ownsSecurity) _security.dispose();
@@ -252,17 +256,16 @@ class _MiniAppPageState extends State<MiniAppPage> with WidgetsBindingObserver {
 
               await _runJavaScriptSafely(_bridge!.initScript);
               if (mounted) {
-                setState(() {
-                  _isLoading = false;
-                  _loadProgress = 100;
-                });
+                setState(() => _isLoading = false);
               }
             },
             onProgress: (progress) {
               if (!mounted) return;
-              setState(() => _loadProgress = progress);
+              _loadProgress.value = progress;
             },
             onWebResourceError: (error) {
+              // A missing image or script must not replace the whole app.
+              if (error.isForMainFrame == false) return;
               if (mounted) {
                 setState(() {
                   _isLoading = false;
@@ -359,8 +362,8 @@ class _MiniAppPageState extends State<MiniAppPage> with WidgetsBindingObserver {
     setState(() {
       _isLoading = true;
       _errorMessage = null;
-      _loadProgress = 0;
     });
+    _loadProgress.value = 0;
 
     unawaited(_initWebView());
   }
@@ -405,9 +408,7 @@ class _MiniAppPageState extends State<MiniAppPage> with WidgetsBindingObserver {
                     widget.app.name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
+                    style: AppTextStyles.headlineSmall.copyWith(
                       color: context.textPrimary,
                     ),
                   ),
@@ -415,8 +416,7 @@ class _MiniAppPageState extends State<MiniAppPage> with WidgetsBindingObserver {
                     widget.app.developer ?? 'N42',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 11,
+                    style: AppTextStyles.bodySmall.copyWith(
                       color: context.textSecondary,
                     ),
                   ),
@@ -437,13 +437,16 @@ class _MiniAppPageState extends State<MiniAppPage> with WidgetsBindingObserver {
               onPressed: _retryLoad,
             ),
         ],
-        bottom: _loadProgress < 100 && _isLoading
+        bottom: _isLoading
             ? PreferredSize(
                 preferredSize: const Size.fromHeight(2),
-                child: LinearProgressIndicator(
-                  value: _loadProgress / 100,
-                  backgroundColor: Colors.transparent,
-                  color: AppColors.primaryOf(context),
+                child: ValueListenableBuilder(
+                  valueListenable: _loadProgress,
+                  builder: (context, progress, _) => LinearProgressIndicator(
+                    value: progress / 100,
+                    backgroundColor: Colors.transparent,
+                    color: AppColors.primaryOf(context),
+                  ),
                 ),
               )
             : null,
@@ -454,10 +457,12 @@ class _MiniAppPageState extends State<MiniAppPage> with WidgetsBindingObserver {
 
   Widget _buildBody(S? l10n) {
     if (_expired) {
-      return Center(
-        child: Text(
-          l10n?.blocAuthSessionExpired ?? 'Session expired, please login again',
-        ),
+      return N42EmptyState(
+        icon: Icons.lock_outline,
+        iconSize: 56,
+        title:
+            l10n?.blocAuthSessionExpired ??
+            'Session expired, please login again',
       );
     }
     if (_errorMessage != null) {
@@ -478,50 +483,27 @@ class _MiniAppPageState extends State<MiniAppPage> with WidgetsBindingObserver {
   }
 
   Widget _buildError(S? l10n) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(AppDimensions.spacingXXL),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (parseSecureUri(_security.config.upgradeUrl) != null)
-              TextButton(
-                onPressed: () => launchUrl(
-                  Uri.parse(_security.config.upgradeUrl!),
-                  mode: LaunchMode.externalApplication,
-                ),
-                child: Text(l10n?.ui3MiniAppUpdateN42 ?? 'Update N42'),
-              ),
-
-            Icon(
-              Icons.cloud_off_outlined,
-              size: 64,
-              color: context.dividerColor,
-            ),
-            const SizedBox(height: AppDimensions.spacing),
-            Text(
-              l10n?.commonLoadFailed ?? 'Failed to load',
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-                color: context.textPrimary,
-              ),
-            ),
-            const SizedBox(height: AppDimensions.spacingS),
-            Text(
-              _errorMessage ?? '',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 13, color: context.textSecondary),
-            ),
-            const SizedBox(height: AppDimensions.spacingXL),
-            OutlinedButton.icon(
-              onPressed: _retryLoad,
-              icon: const Icon(Icons.refresh),
-              label: Text(l10n?.commonRetry ?? 'Retry'),
-            ),
-          ],
+    return Column(
+      children: [
+        Expanded(
+          child: N42EmptyState.error(
+            title: l10n?.commonLoadFailed ?? 'Failed to load',
+            description: _errorMessage,
+            buttonText: l10n?.commonRetry ?? 'Retry',
+            onButtonPressed: _retryLoad,
+          ),
         ),
-      ),
+        if (parseSecureUri(_security.config.upgradeUrl) != null)
+          SafeArea(
+            child: TextButton(
+              onPressed: () => launchUrl(
+                Uri.parse(_security.config.upgradeUrl!),
+                mode: LaunchMode.externalApplication,
+              ),
+              child: Text(l10n?.ui3MiniAppUpdateN42 ?? 'Update N42'),
+            ),
+          ),
+      ],
     );
   }
 }

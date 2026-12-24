@@ -67,9 +67,11 @@ class Game2048Board extends StatelessWidget {
                                 style: TextStyle(
                                   fontSize: _fontSize(value, cellSize),
                                   fontWeight: FontWeight.bold,
-                                  color: value <= 4
-                                      ? const Color(0xFF776E65)
-                                      : Colors.white,
+                                  // White fails on the yellow and orange
+                                  // tiles; only the near-black one needs it.
+                                  color: value > 2048
+                                      ? Colors.white
+                                      : const Color(0xFF332C25),
                                 ),
                               ),
                             ),

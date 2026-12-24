@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
+import '../../../../l10n/app_localizations.dart';
 import '../../../core/utils/debug_log.dart';
 import '../../../core/utils/secure_uri.dart';
+import '../../widgets/common/n42_empty_state.dart';
 
 /// 通用 WebView OAuth 授权页（Discord/GitHub OAuth2 + Telegram Login Widget 共用）。
 ///
@@ -53,6 +55,7 @@ class _OAuthWebViewPageState extends State<OAuthWebViewPage> {
   late final WebViewController _controller;
   bool _completed = false;
   bool _loading = true;
+  bool _failed = false;
 
   @override
   void initState() {
@@ -80,17 +83,45 @@ class _OAuthWebViewPageState extends State<OAuthWebViewPage> {
             }
           },
           onPageStarted: (_) {
-            if (mounted) setState(() => _loading = true);
+            if (mounted) {
+              setState(() {
+                _loading = true;
+                _failed = false;
+              });
+            }
           },
           onPageFinished: (_) {
             if (mounted) setState(() => _loading = false);
           },
           onWebResourceError: (error) {
             debugLog('OAuthWebView: resource error ${error.description}');
+            // iOS also reports navigations this page cancels itself.
+            if (_completed ||
+                !mounted ||
+                error.isForMainFrame != true ||
+                error.errorCode == _cancelled ||
+                error.errorCode == _interruptedByPolicy) {
+              return;
+            }
+            setState(() {
+              _loading = false;
+              _failed = true;
+            });
           },
         ),
       )
       ..loadRequest(Uri.parse(widget.authorizeUrl));
+  }
+
+  static const _cancelled = -999;
+  static const _interruptedByPolicy = 102;
+
+  void _retry() {
+    setState(() {
+      _loading = true;
+      _failed = false;
+    });
+    _controller.loadRequest(Uri.parse(widget.authorizeUrl));
   }
 
   bool _isRedirect(String url) {
@@ -124,6 +155,18 @@ class _OAuthWebViewPageState extends State<OAuthWebViewPage> {
       body: Stack(
         children: [
           WebViewWidget(controller: _controller),
+          if (_failed)
+            Positioned.fill(
+              child: ColoredBox(
+                color: Theme.of(context).scaffoldBackgroundColor,
+                child: N42EmptyState(
+                  icon: Icons.wifi_off,
+                  title: S.of(context)?.commonLoadFailed ?? 'Failed to load',
+                  buttonText: S.of(context)?.commonRetry ?? 'Retry',
+                  onButtonPressed: _retry,
+                ),
+              ),
+            ),
           if (_loading) const LinearProgressIndicator(minHeight: 2),
         ],
       ),

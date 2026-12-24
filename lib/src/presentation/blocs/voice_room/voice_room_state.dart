@@ -31,6 +31,9 @@ class VoiceRoomState extends Equatable {
   /// 错误信息
   final String? error;
 
+  /// The active-room list could not be loaded (as opposed to being empty)
+  final bool loadFailed;
+
   const VoiceRoomState({
     this.room,
     this.activeRooms = const [],
@@ -41,6 +44,7 @@ class VoiceRoomState extends Equatable {
     this.duration = 0,
     this.isLoading = false,
     this.error,
+    this.loadFailed = false,
   });
 
   factory VoiceRoomState.initial() => const VoiceRoomState();
@@ -62,6 +66,7 @@ class VoiceRoomState extends Equatable {
         duration,
         isLoading,
         error,
+        loadFailed,
       ];
 
   VoiceRoomState copyWith({
@@ -76,6 +81,7 @@ class VoiceRoomState extends Equatable {
     bool? isLoading,
     String? error,
     bool clearError = false,
+    bool? loadFailed,
   }) {
     return VoiceRoomState(
       room: clearRoom ? null : (room ?? this.room),
@@ -87,6 +93,7 @@ class VoiceRoomState extends Equatable {
       duration: duration ?? this.duration,
       isLoading: isLoading ?? this.isLoading,
       error: clearError ? null : (error ?? this.error),
+      loadFailed: loadFailed ?? this.loadFailed,
     );
   }
 }

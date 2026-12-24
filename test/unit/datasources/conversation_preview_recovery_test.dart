@@ -82,6 +82,57 @@ void main() {
     },
   );
 
+  group('self-destructing last message', () {
+    matrix.Event event(String type, Map<String, Object?> content) =>
+        matrix.Event(
+          type: type,
+          content: content,
+          senderId: '@peer:hs',
+          eventId: r'$secret',
+          room: room,
+          originServerTs: DateTime(2026),
+        );
+    for (final marker in [
+      {'after': 1},
+      {'seconds': 30},
+    ]) {
+      final content = <String, Object?>{
+        'msgtype': matrix.MessageTypes.Text,
+        'body': 'burn after reading',
+        'n42.self_destruct': marker,
+      };
+
+      test('plain event with $marker hides its text', () {
+        when(() => room.lastEvent)
+            .thenReturn(event(matrix.EventTypes.Message, content));
+        expect(source.getLastMessagePreview(room), '[Message]');
+      });
+
+      test('event with $marker is checked after decryption', () {
+        // The marker is inside the ciphertext, so the raw event lacks it.
+        final encrypted = event(matrix.EventTypes.Encrypted, {
+          'msgtype': matrix.MessageTypes.BadEncrypted,
+        });
+        final crypto = _Encryption();
+        when(() => room.lastEvent).thenReturn(encrypted);
+        when(() => client.encryption).thenReturn(crypto);
+        when(() => crypto.decryptRoomEventSync(encrypted))
+            .thenReturn(event(matrix.EventTypes.Message, content));
+        expect(source.getLastMessagePreview(room), '[Message]');
+      });
+    }
+
+    test('ordinary text is still shown', () {
+      when(() => room.lastEvent).thenReturn(
+        event(matrix.EventTypes.Message, {
+          'msgtype': matrix.MessageTypes.Text,
+          'body': 'Hello',
+        }),
+      );
+      expect(source.getLastMessagePreview(room), 'Hello');
+    });
+  });
+
   test(
     'same room and timestamp never reuse a previous account room object',
     () {

@@ -9,10 +9,12 @@ import '../../../../core/extensions/context_extension.dart';
 import '../services/game_score_service.dart';
 import '../widgets/game_over_dialog.dart';
 import '../widgets/game_scaffold.dart';
+import '../widgets/game_visibility.dart';
 import '../widgets/leaderboard_widget.dart';
 import 'block_drop_board.dart';
 import 'block_drop_logic.dart';
 import '../../../../core/theme/app_dimensions.dart';
+import '../../../../core/theme/app_text_styles.dart';
 
 class BlockDropPage extends StatefulWidget {
   const BlockDropPage({super.key});
@@ -21,7 +23,7 @@ class BlockDropPage extends StatefulWidget {
   State<BlockDropPage> createState() => _BlockDropPageState();
 }
 
-class _BlockDropPageState extends State<BlockDropPage> {
+class _BlockDropPageState extends State<BlockDropPage> with GameVisibility {
   final _logic = BlockDropLogic();
   final _scoreService = getIt<GameScoreService>();
   Timer? _dropTimer;
@@ -166,13 +168,14 @@ class _BlockDropPageState extends State<BlockDropPage> {
             children: [
               Text(
                 l10n?.gameLevel ?? 'Level',
-                style: TextStyle(fontSize: 12, color: context.textSecondary),
+                style: AppTextStyles.bodySmall.copyWith(
+                  color: context.textSecondary,
+                ),
               ),
               Text(
                 '${_logic.level}',
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
+                style: AppTextStyles.headlineSmall.copyWith(
+                  color: context.textPrimary,
                 ),
               ),
             ],
@@ -181,23 +184,35 @@ class _BlockDropPageState extends State<BlockDropPage> {
             children: [
               Text(
                 l10n?.gameNext ?? 'Next',
-                style: TextStyle(fontSize: 12, color: context.textSecondary),
+                style: AppTextStyles.bodySmall.copyWith(
+                  color: context.textSecondary,
+                ),
               ),
               const SizedBox(height: AppDimensions.spacingXS),
-              NextPieceWidget(piece: _logic.nextPiece),
+              // Fixed height: the board must not resize with each piece.
+              SizedBox(
+                height: 48,
+                child: Center(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: NextPieceWidget(piece: _logic.nextPiece),
+                  ),
+                ),
+              ),
             ],
           ),
           Column(
             children: [
               Text(
                 l10n?.gameLines ?? 'Lines',
-                style: TextStyle(fontSize: 12, color: context.textSecondary),
+                style: AppTextStyles.bodySmall.copyWith(
+                  color: context.textSecondary,
+                ),
               ),
               Text(
                 '${_logic.totalLines}',
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
+                style: AppTextStyles.headlineSmall.copyWith(
+                  color: context.textPrimary,
                 ),
               ),
             ],
@@ -207,8 +222,21 @@ class _BlockDropPageState extends State<BlockDropPage> {
     );
   }
 
+  @override
+  void onGameHidden() {
+    if (_logic.isGameOver) return;
+    _isPaused = true;
+    _dropTimer?.cancel();
+  }
+
   void _togglePause() {
+    if (_logic.isGameOver) return;
     setState(() => _isPaused = !_isPaused);
+    if (_isPaused) {
+      _dropTimer?.cancel();
+    } else {
+      _startTimer();
+    }
   }
 
   void _restart() {

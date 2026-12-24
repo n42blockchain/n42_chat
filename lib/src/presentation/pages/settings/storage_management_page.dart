@@ -11,7 +11,7 @@ import '../../../core/services/storage_cleanup_service.dart';
 import '../../../core/services/storage_manager_service.dart';
 import '../../../core/services/storage_monitor_service.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/app_icons.dart';
+import '../../../core/theme/app_text_styles.dart';
 import '../../../core/theme/chat_contrast.dart';
 import '../../blocs/storage/storage_management_bloc.dart';
 import '../../blocs/storage/storage_management_event.dart';
@@ -19,8 +19,7 @@ import '../../blocs/storage/storage_management_state.dart';
 import '../../widgets/common/common_widgets.dart';
 import 'room_storage_detail_page.dart';
 import '../../../core/theme/app_dimensions.dart';
-
-import '../../widgets/common/me_style_widgets.dart';
+import '../../widgets/settings/settings_hub_widgets.dart';
 
 /// 微信风格存储管理页面
 class StorageManagementPage extends StatelessWidget {
@@ -45,95 +44,86 @@ class _StorageManagementView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = S.of(context);
+    void showMessage(String text, Color color) {
+      if (ModalRoute.of(context)?.isCurrent != true) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(text), backgroundColor: color));
+    }
+
     return Scaffold(
       backgroundColor: context.pageBackground,
-      appBar: AppBar(
-        backgroundColor: context.navBarColor,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        title: Text(
-          S.of(context)?.storageManagement ?? 'Storage',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            color: context.textPrimary,
-            fontSize: 17,
-            fontWeight: FontWeight.w600,
-            height: 1.3,
-          ),
-        ),
-        leading: IconButton(
-          icon: Icon(AppIcons.back, color: context.textPrimary, size: 20),
-          tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-          onPressed: () => Navigator.pop(context),
-        ),
+      appBar: N42AppBar(
+        title: l10n?.storageManagement ?? 'Storage',
+        showBackButton: true,
+        onBackPressed: () => Navigator.pop(context),
       ),
-      body: BlocConsumer<StorageManagementBloc, StorageManagementState>(
-        listenWhen: (previous, current) =>
-            previous.lastCleanupResult != current.lastCleanupResult ||
-            previous.error != current.error,
-        listener: (context, state) {
-          if (ModalRoute.of(context)?.isCurrent != true) {
-            return;
-          }
-          if (state.lastCleanupResult != null) {
-            final result = state.lastCleanupResult!;
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(
-                  S
-                          .of(context)
-                          ?.storageFreed(
-                            StorageInfo.formatSize(result.bytesFreed),
-                            result.filesDeleted,
-                          ) ??
-                      'Freed ${StorageInfo.formatSize(result.bytesFreed)} (${result.filesDeleted} files)',
-                ),
+      // Two listeners: a result shows once, not again with a later error.
+      body: MultiBlocListener(
+        listeners: [
+          BlocListener<StorageManagementBloc, StorageManagementState>(
+            listenWhen: (previous, current) =>
+                current.lastCleanupResult != null &&
+                previous.lastCleanupResult != current.lastCleanupResult,
+            listener: (context, state) {
+              final result = state.lastCleanupResult!;
+              final size = StorageInfo.formatSize(result.bytesFreed);
+              showMessage(
+                l10n?.storageFreed(size, result.filesDeleted) ??
+                    'Freed $size (${result.filesDeleted} files)',
                 // Darkened green keeps the white label at 4.5:1.
-                backgroundColor: ChatContrast.fillForWhiteText(
-                  AppColors.success,
-                ),
-              ),
-            );
-          }
-          if (state.error != null) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(state.error!),
-                backgroundColor: AppColors.errorFill,
-              ),
-            );
-          }
-        },
-        builder: (context, state) {
-          if (state.isLoading && state.storageInfo == null) {
-            return const Center(child: N42Loading());
-          }
-          return RefreshIndicator(
-            onRefresh: () async {
-              context.read<StorageManagementBloc>().add(
-                const LoadStorageInfo(),
+                ChatContrast.fillForWhiteText(AppColors.success),
               );
             },
-            child: ListView(
-              children: [
-                _StorageOverviewSection(state: state),
-                if (state.storageStatus?.level != StorageLevel.normal)
-                  _StorageWarningBanner(state: state),
-                const SizedBox(height: 10),
-                if (state.recommendations.isNotEmpty)
-                  _SmartCleanupSection(state: state),
-                const SizedBox(height: 10),
-                _RoomStorageSection(state: state),
-                const SizedBox(height: 10),
-                _StorageSettingsSection(state: state),
-                const SizedBox(height: 10),
-                _ClearCacheButton(state: state),
-                const SizedBox(height: AppDimensions.spacingXXL),
-              ],
-            ),
-          );
-        },
+          ),
+          BlocListener<StorageManagementBloc, StorageManagementState>(
+            listenWhen: (previous, current) =>
+                current.error != null &&
+                current.storageInfo != null &&
+                previous.error != current.error,
+            listener: (context, state) =>
+                showMessage(state.error!, AppColors.errorFill),
+          ),
+        ],
+        child: BlocBuilder<StorageManagementBloc, StorageManagementState>(
+          builder: (context, state) {
+            final bloc = context.read<StorageManagementBloc>();
+            if (state.storageInfo == null) {
+              return state.isLoading
+                  ? const SettingsSkeleton(groups: [4, 3])
+                  : N42EmptyState(
+                      icon: Icons.error_outline,
+                      title: l10n?.commonLoadFailed ?? 'Failed to load',
+                      buttonText: l10n?.commonRetry ?? 'Retry',
+                      onButtonPressed: () => bloc.add(const LoadStorageInfo()),
+                    );
+            }
+            final level = state.storageStatus?.level ?? StorageLevel.normal;
+            return RefreshIndicator(
+              onRefresh: () {
+                final done = bloc.stream.firstWhere(
+                  (s) => !s.isLoading,
+                  orElse: () => bloc.state,
+                );
+                bloc.add(const LoadStorageInfo(forceRefresh: true));
+                return done;
+              },
+              child: ListView(
+                padding: settingsPagePadding(context),
+                children: [
+                  _StorageOverviewSection(info: state.storageInfo!),
+                  if (level != StorageLevel.normal)
+                    _StorageWarningBanner(level: level),
+                  if (state.recommendations.isNotEmpty)
+                    _SmartCleanupSection(state: state),
+                  _RoomStorageSection(state: state),
+                  _StorageSettingsSection(state: state),
+                  _ClearCacheButton(state: state),
+                ],
+              ),
+            );
+          },
+        ),
       ),
     );
   }
@@ -141,104 +131,86 @@ class _StorageManagementView extends StatelessWidget {
 
 /// 总用量 + 环形图分类比例
 class _StorageOverviewSection extends StatelessWidget {
-  final StorageManagementState state;
+  final StorageInfo info;
 
-  const _StorageOverviewSection({required this.state});
+  const _StorageOverviewSection({required this.info});
 
   @override
   Widget build(BuildContext context) {
-    final isDark = context.isDarkMode;
-    final info = state.storageInfo;
-    if (info == null) return const SizedBox.shrink();
+    final l10n = S.of(context);
+    double ratio(int size) => info.totalSize > 0 ? size / info.totalSize : 0;
 
-    final cardColor = context.surfaceColor;
-    final textColor = context.textPrimary;
-    final secondaryColor = context.textSecondary;
-
-    return Container(
-      color: cardColor,
-      padding: const EdgeInsets.all(AppDimensions.spacingXL),
-      child: Column(
-        children: [
-          // 环形图
-          SizedBox(
-            width: 160,
-            height: 160,
-            child: CustomPaint(
-              painter: _StorageRingPainter(
-                mediaRatio: info.totalSize > 0
-                    ? info.mediaSize / info.totalSize
-                    : 0,
-                fileRatio: info.totalSize > 0
-                    ? info.fileSize / info.totalSize
-                    : 0,
-                cacheRatio: info.totalSize > 0
-                    ? info.cacheSize / info.totalSize
-                    : 0,
-                otherRatio: info.totalSize > 0
-                    ? info.otherSize / info.totalSize
-                    : 0,
-                isDark: isDark,
-              ),
-              child: Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      info.formattedTotal,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w700,
-                        height: 1.2,
-                        color: textColor,
+    return SettingsGroup(
+      children: [
+        Padding(
+          padding: const EdgeInsets.all(AppDimensions.spacingXL),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: SizedBox(
+                  width: 160,
+                  height: 160,
+                  child: CustomPaint(
+                    painter: _StorageRingPainter(
+                      mediaRatio: ratio(info.mediaSize),
+                      fileRatio: ratio(info.fileSize),
+                      cacheRatio: ratio(info.cacheSize),
+                      otherRatio: ratio(info.otherSize),
+                      isDark: context.isDarkMode,
+                    ),
+                    // Inside the 16px ring; shrinks instead of cutting digits.
+                    child: Padding(
+                      padding: const EdgeInsets.all(AppDimensions.spacingXL),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              info.formattedTotal,
+                              style: AppTextStyles.headlineMedium.copyWith(
+                                color: context.textPrimary,
+                              ),
+                            ),
+                            Text(
+                              l10n?.totalUsage ?? 'Total Usage',
+                              style: AppTextStyles.bodySmall.copyWith(
+                                color: context.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
-                    Text(
-                      S.of(context)?.totalUsage ?? 'Total Usage',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 12,
-                        height: 1.3,
-                        color: secondaryColor,
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ),
-            ),
-          ),
-          const SizedBox(height: AppDimensions.spacingL),
-          // 分类图例
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-            children: [
+              const SizedBox(height: AppDimensions.spacing),
               _LegendItem(
                 color: AppColors.info,
-                label: S.of(context)?.mediaFiles ?? 'Media',
+                label: l10n?.chatMediaGallery ?? 'Media',
                 size: info.formattedMedia,
               ),
               _LegendItem(
                 color: AppColors.warning,
-                label: S.of(context)?.files ?? 'Files',
+                label: l10n?.files ?? 'Files',
                 size: info.formattedFile,
               ),
               _LegendItem(
                 color: AppColors.success,
-                label: S.of(context)?.cache ?? 'Cache',
+                label: l10n?.cache ?? 'Cache',
                 size: info.formattedCache,
               ),
               _LegendItem(
-                color: context.textTertiary,
-                label: S.of(context)?.other ?? 'Other',
+                color: AppColors.textTertiary,
+                label: l10n?.other ?? 'Other',
                 size: info.formattedOther,
               ),
             ],
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
@@ -256,85 +228,60 @@ class _LegendItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Container(
-          width: 10,
-          height: 10,
-          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-        ),
-        const SizedBox(height: AppDimensions.spacingXS),
-        Text(
-          label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontSize: 11,
-            height: 1.3,
-            color: context.textSecondary,
+    const style = AppTextStyles.bodyMedium;
+    return Padding(
+      padding: const EdgeInsets.only(top: AppDimensions.spacingS),
+      child: Row(
+        children: [
+          Container(
+            width: 10,
+            height: 10,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
           ),
-        ),
-        Text(
-          size,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontSize: 12,
-            height: 1.3,
-            fontWeight: FontWeight.w500,
-            color: context.textPrimary,
+          const SizedBox(width: AppDimensions.spacingS),
+          Expanded(
+            child: Text(
+              label,
+              style: style.copyWith(color: context.textSecondary),
+            ),
           ),
-        ),
-      ],
+          Text(size, style: style.copyWith(color: context.textPrimary)),
+        ],
+      ),
     );
   }
 }
 
 /// 预警横幅
 class _StorageWarningBanner extends StatelessWidget {
-  final StorageManagementState state;
+  final StorageLevel level;
 
-  const _StorageWarningBanner({required this.state});
+  const _StorageWarningBanner({required this.level});
 
   @override
   Widget build(BuildContext context) {
-    final level = state.storageStatus?.level ?? StorageLevel.normal;
     final isCritical = level == StorageLevel.critical;
+    final color = isCritical ? AppColors.error : AppColors.warning;
 
     return Container(
-      margin: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-      padding: const EdgeInsets.all(AppDimensions.spacingM),
+      margin: const EdgeInsets.only(bottom: AppDimensions.spacingXL),
+      padding: const EdgeInsets.all(AppDimensions.spacing),
       decoration: BoxDecoration(
-        color: isCritical
-            ? AppColors.error.withValues(alpha: 0.1)
-            : AppColors.warning.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(AppDimensions.radiusM),
-        border: Border.all(
-          color: isCritical
-              ? AppColors.error.withValues(alpha: 0.3)
-              : AppColors.warning.withValues(alpha: 0.3),
-        ),
+        color: color.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(AppDimensions.cardRadius),
       ),
       child: Row(
         children: [
-          Icon(
-            isCritical ? Icons.error : Icons.warning_amber,
-            color: isCritical ? AppColors.error : AppColors.warning,
-            size: 24,
-          ),
+          Icon(isCritical ? Icons.error : Icons.warning_amber, color: color),
           const SizedBox(width: AppDimensions.spacingM),
           Expanded(
             child: Text(
               isCritical
                   ? S.of(context)?.storageWarningCritical ?? 'Storage is critically low. Please clean up to free space.'
                   : S.of(context)?.storageWarningHigh ?? 'Storage usage is high. Consider cleaning up old files.',
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
               // Orange/red text on its own 10% tint is below 4.5:1; the
-              // colored icon and border carry the severity.
-              style: TextStyle(
-                fontSize: 13,
-                height: 1.4,
+              // colored icon carries the severity.
+              style: AppTextStyles.bodyMedium.copyWith(
                 color: context.textPrimary,
               ),
             ),
@@ -353,50 +300,20 @@ class _SmartCleanupSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cardColor = context.surfaceColor;
-    final textColor = context.textPrimary;
-
-    return Material(
-      color: cardColor,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-            child: Row(
-              children: [
-                Icon(
-                  Icons.auto_fix_high,
-                  color: AppColors.primaryOf(context),
-                  size: 20,
-                ),
-                const SizedBox(width: AppDimensions.spacingS),
-                Text(
-                  S.of(context)?.storageSmartCleanup ?? 'Smart Cleanup',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 16,
-                    height: 1.3,
-                    fontWeight: FontWeight.w600,
-                    color: textColor,
-                  ),
-                ),
-              ],
-            ),
+    final shown = state.recommendations
+        .where((r) => r.type != CleanupRecommendationType.roomSpecific)
+        .take(3)
+        .toList();
+    if (shown.isEmpty) return const SizedBox.shrink();
+    return SettingsGroup(
+      title: S.of(context)?.storageSmartCleanup ?? 'Smart Cleanup',
+      children: [
+        for (final recommendation in shown)
+          _RecommendationTile(
+            recommendation: recommendation,
+            isCleaning: state.isCleaning,
           ),
-          ...state.recommendations
-              .where((r) => r.type != CleanupRecommendationType.roomSpecific)
-              .take(3)
-              .map(
-                (rec) => _RecommendationTile(
-                  recommendation: rec,
-                  isCleaning: state.isCleaning,
-                ),
-              ),
-          const SizedBox(height: AppDimensions.spacingS),
-        ],
-      ),
+      ],
     );
   }
 }
@@ -412,53 +329,34 @@ class _RecommendationTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final secondaryColor = context.textSecondary;
-
-    IconData icon;
-    Color color;
-    switch (recommendation.type) {
-      case CleanupRecommendationType.oldMedia:
-        icon = Icons.history;
-        color = AppColors.info;
-        break;
-      case CleanupRecommendationType.largeFiles:
-        icon = Icons.file_present;
-        color = AppColors.warning;
-        break;
-      case CleanupRecommendationType.cache:
-        icon = Icons.cached;
-        color = AppColors.success;
-        break;
-      case CleanupRecommendationType.roomSpecific:
-        icon = Icons.chat;
-        color = AppColors.primaryOf(context);
-        break;
-    }
-
-    return ListTile(
-      leading: meIconBox(context, icon, color: color),
-      title: Text(
-        recommendation.title,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(fontSize: 15, height: 1.3, color: context.textPrimary),
+    final l10n = S.of(context);
+    // The service has no context, so its own titles are always English.
+    final (icon, title) = switch (recommendation.type) {
+      CleanupRecommendationType.oldMedia => (
+        Icons.history,
+        l10n?.storageOldMediaFiles,
       ),
-      subtitle: Text(
-        recommendation.description,
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(fontSize: 12, height: 1.4, color: secondaryColor),
+      CleanupRecommendationType.largeFiles => (
+        Icons.file_present_outlined,
+        l10n?.storageLargeFiles,
       ),
+      CleanupRecommendationType.cache => (Icons.cached, l10n?.storageAppCache),
+      CleanupRecommendationType.roomSpecific => (Icons.chat_outlined, null),
+    };
+
+    return SettingsRow(
+      icon: icon,
+      title: title ?? recommendation.title,
+      subtitle: recommendation.description,
       trailing: TextButton(
         onPressed: isCleaning ? null : () => _confirmCleanup(context),
         child: Text(
           recommendation.formattedSize,
-          style: TextStyle(
+          style: AppTextStyles.buttonText.copyWith(
             // Plain brand text is about 4.0:1 on white; use the 4.5:1 shade.
             color: isCleaning
-                ? secondaryColor
+                ? context.textSecondary
                 : AppColors.primaryOnTintOf(context),
-            fontWeight: FontWeight.w600,
           ),
         ),
       ),
@@ -492,112 +390,54 @@ class _RoomStorageSection extends StatefulWidget {
 
 class _RoomStorageSectionState extends State<_RoomStorageSection> {
   bool _showAll = false;
-  StorageManagementState get state => widget.state;
+
+  void _openRoom(RoomStorageRankItem room) {
+    final bloc = context.read<StorageManagementBloc>();
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => BlocProvider.value(
+          value: bloc,
+          child: RoomStorageDetailPage(
+            roomId: room.roomId,
+            roomName: room.roomName,
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    final cardColor = context.surfaceColor;
-    final textColor = context.textPrimary;
-    final secondaryColor = context.textSecondary;
+    final l10n = S.of(context);
+    final rooms = widget.state.roomStorageList;
+    if (rooms.isEmpty) return const SizedBox.shrink();
 
-    if (state.roomStorageList.isEmpty) return const SizedBox.shrink();
-
-    return Material(
-      color: cardColor,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-            child: Text(
-              S.of(context)?.roomStorageRanking ?? 'Room Storage',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-                height: 1.3,
-                color: textColor,
-              ),
-            ),
+    return SettingsGroup(
+      title: l10n?.roomStorageRanking ?? 'Room Storage',
+      hasIcons: false,
+      children: [
+        for (final room in rooms.take(_showAll ? rooms.length : 5))
+          SettingsRow(
+            title: room.roomName,
+            subtitle:
+                l10n?.mediaItemsCount(room.mediaCount) ??
+                '${room.mediaCount} files',
+            value: room.formattedSize,
+            onTap: () => _openRoom(room),
           ),
-          ...state.roomStorageList
-              .take(_showAll ? state.roomStorageList.length : 5)
-              .map(
-                (room) => ListTile(
-                  title: Text(
-                    room.roomName,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 15,
-                      height: 1.3,
-                      color: textColor,
-                    ),
-                  ),
-                  subtitle: Text(
-                    S.of(context)?.mediaItemsCount(room.mediaCount) ??
-                        '${room.mediaCount} files',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 12,
-                      height: 1.3,
-                      color: secondaryColor,
-                    ),
-                  ),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        room.formattedSize,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 14,
-                          height: 1.3,
-                          color: secondaryColor,
-                        ),
-                      ),
-                      const SizedBox(width: AppDimensions.spacingXS),
-                      Icon(AppIcons.chevron, size: 20, color: secondaryColor),
-                    ],
-                  ),
-                  onTap: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => BlocProvider.value(
-                          value: context.read<StorageManagementBloc>(),
-                          child: RoomStorageDetailPage(
-                            roomId: room.roomId,
-                            roomName: room.roomName,
-                          ),
-                        ),
-                      ),
-                    );
-                  },
-                ),
+        if (!_showAll && rooms.length > 5)
+          ListTile(
+            title: Text(
+              l10n?.storageViewAllRooms(rooms.length) ??
+                  'View all ${rooms.length} rooms',
+              style: AppTextStyles.bodyMedium.copyWith(
+                color: AppColors.primaryOnTintOf(context),
               ),
-          if (!_showAll && state.roomStorageList.length > 5)
-            ListTile(
-              title: Text(
-                S
-                        .of(context)
-                        ?.storageViewAllRooms(state.roomStorageList.length) ??
-                    'View all ${state.roomStorageList.length} rooms',
-                style: TextStyle(
-                  fontSize: 14,
-                  color: AppColors.primaryOnTintOf(context),
-                ),
-                textAlign: TextAlign.center,
-              ),
-              onTap: () {
-                setState(() => _showAll = true);
-              },
+              textAlign: TextAlign.center,
             ),
-          const SizedBox(height: AppDimensions.spacingS),
-        ],
-      ),
+            onTap: () => setState(() => _showAll = true),
+          ),
+      ],
     );
   }
 }
@@ -610,112 +450,52 @@ class _StorageSettingsSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cardColor = context.surfaceColor;
-    final textColor = context.textPrimary;
-    final secondaryColor = context.textSecondary;
+    final l10n = S.of(context);
     final config = state.storageConfig ?? const StorageConfig();
+    final bloc = context.read<StorageManagementBloc>();
 
-    return Material(
-      color: cardColor,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-            child: Text(
-              S.of(context)?.storageSettings ?? 'Storage Settings',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 16,
-                height: 1.3,
-                fontWeight: FontWeight.w600,
-                color: textColor,
-              ),
-            ),
-          ),
-          SwitchListTile(
-            title: Text(
-              S.of(context)?.storageAutoCleanup ?? 'Auto Cleanup',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 15, height: 1.3, color: textColor),
-            ),
-            subtitle: Text(
-              S.of(context)?.storageAutoCleanupDesc(config.autoCleanupDays) ??
-                  'Automatically clean files older than ${config.autoCleanupDays} days',
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 12,
-                height: 1.4,
-                color: secondaryColor,
-              ),
-            ),
-            value: config.autoCleanupEnabled,
-            activeTrackColor: AppColors.primaryOf(context),
-            onChanged: (value) {
-              context.read<StorageManagementBloc>().add(
-                UpdateStorageConfig(autoCleanupEnabled: value),
-              );
-            },
-          ),
-          Divider(height: 1, indent: 16, color: context.dividerThin),
-          ListTile(
-            title: Text(
-              S.of(context)?.storageCleanupPeriod ?? 'Cleanup Period',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 15, height: 1.3, color: textColor),
-            ),
-            trailing: DropdownButton<int>(
-              value: config.autoCleanupDays,
-              underline: const SizedBox.shrink(),
-              items: [30, 60, 90, 180, 365].map((days) {
-                return DropdownMenuItem(
+    return SettingsGroup(
+      title: l10n?.storageSettings ?? 'Storage Settings',
+      hasIcons: false,
+      children: [
+        SettingsSwitchRow(
+          title: l10n?.storageAutoCleanup ?? 'Auto Cleanup',
+          subtitle:
+              l10n?.storageAutoCleanupDesc(config.autoCleanupDays) ??
+              'Automatically clean files older than ${config.autoCleanupDays} days',
+          value: config.autoCleanupEnabled,
+          onChanged: (value) =>
+              bloc.add(UpdateStorageConfig(autoCleanupEnabled: value)),
+        ),
+        SettingsRow(
+          title: l10n?.storageCleanupPeriod ?? 'Cleanup Period',
+          trailing: DropdownButton<int>(
+            value: config.autoCleanupDays,
+            underline: const SizedBox.shrink(),
+            items: [
+              for (final days in [30, 60, 90, 180, 365])
+                DropdownMenuItem(
                   value: days,
-                  child: Text(S.of(context)?.storageDays(days) ?? '$days days'),
-                );
-              }).toList(),
-              onChanged: (days) {
-                if (days != null) {
-                  context.read<StorageManagementBloc>().add(
-                    UpdateStorageConfig(autoCleanupDays: days),
-                  );
-                }
-              },
-            ),
-          ),
-          Divider(height: 1, indent: 16, color: context.dividerThin),
-          SwitchListTile(
-            title: Text(
-              S.of(context)?.storagePreserveThumbnails ?? 'Preserve Thumbnails',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 15, height: 1.3, color: textColor),
-            ),
-            subtitle: Text(
-              S.of(context)?.storagePreserveThumbnailsDesc ??
-                  'Keep image thumbnails during cleanup',
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 12,
-                height: 1.4,
-                color: secondaryColor,
-              ),
-            ),
-            value: config.preserveThumbnails,
-            activeTrackColor: AppColors.primaryOf(context),
-            onChanged: (value) {
-              context.read<StorageManagementBloc>().add(
-                UpdateStorageConfig(preserveThumbnails: value),
-              );
+                  child: Text(l10n?.storageDays(days) ?? '$days days'),
+                ),
+            ],
+            onChanged: (days) {
+              if (days != null) {
+                bloc.add(UpdateStorageConfig(autoCleanupDays: days));
+              }
             },
           ),
-          const SizedBox(height: AppDimensions.spacingS),
-        ],
-      ),
+        ),
+        SettingsSwitchRow(
+          title: l10n?.storagePreserveThumbnails ?? 'Preserve Thumbnails',
+          subtitle:
+              l10n?.storagePreserveThumbnailsDesc ??
+              'Keep image thumbnails during cleanup',
+          value: config.preserveThumbnails,
+          onChanged: (value) =>
+              bloc.add(UpdateStorageConfig(preserveThumbnails: value)),
+        ),
+      ],
     );
   }
 }
@@ -728,40 +508,22 @@ class _ClearCacheButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cardColor = context.surfaceColor;
-
-    return Material(
-      color: cardColor,
-      child: ListTile(
-        leading: Icon(
-          Icons.cleaning_services,
-          color: AppColors.primaryOf(context),
+    return SettingsGroup(
+      children: [
+        SettingsRow(
+          icon: Icons.cleaning_services_outlined,
+          title: S.of(context)?.clearCache ?? 'Clear Cache',
+          value: state.storageInfo?.formattedCache,
+          trailing: state.isCleaning
+              ? const SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : null,
+          onTap: state.isCleaning ? null : () => _confirmClearCache(context),
         ),
-        title: Text(
-          S.of(context)?.clearCache ?? 'Clear Cache',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(height: 1.3, color: context.textPrimary),
-        ),
-        subtitle: Text(
-          state.storageInfo?.formattedCache ?? '',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            color: context.textSecondary,
-            fontSize: 12,
-            height: 1.3,
-          ),
-        ),
-        trailing: state.isCleaning
-            ? const SizedBox(
-                width: AppDimensions.spacingL,
-                height: 20,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              )
-            : const Icon(AppIcons.chevron),
-        onTap: state.isCleaning ? null : () => _confirmClearCache(context),
-      ),
+      ],
     );
   }
 

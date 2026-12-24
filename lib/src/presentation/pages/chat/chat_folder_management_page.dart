@@ -4,6 +4,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_text_styles.dart';
+import '../../../core/theme/chat_card_decoration.dart';
 import '../../../domain/entities/chat_folder_entity.dart';
 import '../../blocs/chat_folder/chat_folder_bloc.dart';
 import '../../blocs/chat_folder/chat_folder_event.dart';
@@ -39,18 +41,29 @@ class ChatFolderManagementPage extends StatelessWidget {
       ),
       body: BlocBuilder<ChatFolderBloc, ChatFolderState>(
         builder: (context, state) {
+          if (state.folders.isEmpty && state.error != null) {
+            return N42EmptyState(
+              icon: Icons.error_outline,
+              title: l10n?.commonLoadFailed ?? 'Failed to load',
+              buttonText: l10n?.commonRetry ?? 'Retry',
+              onButtonPressed: () =>
+                  context.read<ChatFolderBloc>().add(const LoadChatFolders()),
+            );
+          }
+          if (state.folders.isEmpty && state.isLoading) {
+            return const Center(child: CircularProgressIndicator());
+          }
           return ListView(
+            padding: const EdgeInsets.all(AppDimensions.spacing),
             children: [
               // 系统文件夹
               _buildSectionHeader(
                 context,
                 l10n?.chatFolderSystem ?? 'System Folders',
               ),
-              ...state.systemFolders.map(
-                (folder) => _buildFolderTile(context, folder, isSystem: true),
-              ),
+              _buildFolderCard(context, state.systemFolders, isSystem: true),
 
-              const SizedBox(height: AppDimensions.spacing),
+              const SizedBox(height: AppDimensions.spacingXL),
 
               // 自定义文件夹
               _buildSectionHeader(
@@ -58,30 +71,14 @@ class ChatFolderManagementPage extends StatelessWidget {
                 l10n?.chatFolderCustom ?? 'Custom Folders',
               ),
               if (state.customFolders.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.all(AppDimensions.spacingXXL),
-                  child: Center(
-                    child: Column(
-                      children: [
-                        Icon(
-                          Icons.folder_outlined,
-                          size: 48,
-                          color: context.dividerColor,
-                        ),
-                        const SizedBox(height: AppDimensions.spacingS),
-                        Text(
-                          l10n?.chatFolderEmpty ?? 'No custom folders yet',
-                          style: TextStyle(color: context.textSecondary),
-                        ),
-                      ],
-                    ),
-                  ),
+                N42EmptyState(
+                  icon: Icons.folder_outlined,
+                  title: l10n?.chatFolderEmpty ?? 'No custom folders yet',
+                  buttonText: l10n?.chatFolderCreate ?? 'Create Folder',
+                  onButtonPressed: () => _showCreateDialog(context, l10n),
                 )
               else
-                ...state.customFolders.map(
-                  (folder) =>
-                      _buildFolderTile(context, folder, isSystem: false),
-                ),
+                _buildFolderCard(context, state.customFolders, isSystem: false),
             ],
           );
         },
@@ -91,13 +88,29 @@ class ChatFolderManagementPage extends StatelessWidget {
 
   Widget _buildSectionHeader(BuildContext context, String title) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+      padding: const EdgeInsets.only(bottom: AppDimensions.spacingS),
       child: Text(
         title,
-        style: TextStyle(
-          fontSize: 13,
-          fontWeight: FontWeight.w500,
-          color: context.textSecondary,
+        style: AppTextStyles.bodySmall.copyWith(color: context.textSupporting),
+      ),
+    );
+  }
+
+  Widget _buildFolderCard(
+    BuildContext context,
+    List<ChatFolderEntity> folders, {
+    required bool isSystem,
+  }) {
+    return Container(
+      decoration: chatCardDecoration(context),
+      clipBehavior: Clip.antiAlias,
+      child: Material(
+        type: MaterialType.transparency,
+        child: Column(
+          children: [
+            for (final folder in folders)
+              _buildFolderTile(context, folder, isSystem: isSystem),
+          ],
         ),
       ),
     );
@@ -108,68 +121,49 @@ class ChatFolderManagementPage extends StatelessWidget {
     ChatFolderEntity folder, {
     required bool isSystem,
   }) {
-    return Container(
-      margin: const EdgeInsets.symmetric(
-        horizontal: AppDimensions.spacing,
-        vertical: 2,
+    return ListTile(
+      leading: Text(folder.icon ?? '📁', style: AppTextStyles.headlineMedium),
+      title: Text(
+        folder.name,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: AppTextStyles.bodyMedium.copyWith(color: context.textPrimary),
       ),
-      decoration: BoxDecoration(
-        color: context.surfaceColor,
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: ListTile(
-        leading: Text(
-          folder.icon ?? '📁',
-          style: const TextStyle(fontSize: 20),
-        ),
-        title: Text(
-          folder.name,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontSize: 15,
-            height: 1.3,
-            color: context.textPrimary,
-          ),
-        ),
-        subtitle: isSystem
-            ? Text(
-                _getFilterDescription(folder.filter, S.of(context)),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 12,
-                  height: 1.3,
-                  color: context.textSecondary,
-                ),
-              )
-            : null,
-        trailing: isSystem
-            ? null
-            : Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  IconButton(
-                    icon: Icon(
-                      Icons.edit_outlined,
-                      size: 18,
-                      color: context.textSecondary,
-                    ),
-                    tooltip: S.of(context)?.chatFolderEdit ?? 'Edit Folder',
-                    onPressed: () => _showEditDialog(context, folder),
-                  ),
-                  IconButton(
-                    icon: const Icon(
-                      Icons.delete_outline,
-                      size: 18,
-                      color: AppColors.error,
-                    ),
-                    tooltip: S.of(context)?.commonDelete ?? 'Delete',
-                    onPressed: () => _confirmDelete(context, folder),
-                  ),
-                ],
+      subtitle: isSystem
+          ? Text(
+              _getFilterDescription(folder.filter, S.of(context)),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTextStyles.bodySmall.copyWith(
+                color: context.textSupporting,
               ),
-      ),
+            )
+          : null,
+      trailing: isSystem
+          ? null
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  icon: Icon(
+                    Icons.edit_outlined,
+                    size: AppDimensions.spacingL,
+                    color: context.textSecondary,
+                  ),
+                  tooltip: S.of(context)?.chatFolderEdit ?? 'Edit Folder',
+                  onPressed: () => _showEditDialog(context, folder),
+                ),
+                IconButton(
+                  icon: const Icon(
+                    Icons.delete_outline,
+                    size: AppDimensions.spacingL,
+                    color: AppColors.error,
+                  ),
+                  tooltip: S.of(context)?.commonDelete ?? 'Delete',
+                  onPressed: () => _confirmDelete(context, folder),
+                ),
+              ],
+            ),
     );
   }
 

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/extensions/context_extension.dart';
 import 'match3_logic.dart';
 
 class Match3Board extends StatelessWidget {
@@ -37,7 +38,7 @@ class Match3Board extends StatelessWidget {
               itemBuilder: (context, index) {
                 final r = index ~/ Match3Logic.cols;
                 final c = index % Match3Logic.cols;
-                return _buildGem(r, c, cellSize);
+                return _buildGem(context, r, c, cellSize);
               },
             ),
           ),
@@ -46,7 +47,7 @@ class Match3Board extends StatelessWidget {
     );
   }
 
-  Widget _buildGem(int r, int c, double cellSize) {
+  Widget _buildGem(BuildContext context, int r, int c, double cellSize) {
     final gem = logic.board[r][c];
     final isSelected = logic.selectedRow == r && logic.selectedCol == c;
 
@@ -75,10 +76,7 @@ class Match3Board extends StatelessWidget {
           color: _gemColor(gem),
           borderRadius: BorderRadius.circular(cellSize * 0.2),
           border: isSelected
-              ? Border.all(color: Colors.white, width: 2.5)
-              : null,
-          boxShadow: isSelected
-              ? [BoxShadow(color: Colors.white.withValues(alpha: 0.5), blurRadius: 6)]
+              ? Border.all(color: context.textPrimary, width: 2.5)
               : null,
         ),
         child: Center(
@@ -97,25 +95,39 @@ class Match3Board extends StatelessWidget {
 
   Color _gemColor(int gem) {
     switch (gem) {
-      case 0: return Colors.red[400]!;
-      case 1: return Colors.blue[400]!;
-      case 2: return Colors.green[400]!;
-      case 3: return Colors.amber[400]!;
-      case 4: return Colors.purple[400]!;
-      case 5: return Colors.orange[400]!;
-      default: return Colors.grey[300]!;
+      case 0:
+        return Colors.red[400]!;
+      case 1:
+        return Colors.blue[400]!;
+      case 2:
+        return Colors.green[400]!;
+      case 3:
+        return Colors.amber[400]!;
+      case 4:
+        return Colors.purple[400]!;
+      case 5:
+        return Colors.orange[400]!;
+      default:
+        return Colors.grey[300]!;
     }
   }
 
   String _gemEmoji(int gem) {
     switch (gem) {
-      case 0: return '❤️';
-      case 1: return '💎';
-      case 2: return '🟢';
-      case 3: return '⭐';
-      case 4: return '🔮';
-      case 5: return '🔶';
-      default: return '?';
+      case 0:
+        return '❤️';
+      case 1:
+        return '💎';
+      case 2:
+        return '🟢';
+      case 3:
+        return '⭐';
+      case 4:
+        return '🔮';
+      case 5:
+        return '🔶';
+      default:
+        return '?';
     }
   }
 }

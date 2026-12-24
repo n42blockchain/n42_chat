@@ -4,6 +4,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_text_styles.dart';
+import '../../../core/theme/chat_card_decoration.dart';
 import '../../../core/theme/chat_colors.dart';
 import '../../../domain/entities/points/points_config.dart';
 import '../../../domain/entities/points/reward_rule.dart';
@@ -12,6 +14,8 @@ import '../../blocs/points/points_bloc.dart';
 import '../../blocs/points/points_event.dart';
 import '../../blocs/points/points_state.dart';
 import '../../../core/theme/app_dimensions.dart';
+import '../../widgets/common/common_widgets.dart';
+import '../../widgets/community/community_parts.dart';
 
 /// Admin configuration page for the points system.
 ///
@@ -42,6 +46,7 @@ class _PointsAdminPageState extends State<PointsAdminPage> {
   bool _isDirty = false;
   bool _isSaving = false;
   bool _hasAppliedInitialConfig = false;
+  bool _loadFailed = false;
 
   @override
   void initState() {
@@ -50,6 +55,10 @@ class _PointsAdminPageState extends State<PointsAdminPage> {
     _symbolController = TextEditingController();
     _dailyLimitController = TextEditingController();
 
+    _loadConfig();
+  }
+
+  void _loadConfig() {
     context.read<PointsBloc>().add(PointsLoadConfig(roomId: widget.roomId));
   }
 
@@ -105,181 +114,176 @@ class _PointsAdminPageState extends State<PointsAdminPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: context.pageBackground,
-      appBar: AppBar(
-        title: const Text('Points Settings'),
-        backgroundColor: context.navBarColor,
-        elevation: 0.5,
-        actions: [
-          if (_isDirty)
-            TextButton(
-              onPressed: _save,
-              child: Text(
-                'Save',
-                style: TextStyle(
-                  color: AppColors.primaryOnTintOf(context),
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-        ],
-      ),
-      body: BlocConsumer<PointsBloc, PointsState>(
+      appBar: const N42AppBar(title: 'Points Settings'),
+      body: BlocListener<PointsBloc, PointsState>(
         listener: (context, state) {
-          final shouldApplyInitialConfig =
-              !_hasAppliedInitialConfig &&
+          if (state.status == PointsStatus.loaded &&
               state.config != null &&
-              state.status == PointsStatus.loaded;
-          final shouldApplySavedConfig =
-              _isSaving &&
-              state.config != null &&
-              state.status == PointsStatus.loaded;
-
-          if (shouldApplyInitialConfig || shouldApplySavedConfig) {
-            _applyConfig(state.config!);
+              (!_hasAppliedInitialConfig || _isSaving)) {
             _hasAppliedInitialConfig = true;
             _isSaving = false;
-          }
-          if (state.status == PointsStatus.error) {
-            if (_isSaving) {
-              setState(() => _isSaving = false);
+            _applyConfig(state.config!);
+          } else if (state.status == PointsStatus.error) {
+            if (!_hasAppliedInitialConfig) {
+              setState(() => _loadFailed = true);
+              return;
             }
+            if (!_isSaving) return;
+            setState(() => _isSaving = false);
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
                 content: Text(
                   state.errorMessage ?? 'Failed to save configuration',
                 ),
-                backgroundColor: AppColors.error,
+                backgroundColor: AppColors.errorFill,
               ),
             );
           }
         },
-        builder: (context, state) {
-          if (state.isLoading && state.config == null) {
-            return const Center(child: CircularProgressIndicator());
-          }
+        child: _buildBody(context),
+      ),
+    );
+  }
 
-          return ListView(
-            padding: const EdgeInsets.all(AppDimensions.spacing),
-            children: [
-              _buildSection(
-                title: 'General',
-                children: [
-                  _buildSwitchTile(
-                    title: 'Enable Points System',
-                    subtitle:
-                        'Turn on points earning and rewards for this room',
-                    value: _isEnabled,
-                    onChanged: (v) {
-                      setState(() => _isEnabled = v);
-                      _markDirty();
-                    },
-                  ),
-                  _buildTextField(
-                    label: 'Points Name',
-                    controller: _nameController,
-                    hint: 'e.g. Points, Tokens, Stars',
-                  ),
-                  const SizedBox(height: AppDimensions.spacingM),
-                  _buildTextField(
-                    label: 'Points Symbol',
-                    controller: _symbolController,
-                    hint: 'e.g. PTS, TKN',
-                    maxLength: 5,
-                  ),
-                ],
-              ),
-              const SizedBox(height: AppDimensions.spacing),
-              _buildSection(
-                title: 'Features',
-                children: [
-                  _buildSwitchTile(
-                    title: 'Show Leaderboard',
-                    subtitle: 'Display public rankings for room members',
-                    value: _showLeaderboard,
-                    onChanged: (v) {
-                      setState(() => _showLeaderboard = v);
-                      _markDirty();
-                    },
-                  ),
-                  _buildSwitchTile(
-                    title: 'Allow Transfers',
-                    subtitle: 'Let members transfer points to each other',
-                    value: _allowTransfers,
-                    onChanged: (v) {
-                      setState(() => _allowTransfers = v);
-                      _markDirty();
-                    },
-                  ),
-                  _buildTextField(
-                    label: 'Daily Earn Limit',
-                    controller: _dailyLimitController,
-                    hint: 'No limit',
-                    keyboardType: TextInputType.number,
-                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                  ),
-                ],
-              ),
-              const SizedBox(height: AppDimensions.spacing),
-              _buildSection(
-                title: 'Reward Rules',
-                trailing: IconButton(
-                  tooltip:
-                      S.of(context)?.a11yPointsAddRule ?? 'Add reward rule',
-                  icon: Icon(
-                    Icons.add_circle_outline,
-                    color: AppColors.primaryOf(context),
-                  ),
-                  onPressed: _showAddRuleDialog,
+  Widget _buildBody(BuildContext context) {
+    // Until the room's own values are known there is nothing to edit: saving
+    // the defaults would overwrite them.
+    if (!_hasAppliedInitialConfig) {
+      return _loadFailed
+          ? CommunityErrorState(
+              onRetry: () {
+                setState(() => _loadFailed = false);
+                _loadConfig();
+              },
+            )
+          : const CommunityListSkeleton(leading: false);
+    }
+
+    return Column(
+      children: [
+        Expanded(
+          child: AbsorbPointer(
+            absorbing: _isSaving,
+            child: ListView(
+              padding: const EdgeInsets.all(AppDimensions.spacing),
+              children: [
+                _buildSection(
+                  title: 'General',
+                  children: [
+                    _buildSwitchTile(
+                      title: 'Enable Points System',
+                      subtitle:
+                          'Turn on points earning and rewards for this room',
+                      value: _isEnabled,
+                      onChanged: (v) {
+                        setState(() => _isEnabled = v);
+                        _markDirty();
+                      },
+                    ),
+                    _buildTextField(
+                      label: 'Points Name',
+                      controller: _nameController,
+                      hint: 'e.g. Points, Tokens, Stars',
+                    ),
+                    const SizedBox(height: AppDimensions.spacingM),
+                    _buildTextField(
+                      label: 'Points Symbol',
+                      controller: _symbolController,
+                      hint: 'e.g. PTS, TKN',
+                      maxLength: 5,
+                    ),
+                  ],
                 ),
-                children: [
-                  if (_rules.isEmpty)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                        vertical: AppDimensions.spacing,
-                      ),
-                      child: Center(
-                        child: Text(
-                          'No rules configured',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 14,
-                            height: 1.3,
-                            color: context.textSecondary,
-                          ),
+                const SizedBox(height: AppDimensions.spacing),
+                _buildSection(
+                  title: 'Features',
+                  children: [
+                    _buildSwitchTile(
+                      title: 'Show Leaderboard',
+                      subtitle: 'Display public rankings for room members',
+                      value: _showLeaderboard,
+                      onChanged: (v) {
+                        setState(() => _showLeaderboard = v);
+                        _markDirty();
+                      },
+                    ),
+                    _buildSwitchTile(
+                      title: 'Allow Transfers',
+                      subtitle: 'Let members transfer points to each other',
+                      value: _allowTransfers,
+                      onChanged: (v) {
+                        setState(() => _allowTransfers = v);
+                        _markDirty();
+                      },
+                    ),
+                    _buildTextField(
+                      label: 'Daily Earn Limit',
+                      controller: _dailyLimitController,
+                      hint: 'No limit',
+                      keyboardType: TextInputType.number,
+                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppDimensions.spacing),
+                _buildSection(
+                  title: 'Reward Rules',
+                  trailing: IconButton(
+                    tooltip:
+                        S.of(context)?.a11yPointsAddRule ?? 'Add reward rule',
+                    icon: Icon(
+                      Icons.add_circle_outline,
+                      color: AppColors.primaryOf(context),
+                    ),
+                    onPressed: _showAddRuleDialog,
+                  ),
+                  children: [
+                    if (_rules.isEmpty)
+                      Text(
+                        'No rules configured',
+                        style: AppTextStyles.bodyMedium.copyWith(
+                          color: context.textSecondary,
+                        ),
+                      )
+                    else
+                      ..._rules.asMap().entries.map(
+                        (entry) => _RuleTile(
+                          rule: entry.value,
+                          onToggle: (enabled) {
+                            setState(() {
+                              _rules[entry.key] = RewardRule(
+                                id: entry.value.id,
+                                action: entry.value.action,
+                                points: entry.value.points,
+                                dailyLimit: entry.value.dailyLimit,
+                                cooldown: entry.value.cooldown,
+                                isEnabled: enabled,
+                              );
+                            });
+                            _markDirty();
+                          },
+                          onDelete: () {
+                            setState(() => _rules.removeAt(entry.key));
+                            _markDirty();
+                          },
                         ),
                       ),
-                    )
-                  else
-                    ..._rules.asMap().entries.map(
-                      (entry) => _RuleTile(
-                        rule: entry.value,
-                        isDark: context.isDarkMode,
-                        onToggle: (enabled) {
-                          setState(() {
-                            _rules[entry.key] = RewardRule(
-                              id: entry.value.id,
-                              action: entry.value.action,
-                              points: entry.value.points,
-                              dailyLimit: entry.value.dailyLimit,
-                              cooldown: entry.value.cooldown,
-                              isEnabled: enabled,
-                            );
-                          });
-                          _markDirty();
-                        },
-                        onDelete: () {
-                          setState(() => _rules.removeAt(entry.key));
-                          _markDirty();
-                        },
-                      ),
-                    ),
-                ],
-              ),
-            ],
-          );
-        },
-      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (_isDirty)
+          CommunityBottomBar(
+            child: N42Button.primary(
+              text: S.of(context)?.commonSave ?? 'Save',
+              size: N42ButtonSize.large,
+              isLoading: _isSaving,
+              onPressed: _save,
+            ),
+          ),
+      ],
     );
   }
 
@@ -294,29 +298,20 @@ class _PointsAdminPageState extends State<PointsAdminPage> {
   }) {
     return Container(
       padding: const EdgeInsets.all(AppDimensions.spacing),
-      decoration: BoxDecoration(
-        color: context.surfaceColor,
-        borderRadius: BorderRadius.circular(AppDimensions.radiusL),
-      ),
+      decoration: chatCardDecoration(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Flexible(
+              Expanded(
                 child: Text(
                   title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 15,
-                    height: 1.3,
-                    fontWeight: FontWeight.w600,
+                  style: AppTextStyles.headlineSmall.copyWith(
                     color: context.textPrimary,
                   ),
                 ),
               ),
-              const Spacer(),
               ?trailing,
             ],
           ),
@@ -347,29 +342,20 @@ class _PointsAdminPageState extends State<PointsAdminPage> {
               children: [
                 Text(
                   title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 14,
-                    height: 1.3,
-                    fontWeight: FontWeight.w500,
+                  style: AppTextStyles.bodyMedium.copyWith(
                     color: context.textPrimary,
                   ),
                 ),
-                const SizedBox(height: 2),
                 Text(
                   subtitle,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 12,
-                    height: 1.4,
+                  style: AppTextStyles.bodySmall.copyWith(
                     color: context.textSecondary,
                   ),
                 ),
               ],
             ),
           ),
+          const SizedBox(width: AppDimensions.spacingM),
           Switch(
             value: value,
             onChanged: onChanged,
@@ -393,14 +379,7 @@ class _PointsAdminPageState extends State<PointsAdminPage> {
       children: [
         Text(
           label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontSize: 13,
-            height: 1.3,
-            fontWeight: FontWeight.w500,
-            color: context.textSecondary,
-          ),
+          style: AppTextStyles.bodySmall.copyWith(color: context.textSecondary),
         ),
         const SizedBox(height: 6),
         TextField(
@@ -409,24 +388,17 @@ class _PointsAdminPageState extends State<PointsAdminPage> {
           keyboardType: keyboardType,
           inputFormatters: inputFormatters,
           onChanged: (_) => _markDirty(),
-          style: TextStyle(
-            fontSize: 14,
-            height: 1.3,
-            color: context.textPrimary,
-          ),
+          style: AppTextStyles.bodyMedium.copyWith(color: context.textPrimary),
           decoration: InputDecoration(
             hintText: hint,
             hintStyle: TextStyle(color: context.textSecondary),
             filled: true,
             fillColor: ChatColors.of(context).formFieldFill,
             border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(AppDimensions.radiusM),
+              borderRadius: BorderRadius.circular(AppDimensions.buttonRadius),
               borderSide: BorderSide.none,
             ),
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: AppDimensions.spacingM,
-              vertical: 10,
-            ),
+            contentPadding: const EdgeInsets.all(AppDimensions.spacingM),
             counterText: '',
           ),
         ),
@@ -459,12 +431,7 @@ class _PointsAdminPageState extends State<PointsAdminPage> {
                   children: [
                     Text(
                       'Action',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 13,
-                        height: 1.3,
-                        fontWeight: FontWeight.w500,
+                      style: AppTextStyles.bodySmall.copyWith(
                         color: context.textSecondary,
                       ),
                     ),
@@ -488,9 +455,7 @@ class _PointsAdminPageState extends State<PointsAdminPage> {
                             ).actionLabel,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 14,
-                              height: 1.3,
+                            style: AppTextStyles.bodyMedium.copyWith(
                               color: context.textPrimary,
                             ),
                           ),
@@ -533,7 +498,7 @@ class _PointsAdminPageState extends State<PointsAdminPage> {
               actions: [
                 TextButton(
                   onPressed: () => Navigator.of(dialogContext).pop(),
-                  child: const Text('Cancel'),
+                  child: Text(S.of(context)?.commonCancel ?? 'Cancel'),
                 ),
                 ElevatedButton(
                   style: ElevatedButton.styleFrom(
@@ -559,7 +524,7 @@ class _PointsAdminPageState extends State<PointsAdminPage> {
                     _markDirty();
                     Navigator.of(dialogContext).pop();
                   },
-                  child: const Text('Add'),
+                  child: Text(S.of(context)?.commonAdd ?? 'Add'),
                 ),
               ],
             );
@@ -574,81 +539,57 @@ class _PointsAdminPageState extends State<PointsAdminPage> {
   }
 }
 
-// =============================================================================
-// Private widgets
-// =============================================================================
-
 class _RuleTile extends StatelessWidget {
   final RewardRule rule;
-  final bool isDark;
   final ValueChanged<bool> onToggle;
   final VoidCallback onDelete;
 
   const _RuleTile({
     required this.rule,
-    required this.isDark,
     required this.onToggle,
     required this.onDelete,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: AppDimensions.spacingS),
-      padding: const EdgeInsets.all(AppDimensions.spacingM),
-      decoration: BoxDecoration(
-        color: AppColors.dividerThinOf(isDark),
-        borderRadius: BorderRadius.circular(AppDimensions.radiusM),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  rule.actionLabel,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 14,
-                    height: 1.3,
-                    fontWeight: FontWeight.w500,
-                    color: rule.isEnabled
-                        ? context.textPrimary
-                        : AppColors.textDisabled,
-                  ),
+    return Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                rule.actionLabel,
+                style: AppTextStyles.bodyMedium.copyWith(
+                  color: rule.isEnabled
+                      ? context.textPrimary
+                      : context.textSecondary,
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  _buildSubtitle(),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 12,
-                    height: 1.3,
-                    color: context.textSupporting,
-                  ),
+              ),
+              Text(
+                _buildSubtitle(),
+                style: AppTextStyles.bodySmall.copyWith(
+                  color: context.textSecondary,
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-          Switch(
-            value: rule.isEnabled,
-            onChanged: onToggle,
-            activeTrackColor: AppColors.primaryOf(context),
+        ),
+        Switch(
+          value: rule.isEnabled,
+          onChanged: onToggle,
+          activeTrackColor: AppColors.primaryOf(context),
+        ),
+        IconButton(
+          tooltip: S.of(context)?.commonDelete ?? 'Delete',
+          icon: Icon(
+            Icons.delete_outline,
+            size: AppDimensions.iconSizeSmall,
+            color: context.textSecondary,
           ),
-          IconButton(
-            tooltip: S.of(context)?.commonDelete ?? 'Delete',
-            icon: Icon(
-              Icons.delete_outline,
-              size: 20,
-              color: context.textSupporting,
-            ),
-            onPressed: onDelete,
-          ),
-        ],
-      ),
+          onPressed: onDelete,
+        ),
+      ],
     );
   }
 
@@ -658,6 +599,6 @@ class _RuleTile extends StatelessWidget {
     if (rule.cooldown != null) {
       parts.add('${rule.cooldown!.inSeconds}s cooldown');
     }
-    return parts.join(' | ');
+    return parts.join(' · ');
   }
 }

@@ -17,7 +17,10 @@ import '../../blocs/group/group_event.dart';
 import '../../blocs/group/group_state.dart';
 import '../../helpers/bloc_message_helper.dart';
 import '../../widgets/common/common_widgets.dart';
+import '../../widgets/common/me_style_widgets.dart';
+import '../../widgets/community/community_parts.dart';
 import '../../../core/theme/app_dimensions.dart';
+import '../../../core/theme/app_text_styles.dart';
 
 /// Bot 设置页面
 class BotSettingsPage extends StatefulWidget {
@@ -30,8 +33,11 @@ class BotSettingsPage extends StatefulWidget {
 }
 
 class _BotSettingsPageState extends State<BotSettingsPage> {
+  late final GroupBloc _groupBloc;
+  late final bool _ownsGroupBloc;
   bool _enabled = false;
   bool _isLoading = true;
+  bool _loadFailed = false;
   bool _isSaving = false;
   bool _isTestingWebhook = false;
   bool _webhookEnabled = false;
@@ -45,11 +51,16 @@ class _BotSettingsPageState extends State<BotSettingsPage> {
   @override
   void initState() {
     super.initState();
+    // The /welcome command opens this page without a GroupBloc above it.
+    final inherited = context.read<GroupBloc?>();
+    _ownsGroupBloc = inherited == null;
+    _groupBloc = inherited ?? getIt<GroupBloc>();
     _loadConfig();
   }
 
   @override
   void dispose() {
+    if (_ownsGroupBloc) _groupBloc.close();
     _welcomeController.dispose();
     _webhookUrlController.dispose();
     _webhookSecretController.dispose();
@@ -96,15 +107,28 @@ class _BotSettingsPageState extends State<BotSettingsPage> {
       });
     } catch (_) {
       if (!mounted) return;
-      setState(() => _isLoading = false);
+      // Never show an empty form here: saving it would erase the real one.
+      setState(() {
+        _isLoading = false;
+        _loadFailed = true;
+      });
     }
+  }
+
+  void _retryLoad() {
+    setState(() {
+      _isLoading = true;
+      _loadFailed = false;
+    });
+    _loadConfig();
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = S.of(context);
 
-    return BlocConsumer<GroupBloc, GroupState>(
+    return BlocListener<GroupBloc, GroupState>(
+      bloc: _groupBloc,
       listener: (context, state) {
         if (!_isSaving) {
           return;
@@ -135,172 +159,170 @@ class _BotSettingsPageState extends State<BotSettingsPage> {
           );
         }
       },
-      builder: (context, state) => Scaffold(
-        appBar: N42AppBar(
-          title: l10n?.groupBotSettings ?? 'Bot Settings',
-          actions: [
-            TextButton(
-              onPressed: _isSaving ? null : _save,
-              child: Text(
-                l10n?.commonConfirm ?? 'Save',
-                style: TextStyle(color: AppColors.primaryOf(context)),
+      child: Scaffold(
+        appBar: N42AppBar(title: l10n?.groupBotSettings ?? 'Bot Settings'),
+        backgroundColor: context.pageBackground,
+        body: _isLoading
+            ? const CommunityListSkeleton(rows: 3, leading: false)
+            : _loadFailed
+            ? CommunityErrorState(onRetry: _retryLoad)
+            : Column(
+                children: [
+                  Expanded(
+                    child: CommunityTileTheme(
+                      child: ListView(
+                        padding: mePagePadding,
+                        children: _buildForm(l10n),
+                      ),
+                    ),
+                  ),
+                  CommunityBottomBar(
+                    child: N42Button.primary(
+                      text: l10n?.commonConfirm ?? 'Save',
+                      size: N42ButtonSize.large,
+                      isLoading: _isSaving,
+                      onPressed: _save,
+                    ),
+                  ),
+                ],
               ),
+      ),
+    );
+  }
+
+  List<Widget> _buildForm(S? l10n) {
+    const gap = SizedBox(height: AppDimensions.spacing);
+    return [
+      meGroupCard(
+        context,
+        children: [
+          SwitchListTile(
+            title: Text(l10n?.groupBotEnabled ?? 'Enable Bot'),
+            value: _enabled,
+            onChanged: (v) => setState(() => _enabled = v),
+          ),
+        ],
+      ),
+      if (_enabled) ...[
+        gap,
+        meGroupCard(
+          context,
+          children: [
+            _buildField(
+              label: l10n?.groupBotWelcomeMessage ?? 'Welcome Message Template',
+              hint: l10n?.groupBotWelcomeHint ?? 'Use {name} as placeholder',
+              controller: _welcomeController,
+              maxLines: 3,
             ),
           ],
         ),
-        backgroundColor: context.pageBackground,
-        body: _isLoading
-            ? const Center(child: CircularProgressIndicator())
-            : ListView(
-                children: [
-                  const SizedBox(height: 10),
-                  Material(
-                    color: context.surfaceColor,
-                    child: SwitchListTile(
-                      title: Text(l10n?.groupBotEnabled ?? 'Enable Bot'),
-                      value: _enabled,
-                      onChanged: (v) => setState(() => _enabled = v),
-                    ),
-                  ),
-                  if (_enabled) ...[
-                    const SizedBox(height: 10),
-                    Container(
-                      color: context.surfaceColor,
-                      padding: const EdgeInsets.all(AppDimensions.spacing),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            l10n?.groupBotWelcomeMessage ??
-                                'Welcome Message Template',
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: context.textSecondary,
-                            ),
-                          ),
-                          const SizedBox(height: AppDimensions.spacingS),
-                          TextField(
-                            controller: _welcomeController,
-                            maxLines: 3,
-                            decoration: InputDecoration(
-                              hintText:
-                                  l10n?.groupBotWelcomeHint ??
-                                  'Use {name} as placeholder',
-                              border: const OutlineInputBorder(),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    Material(
-                      color: context.surfaceColor,
-                      child: SwitchListTile(
-                        title: Text(
-                          l10n?.ui3WebhookEnable ?? 'Enable webhook automation',
-                        ),
-                        subtitle: Text(
-                          l10n?.ui3WebhookEnableDesc ??
-                              'Post member-join and welcome events to your integration endpoint.',
-                        ),
-                        value: _webhookEnabled,
-                        onChanged: (v) => setState(() => _webhookEnabled = v),
-                      ),
-                    ),
-                    if (_webhookEnabled) ...[
-                      const SizedBox(height: 10),
-                      Container(
-                        color: context.surfaceColor,
-                        padding: const EdgeInsets.all(AppDimensions.spacing),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              l10n?.ui3WebhookUrl ?? 'Webhook URL',
-                              style: const TextStyle(fontSize: 13),
-                            ),
-                            const SizedBox(height: AppDimensions.spacingS),
-                            TextField(
-                              controller: _webhookUrlController,
-                              keyboardType: TextInputType.url,
-                              decoration: const InputDecoration(
-                                hintText: 'https://example.com/webhooks/n42',
-                                border: OutlineInputBorder(),
-                              ),
-                            ),
-                            const SizedBox(height: AppDimensions.spacingM),
-                            Text(
-                              l10n?.ui3WebhookSecretOptional ??
-                                  'Signing Secret (optional)',
-                              style: const TextStyle(fontSize: 13),
-                            ),
-                            const SizedBox(height: AppDimensions.spacingS),
-                            TextField(
-                              controller: _webhookSecretController,
-                              decoration: InputDecoration(
-                                hintText:
-                                    l10n?.ui3WebhookSecretHint ??
-                                    'Used for X-N42-Signature',
-                                border: const OutlineInputBorder(),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      Material(
-                        color: context.surfaceColor,
-                        child: Column(
-                          children: [
-                            SwitchListTile(
-                              title: Text(
-                                l10n?.ui3WebhookNotifyMemberJoined ??
-                                    'Notify when a member joins',
-                              ),
-                              value: _notifyMemberJoined,
-                              onChanged: (v) =>
-                                  setState(() => _notifyMemberJoined = v),
-                            ),
-                            SwitchListTile(
-                              title: Text(
-                                l10n?.ui3WebhookNotifyWelcomeSent ??
-                                    'Notify when welcome is sent',
-                              ),
-                              value: _notifyWelcomeSent,
-                              onChanged: (v) =>
-                                  setState(() => _notifyWelcomeSent = v),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ],
-                  if (_enabled && _webhookEnabled)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
-                      child: OutlinedButton.icon(
-                        onPressed: _isSaving || _isTestingWebhook
-                            ? null
-                            : _sendTestWebhook,
-                        icon: _isTestingWebhook
-                            ? const SizedBox(
-                                width: AppDimensions.spacing,
-                                height: 16,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                ),
-                              )
-                            : const Icon(Icons.send_outlined),
-                        label: Text(
-                          _isTestingWebhook
-                              ? l10n?.ui3WebhookTestSending ??
-                                    'Sending test webhook...'
-                              : l10n?.ui3WebhookTestSend ?? 'Send test webhook',
-                        ),
-                      ),
-                    ),
-                ],
+        gap,
+        meGroupCard(
+          context,
+          children: [
+            SwitchListTile(
+              title: Text(
+                l10n?.ui3WebhookEnable ?? 'Enable webhook automation',
               ),
+              subtitle: Text(
+                l10n?.ui3WebhookEnableDesc ?? 'Post member-join and welcome events to your integration endpoint.',
+              ),
+              value: _webhookEnabled,
+              onChanged: (v) => setState(() => _webhookEnabled = v),
+            ),
+            if (_webhookEnabled) ...[
+              _buildField(
+                label: l10n?.ui3WebhookUrl ?? 'Webhook URL',
+                hint: 'https://example.com/webhooks/n42',
+                controller: _webhookUrlController,
+                keyboardType: TextInputType.url,
+              ),
+              _buildField(
+                label:
+                    l10n?.ui3WebhookSecretOptional ??
+                    'Signing Secret (optional)',
+                hint: l10n?.ui3WebhookSecretHint ?? 'Used for X-N42-Signature',
+                controller: _webhookSecretController,
+              ),
+            ],
+          ],
+        ),
+        if (_webhookEnabled) ...[
+          gap,
+          meGroupCard(
+            context,
+            children: [
+              SwitchListTile(
+                title: Text(
+                  l10n?.ui3WebhookNotifyMemberJoined ??
+                      'Notify when a member joins',
+                ),
+                value: _notifyMemberJoined,
+                onChanged: (v) => setState(() => _notifyMemberJoined = v),
+              ),
+              SwitchListTile(
+                title: Text(
+                  l10n?.ui3WebhookNotifyWelcomeSent ??
+                      'Notify when welcome is sent',
+                ),
+                value: _notifyWelcomeSent,
+                onChanged: (v) => setState(() => _notifyWelcomeSent = v),
+              ),
+            ],
+          ),
+          gap,
+          Center(
+            child: N42Button.text(
+              icon: Icons.send_outlined,
+              text: _isTestingWebhook
+                  ? l10n?.ui3WebhookTestSending ?? 'Sending test webhook...'
+                  : l10n?.ui3WebhookTestSend ?? 'Send test webhook',
+              disabled: _isSaving || _isTestingWebhook,
+              onPressed: _sendTestWebhook,
+            ),
+          ),
+        ],
+      ],
+    ];
+  }
+
+  Widget _buildField({
+    required String label,
+    required String hint,
+    required TextEditingController controller,
+    int maxLines = 1,
+    TextInputType? keyboardType,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppDimensions.spacing,
+        AppDimensions.spacingM,
+        AppDimensions.spacing,
+        AppDimensions.spacing,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: AppTextStyles.bodySmall.copyWith(
+              color: context.textSecondary,
+            ),
+          ),
+          const SizedBox(height: AppDimensions.spacingS),
+          TextField(
+            controller: controller,
+            maxLines: maxLines,
+            keyboardType: keyboardType,
+            decoration: InputDecoration(
+              hintText: hint,
+              hintMaxLines: 2,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(AppDimensions.buttonRadius),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -455,6 +477,7 @@ class _BotSettingsPageState extends State<BotSettingsPage> {
   }
 
   Future<void> _save() async {
+    if (_isSaving) return;
     final messenger = ScaffoldMessenger.of(context);
     final secureStorage = getIt<SecureStorageDataSource>();
     final config = _buildDraftConfig();
@@ -475,7 +498,7 @@ class _BotSettingsPageState extends State<BotSettingsPage> {
       );
       if (!mounted) return;
       setState(() => _isSaving = true);
-      context.read<GroupBloc>().add(SetBotConfig(widget.roomId, config));
+      _groupBloc.add(SetBotConfig(widget.roomId, config));
     } catch (e) {
       if (!mounted) return;
       messenger.showSnackBar(

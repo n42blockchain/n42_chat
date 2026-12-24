@@ -99,125 +99,133 @@ class _MemberPickerSheetState extends State<MemberPickerSheet> {
         color: bgColor,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
       ),
-      child: Column(
-        children: [
-          // 拖拽指示器
-          Container(
-            margin: const EdgeInsets.symmetric(
-              vertical: AppDimensions.spacingM,
+      // Rows paint their ink on the nearest Material: keep it above the fill.
+      child: Material(
+        type: MaterialType.transparency,
+        child: Column(
+          children: [
+            // 拖拽指示器
+            Container(
+              margin: const EdgeInsets.symmetric(
+                vertical: AppDimensions.spacingM,
+              ),
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: Colors.grey[400],
+                borderRadius: BorderRadius.circular(AppDimensions.radiusXS),
+              ),
             ),
-            width: 40,
-            height: 4,
-            decoration: BoxDecoration(
-              color: Colors.grey[400],
-              borderRadius: BorderRadius.circular(AppDimensions.radiusXS),
-            ),
-          ),
-          // 标题
-          Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppDimensions.spacing,
-              vertical: AppDimensions.spacingS,
-            ),
-            child: Row(
-              children: [
-                IconButton(
-                  onPressed: () => Navigator.pop(context),
-                  tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
-                  icon: Icon(Icons.close, color: textColor),
-                ),
-                Expanded(
-                  child: Text(
-                    S.of(context)?.chatSelectMember ?? 'Select Member',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      color: textColor,
+            // 标题
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppDimensions.spacing,
+                vertical: AppDimensions.spacingS,
+              ),
+              child: Row(
+                children: [
+                  IconButton(
+                    onPressed: () => Navigator.pop(context),
+                    tooltip: MaterialLocalizations.of(context)
+                        .closeButtonTooltip,
+                    icon: Icon(Icons.close, color: textColor),
+                  ),
+                  Expanded(
+                    child: Text(
+                      S.of(context)?.chatSelectMember ?? 'Select Member',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                        color: textColor,
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(width: 48), // 平衡布局
-              ],
+                  const SizedBox(width: 48), // 平衡布局
+                ],
+              ),
             ),
-          ),
-          // 搜索框
-          Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppDimensions.spacing,
-              vertical: AppDimensions.spacingS,
-            ),
-            child: TextField(
-              controller: _searchController,
-              onChanged: _filterMembers,
-              style: TextStyle(color: textColor),
-              decoration: InputDecoration(
-                hintText:
-                    S.of(context)?.chatSearchMemberHint ?? 'Search members',
-                hintStyle: TextStyle(color: subtextColor),
-                prefixIcon: Icon(Icons.search, color: subtextColor),
-                filled: true,
-                fillColor: ChatColors.of(context).searchFieldFill,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(AppDimensions.radiusM),
-                  borderSide: BorderSide.none,
-                ),
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: AppDimensions.spacing,
-                  vertical: AppDimensions.spacingM,
+            // 搜索框
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppDimensions.spacing,
+                vertical: AppDimensions.spacingS,
+              ),
+              child: TextField(
+                controller: _searchController,
+                onChanged: _filterMembers,
+                style: TextStyle(color: textColor),
+                decoration: InputDecoration(
+                  hintText:
+                      S.of(context)?.chatSearchMemberHint ?? 'Search members',
+                  hintStyle: TextStyle(color: subtextColor),
+                  prefixIcon: Icon(Icons.search, color: subtextColor),
+                  filled: true,
+                  fillColor: ChatColors.of(context).searchFieldFill,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(AppDimensions.radiusM),
+                    borderSide: BorderSide.none,
+                  ),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: AppDimensions.spacing,
+                    vertical: AppDimensions.spacingM,
+                  ),
                 ),
               ),
             ),
-          ),
-          // 成员列表
-          Expanded(
-            child: _isLoading
-                ? const Center(child: CircularProgressIndicator())
-                : _filteredMembers.isEmpty
-                ? Center(
-                    child: Text(
-                      _searchQuery.isEmpty
-                          ? (S.of(context)?.chatNoMembers ?? 'No members')
-                          : (S.of(context)?.chatNoMatchingMembers ??
-                                'No matching members'),
-                      style: TextStyle(color: subtextColor),
+            // 成员列表
+            Expanded(
+              child: _isLoading
+                  ? const Center(child: CircularProgressIndicator())
+                  : _filteredMembers.isEmpty
+                  ? Center(
+                      child: Text(
+                        _searchQuery.isEmpty
+                            ? (S.of(context)?.chatNoMembers ?? 'No members')
+                            : (S.of(context)?.chatNoMatchingMembers ??
+                                  'No matching members'),
+                        style: TextStyle(color: subtextColor),
+                      ),
+                    )
+                  : ListView.builder(
+                      itemCount: _filteredMembers.length,
+                      itemBuilder: (context, index) {
+                        final member = _filteredMembers[index];
+                        return ListTile(
+                          leading: CircleAvatar(
+                            backgroundColor: _getColorFromName(
+                              member['name'] ?? '',
+                            ),
+                            child: Text(
+                              (member['name'] ?? '?').characters.first
+                                  .toUpperCase(),
+                              style: const TextStyle(color: Colors.white),
+                            ),
+                          ),
+                          title: Text(
+                            member['name'] ??
+                                (S.of(context)?.commonUnknownMember ??
+                                    'Unknown'),
+                            style: TextStyle(color: textColor),
+                          ),
+                          subtitle: Text(
+                            member['id'] ?? '',
+                            style: TextStyle(fontSize: 12, color: subtextColor),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          onTap: () => widget.onMemberSelected(
+                            member['name'] ??
+                                (S.of(context)?.commonUnknownMember ??
+                                    'Unknown'),
+                            member['id'] ?? '',
+                          ),
+                        );
+                      },
                     ),
-                  )
-                : ListView.builder(
-                    itemCount: _filteredMembers.length,
-                    itemBuilder: (context, index) {
-                      final member = _filteredMembers[index];
-                      return ListTile(
-                        leading: CircleAvatar(
-                          backgroundColor: _getColorFromName(
-                            member['name'] ?? '',
-                          ),
-                          child: Text(
-                            (member['name'] ?? '?')[0].toUpperCase(),
-                            style: const TextStyle(color: Colors.white),
-                          ),
-                        ),
-                        title: Text(
-                          member['name'] ??
-                              (S.of(context)?.commonUnknownMember ?? 'Unknown'),
-                          style: TextStyle(color: textColor),
-                        ),
-                        subtitle: Text(
-                          member['id'] ?? '',
-                          style: TextStyle(fontSize: 12, color: subtextColor),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        onTap: () => widget.onMemberSelected(
-                          member['name'] ??
-                              (S.of(context)?.commonUnknownMember ?? 'Unknown'),
-                          member['id'] ?? '',
-                        ),
-                      );
-                    },
-                  ),
-          ),
-        ],
+            ),
+          ],
+        ),
       ),
     );
   }

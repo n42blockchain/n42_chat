@@ -5,6 +5,10 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/di/injection.dart';
+import '../../../core/extensions/context_extension.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_dimensions.dart';
+import '../../../core/theme/app_text_styles.dart';
 import '../../../domain/entities/conversation_entity.dart';
 import '../../../domain/entities/sticker_pack_entity.dart';
 import '../../../domain/entities/sticker_publication_receipt_failure.dart';
@@ -14,6 +18,7 @@ import '../../../domain/repositories/sticker_repository.dart';
 import '../../widgets/chat/sticker_thumb.dart';
 
 import '../../widgets/common/me_style_widgets.dart';
+import '../../widgets/common/n42_empty_state.dart';
 
 /// Selecting a room is read-only; a separate confirmation publishes its state.
 class StickerPublishPage extends StatefulWidget {
@@ -262,7 +267,11 @@ class _StickerPublishPageState extends State<StickerPublishPage> {
     return PopScope(
       canPop: !_busy,
       child: Scaffold(
+        backgroundColor: context.pageBackground,
         appBar: AppBar(
+          backgroundColor: context.navBarColor,
+          elevation: 0,
+          scrolledUnderElevation: 0,
           title: Text(
             l10n.commonShare,
             maxLines: 1,
@@ -271,64 +280,35 @@ class _StickerPublishPageState extends State<StickerPublishPage> {
         ),
         body: _loading
             ? const Center(child: CircularProgressIndicator())
-            : ListView(
-                padding: mePagePadding,
-                children: [
-                  if (!_current)
-                    Text(l10n.stickerImportAccountChanged)
-                  else ...[
-                    Text(l10n.stickerPublishNotice),
-                    if (_failed)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        child: Text(
-                          _pack == null
-                              ? l10n.commonLoadFailed
-                              : l10n.stickerPublishFailed,
-                        ),
-                      ),
-                    if (pack != null) ...[
-                      const SizedBox(height: 16),
-                      Text(
-                        pack.name,
-                        style: Theme.of(context).textTheme.titleLarge,
-                      ),
-                      Text(
-                        '${l10n.stickerPackImages}: ${MaterialLocalizations.of(context).formatDecimal(pack.stickerCount)}',
-                      ),
-                      if (pack.stickers.isNotEmpty)
-                        SizedBox(
-                          height: 100,
-                          child: ListView.separated(
-                            scrollDirection: Axis.horizontal,
-                            itemCount: pack.stickerCount,
-                            separatorBuilder: (_, _) =>
-                                const SizedBox(width: 8),
-                            itemBuilder: (_, index) => SizedBox(
-                              width: 100,
-                              child: StickerThumb(
-                                sticker: pack.stickers[index],
-                              ),
-                            ),
-                          ),
-                        ),
-                      if (_rooms.isEmpty) Text(l10n.commonNoGroups),
-                      for (final room in _rooms)
-                        ListTile(
-                          key: ValueKey('sticker_publish_room_${room.id}'),
-                          leading: Icon(
-                            _selected?.id == room.id
-                                ? Icons.radio_button_checked
-                                : Icons.radio_button_off,
-                          ),
-                          title: Text(room.name),
-                          subtitle: Text(
-                            room.id,
-                            textDirection: TextDirection.ltr,
-                          ),
-                          enabled: !_busy && !_confirming && _link == null,
-                          onTap: () => setState(() => _selected = room),
-                        ),
+            : !_current
+            ? N42EmptyState(
+                icon: Icons.lock_outline,
+                iconSize: 56,
+                title: l10n.stickerImportAccountChanged,
+              )
+            : pack == null
+            ? N42EmptyState.error(
+                title: l10n.commonLoadFailed,
+                description: l10n.ui3CheckNetworkRetry,
+                buttonText: l10n.commonRetry,
+                onButtonPressed: () {
+                  setState(() {
+                    _loading = true;
+                    _failed = false;
+                  });
+                  unawaited(_load());
+                },
+              )
+            : _buildPack(context, l10n, pack),
+        bottomNavigationBar: _loading || !_current || pack == null
+            ? null
+            : SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.all(AppDimensions.spacing),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
                       if (_link == null)
                         FilledButton(
                           key: const ValueKey('sticker_publish_review'),
@@ -346,18 +326,6 @@ class _StickerPublishPageState extends State<StickerPublishPage> {
                               : Text(l10n.groupPublish),
                         )
                       else ...[
-                        if (_receiptMissing)
-                          Text(
-                            l10n.stickerPublishReceiptMissing,
-                            key: const ValueKey(
-                              'sticker_publish_receipt_missing',
-                            ),
-                          ),
-                        SelectableText(
-                          _link!,
-                          key: const ValueKey('sticker_publish_link'),
-                          textDirection: TextDirection.ltr,
-                        ),
                         TextButton.icon(
                           key: const ValueKey('sticker_publish_another'),
                           onPressed: () {
@@ -421,10 +389,118 @@ class _StickerPublishPageState extends State<StickerPublishPage> {
                         ),
                       ],
                     ],
-                  ],
-                ],
+                  ),
+                ),
               ),
       ),
+    );
+  }
+
+  Widget _buildPack(BuildContext context, S l10n, StickerPack pack) {
+    final primary = AppTextStyles.bodyLarge.copyWith(
+      color: context.textPrimary,
+    );
+    final secondary = AppTextStyles.bodySmall.copyWith(
+      color: context.textSecondary,
+    );
+    return CustomScrollView(
+      slivers: [
+        SliverPadding(
+          padding: mePagePadding,
+          sliver: SliverToBoxAdapter(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  pack.name,
+                  style: AppTextStyles.headlineMedium.copyWith(
+                    color: context.textPrimary,
+                  ),
+                ),
+                Text(
+                  '${l10n.stickerPackImages}: ${MaterialLocalizations.of(context).formatDecimal(pack.stickerCount)}',
+                  style: secondary,
+                ),
+                if (pack.stickers.isNotEmpty) ...[
+                  const SizedBox(height: AppDimensions.spacingM),
+                  SizedBox(
+                    height: 72,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: pack.stickerCount,
+                      separatorBuilder: (_, _) =>
+                          const SizedBox(width: AppDimensions.spacingS),
+                      itemBuilder: (_, index) => SizedBox(
+                        width: 72,
+                        child: StickerThumb(sticker: pack.stickers[index]),
+                      ),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: AppDimensions.spacingM),
+                Text(l10n.stickerPublishNotice, style: secondary),
+                if (_failed) ...[
+                  const SizedBox(height: AppDimensions.spacingM),
+                  Text(
+                    l10n.stickerPublishFailed,
+                    style: AppTextStyles.bodyMedium.copyWith(
+                      color: AppColors.errorTextOf(context),
+                    ),
+                  ),
+                ],
+                if (_link != null) ...[
+                  const SizedBox(height: AppDimensions.spacingM),
+                  if (_receiptMissing)
+                    Text(
+                      l10n.stickerPublishReceiptMissing,
+                      key: const ValueKey('sticker_publish_receipt_missing'),
+                      style: AppTextStyles.bodyMedium.copyWith(
+                        color: context.textPrimary,
+                      ),
+                    ),
+                  SelectableText(
+                    _link!,
+                    key: const ValueKey('sticker_publish_link'),
+                    textDirection: TextDirection.ltr,
+                    style: AppTextStyles.bodyMedium.copyWith(
+                      color: context.textPrimary,
+                    ),
+                  ),
+                ],
+                if (_rooms.isEmpty) ...[
+                  const SizedBox(height: AppDimensions.spacingXL),
+                  Text(l10n.commonNoGroups, style: primary),
+                ],
+              ],
+            ),
+          ),
+        ),
+        SliverList.builder(
+          itemCount: _rooms.length,
+          itemBuilder: (context, index) {
+            final room = _rooms[index];
+            final selected = _selected?.id == room.id;
+            return ListTile(
+              key: ValueKey('sticker_publish_room_${room.id}'),
+              tileColor: context.surfaceColor,
+              leading: Icon(
+                selected ? Icons.radio_button_checked : Icons.radio_button_off,
+                color: selected
+                    ? AppColors.primaryOf(context)
+                    : context.textSecondary,
+              ),
+              title: Text(room.name, style: primary),
+              subtitle: Text(
+                room.id,
+                textDirection: TextDirection.ltr,
+                style: secondary,
+              ),
+              enabled: !_busy && !_confirming && _link == null,
+              onTap: () => setState(() => _selected = room),
+            );
+          },
+        ),
+      ],
     );
   }
 }

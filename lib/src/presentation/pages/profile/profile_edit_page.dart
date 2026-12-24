@@ -23,6 +23,7 @@ import 'profile_ringtone_select_page.dart';
 import 'n42_bean_page.dart';
 import '../../../core/utils/debug_log.dart';
 import '../../../core/theme/app_dimensions.dart';
+import '../../../core/theme/app_text_styles.dart';
 import '../../widgets/common/me_style_widgets.dart';
 
 /// 个人资料编辑页面
@@ -112,13 +113,10 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
           backgroundColor: context.pageBackground,
           appBar: N42AppBar(
             title: S.of(context)?.profilePersonalProfile ?? 'Personal Profile',
-            backgroundColor: context.navBarColor,
           ),
           body: ListView(
             padding: mePagePadding,
             children: [
-              const SizedBox(height: AppDimensions.spacingXS),
-
               // 基本信息区块
               _buildSection(
                 children: [
@@ -145,7 +143,11 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
                                 AvatarDecorationPreset.none,
                           ),
                         const SizedBox(width: AppDimensions.spacingS),
-                        Icon(AppIcons.chevron, color: context.textSecondary),
+                        Icon(
+                          AppIcons.chevron,
+                          color: context.textSecondary,
+                          size: AppDimensions.iconSizeSmall,
+                        ),
                       ],
                     ),
                     onTap: _pickAvatar,
@@ -190,7 +192,7 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
                 ],
               ),
 
-              const SizedBox(height: AppDimensions.spacingM),
+              const SizedBox(height: AppDimensions.spacingXL),
 
               // 账号信息区块
               _buildSection(
@@ -211,11 +213,15 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
                       children: [
                         Icon(
                           Icons.qr_code,
-                          size: 20,
-                          color: AppColors.primaryOf(context),
+                          size: AppDimensions.iconSizeSmall,
+                          color: context.textSecondary,
                         ),
                         const SizedBox(width: AppDimensions.spacingS),
-                        Icon(AppIcons.chevron, color: context.textSecondary),
+                        Icon(
+                          AppIcons.chevron,
+                          color: context.textSecondary,
+                          size: AppDimensions.iconSizeSmall,
+                        ),
                       ],
                     ),
                     onTap: () => _showMyQRCode(user?.userId ?? ''),
@@ -223,7 +229,7 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
                 ],
               ),
 
-              const SizedBox(height: AppDimensions.spacingM),
+              const SizedBox(height: AppDimensions.spacingXL),
 
               // 其他信息区块
               _buildSection(
@@ -249,7 +255,7 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
                 ],
               ),
 
-              const SizedBox(height: AppDimensions.spacingM),
+              const SizedBox(height: AppDimensions.spacingXL),
 
               // 更多设置区块
               _buildSection(
@@ -266,7 +272,7 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
                 ],
               ),
 
-              const SizedBox(height: AppDimensions.spacingM),
+              const SizedBox(height: AppDimensions.spacingXL),
 
               // 地址与发票区块
               _buildSection(
@@ -286,7 +292,7 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
                 ],
               ),
 
-              const SizedBox(height: AppDimensions.spacingM),
+              const SizedBox(height: AppDimensions.spacingXL),
 
               // N42 Bean区块
               _buildSection(
@@ -297,8 +303,6 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
                   ),
                 ],
               ),
-
-              const SizedBox(height: AppDimensions.spacingXL),
             ],
           ),
         );
@@ -327,14 +331,15 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
         ),
         child: Row(
           children: [
-            Text(
-              title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 17,
-                height: 22 / 17,
-                color: context.textPrimary,
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: MediaQuery.sizeOf(context).width * 0.45,
+              ),
+              child: Text(
+                title,
+                style: AppTextStyles.bodyLarge.copyWith(
+                  color: context.textPrimary,
+                ),
               ),
             ),
             const SizedBox(width: AppDimensions.spacing),
@@ -349,12 +354,12 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
                       Expanded(
                         child: Text(
                           value,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                          // Read-only values such as the ID have no detail
+                          // page to read them in full.
+                          maxLines: showArrow ? 2 : null,
+                          overflow: showArrow ? TextOverflow.ellipsis : null,
                           textAlign: TextAlign.right,
-                          style: TextStyle(
-                            fontSize: 15,
-                            height: 1.3,
+                          style: AppTextStyles.bodyMedium.copyWith(
                             color: context.textSecondary,
                           ),
                         ),
@@ -363,8 +368,8 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
                       const SizedBox(width: AppDimensions.spacingS),
                       Icon(
                         AppIcons.chevron,
-                        color: context.textTertiary,
-                        size: 20,
+                        color: context.textSecondary,
+                        size: AppDimensions.iconSizeSmall,
                       ),
                     ],
                   ],
@@ -433,12 +438,12 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              leading: const Icon(Icons.camera_alt),
+              leading: const Icon(Icons.camera_alt_outlined),
               title: Text(S.of(context)?.commonTakePhoto ?? 'Take Photo'),
               onTap: () => Navigator.pop(context, ImageSource.camera),
             ),
             ListTile(
-              leading: const Icon(Icons.photo_library),
+              leading: const Icon(Icons.photo_library_outlined),
               title: Text(
                 S.of(context)?.profileChooseFromGallery ??
                     'Choose from Gallery',
@@ -646,10 +651,9 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
         expand: false,
         builder: (context, scrollController) => Column(
           children: [
-            Container(
-              padding: const EdgeInsets.all(AppDimensions.spacing),
-              decoration: const BoxDecoration(
-                border: Border(bottom: BorderSide(color: AppColors.divider)),
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppDimensions.spacing,
               ),
               child: Row(
                 children: [
@@ -658,10 +662,8 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
                       S.of(context)?.profileSelectRegion ?? 'Select Region',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w600,
-                        height: 1.3,
+                      style: AppTextStyles.headlineSmall.copyWith(
+                        color: context.textPrimary,
                       ),
                     ),
                   ),
@@ -711,10 +713,8 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
                       S.of(context)?.profileSelectCity ?? 'Select City',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w600,
-                        height: 1.3,
+                      style: AppTextStyles.headlineSmall.copyWith(
+                        color: context.textPrimary,
                       ),
                     ),
                   ),
@@ -878,10 +878,8 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
                 S.of(context)?.commonMyQrCode ?? 'My QR Code',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w600,
-                  height: 1.3,
+                style: AppTextStyles.headlineSmall.copyWith(
+                  color: context.textPrimary,
                 ),
               ),
               const SizedBox(height: AppDimensions.spacingL),
@@ -901,23 +899,19 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
               const SizedBox(height: AppDimensions.spacing),
               Text(
                 userId,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 14,
-                  height: 1.3,
-                  color: AppColors.textSecondary,
+                style: AppTextStyles.bodyMedium.copyWith(
+                  color: context.textSecondary,
                 ),
               ),
               const SizedBox(height: AppDimensions.spacingS),
               Text(
                 S.of(context)?.profileScanToAddFriend ??
                     'Scan the QR code above to add me as a friend',
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 12, height: 1.4),
+                style: AppTextStyles.bodySmall.copyWith(
+                  color: context.textSecondary,
+                ),
               ),
             ],
           ),
@@ -1039,9 +1033,8 @@ class _ProfileTextInputDialogState extends State<_ProfileTextInputDialog> {
             if (widget.description != null) ...[
               Text(
                 widget.description!,
-                style: const TextStyle(
-                  color: AppColors.textSecondary,
-                  fontSize: 14,
+                style: AppTextStyles.bodyMedium.copyWith(
+                  color: context.textSecondary,
                 ),
               ),
               const SizedBox(height: AppDimensions.spacingS),
@@ -1070,7 +1063,9 @@ class _ProfileTextInputDialogState extends State<_ProfileTextInputDialog> {
                 builder: (context, value, _) => Text(
                   '${widget.examplePrefix}'
                   '${value.text.isEmpty ? (widget.exampleFallback ?? '') : value.text}',
-                  style: TextStyle(color: context.textSecondary, fontSize: 12),
+                  style: AppTextStyles.bodySmall.copyWith(
+                    color: context.textSecondary,
+                  ),
                 ),
               ),
             ],

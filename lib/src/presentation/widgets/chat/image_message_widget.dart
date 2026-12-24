@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
@@ -253,6 +255,10 @@ class _ImageMessageWidgetState extends State<ImageMessageWidget> {
       client: MatrixClientManager.instance.client,
     );
 
+    final cacheWidth = _decodeWidth(
+      size,
+      MediaQuery.devicePixelRatioOf(context),
+    );
     final encryptedMediaFuture = _encryptedMediaFuture;
     Widget imageWidget = GestureDetector(
       onTap: widget.onTap,
@@ -269,6 +275,7 @@ class _ImageMessageWidgetState extends State<ImageMessageWidget> {
                       return Image.memory(
                         snapshot.data!.bytes,
                         fit: BoxFit.cover,
+                        cacheWidth: cacheWidth,
                         errorBuilder: (context, error, stackTrace) =>
                             _buildError(
                               size,
@@ -289,6 +296,7 @@ class _ImageMessageWidgetState extends State<ImageMessageWidget> {
                   key: ValueKey('$url-$_retryCount'),
                   imageUrl: url,
                   fit: BoxFit.cover,
+                  memCacheWidth: cacheWidth,
                   httpHeaders: headers,
                   fadeInDuration: const Duration(milliseconds: 200),
                   fadeOutDuration: const Duration(milliseconds: 200),
@@ -477,6 +485,18 @@ class _ImageMessageWidgetState extends State<ImageMessageWidget> {
   static final Color _onPlaceholder = AppColors.textPrimary.withValues(
     alpha: 0.6,
   );
+
+  /// Width in physical pixels that fills [box] with [BoxFit.cover]. Phone
+  /// photos are 12 MP and more; decoding them whole costs ~48 MB each.
+  int _decodeWidth(Size box, double devicePixelRatio) {
+    final width = widget.width ?? 0;
+    final height = widget.height ?? 0;
+    // Unknown proportions: twice the side covers up to a 2:1 image.
+    final logicalWidth = width > 0 && height > 0
+        ? math.max(box.width, box.height * width / height)
+        : box.width * 2;
+    return (logicalWidth * devicePixelRatio).ceil();
+  }
 
   Size _calculateSize() {
     if (widget.width == null ||

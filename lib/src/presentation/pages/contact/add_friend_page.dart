@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:matrix/matrix.dart' show MatrixException;
 
 import '../../blocs/contact/contact_bloc.dart';
 import '../../blocs/contact/contact_event.dart';
@@ -9,13 +10,12 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../core/di/injection.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/chat_card_decoration.dart';
-import '../../../core/theme/chat_colors.dart';
-import '../../../core/theme/chat_contrast.dart';
-import '../../../core/theme/app_icons.dart';
+import '../../../core/theme/app_text_styles.dart';
 import '../../../data/datasources/matrix/matrix_client_manager.dart';
 import '../../../integration/wallet_bridge.dart';
 import '../../widgets/common/common_widgets.dart';
+import '../../widgets/common/detail_group.dart';
+import '../../widgets/common/me_style_widgets.dart';
 import 'phone_contacts_page.dart';
 import '../../../core/theme/app_dimensions.dart';
 
@@ -78,7 +78,10 @@ class _Web3Identity {
 /// - Wallet address (0x...) — resolves via IWalletBridge
 /// - ENS name (xxx.eth) — resolves via IWalletBridge.resolveEnsName
 class AddFriendPage extends StatefulWidget {
-  const AddFriendPage({super.key});
+  /// Search text to fill in and look up right away.
+  final String? initialQuery;
+
+  const AddFriendPage({super.key, this.initialQuery});
 
   @override
   State<AddFriendPage> createState() => _AddFriendPageState();
@@ -90,6 +93,8 @@ class _AddFriendPageState extends State<AddFriendPage> {
 
   bool _isSearching = false;
   bool _isLoading = false;
+  bool _searchFailed = false;
+  int _searchVersion = 0;
   List<Map<String, dynamic>> _searchResults = [];
   String? _errorMessage;
 
@@ -99,7 +104,15 @@ class _AddFriendPageState extends State<AddFriendPage> {
   @override
   void initState() {
     super.initState();
-    _focusNode.requestFocus();
+    final query = widget.initialQuery;
+    if (query == null) {
+      _focusNode.requestFocus();
+    } else {
+      _searchController.text = query;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _searchUser();
+      });
+    }
   }
 
   @override
@@ -115,8 +128,11 @@ class _AddFriendPageState extends State<AddFriendPage> {
     final query = _searchController.text.trim();
     if (query.isEmpty) return;
 
+    // Submitting again starts over; answers to older searches are dropped.
+    final version = ++_searchVersion;
     setState(() {
       _isLoading = true;
+      _searchFailed = false;
       _errorMessage = null;
       _searchResults = [];
       _web3Identity = null;
@@ -126,18 +142,20 @@ class _AddFriendPageState extends State<AddFriendPage> {
 
     switch (type) {
       case _InputType.walletAddress:
-        await _resolveByWallet(query);
+        await _resolveByWallet(query, version);
       case _InputType.ensName:
-        await _resolveByEns(query);
+        await _resolveByEns(query, version);
       case _InputType.matrixId:
       case _InputType.username:
-        await _searchByMatrixId(query);
+        await _searchByMatrixId(query, version);
     }
   }
 
+  bool _isCurrent(int version) => mounted && version == _searchVersion;
+
   // ─── Web3 resolution: wallet address ─────────────────────────────────
 
-  Future<void> _resolveByWallet(String address) async {
+  Future<void> _resolveByWallet(String address, int version) async {
     try {
       final walletBridge = getIt<IWalletBridge>();
 
@@ -158,7 +176,7 @@ class _AddFriendPageState extends State<AddFriendPage> {
             .catchError((_) => null);
       }
 
-      if (mounted) {
+      if (_isCurrent(version)) {
         setState(() {
           _isLoading = false;
           _isSearching = true;
@@ -172,9 +190,10 @@ class _AddFriendPageState extends State<AddFriendPage> {
         });
       }
     } catch (e) {
-      if (mounted) {
+      if (_isCurrent(version)) {
         setState(() {
           _isLoading = false;
+          _searchFailed = true;
           _errorMessage =
               S.of(context)?.web3ResolveFailed ??
               'Failed to resolve wallet identity';
@@ -185,13 +204,13 @@ class _AddFriendPageState extends State<AddFriendPage> {
 
   // ─── Web3 resolution: ENS name ────────────────────────────────────────
 
-  Future<void> _resolveByEns(String ensName) async {
+  Future<void> _resolveByEns(String ensName, int version) async {
     try {
       final walletBridge = getIt<IWalletBridge>();
 
       final address = await walletBridge.resolveEnsName(ensName);
       if (address == null) {
-        if (mounted) {
+        if (_isCurrent(version)) {
           setState(() {
             _isLoading = false;
             _isSearching = true;
@@ -212,7 +231,7 @@ class _AddFriendPageState extends State<AddFriendPage> {
       final avatarUrl = results[0] as String?;
       final userInfo = results[1] as WalletUserInfo?;
 
-      if (mounted) {
+      if (_isCurrent(version)) {
         setState(() {
           _isLoading = false;
           _isSearching = true;
@@ -227,9 +246,10 @@ class _AddFriendPageState extends State<AddFriendPage> {
         });
       }
     } catch (e) {
-      if (mounted) {
+      if (_isCurrent(version)) {
         setState(() {
           _isLoading = false;
+          _searchFailed = true;
           _errorMessage =
               S.of(context)?.web3ResolveFailed ?? 'Failed to resolve ENS';
         });
@@ -239,13 +259,14 @@ class _AddFriendPageState extends State<AddFriendPage> {
 
   // ─── Matrix user search (existing) ───────────────────────────────────
 
-  Future<void> _searchByMatrixId(String query) async {
+  Future<void> _searchByMatrixId(String query, int version) async {
     try {
       final clientManager = getIt<MatrixClientManager>();
       final client = clientManager.client;
 
       if (client == null) {
         setState(() {
+          _searchFailed = true;
           _errorMessage =
               S.of(context)?.commonChatServiceNotConnected ??
               'Chat service not connected';
@@ -255,6 +276,8 @@ class _AddFriendPageState extends State<AddFriendPage> {
       }
 
       final List<Map<String, dynamic>> results = [];
+      // Only an answer from the server may be reported as "not found".
+      Object? failure;
 
       // Direct Matrix ID
       if (query.startsWith('@') && query.contains(':')) {
@@ -266,7 +289,10 @@ class _AddFriendPageState extends State<AddFriendPage> {
             'displayName': profile.displayName ?? localpart,
             'avatarUrl': profile.avatarUrl?.toString(),
           });
-        } catch (_) {}
+        } on MatrixException catch (_) {
+        } catch (e) {
+          failure = e;
+        }
       } else {
         // Build full Matrix ID
         final homeserver = client.homeserver?.host ?? '';
@@ -284,7 +310,10 @@ class _AddFriendPageState extends State<AddFriendPage> {
               'displayName': profile.displayName ?? localpart,
               'avatarUrl': profile.avatarUrl?.toString(),
             });
-          } catch (_) {}
+          } on MatrixException catch (_) {
+          } catch (e) {
+            failure = e;
+          }
         }
 
         // Directory search
@@ -303,9 +332,14 @@ class _AddFriendPageState extends State<AddFriendPage> {
               });
             }
           }
-        } catch (_) {}
+        } on MatrixException catch (_) {
+        } catch (e) {
+          failure = e;
+        }
       }
 
+      if (results.isEmpty && failure != null) throw failure;
+      if (!_isCurrent(version)) return;
       setState(() {
         _searchResults = results;
         _isLoading = false;
@@ -317,11 +351,12 @@ class _AddFriendPageState extends State<AddFriendPage> {
         }
       });
     } catch (e) {
-      if (!mounted) return;
+      if (!_isCurrent(version)) return;
       setState(() {
+        _searchFailed = true;
         _errorMessage =
-            S.of(context)?.contactSearchFailed(e.toString()) ??
-            'Search failed: $e';
+            S.of(context)?.ui3CheckNetworkRetry ??
+            'Check your network and try again';
         _isLoading = false;
       });
     }
@@ -386,194 +421,87 @@ class _AddFriendPageState extends State<AddFriendPage> {
       ),
       body: Column(
         children: [
-          // ── Search bar
-          Container(
-            color: context.surfaceColor,
-            padding: const EdgeInsets.all(AppDimensions.spacing),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  S.of(context)?.web3SearchHint ??
-                      '@matrix:id  •  0x wallet address  •  name.eth',
-                  style: TextStyle(fontSize: 13, color: context.textSecondary),
-                ),
-                const SizedBox(height: AppDimensions.spacingM),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Container(
-                        constraints: const BoxConstraints(minHeight: 44),
-                        child: TextField(
-                          controller: _searchController,
-                          focusNode: _focusNode,
-                          decoration: InputDecoration(
-                            hintText:
-                                S.of(context)?.web3SearchPlaceholder ??
-                                'Search by ID, wallet, or ENS...',
-                            hintStyle: TextStyle(
-                              fontSize: 14,
-                              color: context.textSecondary,
-                            ),
-                            prefixIcon: Icon(
-                              AppIcons.search,
-                              size: 20,
-                              color: context.textTertiary,
-                            ),
-                            // V3 AppTextField：中性描边 + 聚焦品牌描边，8pt 圆角。
-                            filled: true,
-                            fillColor: ChatColors.of(context).recessedFill,
-                            enabledBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(
-                                AppDimensions.radiusM,
-                              ),
-                              borderSide: BorderSide(
-                                color: AppColors.dividerOf(isDark),
-                              ),
-                            ),
-                            focusedBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(
-                                AppDimensions.radiusM,
-                              ),
-                              borderSide: BorderSide(
-                                color: AppColors.primaryOf(context),
-                              ),
-                            ),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(
-                                AppDimensions.radiusM,
-                              ),
-                              borderSide: BorderSide(
-                                color: AppColors.dividerOf(isDark),
-                              ),
-                            ),
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: AppDimensions.spacing,
-                              vertical: AppDimensions.spacingM,
-                            ),
-                          ),
-                          style: TextStyle(
-                            fontSize: 14,
-                            height: 1.3,
-                            color: context.textPrimary,
-                          ),
-                          cursorColor: AppColors.primaryOf(context),
-                          onSubmitted: (_) => _searchUser(),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: AppDimensions.spacingM),
-                    ElevatedButton(
-                      onPressed: _isLoading ? null : _searchUser,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.primaryFillOf(context),
-                        foregroundColor: Colors.white,
-                        minimumSize: const Size(72, 44),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(
-                            AppDimensions.radiusM,
-                          ),
-                        ),
-                      ),
-                      child: _isLoading
-                          ? const SizedBox(
-                              width: AppDimensions.spacingL,
-                              height: 20,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.white,
-                              ),
-                            )
-                          : Text(S.of(context)?.commonSearch ?? 'Search'),
-                    ),
-                  ],
-                ),
-
-                // Input type hint chip
-                if (_searchController.text.isNotEmpty) ...[
-                  const SizedBox(height: AppDimensions.spacingS),
-                  _InputTypeChip(query: _searchController.text, isDark: isDark),
-                ],
-              ],
-            ),
-          ),
-
-          // ── Phone contacts entry
-          Container(
-            color: context.surfaceColor,
-            margin: const EdgeInsets.only(top: AppDimensions.spacingS),
-            child: Material(
-              color: Colors.transparent,
-              child: ListTile(
-                leading: Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: AppColors.primaryOf(context).withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(AppDimensions.radiusM),
-                  ),
-                  child: Icon(
-                    Icons.contacts,
-                    color: AppColors.primaryOf(context),
-                    size: 22,
-                  ),
-                ),
-                title: Text(
-                  S.of(context)?.ui3FromContacts ?? 'From Contacts',
-                  style: TextStyle(
-                    color: context.textPrimary,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-                subtitle: Text(
-                  S.of(context)?.ui3FindFriendsFromContacts ??
-                      'Find friends from your phone contacts',
-                  style: TextStyle(fontSize: 13, color: context.textSecondary),
-                ),
-                trailing: Icon(AppIcons.chevron, color: context.textSecondary),
-                onTap: _openPhoneContacts,
-              ),
-            ),
-          ),
-
-          // ── Error
-          if (_errorMessage != null)
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(AppDimensions.spacingM),
-              color: AppColors.error.withValues(alpha: 0.1),
-              child: Text(
-                _errorMessage!,
-                style: TextStyle(
-                  // Shade of error red that reaches 4.5:1 on its 10% tint.
-                  color: ChatContrast.onTint(
-                    AppColors.error,
-                    [context.pageBackground],
-                    dark: isDark,
-                    alpha: 0.1,
-                  ),
-                  fontSize: 13,
-                ),
-              ),
-            ),
-
-          // ── Results
+          _buildSearchField(),
           Expanded(child: _buildContent(isDark)),
         ],
       ),
     );
   }
 
+  Widget _buildSearchField() {
+    final l10n = S.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppDimensions.spacing,
+        AppDimensions.spacingS,
+        AppDimensions.spacing,
+        AppDimensions.spacingM,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: N42SearchBar(
+                  controller: _searchController,
+                  focusNode: _focusNode,
+                  hintText:
+                      l10n?.web3SearchPlaceholder ??
+                      'Search by ID, wallet, or ENS...',
+                  showCancelButton: false,
+                  onSubmitted: (_) => _searchUser(),
+                ),
+              ),
+              const SizedBox(width: AppDimensions.spacingS),
+              FilledButton(
+                onPressed: _isLoading ? null : _searchUser,
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.primaryFillOf(context),
+                  foregroundColor: Colors.white,
+                  minimumSize: const Size(72, AppDimensions.buttonHeight),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(AppDimensions.radiusL),
+                  ),
+                ),
+                child: Text(l10n?.commonSearch ?? 'Search'),
+              ),
+            ],
+          ),
+          ValueListenableBuilder(
+            valueListenable: _searchController,
+            builder: (context, input, _) => input.text.trim().isEmpty
+                ? const SizedBox.shrink()
+                : _InputTypeHint(query: input.text),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildContent(bool isDark) {
-    if (_isLoading) {
-      return N42Loading(
-        message: S.of(context)?.contactSearching ?? 'Searching...',
+    final l10n = S.of(context);
+    if (_isLoading) return const PeopleListSkeleton(rows: 3);
+
+    if (_searchFailed) {
+      return N42EmptyState.error(
+        title: l10n?.commonLoadFailed,
+        description: _errorMessage,
+        buttonText: l10n?.commonRetry,
+        onButtonPressed: _searchUser,
       );
     }
 
-    if (!_isSearching) {
-      return _SearchEmptyState(isDark: isDark);
+    if (_errorMessage case final message?) {
+      return N42EmptyState(
+        icon: Icons.search_off,
+        title: l10n?.contactNotFound ?? 'Contact not found',
+        description: message,
+      );
     }
+
+    if (!_isSearching)
+      return _SearchMethods(onPhoneContacts: _openPhoneContacts);
 
     // Web3 identity card result
     if (_web3Identity != null) {
@@ -599,30 +527,24 @@ class _AddFriendPageState extends State<AddFriendPage> {
       );
     }
 
-    // Matrix user list result
-    if (_searchResults.isEmpty) {
-      return N42EmptyState.noSearchResult(
-        description:
-            S.of(context)?.contactUserNotFound(_searchController.text) ??
-            'User "${_searchController.text}" not found',
-      );
-    }
-
     return ListView.builder(
+      padding: const EdgeInsets.only(bottom: AppDimensions.spacingXL),
       itemCount: _searchResults.length,
       itemBuilder: (context, index) {
         final user = _searchResults[index];
-        return _buildUserTile(user, isDark);
+        return _buildUserTile(user);
       },
     );
   }
 
-  Widget _buildUserTile(Map<String, dynamic> user, bool isDark) {
+  Widget _buildUserTile(Map<String, dynamic> user) {
     final displayName = user['displayName'] as String? ?? '';
     final userId = user['userId'] as String;
     final avatarUrl = user['avatarUrl'] as String?;
 
     return ListTile(
+      tileColor: context.surfaceColor,
+      onTap: () => _openUserProfile(userId),
       leading: N42Avatar(
         imageUrl: avatarUrl,
         name: displayName.isNotEmpty ? displayName : userId,
@@ -632,14 +554,13 @@ class _AddFriendPageState extends State<AddFriendPage> {
         displayName.isNotEmpty
             ? displayName
             : userId.split(':').first.replaceFirst('@', ''),
-        style: TextStyle(
-          fontWeight: FontWeight.w500,
-          color: context.textPrimary,
-        ),
+        style: AppTextStyles.listTitle.copyWith(color: context.textPrimary),
       ),
       subtitle: Text(
         userId,
-        style: TextStyle(fontSize: 13, color: context.textSecondary),
+        style: AppTextStyles.listSubtitle.copyWith(
+          color: context.textSupporting,
+        ),
       ),
       trailing: OutlinedButton(
         onPressed: () => _openUserProfile(userId),
@@ -667,11 +588,7 @@ class _AddFriendPageState extends State<AddFriendPage> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: Text(l10n?.commonCancel ?? 'Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(l10n?.web3ShareInvite ?? 'Share Invite'),
+            child: Text(l10n?.commonClose ?? 'Close'),
           ),
         ],
       ),
@@ -679,229 +596,104 @@ class _AddFriendPageState extends State<AddFriendPage> {
   }
 }
 
-// ─── Input type hint chip ────────────────────────────────────────────────────
+// ─── Input type hint ─────────────────────────────────────────────────────────
 
-class _InputTypeChip extends StatelessWidget {
+class _InputTypeHint extends StatelessWidget {
   final String query;
-  final bool isDark;
 
-  const _InputTypeChip({required this.query, required this.isDark});
-
-  @override
-  Widget build(BuildContext context) {
-    final type = _detectInputType(query);
-
-    String label;
-    Color color;
-    IconData icon;
-
-    switch (type) {
-      case _InputType.walletAddress:
-        label = S.of(context)?.web3WalletAddress ?? 'Wallet Address';
-        color = Colors.orange;
-        icon = Icons.account_balance_wallet_outlined;
-      case _InputType.ensName:
-        label = S.of(context)?.ui3EnsOrDomain ?? 'ENS / Domain';
-        color = const Color(0xFF5298FF);
-        icon = Icons.verified_outlined;
-      case _InputType.matrixId:
-        label = 'Matrix ID';
-        color = AppColors.primaryOf(context);
-        icon = Icons.person_outline;
-      case _InputType.username:
-        label = S.of(context)?.authUsername ?? 'Username';
-        color = Colors.teal;
-        icon = Icons.alternate_email;
-    }
-    // Readable shade of the type color on its 10% tint (4.5:1).
-    final labelColor = ChatContrast.onTint(
-      color,
-      [context.surfaceColor],
-      dark: isDark,
-      alpha: 0.1,
-    );
-
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppDimensions.spacingS,
-        vertical: AppDimensions.spacingXS,
-      ),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(AppDimensions.radiusL),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 12, color: labelColor),
-          const SizedBox(width: AppDimensions.spacingXS),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 11,
-              color: labelColor,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ─── Empty state ─────────────────────────────────────────────────────────────
-
-class _SearchEmptyState extends StatelessWidget {
-  final bool isDark;
-
-  const _SearchEmptyState({required this.isDark});
+  const _InputTypeHint({required this.query});
 
   @override
   Widget build(BuildContext context) {
     final l10n = S.of(context);
-    final color = context.textSecondary;
+    final (icon, label) = switch (_detectInputType(query)) {
+      _InputType.walletAddress => (
+        Icons.account_balance_wallet_outlined,
+        l10n?.web3WalletAddress ?? 'Wallet Address',
+      ),
+      _InputType.ensName => (
+        Icons.verified_outlined,
+        l10n?.ui3EnsOrDomain ?? 'ENS / Domain',
+      ),
+      _InputType.matrixId => (Icons.person_outline, 'Matrix ID'),
+      _InputType.username => (
+        Icons.alternate_email,
+        l10n?.authUsername ?? 'Username',
+      ),
+    };
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        return SingleChildScrollView(
-          padding: EdgeInsets.fromLTRB(
-            32,
-            32,
-            32,
-            32 + MediaQuery.of(context).viewInsets.bottom,
-          ),
-          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              minHeight: constraints.maxHeight > 64
-                  ? constraints.maxHeight - 64
-                  : 0,
-            ),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(Icons.person_search, size: 56, color: color),
-                const SizedBox(height: AppDimensions.spacing),
-                Text(
-                  l10n?.contactSearchUserToChat ??
-                      'Search user to start chatting',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 15,
-                    color: color,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-                const SizedBox(height: AppDimensions.spacingXL),
-                _SearchMethodRow(isDark: isDark, l10n: l10n),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-}
-
-class _SearchMethodRow extends StatelessWidget {
-  final bool isDark;
-  final S? l10n;
-
-  const _SearchMethodRow({required this.isDark, required this.l10n});
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        _MethodCard(
-          icon: Icons.person_outline,
-          color: AppColors.primaryOf(context),
-          title: 'Matrix ID',
-          desc: '@user:server.com',
-          isDark: isDark,
-        ),
-        const SizedBox(height: AppDimensions.spacingS),
-        _MethodCard(
-          icon: Icons.account_balance_wallet_outlined,
-          color: Colors.orange,
-          title: l10n?.web3WalletAddress ?? 'Wallet Address',
-          desc: '0x71C7...6b6e',
-          isDark: isDark,
-        ),
-        const SizedBox(height: AppDimensions.spacingS),
-        _MethodCard(
-          icon: Icons.verified_outlined,
-          color: const Color(0xFF5298FF),
-          title: l10n?.ui3EnsOrDomain ?? 'ENS / Domain',
-          desc: 'vitalik.eth • alice.lens',
-          isDark: isDark,
-        ),
-      ],
-    );
-  }
-}
-
-class _MethodCard extends StatelessWidget {
-  final IconData icon;
-  final Color color;
-  final String title;
-  final String desc;
-  final bool isDark;
-
-  const _MethodCard({
-    required this.icon,
-    required this.color,
-    required this.title,
-    required this.desc,
-    required this.isDark,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: chatCardDecoration(context),
+    return Padding(
+      padding: const EdgeInsets.only(top: AppDimensions.spacingS),
       child: Row(
         children: [
-          Container(
-            width: 32,
-            height: 32,
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(AppDimensions.radiusM),
-            ),
-            child: Icon(icon, size: 17, color: color),
-          ),
-          const SizedBox(width: AppDimensions.spacingM),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w500,
-                    color: context.textPrimary,
-                  ),
-                ),
-                Text(
-                  desc,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontFamily: 'monospace',
-                    color: context.textSecondary,
-                  ),
-                ),
-              ],
+          Icon(icon, size: 16, color: context.textSupporting),
+          const SizedBox(width: AppDimensions.spacingXS),
+          Text(
+            label,
+            style: AppTextStyles.bodySmall.copyWith(
+              color: context.textSupporting,
             ),
           ),
         ],
       ),
+    );
+  }
+}
+
+// ─── Before the first search ─────────────────────────────────────────────────
+
+class _SearchMethods extends StatelessWidget {
+  final VoidCallback onPhoneContacts;
+
+  const _SearchMethods({required this.onPhoneContacts});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = S.of(context);
+    return ListView(
+      padding: mePagePadding,
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      children: [
+        DetailGroup(
+          children: [
+            DetailRow(
+              icon: Icons.contacts_outlined,
+              title: l10n?.ui3FromContacts ?? 'From Contacts',
+              subtitle:
+                  l10n?.ui3FindFriendsFromContacts ??
+                  'Find friends from your phone contacts',
+              onTap: onPhoneContacts,
+            ),
+          ],
+        ),
+        const SizedBox(height: AppDimensions.spacing),
+        meSectionTitle(
+          context,
+          l10n?.contactSearchUserToChat ?? 'Search user to start chatting',
+        ),
+        DetailGroup(
+          children: [
+            const DetailRow(
+              icon: Icons.person_outline,
+              title: 'Matrix ID',
+              subtitle: '@user:server.com',
+              onTap: null,
+            ),
+            DetailRow(
+              icon: Icons.account_balance_wallet_outlined,
+              title: l10n?.web3WalletAddress ?? 'Wallet Address',
+              subtitle: '0x71C7...6b6e',
+              onTap: null,
+            ),
+            DetailRow(
+              icon: Icons.verified_outlined,
+              title: l10n?.ui3EnsOrDomain ?? 'ENS / Domain',
+              subtitle: 'vitalik.eth • alice.lens',
+              onTap: null,
+            ),
+          ],
+        ),
+      ],
     );
   }
 }

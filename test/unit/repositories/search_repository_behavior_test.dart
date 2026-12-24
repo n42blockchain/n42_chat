@@ -71,6 +71,7 @@ void main() {
       () => event.senderFromMemoryOrFallback,
     ).thenAnswer((_) => user('@alice:test'));
     when(() => event.body).thenAnswer((_) => 'hello $id');
+    when(() => event.content).thenReturn({'body': 'hello $id'});
     when(
       () => event.originServerTs,
     ).thenAnswer((_) => date.add(Duration(minutes: minute)));

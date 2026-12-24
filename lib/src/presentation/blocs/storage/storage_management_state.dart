@@ -29,6 +29,9 @@ class StorageManagementState extends Equatable {
   /// 当前查看的房间媒体统计
   final RoomMediaStatsResult? roomMediaStats;
 
+  /// The room detail load failed, so an empty [roomMediaFiles] says nothing.
+  final bool roomMediaFailed;
+
   /// 是否正在加载
   final bool isLoading;
 
@@ -49,6 +52,7 @@ class StorageManagementState extends Equatable {
     this.storageConfig,
     this.roomMediaFiles = const [],
     this.roomMediaStats,
+    this.roomMediaFailed = false,
     this.isLoading = false,
     this.isCleaning = false,
     this.error,
@@ -67,12 +71,14 @@ class StorageManagementState extends Equatable {
     StorageConfig? storageConfig,
     List<MediaFile>? roomMediaFiles,
     RoomMediaStatsResult? roomMediaStats,
+    bool? roomMediaFailed,
     bool? isLoading,
     bool? isCleaning,
     String? error,
     CleanupResult? lastCleanupResult,
     bool clearError = false,
     bool clearCleanupResult = false,
+    bool clearRoomMediaStats = false,
   }) {
     return StorageManagementState(
       storageInfo: storageInfo ?? this.storageInfo,
@@ -81,7 +87,10 @@ class StorageManagementState extends Equatable {
       recommendations: recommendations ?? this.recommendations,
       storageConfig: storageConfig ?? this.storageConfig,
       roomMediaFiles: roomMediaFiles ?? this.roomMediaFiles,
-      roomMediaStats: roomMediaStats ?? this.roomMediaStats,
+      roomMediaStats: clearRoomMediaStats
+          ? null
+          : (roomMediaStats ?? this.roomMediaStats),
+      roomMediaFailed: roomMediaFailed ?? this.roomMediaFailed,
       isLoading: isLoading ?? this.isLoading,
       isCleaning: isCleaning ?? this.isCleaning,
       error: clearError ? null : (error ?? this.error),
@@ -100,6 +109,7 @@ class StorageManagementState extends Equatable {
         storageConfig,
         roomMediaFiles,
         roomMediaStats,
+        roomMediaFailed,
         isLoading,
         isCleaning,
         error,

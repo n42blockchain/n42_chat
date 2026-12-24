@@ -84,7 +84,7 @@ void main() {
         BorderRadius.circular(AppDimensions.cardRadius),
       );
       expect(decoration.border, isNull);
-      expect(decoration.boxShadow, hasLength(1));
+      expect(decoration.boxShadow, isNull);
     }
   });
 

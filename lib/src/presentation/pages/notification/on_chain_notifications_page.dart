@@ -5,12 +5,15 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/chat_colors.dart';
+import '../../../core/theme/app_text_styles.dart';
+import '../../../core/theme/chat_card_decoration.dart';
 import '../../../domain/entities/on_chain_notification_entity.dart';
 import '../../blocs/on_chain_notification/on_chain_notification_bloc.dart';
 import '../../blocs/on_chain_notification/on_chain_notification_event.dart';
 import '../../blocs/on_chain_notification/on_chain_notification_state.dart';
 import '../../widgets/common/common_widgets.dart';
+import '../../widgets/common/me_style_widgets.dart';
+import '../../widgets/settings/settings_hub_widgets.dart';
 import '../../../core/theme/app_dimensions.dart';
 
 /// 链上事件通知列表页面
@@ -45,17 +48,17 @@ class _OnChainNotificationsPageState extends State<OnChainNotificationsPage> {
   }
 
   void _onScroll() {
+    final bloc = context.read<OnChainNotificationBloc>();
+    // After a failure the retry row asks; scrolling must not repeat it.
+    if (bloc.state.status == OnChainNotificationStatus.failure) return;
     if (_scrollController.position.pixels >=
         _scrollController.position.maxScrollExtent - 200) {
-      context.read<OnChainNotificationBloc>().add(
-        const LoadMoreOnChainNotifications(),
-      );
+      bloc.add(const LoadMoreOnChainNotifications());
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final isDark = context.isDarkMode;
     final l10n = S.of(context);
 
     return Scaffold(
@@ -75,9 +78,8 @@ class _OnChainNotificationsPageState extends State<OnChainNotificationsPage> {
                 ),
                 child: Text(
                   l10n?.onChainMarkAllRead ?? 'Mark all read',
-                  style: TextStyle(
-                    color: AppColors.primaryOf(context),
-                    fontSize: 13,
+                  style: AppTextStyles.bodySmall.copyWith(
+                    color: AppColors.primaryOnTintOf(context),
                   ),
                 ),
               );
@@ -88,116 +90,104 @@ class _OnChainNotificationsPageState extends State<OnChainNotificationsPage> {
       body: BlocBuilder<OnChainNotificationBloc, OnChainNotificationState>(
         builder: (context, state) {
           if (state.isLoading) {
-            return const Center(child: CircularProgressIndicator());
+            return const SettingsSkeleton(groups: [1, 1, 1, 1, 1]);
           }
 
-          if (state.status == OnChainNotificationStatus.failure &&
-              state.notifications.isEmpty) {
-            return _buildError(context, state.errorMessage, isDark);
-          }
-
-          if (state.notifications.isEmpty) {
-            return _buildEmpty(context, isDark);
+          final failed = state.status == OnChainNotificationStatus.failure;
+          if (failed && state.notifications.isEmpty) {
+            return N42EmptyState(
+              icon: Icons.cloud_off_outlined,
+              title: l10n?.commonLoadFailed ?? 'Failed to load',
+              description:
+                  l10n?.ui3CheckNetworkRetry ??
+                  'Please check your network and try again',
+              buttonText: l10n?.commonRetry ?? 'Retry',
+              onButtonPressed: () => context
+                  .read<OnChainNotificationBloc>()
+                  .add(const LoadOnChainNotifications()),
+            );
           }
 
           return RefreshIndicator(
-            onRefresh: () async {
-              context.read<OnChainNotificationBloc>().add(
-                const RefreshOnChainNotifications(),
-              );
-            },
-            child: ListView.separated(
-              controller: _scrollController,
-              itemCount:
-                  state.notifications.length +
-                  (state.hasMore || state.isLoadingMore ? 1 : 0),
-              separatorBuilder: (context, index) =>
-                  Divider(height: 1, indent: 72, color: context.dividerColor),
-              itemBuilder: (context, index) {
-                if (index == state.notifications.length) {
-                  return const Padding(
-                    padding: EdgeInsets.all(AppDimensions.spacing),
-                    child: Center(child: CircularProgressIndicator()),
-                  );
-                }
-                return _OnChainNotificationItem(
-                  notification: state.notifications[index],
-                  isDark: isDark,
-                  onTap: () {
-                    final notif = state.notifications[index];
-                    if (!notif.isRead) {
-                      context.read<OnChainNotificationBloc>().add(
-                        MarkOnChainNotificationRead(notif.id),
-                      );
-                    }
-                    if (notif.ctaUrl != null) {
-                      final uri = Uri.tryParse(notif.ctaUrl!);
-                      if (uri != null &&
-                          (uri.scheme == 'https' || uri.scheme == 'http')) {
-                        launchUrl(uri, mode: LaunchMode.externalApplication);
+            onRefresh: _refresh,
+            child: state.notifications.isEmpty
+                // Scrollable, so an empty list can be pulled to refresh too.
+                ? LayoutBuilder(
+                    builder: (context, constraints) => SingleChildScrollView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      child: SizedBox(
+                        height: constraints.maxHeight,
+                        child: N42EmptyState(
+                          icon: Icons.notifications_none_outlined,
+                          title:
+                              l10n?.onChainNoNotifications ??
+                              'No on-chain events yet',
+                          description: l10n?.onChainNoNotificationsDesc ?? 'Events from subscribed channels will appear here',
+                        ),
+                      ),
+                    ),
+                  )
+                : ListView.separated(
+                    controller: _scrollController,
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: settingsPagePadding(context),
+                    itemCount:
+                        state.notifications.length +
+                        (state.hasMore || state.isLoadingMore ? 1 : 0),
+                    separatorBuilder: (_, _) =>
+                        const SizedBox(height: AppDimensions.spacingS),
+                    itemBuilder: (context, index) {
+                      if (index == state.notifications.length) {
+                        return failed
+                            ? TextButton(
+                                onPressed: () => context
+                                    .read<OnChainNotificationBloc>()
+                                    .add(const LoadMoreOnChainNotifications()),
+                                child: Text(
+                                  '${l10n?.commonLoadFailed ?? 'Failed to load'}'
+                                  ' · ${l10n?.commonRetry ?? 'Retry'}',
+                                ),
+                              )
+                            : const Padding(
+                                padding: EdgeInsets.all(AppDimensions.spacing),
+                                child: Center(
+                                  child: CircularProgressIndicator(),
+                                ),
+                              );
                       }
-                    }
-                  },
-                );
-              },
-            ),
+                      final notification = state.notifications[index];
+                      return _OnChainNotificationItem(
+                        notification: notification,
+                        onTap: () => _open(notification),
+                      );
+                    },
+                  ),
           );
         },
       ),
     );
   }
 
-  Widget _buildEmpty(BuildContext context, bool isDark) {
-    final l10n = S.of(context);
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
-            Icons.notifications_none_outlined,
-            size: 64,
-            color: context.dividerColor,
-          ),
-          const SizedBox(height: AppDimensions.spacing),
-          Text(
-            l10n?.onChainNoNotifications ?? 'No on-chain events yet',
-            style: TextStyle(color: context.textSecondary),
-          ),
-          const SizedBox(height: AppDimensions.spacingS),
-          Text(
-            l10n?.onChainNoNotificationsDesc ??
-                'Events from subscribed channels will appear here',
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 13, color: context.textSecondary),
-          ),
-        ],
-      ),
-    );
+  Future<void> _refresh() {
+    final bloc = context.read<OnChainNotificationBloc>();
+    final done = bloc.stream
+        .firstWhere((state) => !state.isRefreshing, orElse: () => bloc.state)
+        // Nothing is emitted when the wallet is gone.
+        .timeout(const Duration(seconds: 30), onTimeout: () => bloc.state);
+    bloc.add(const RefreshOnChainNotifications());
+    return done;
   }
 
-  Widget _buildError(BuildContext context, String? message, bool isDark) {
-    final l10n = S.of(context);
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.cloud_off_outlined, size: 64, color: context.dividerColor),
-          const SizedBox(height: AppDimensions.spacing),
-          Text(
-            message ?? (l10n?.commonLoadFailed ?? 'Failed to load'),
-            textAlign: TextAlign.center,
-            style: TextStyle(color: context.textSecondary),
-          ),
-          const SizedBox(height: AppDimensions.spacing),
-          OutlinedButton(
-            onPressed: () => context.read<OnChainNotificationBloc>().add(
-              const LoadOnChainNotifications(),
-            ),
-            child: Text(l10n?.commonRetry ?? 'Retry'),
-          ),
-        ],
-      ),
-    );
+  void _open(OnChainNotificationEntity notification) {
+    if (!notification.isRead) {
+      context.read<OnChainNotificationBloc>().add(
+        MarkOnChainNotificationRead(notification.id),
+      );
+    }
+    final uri = Uri.tryParse(notification.ctaUrl ?? '');
+    if (uri != null && (uri.scheme == 'https' || uri.scheme == 'http')) {
+      launchUrl(uri, mode: LaunchMode.externalApplication);
+    }
   }
 }
 
@@ -207,12 +197,10 @@ class _OnChainNotificationsPageState extends State<OnChainNotificationsPage> {
 
 class _OnChainNotificationItem extends StatelessWidget {
   final OnChainNotificationEntity notification;
-  final bool isDark;
   final VoidCallback onTap;
 
   const _OnChainNotificationItem({
     required this.notification,
-    required this.isDark,
     required this.onTap,
   });
 
@@ -222,12 +210,10 @@ class _OnChainNotificationItem extends StatelessWidget {
 
     return InkWell(
       onTap: onTap,
-      // Ink (not Container) so the unread tint does not hide the ripple.
+      borderRadius: BorderRadius.circular(AppDimensions.cardRadius),
+      // Ink (not Container) so the card color does not hide the ripple.
       child: Ink(
-        color: unread
-            ? ChatColors.of(context)
-                  .brandTintFaint(AppColors.primaryOf(context))
-            : null,
+        decoration: chatCardDecoration(context),
         padding: const EdgeInsets.symmetric(
           horizontal: AppDimensions.spacing,
           vertical: AppDimensions.spacingM,
@@ -236,7 +222,7 @@ class _OnChainNotificationItem extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // 频道图标 / 类型图标
-            _buildTypeIcon(),
+            meIconBox(context, _typeIcon),
             const SizedBox(width: AppDimensions.spacingM),
             Expanded(
               child: Column(
@@ -248,8 +234,7 @@ class _OnChainNotificationItem extends StatelessWidget {
                       Expanded(
                         child: Text(
                           notification.channelName,
-                          style: TextStyle(
-                            fontSize: 13,
+                          style: AppTextStyles.bodySmall.copyWith(
                             fontWeight: unread
                                 ? FontWeight.w600
                                 : FontWeight.normal,
@@ -261,8 +246,7 @@ class _OnChainNotificationItem extends StatelessWidget {
                       ),
                       Text(
                         _formatTime(context, notification.timestamp),
-                        style: TextStyle(
-                          fontSize: 11,
+                        style: AppTextStyles.bodySmall.copyWith(
                           color: context.textSecondary,
                         ),
                       ),
@@ -272,12 +256,11 @@ class _OnChainNotificationItem extends StatelessWidget {
                   // 标题
                   Text(
                     notification.title,
-                    style: TextStyle(
-                      fontSize: 15,
+                    style: AppTextStyles.bodyLarge.copyWith(
                       fontWeight: unread ? FontWeight.w600 : FontWeight.w500,
                       color: context.textPrimary,
                     ),
-                    maxLines: 1,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
                   // 正文
@@ -285,8 +268,7 @@ class _OnChainNotificationItem extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(
                       notification.body,
-                      style: TextStyle(
-                        fontSize: 13,
+                      style: AppTextStyles.bodySmall.copyWith(
                         color: context.textSecondary,
                       ),
                       maxLines: 2,
@@ -306,9 +288,8 @@ class _OnChainNotificationItem extends StatelessWidget {
                         const SizedBox(width: AppDimensions.spacingXS),
                         Text(
                           S.of(context)?.onChainViewDetails ?? 'View details',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: AppColors.primaryOf(context),
+                          style: AppTextStyles.bodySmall.copyWith(
+                            color: AppColors.primaryOnTintOf(context),
                           ),
                         ),
                       ],
@@ -336,35 +317,14 @@ class _OnChainNotificationItem extends StatelessWidget {
     );
   }
 
-  Widget _buildTypeIcon() {
-    final (icon, color) = switch (notification.type) {
-      OnChainNotificationType.transfer => (Icons.swap_horiz, Colors.blue),
-      OnChainNotificationType.nft => (Icons.image_outlined, Colors.deepPurple),
-      OnChainNotificationType.defi => (
-        Icons.account_balance_outlined,
-        Colors.teal,
-      ),
-      OnChainNotificationType.governance => (
-        Icons.how_to_vote_outlined,
-        Colors.orange,
-      ),
-      OnChainNotificationType.security => (Icons.security_outlined, Colors.red),
-      OnChainNotificationType.general => (
-        Icons.notifications_outlined,
-        Colors.grey,
-      ),
-    };
-
-    return Container(
-      width: 44,
-      height: 44,
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Icon(icon, size: 22, color: color),
-    );
-  }
+  IconData get _typeIcon => switch (notification.type) {
+    OnChainNotificationType.transfer => Icons.swap_horiz,
+    OnChainNotificationType.nft => Icons.image_outlined,
+    OnChainNotificationType.defi => Icons.account_balance_outlined,
+    OnChainNotificationType.governance => Icons.how_to_vote_outlined,
+    OnChainNotificationType.security => Icons.security_outlined,
+    OnChainNotificationType.general => Icons.notifications_outlined,
+  };
 
   String _formatTime(BuildContext context, DateTime time) {
     final l10n = S.of(context);
@@ -373,8 +333,7 @@ class _OnChainNotificationItem extends StatelessWidget {
 
     if (diff.inMinutes < 1) return l10n?.chatJustNow ?? 'Just now';
     if (diff.inHours < 1) {
-      return l10n?.momentMinutesAgo(diff.inMinutes) ??
-          '${diff.inMinutes}m ago';
+      return l10n?.momentMinutesAgo(diff.inMinutes) ?? '${diff.inMinutes}m ago';
     }
     if (diff.inDays < 1) {
       return l10n?.momentHoursAgo(diff.inHours) ?? '${diff.inHours}h ago';

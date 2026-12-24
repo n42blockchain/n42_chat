@@ -18,6 +18,8 @@ import 'package:video_player/video_player.dart';
 
 import '../../../core/di/injection.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_dimensions.dart';
+import '../../../core/theme/app_text_styles.dart';
 import '../../../core/utils/matrix_utils.dart' as mx_utils;
 import '../../../data/datasources/matrix/matrix_client_manager.dart';
 import '../../../domain/entities/moment_entity.dart';
@@ -40,6 +42,7 @@ class _VideoFeedPageState extends State<VideoFeedPage> {
   final PageController _pageController = PageController();
   List<MomentEntity> _videos = const [];
   bool _loading = true;
+  bool _failed = false;
   StreamSubscription<List<MomentEntity>>? _subscription;
   int _current = 0;
   bool _creatorRouteOpen = false;
@@ -53,7 +56,12 @@ class _VideoFeedPageState extends State<VideoFeedPage> {
       (_) {
         // Remove revoked content while fresh permissions are being resolved.
         _loadGeneration++;
-        if (mounted) setState(() => _videos = []);
+        if (mounted) {
+          setState(() {
+            _videos = [];
+            _loading = true;
+          });
+        }
         _load();
       },
       onError: (Object _) {
@@ -88,12 +96,14 @@ class _VideoFeedPageState extends State<VideoFeedPage> {
           _videos = vids;
           _current = _current.clamp(0, vids.isEmpty ? 0 : vids.length - 1);
           _loading = false;
+          _failed = false;
         });
       }
     } catch (_) {
       if (mounted && generation == _loadGeneration) {
         setState(() {
           _loading = false;
+          _failed = true;
           _videos = [];
         });
       }
@@ -179,6 +189,10 @@ class _VideoFeedPageState extends State<VideoFeedPage> {
 
   @override
   Widget build(BuildContext context) {
+    // A profile, dialog or other tab over the feed must stop the sound too.
+    final isVisible =
+        (ModalRoute.isCurrentOf(context) ?? true) &&
+        TickerMode.valuesOf(context).enabled;
     return Scaffold(
       backgroundColor: Colors.black,
       appBar: widget.creatorActions
@@ -207,7 +221,7 @@ class _VideoFeedPageState extends State<VideoFeedPage> {
                     ),
                     const SizedBox(width: 12),
                     Expanded(
-                      child: FilledButton.icon(
+                      child: FilledButton.tonalIcon(
                         onPressed: _creatorRouteOpen
                             ? null
                             : () => _create(live: true),
@@ -234,7 +248,7 @@ class _VideoFeedPageState extends State<VideoFeedPage> {
                   itemBuilder: (ctx, i) => _VideoFeedItem(
                     key: ValueKey(_videos[i].id),
                     moment: _videos[i],
-                    isActive: i == _current && !_creatorRouteOpen,
+                    isActive: i == _current && isVisible && !_creatorRouteOpen,
                     onLike: () => _toggleLike(i),
                   ),
                 ),
@@ -261,23 +275,47 @@ class _VideoFeedPageState extends State<VideoFeedPage> {
   }
 
   Widget _buildEmpty() {
+    final s = S.of(context);
     return Stack(
       children: [
         Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(
-                Icons.video_collection_outlined,
-                size: 56,
-                color: Colors.white38,
-              ),
-              const SizedBox(height: 12),
-              Text(
-                S.of(context)?.ui3MomentNoVideos ?? 'No videos yet',
-                style: const TextStyle(color: Colors.white54, fontSize: 15),
-              ),
-            ],
+          child: Padding(
+            padding: const EdgeInsets.all(AppDimensions.spacingXXL),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  _failed
+                      ? Icons.error_outline
+                      : Icons.video_collection_outlined,
+                  size: 64,
+                  color: Colors.white70,
+                ),
+                const SizedBox(height: AppDimensions.spacing),
+                Text(
+                  _failed
+                      ? s?.commonLoadFailed ?? 'Failed to load'
+                      : s?.ui3MomentNoVideos ?? 'No videos yet',
+                  textAlign: TextAlign.center,
+                  style: AppTextStyles.headlineMedium.copyWith(
+                    color: AppColors.onMedia,
+                  ),
+                ),
+                if (_failed)
+                  TextButton(
+                    onPressed: () {
+                      setState(() => _loading = true);
+                      _load();
+                    },
+                    child: Text(
+                      s?.commonRetry ?? 'Retry',
+                      style: AppTextStyles.headlineSmall.copyWith(
+                        color: AppColors.onMedia,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           ),
         ),
         if (!widget.creatorActions)
@@ -539,14 +577,17 @@ class _VideoFeedItemState extends State<_VideoFeedItem> {
         behavior: HitTestBehavior.opaque,
         // 44pt-wide hit area around the unchanged 34pt icon.
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minWidth: 44),
+          constraints: const BoxConstraints(minWidth: 56),
           child: Column(
             children: [
-              Icon(icon, color: color, size: 34),
+              Icon(icon, color: color, size: 32),
               const SizedBox(height: 4),
               Text(
                 label,
-                style: const TextStyle(color: Colors.white, fontSize: 12),
+                style: AppTextStyles.bodySmall.copyWith(
+                  color: AppColors.onMedia,
+                  fontWeight: FontWeight.w500,
+                ),
               ),
             ],
           ),
@@ -570,7 +611,7 @@ class _VideoFeedItemState extends State<_VideoFeedItem> {
                 N42Avatar(
                   imageUrl: m.userAvatarUrl,
                   name: m.userName,
-                  size: 32,
+                  size: 40,
                 ),
                 const SizedBox(width: 8),
                 Flexible(
@@ -578,10 +619,8 @@ class _VideoFeedItemState extends State<_VideoFeedItem> {
                     m.userName,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w600,
-                      fontSize: 15,
+                    style: AppTextStyles.headlineSmall.copyWith(
+                      color: AppColors.onMedia,
                     ),
                   ),
                 ),
@@ -595,7 +634,7 @@ class _VideoFeedItemState extends State<_VideoFeedItem> {
             m.content!,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: Colors.white, fontSize: 13.5),
+            style: AppTextStyles.bodyMedium.copyWith(color: AppColors.onMedia),
           ),
         ],
       ],

@@ -9,6 +9,9 @@ import '../../../core/extensions/context_extension.dart';
 import '../../../core/services/url_preview_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../data/datasources/matrix/matrix_client_manager.dart';
+import '../../widgets/common/common_widgets.dart';
+import '../../widgets/common/me_style_widgets.dart';
+import '../../widgets/community/community_parts.dart';
 import 'group_album_page.dart';
 import 'group_files_page.dart';
 import '../../../core/utils/debug_log.dart';
@@ -55,59 +58,72 @@ class _GroupMediaHubPageState extends State<GroupMediaHubPage>
 
   @override
   Widget build(BuildContext context) {
-    final bgColor = context.pageBackground;
-    final textColor = context.textPrimary;
-
     return Scaffold(
-      backgroundColor: bgColor,
-      appBar: AppBar(
-        backgroundColor: context.navBarColor,
-        elevation: 0,
-        title: Text(
-          S.of(context)?.groupChatFiles ?? 'Chat Files',
-          style: TextStyle(
-            color: textColor,
-            fontSize: 17,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        leading: IconButton(
-          icon: Icon(Icons.arrow_back_rounded, color: textColor),
-          tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-          onPressed: () => Navigator.pop(context),
-        ),
-        bottom: TabBar(
-          controller: _tabController,
-          labelColor: AppColors.primaryOf(context),
-          unselectedLabelColor: context.textSecondary,
-          indicatorColor: AppColors.primaryOf(context),
-          tabs: [
-            Tab(text: S.of(context)?.groupAlbum ?? 'Album'),
-            Tab(text: S.of(context)?.groupFiles ?? 'Files'),
-            Tab(text: S.of(context)?.groupLinks ?? 'Links'),
-          ],
-        ),
-      ),
-      body: TabBarView(
-        controller: _tabController,
+      backgroundColor: context.pageBackground,
+      appBar: N42AppBar(title: S.of(context)?.groupChatFiles ?? 'Chat Files'),
+      body: Column(
         children: [
-          // 相册 Tab
-          GroupAlbumPage(
-            roomId: widget.roomId,
-            groupName: widget.groupName,
-            embedded: true,
+          TabBar(
+            controller: _tabController,
+            labelColor: AppColors.primaryOf(context),
+            unselectedLabelColor: context.textSecondary,
+            indicatorColor: AppColors.primaryOf(context),
+            tabs: [
+              Tab(text: S.of(context)?.groupAlbum ?? 'Album'),
+              Tab(text: S.of(context)?.groupFiles ?? 'Files'),
+              Tab(text: S.of(context)?.groupLinks ?? 'Links'),
+            ],
           ),
-          // 文件 Tab
-          GroupFilesPage(
-            roomId: widget.roomId,
-            groupName: widget.groupName,
-            embedded: true,
+          Expanded(
+            child: TabBarView(
+              controller: _tabController,
+              children: [
+                // 相册 Tab
+                _KeepAlive(
+                  child: GroupAlbumPage(
+                    roomId: widget.roomId,
+                    groupName: widget.groupName,
+                    embedded: true,
+                  ),
+                ),
+                // 文件 Tab
+                _KeepAlive(
+                  child: GroupFilesPage(
+                    roomId: widget.roomId,
+                    groupName: widget.groupName,
+                    embedded: true,
+                  ),
+                ),
+                // 链接 Tab
+                _KeepAlive(child: _LinksTab(roomId: widget.roomId)),
+              ],
+            ),
           ),
-          // 链接 Tab
-          _LinksTab(roomId: widget.roomId),
         ],
       ),
     );
+  }
+}
+
+/// Keeps a visited tab alive so switching back does not reload the room.
+class _KeepAlive extends StatefulWidget {
+  const _KeepAlive({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_KeepAlive> createState() => _KeepAliveState();
+}
+
+class _KeepAliveState extends State<_KeepAlive>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return widget.child;
   }
 }
 
@@ -124,6 +140,7 @@ class _LinksTab extends StatefulWidget {
 class _LinksTabState extends State<_LinksTab> {
   List<_LinkItem> _links = [];
   bool _isLoading = true;
+  bool _loadFailed = false;
 
   @override
   void initState() {
@@ -132,16 +149,17 @@ class _LinksTabState extends State<_LinksTab> {
   }
 
   Future<void> _loadLinks() async {
+    matrix.Timeline? timeline;
     try {
       final clientManager = GetIt.instance<MatrixClientManager>();
       final client = clientManager.client;
       final room = client?.getRoomById(widget.roomId);
       if (room == null) {
-        if (mounted) setState(() => _isLoading = false);
+        _showFailure();
         return;
       }
 
-      final timeline = await room.getTimeline();
+      timeline = await room.getTimeline();
       final links = <_LinkItem>[];
       final seenUrls = <String>{};
 
@@ -175,80 +193,70 @@ class _LinksTabState extends State<_LinksTab> {
       }
     } catch (e) {
       debugLog('LinksTab: Failed to load links: $e');
-      if (mounted) {
-        setState(() => _isLoading = false);
-      }
+      _showFailure();
+    } finally {
+      timeline?.cancelSubscriptions();
     }
+  }
+
+  void _showFailure() {
+    if (!mounted) return;
+    setState(() {
+      _isLoading = false;
+      _loadFailed = true;
+    });
+  }
+
+  void _retry() {
+    setState(() {
+      _isLoading = true;
+      _loadFailed = false;
+    });
+    _loadLinks();
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_isLoading) {
-      return const Center(child: CircularProgressIndicator());
-    }
-
+    if (_isLoading) return const CommunityListSkeleton();
+    if (_loadFailed) return CommunityErrorState(onRetry: _retry);
     if (_links.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.link, size: 48, color: context.textSecondary),
-            const SizedBox(height: AppDimensions.spacing),
-            Text(
-              S.of(context)?.groupNoLinks ?? 'No links',
-              style: TextStyle(color: context.textSecondary, fontSize: 14),
-            ),
-          ],
-        ),
+      return N42EmptyState(
+        icon: Icons.link,
+        iconSize: 56,
+        title: S.of(context)?.groupNoLinks ?? 'No links',
       );
     }
 
-    return ListView.builder(
-      itemCount: _links.length,
-      itemBuilder: (context, index) {
-        final link = _links[index];
-        return _buildLinkItem(context, link);
-      },
+    return CustomScrollView(
+      slivers: [
+        const SliverToBoxAdapter(
+          child: SizedBox(height: AppDimensions.spacingM),
+        ),
+        CommunitySliverCard(
+          itemCount: _links.length,
+          itemBuilder: (context, index) =>
+              _buildLinkItem(context, _links[index]),
+        ),
+        const SliverToBoxAdapter(
+          child: SizedBox(height: AppDimensions.spacingXL),
+        ),
+      ],
     );
   }
 
   Widget _buildLinkItem(BuildContext context, _LinkItem link) {
-    final secondaryColor = context.textSecondary;
-
-    return ListTile(
-      leading: Container(
-        width: 40,
-        height: 40,
-        decoration: BoxDecoration(
-          color: AppColors.primaryOf(context).withValues(alpha: 0.1),
-          borderRadius: BorderRadius.circular(AppDimensions.radiusM),
-        ),
-        child: Icon(Icons.link, color: AppColors.primaryOf(context), size: 20),
-      ),
-      title: Text(
-        link.title ?? link.url,
-        style: TextStyle(
-          color: context.textPrimary,
-          fontSize: 14,
-          fontWeight: FontWeight.w500,
-        ),
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
-      ),
-      subtitle: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            Uri.tryParse(link.url)?.host ?? link.url,
-            style: TextStyle(color: secondaryColor, fontSize: 12),
-          ),
-          if (link.senderName != null)
-            Text(
-              '${link.senderName} · ${_formatDate(link.sentAt)}',
-              style: TextStyle(color: secondaryColor, fontSize: 11),
-            ),
-        ],
-      ),
+    final host = Uri.tryParse(link.url)?.host ?? '';
+    return CommunityRow(
+      leading: meIconBox(context, Icons.link),
+      title: link.title ?? (host.isEmpty ? link.url : host),
+      subtitle: [
+        link.url,
+        [
+          if (link.senderName != null) link.senderName!,
+          _formatDate(link.sentAt),
+        ].join(' · '),
+      ].join('\n'),
+      subtitleMaxLines: 3,
       onTap: () async {
         final uri = Uri.tryParse(link.url);
         if (uri != null) {

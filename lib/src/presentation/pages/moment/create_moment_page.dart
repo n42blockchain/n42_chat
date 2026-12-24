@@ -11,6 +11,7 @@ import 'package:video_thumbnail/video_thumbnail.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_dimensions.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/services/moment_location_resolver.dart';
 import '../../../domain/entities/moment_entity.dart';
@@ -155,7 +156,7 @@ class _CreateMomentPageState extends State<CreateMomentPage> {
                     return TextButton(
                       style: TextButton.styleFrom(
                         foregroundColor: AppColors.primaryOf(context),
-                        disabledForegroundColor: AppColors.textTertiary,
+                        disabledForegroundColor: context.textSecondary,
                       ),
                       onPressed: canPost ? _postMoment : null,
                       child: Text(
@@ -176,7 +177,7 @@ class _CreateMomentPageState extends State<CreateMomentPage> {
             children: [
               // 文字输入
               Container(
-                padding: const EdgeInsets.all(12),
+                padding: const EdgeInsets.all(AppDimensions.spacing),
                 decoration: chatCardDecoration(context),
                 child: TextField(
                   controller: _contentController,
@@ -184,7 +185,11 @@ class _CreateMomentPageState extends State<CreateMomentPage> {
                   maxLength: 500,
                   decoration: InputDecoration(
                     hintText: s?.ui3MomentContentHint ?? "What's on your mind?",
+                    filled: false,
                     border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    contentPadding: EdgeInsets.zero,
                     counterStyle: TextStyle(color: context.textSecondary),
                   ),
                   // Text changes are handled by ValueListenableBuilder on the controller
@@ -203,21 +208,22 @@ class _CreateMomentPageState extends State<CreateMomentPage> {
               meGroupCard(
                 context,
                 children: [
-                  if (!widget.videoOnly)
+                  if (!widget.videoOnly) ...[
                     _buildOptionTile(
                       icon: Icons.photo_library,
                       title: s?.ui3MomentAddPhotos ?? 'Add Photos',
                       onTap: _pickImages,
                       isDark: isDark,
                     ),
-                  Divider(height: 1, color: context.dividerThin),
+                    _tileDivider(context),
+                  ],
                   _buildOptionTile(
                     icon: Icons.videocam,
                     title: s?.videoSelect ?? 'Select video',
                     onTap: _pickVideo,
                     isDark: isDark,
                   ),
-                  Divider(height: 1, color: context.dividerThin),
+                  _tileDivider(context),
                   _buildOptionTile(
                     icon: Icons.location_on,
                     title:
@@ -234,7 +240,7 @@ class _CreateMomentPageState extends State<CreateMomentPage> {
                           )
                         : null,
                   ),
-                  Divider(height: 1, color: context.dividerThin),
+                  _tileDivider(context),
                   _buildOptionTile(
                     icon: Icons.visibility,
                     title: _getVisibilityText(s),
@@ -250,10 +256,18 @@ class _CreateMomentPageState extends State<CreateMomentPage> {
     );
   }
 
+  /// Three previews share a row; twice the cell covers landscape photos.
+  static int _previewCacheWidth(BuildContext context) =>
+      (MediaQuery.sizeOf(context).width /
+              3 *
+              2 *
+              MediaQuery.devicePixelRatioOf(context))
+          .ceil();
+
   Widget _buildMediaPreview() {
     final s = S.of(context);
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(AppDimensions.spacing),
       decoration: chatCardDecoration(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -287,6 +301,7 @@ class _CreateMomentPageState extends State<CreateMomentPage> {
             itemCount: _selectedMedia.length,
             itemBuilder: (context, index) {
               final media = _selectedMedia[index];
+              final cacheWidth = _previewCacheWidth(context);
               return Stack(
                 fit: StackFit.expand,
                 children: [
@@ -296,12 +311,20 @@ class _CreateMomentPageState extends State<CreateMomentPage> {
                         ? (media.thumbnailBytes != null
                               ? Image.memory(
                                   media.thumbnailBytes!,
+                                  cacheWidth: cacheWidth,
                                   fit: BoxFit.cover,
-                                  errorBuilder: (_, _, _) =>
-                                      Container(color: Colors.grey[850]),
+                                  errorBuilder: (_, _, _) => const ColoredBox(
+                                    color: AppColors.videoPlaceholderTop,
+                                  ),
                                 )
-                              : Container(color: Colors.grey[850]))
-                        : Image.memory(media.bytes, fit: BoxFit.cover),
+                              : const ColoredBox(
+                                  color: AppColors.videoPlaceholderTop,
+                                ))
+                        : Image.memory(
+                            media.bytes,
+                            cacheWidth: cacheWidth,
+                            fit: BoxFit.cover,
+                          ),
                   ),
                   if (media.isVideo)
                     const Center(
@@ -342,6 +365,13 @@ class _CreateMomentPageState extends State<CreateMomentPage> {
       ),
     );
   }
+
+  Widget _tileDivider(BuildContext context) => Divider(
+    height: AppDimensions.dividerThickness,
+    thickness: AppDimensions.dividerThickness,
+    indent: 56,
+    color: context.dividerThin,
+  );
 
   Widget _buildOptionTile({
     required IconData icon,

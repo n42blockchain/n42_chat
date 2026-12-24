@@ -4,14 +4,22 @@ import 'block_drop_logic.dart';
 
 Color pieceColor(int index) {
   switch (index) {
-    case 1: return Colors.cyan;     // I
-    case 2: return Colors.yellow;   // O
-    case 3: return Colors.purple;   // T
-    case 4: return Colors.green;    // S
-    case 5: return Colors.red;      // Z
-    case 6: return Colors.orange;   // L
-    case 7: return Colors.blue;     // J
-    default: return Colors.white;
+    case 1:
+      return Colors.cyan; // I
+    case 2:
+      return Colors.yellow; // O
+    case 3:
+      return Colors.purple; // T
+    case 4:
+      return Colors.green; // S
+    case 5:
+      return Colors.red; // Z
+    case 6:
+      return Colors.orange; // L
+    case 7:
+      return Colors.blue; // J
+    default:
+      return Colors.white;
   }
 }
 
@@ -42,9 +50,11 @@ class BlockDropBoard extends StatelessWidget {
               border: Border.all(color: Colors.grey[700]!, width: 1),
               color: Colors.grey[900],
             ),
-            child: CustomPaint(
-              size: Size(boardW, boardH),
-              painter: _BoardPainter(renderBoard, cellSize),
+            child: RepaintBoundary(
+              child: CustomPaint(
+                size: Size(boardW, boardH),
+                painter: _BoardPainter(renderBoard, cellSize),
+              ),
             ),
           ),
         );
@@ -144,9 +154,7 @@ class NextPieceWidget extends StatelessWidget {
     return SizedBox(
       width: cols * 16.0,
       height: rows * 16.0,
-      child: CustomPaint(
-        painter: _MiniPiecePainter(shape, piece!.colorIndex),
-      ),
+      child: CustomPaint(painter: _MiniPiecePainter(shape, piece!.colorIndex)),
     );
   }
 }
@@ -179,5 +187,6 @@ class _MiniPiecePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => true;
+  bool shouldRepaint(covariant _MiniPiecePainter oldDelegate) =>
+      oldDelegate.shape != shape || oldDelegate.colorIndex != colorIndex;
 }

@@ -12,8 +12,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_dimensions.dart';
 import '../../../core/theme/app_icons.dart';
+import '../../../core/theme/app_text_styles.dart';
 import '../../widgets/common/common_widgets.dart';
+import '../../widgets/common/detail_group.dart';
 import '../../../core/utils/debug_log.dart';
 
 /// 标签管理页面
@@ -38,6 +41,7 @@ class _TagsManagementPageState extends State<TagsManagementPage> {
   List<TagData> _tags = [];
   Set<String> _selectedTags = {};
   bool _isLoading = true;
+  bool _loadFailed = false;
   bool _isSaving = false;
   String? _catalogKey;
   String? _accountId;
@@ -89,15 +93,18 @@ class _TagsManagementPageState extends State<TagsManagementPage> {
           )
           .toList();
     } catch (_) {
-      if (mounted)
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(S.of(context)?.commonLoadFailed ?? 'Failed to load'),
-          ),
-        );
+      _loadFailed = true;
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
+  }
+
+  void _retry() {
+    setState(() {
+      _isLoading = true;
+      _loadFailed = false;
+    });
+    _loadTags();
   }
 
   Future<void> _checkAccount() async {
@@ -268,7 +275,9 @@ class _TagsManagementPageState extends State<TagsManagementPage> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = context.isDarkMode;
+    final l10n = S.of(context);
+    // Editing before the catalog is known would overwrite it.
+    final locked = _isLoading || _isSaving || _loadFailed;
 
     return Scaffold(
       backgroundColor: context.pageBackground,
@@ -278,11 +287,11 @@ class _TagsManagementPageState extends State<TagsManagementPage> {
           IconButton(
             tooltip: S.of(context)?.contactCreateTag ?? 'Create Tag',
             icon: Icon(Icons.add, color: AppColors.primaryOf(context)),
-            onPressed: _isLoading || _isSaving ? null : _createTag,
+            onPressed: locked ? null : _createTag,
           ),
           if (widget.selectMode)
             TextButton(
-              onPressed: _isLoading || _isSaving
+              onPressed: locked
                   ? null
                   : () => Navigator.pop(context, _selectedTags.toList()),
               child: Text(
@@ -293,44 +302,26 @@ class _TagsManagementPageState extends State<TagsManagementPage> {
         ],
       ),
       body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : _tags.isEmpty
-          ? Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    Icons.label_outline,
-                    size: 64,
-                    color: AppColors.textTertiaryOf(isDark),
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    S.of(context)?.contactNoTags ?? 'No tags yet',
-                    style: TextStyle(
-                      fontSize: 16,
-                      color: context.textSecondary,
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-                  ElevatedButton.icon(
-                    onPressed: _isSaving ? null : _createTag,
-                    icon: const Icon(Icons.add),
-                    label: Text(
-                      S.of(context)?.contactCreateTag ?? 'Create Tag',
-                    ),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primaryFillOf(context),
-                      foregroundColor: Colors.white,
-                    ),
-                  ),
-                ],
-              ),
+          ? const PeopleListSkeleton()
+          : _loadFailed
+          ? N42EmptyState.error(
+              title: l10n?.commonLoadFailed,
+              description: l10n?.ui3CheckNetworkRetry,
+              buttonText: l10n?.commonRetry,
+              onButtonPressed: _retry,
             )
-          : ListView.separated(
+          : _tags.isEmpty
+          ? N42EmptyState(
+              icon: Icons.label_outline,
+              title: l10n?.contactNoTags ?? 'No tags yet',
+              buttonText: l10n?.contactCreateTag ?? 'Create Tag',
+              onButtonPressed: _isSaving ? null : _createTag,
+            )
+          : ListView.builder(
+              padding: const EdgeInsets.symmetric(
+                vertical: AppDimensions.spacingS,
+              ),
               itemCount: _tags.length,
-              separatorBuilder: (_, _) =>
-                  Divider(height: 1, indent: 16, color: context.dividerColor),
               itemBuilder: (context, index) {
                 final tag = _tags[index];
                 return Material(
@@ -355,18 +346,26 @@ class _TagsManagementPageState extends State<TagsManagementPage> {
                         : const Icon(Icons.label_outline),
                     title: Text(
                       tag.name,
-                      style: TextStyle(color: context.textPrimary),
+                      style: AppTextStyles.listTitle.copyWith(
+                        color: context.textPrimary,
+                      ),
                     ),
                     subtitle: Text(
-                      '${tag.contactIds.length} ${S.of(context)?.commonContacts ?? "contacts"}',
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: context.textSecondary,
+                      l10n?.contactCount(tag.contactIds.length) ??
+                          '${tag.contactIds.length} contacts',
+                      style: AppTextStyles.listSubtitle.copyWith(
+                        color: context.textSupporting,
                       ),
                     ),
                     trailing: widget.selectMode
                         ? null
-                        : const Icon(AppIcons.chevron, size: 20),
+                        : IconButton(
+                            tooltip: l10n?.commonMore ?? 'More',
+                            icon: const Icon(AppIcons.more),
+                            onPressed: _isSaving
+                                ? null
+                                : () => _showTagOptions(index),
+                          ),
                     onTap: _isSaving
                         ? null
                         : widget.selectMode

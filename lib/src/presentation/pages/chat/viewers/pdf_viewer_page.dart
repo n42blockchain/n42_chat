@@ -10,6 +10,7 @@ import '../../../../core/extensions/context_extension.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../widgets/common/common_widgets.dart';
 import '../../../../core/theme/app_dimensions.dart';
+import '../../../../core/theme/app_text_styles.dart';
 
 /// PDF 文件查看器
 ///
@@ -46,7 +47,8 @@ class _PdfViewerPageState extends State<PdfViewerPage> {
   PdfControllerPinch? _controller;
   bool _isLoading = true;
   String? _error;
-  int _currentPage = 1;
+  // Not setState: a page change must not rebuild the document view.
+  final _currentPage = ValueNotifier<int>(1);
   int _totalPages = 0;
 
   @override
@@ -63,12 +65,16 @@ class _PdfViewerPageState extends State<PdfViewerPage> {
         document = await PdfDocument.openFile(widget.filePath!);
       } else if (widget.url != null) {
         final bytes = await _downloadFile(widget.url!);
-        document = await PdfDocument.openData(Uint8List.fromList(bytes));
+        if (!mounted) return;
+        document = await PdfDocument.openData(bytes);
       } else {
         throw Exception('No file source provided');
       }
 
-      if (!mounted) return;
+      if (!mounted) {
+        await document.close();
+        return;
+      }
 
       setState(() {
         _controller = PdfControllerPinch(document: Future.value(document));
@@ -86,7 +92,7 @@ class _PdfViewerPageState extends State<PdfViewerPage> {
 
   static const _maxDownloadSize = 50 * 1024 * 1024; // 50MB
 
-  Future<List<int>> _downloadFile(String url) async {
+  Future<Uint8List> _downloadFile(String url) async {
     final uri = Uri.parse(url);
     // Only allow http/https to prevent SSRF
     if (uri.scheme != 'http' && uri.scheme != 'https') {
@@ -109,22 +115,31 @@ class _PdfViewerPageState extends State<PdfViewerPage> {
         throw Exception('HTTP ${response.statusCode}');
       }
 
-      final bytes = <int>[];
+      final bytes = BytesBuilder(copy: false);
       await for (final chunk in response) {
-        bytes.addAll(chunk);
+        bytes.add(chunk);
         if (bytes.length > _maxDownloadSize) {
           throw Exception('File too large (max 50MB)');
         }
       }
-      return bytes;
+      return bytes.takeBytes();
     } finally {
       httpClient.close();
     }
   }
 
+  void _retry() {
+    setState(() {
+      _error = null;
+      _isLoading = true;
+    });
+    _loadPdf();
+  }
+
   @override
   void dispose() {
     _controller?.dispose();
+    _currentPage.dispose();
     super.dispose();
   }
 
@@ -162,31 +177,11 @@ class _PdfViewerPageState extends State<PdfViewerPage> {
     }
 
     if (_error != null) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.error_outline, size: 64, color: context.textSecondary),
-            const SizedBox(height: AppDimensions.spacing),
-            Text(
-              S.of(context)?.pdfLoadFailed ?? 'Failed to load PDF',
-              style: TextStyle(fontSize: 16, color: context.textPrimary),
-            ),
-            const SizedBox(height: AppDimensions.spacingS),
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppDimensions.spacingXXL,
-              ),
-              child: Text(
-                _error!,
-                style: TextStyle(fontSize: 13, color: context.textSupporting),
-                textAlign: TextAlign.center,
-                maxLines: 3,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-          ],
-        ),
+      return N42EmptyState.error(
+        title: S.of(context)?.pdfLoadFailed ?? 'Failed to load PDF',
+        description: _error,
+        buttonText: S.of(context)?.commonRetry ?? 'Retry',
+        onButtonPressed: _retry,
       );
     }
 
@@ -194,22 +189,31 @@ class _PdfViewerPageState extends State<PdfViewerPage> {
 
     return PdfViewPinch(
       controller: _controller!,
-      onPageChanged: (page) {
-        setState(() => _currentPage = page);
-      },
+      onPageChanged: (page) => _currentPage.value = page,
       padding: 8,
       scrollDirection: Axis.vertical,
     );
   }
 
   Widget _buildPageIndicator() {
-    return Container(
-      height: 44,
+    return ColoredBox(
       color: context.surfaceColor,
-      child: Center(
-        child: Text(
-          '$_currentPage / $_totalPages',
-          style: TextStyle(fontSize: 14, color: context.textSupporting),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: AppDimensions.spacingM),
+          child: ValueListenableBuilder<int>(
+            valueListenable: _currentPage,
+            builder: (context, page, _) => Text(
+              '$page / $_totalPages',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: AppFontSize.subheadline,
+                color: context.textSupporting,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ),
         ),
       ),
     );

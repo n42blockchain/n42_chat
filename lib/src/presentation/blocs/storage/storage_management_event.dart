@@ -12,7 +12,13 @@ abstract class StorageManagementEvent extends Equatable {
 
 /// 加载存储信息
 class LoadStorageInfo extends StorageManagementEvent {
-  const LoadStorageInfo();
+  /// Measures again instead of using the figures of the last few minutes.
+  final bool forceRefresh;
+
+  const LoadStorageInfo({this.forceRefresh = false});
+
+  @override
+  List<Object?> get props => [forceRefresh];
 }
 
 /// 加载房间存储排行

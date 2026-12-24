@@ -7,6 +7,7 @@ import 'package:latlong2/latlong.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_text_styles.dart';
 import '../../../domain/entities/live_location_entity.dart';
 import '../../blocs/live_location/live_location_bloc.dart';
 import '../../blocs/live_location/live_location_event.dart';
@@ -26,12 +27,38 @@ class LiveLocationPage extends StatelessWidget {
       create: (_) =>
           GetIt.instance<LiveLocationBloc>()
             ..add(ObserveLiveLocationRoom(roomId: roomId)),
-      child: BlocBuilder<LiveLocationBloc, LiveLocationState>(
+      child: BlocConsumer<LiveLocationBloc, LiveLocationState>(
+        listenWhen: (previous, current) =>
+            current.error != null && previous.error != current.error,
+        listener: (context, state) => ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(content: Text(_errorText(context, state.error!))),
+          ),
+        buildWhen: (previous, current) =>
+            previous.activeSharings != current.activeSharings ||
+            previous.isSharing != current.isSharing,
         builder: (context, state) {
           return _LiveLocationView(roomId: roomId, state: state);
         },
       ),
     );
+  }
+
+  /// The bloc reports the reason in English; show the localized one.
+  static String _errorText(BuildContext context, String error) {
+    final l10n = S.of(context);
+    if (l10n == null) return error;
+    if (error.startsWith('Location services')) {
+      return l10n.chatLocationServiceNotEnabled;
+    }
+    if (error.startsWith('Location permission permanently')) {
+      return l10n.chatLocationPermissionDeniedPermanent;
+    }
+    if (error.startsWith('Location permission')) {
+      return l10n.chatLocationPermissionDenied;
+    }
+    return l10n.chatGetLocationFailed(error);
   }
 }
 
@@ -47,6 +74,21 @@ class _LiveLocationView extends StatefulWidget {
 
 class _LiveLocationViewState extends State<_LiveLocationView> {
   final MapController _mapController = MapController();
+
+  @override
+  void didUpdateWidget(_LiveLocationView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // The map opens before the first sharer is known, on 0°, 0°. Go to the
+    // people once; later updates must not fight the user's own panning.
+    if (oldWidget.state.activeSharings.isEmpty &&
+        widget.state.activeSharings.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && widget.state.activeSharings.isNotEmpty) {
+          _mapController.move(_computeCenter(), 14.0);
+        }
+      });
+    }
+  }
 
   @override
   void dispose() {
@@ -76,57 +118,20 @@ class _LiveLocationViewState extends State<_LiveLocationView> {
         point: LatLng(location.latitude, location.longitude),
         width: 48,
         height: 48,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: AppColors.primaryOf(context),
-                shape: BoxShape.circle,
-                border: Border.all(color: Colors.white, width: 2),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.2),
-                    blurRadius: 6,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
-              ),
-              child: ClipOval(
-                child: location.avatarUrl != null
-                    ? Image.network(
-                        location.avatarUrl!,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, e, st) => Center(
-                          child: Text(
-                            location.displayName.isNotEmpty
-                                ? location.displayName[0].toUpperCase()
-                                : '?',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 14,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                      )
-                    : Center(
-                        child: Text(
-                          location.displayName.isNotEmpty
-                              ? location.displayName[0].toUpperCase()
-                              : '?',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 14,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-              ),
+        child: Center(
+          child: Container(
+            padding: const EdgeInsets.all(2),
+            decoration: BoxDecoration(
+              color: context.surfaceColor,
+              shape: BoxShape.circle,
             ),
-          ],
+            child: N42Avatar(
+              imageUrl: location.avatarUrl,
+              name: location.displayName,
+              size: 36,
+              borderRadius: 18,
+            ),
+          ),
         ),
       );
     }).toList();
@@ -139,22 +144,10 @@ class _LiveLocationViewState extends State<_LiveLocationView> {
 
     return Scaffold(
       backgroundColor: context.pageBackground,
-      appBar: AppBar(
-        backgroundColor: context.navBarColor,
-        elevation: 0,
-        title: Text(
-          S.of(context)?.liveLocation ?? 'Live Location',
-          style: TextStyle(
-            color: context.textPrimary,
-            fontSize: 17,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        leading: IconButton(
-          tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-          icon: Icon(Icons.arrow_back_rounded, color: context.textPrimary),
-          onPressed: () => Navigator.pop(context),
-        ),
+      appBar: N42AppBar(
+        title: S.of(context)?.liveLocation ?? 'Live Location',
+        showBackButton: true,
+        onBackPressed: () => Navigator.pop(context),
       ),
       body: Column(
         children: [
@@ -184,77 +177,65 @@ class _LiveLocationViewState extends State<_LiveLocationView> {
   }
 
   Widget _buildBottomPanel(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: context.surfaceColor,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.1),
-            blurRadius: 8,
-            offset: const Offset(0, -2),
-          ),
-        ],
-      ),
+    final sharings = widget.state.activeSharings.values.toList();
+    return Material(
+      color: context.surfaceColor,
       child: SafeArea(
+        top: false,
         child: Column(
           mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // 共享者列表
-            if (widget.state.activeSharings.isNotEmpty)
-              ...widget.state.activeSharings.values.map(
-                (location) => _buildSharingItem(context, location),
-              ),
-
-            // 开始/停止共享按钮
             Padding(
-              padding: const EdgeInsets.all(AppDimensions.spacing),
+              padding: const EdgeInsets.fromLTRB(
+                AppDimensions.spacing,
+                AppDimensions.spacing,
+                AppDimensions.spacing,
+                AppDimensions.spacingS,
+              ),
+              child: Text(
+                S.of(context)?.liveLocationSharingCount(sharings.length) ??
+                    '${sharings.length} people sharing location',
+                style: AppTextStyles.bodySmall.copyWith(
+                  color: context.textSupporting,
+                ),
+              ),
+            ),
+            // Bounded, so that a large group never pushes the map away.
+            if (sharings.isNotEmpty)
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: MediaQuery.sizeOf(context).height * 0.3,
+                ),
+                child: ListView.builder(
+                  shrinkWrap: true,
+                  padding: EdgeInsets.zero,
+                  itemCount: sharings.length,
+                  itemBuilder: (context, index) =>
+                      _buildSharingItem(context, sharings[index]),
+                ),
+              ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppDimensions.spacing,
+                AppDimensions.spacingS,
+                AppDimensions.spacing,
+                AppDimensions.spacing,
+              ),
               child: widget.state.isSharing
-                  ? SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton(
-                        onPressed: () {
-                          context.read<LiveLocationBloc>().add(
-                            StopLiveLocation(roomId: widget.roomId),
-                          );
-                        },
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.errorFill,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(
-                            vertical: AppDimensions.spacingM,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(
-                              AppDimensions.radiusM,
-                            ),
-                          ),
-                        ),
-                        child: Text(
-                          S.of(context)?.stopLiveLocation ?? 'Stop Sharing',
-                        ),
+                  ? N42Button.danger(
+                      text: S.of(context)?.stopLiveLocation ?? 'Stop Sharing',
+                      size: N42ButtonSize.large,
+                      onPressed: () => context.read<LiveLocationBloc>().add(
+                        StopLiveLocation(roomId: widget.roomId),
                       ),
                     )
-                  : SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton(
-                        onPressed: () => _showDurationPicker(context),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.primaryFillOf(context),
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(
-                            vertical: AppDimensions.spacingM,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(
-                              AppDimensions.radiusM,
-                            ),
-                          ),
-                        ),
-                        child: Text(
+                  : N42Button.primary(
+                      text:
                           S.of(context)?.startLiveLocation ??
-                              'Share My Location',
-                        ),
-                      ),
+                          'Share My Location',
+                      size: N42ButtonSize.large,
+                      onPressed: () => _showDurationPicker(context),
                     ),
             ),
           ],
@@ -268,19 +249,18 @@ class _LiveLocationViewState extends State<_LiveLocationView> {
       leading: N42Avatar(
         imageUrl: location.avatarUrl,
         name: location.displayName,
-        size: 40,
+        size: AppDimensions.avatarSizeChat,
+        borderRadius: AppDimensions.radiusL,
       ),
       title: Text(
         location.displayName,
-        style: TextStyle(
-          color: context.textPrimary,
-          fontSize: 15,
-          fontWeight: FontWeight.w500,
-        ),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: AppTextStyles.bodyMedium.copyWith(color: context.textPrimary),
       ),
       subtitle: Text(
         _formatRemaining(context, location),
-        style: TextStyle(color: context.textSupporting, fontSize: 12),
+        style: AppTextStyles.bodySmall.copyWith(color: context.textSupporting),
       ),
       trailing: Icon(
         Icons.my_location,
@@ -326,9 +306,8 @@ class _LiveLocationViewState extends State<_LiveLocationView> {
               padding: const EdgeInsets.all(AppDimensions.spacing),
               child: Text(
                 S.of(context)?.selectDuration ?? 'Select Duration',
-                style: const TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w600,
+                style: AppTextStyles.headlineSmall.copyWith(
+                  color: context.textPrimary,
                 ),
               ),
             ),

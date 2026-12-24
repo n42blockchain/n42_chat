@@ -1,17 +1,29 @@
+import '../../../l10n/app_localizations.dart';
 import '../../core/encryption/e2ee_manager.dart';
 import '../../core/encryption/key_backup_service.dart';
 import '../../core/services/privacy_http_client.dart';
 import '../../core/services/self_destruct_service.dart';
 import '../../domain/entities/user_profile_entity.dart';
 
+/// One-line summaries for the privacy pages. Each takes the page's [S] and
+/// falls back to English without it.
 class PrivacySecuritySummaryHelper {
   const PrivacySecuritySummaryHelper._();
 
   static String identitySummary({
     required PrivacySettings settings,
     String? username,
+    S? l10n,
   }) {
     final trimmedUsername = username?.trim();
+    if (l10n != null) {
+      return [
+        trimmedUsername != null && trimmedUsername.isNotEmpty
+            ? '@$trimmedUsername'
+            : '${l10n.usernameTitle}: ${l10n.commonNotSet}',
+        if (settings.hidePhoneNumber) l10n.ui3HidePhoneNumber,
+      ].join(' · ');
+    }
     if (trimmedUsername != null && trimmedUsername.isNotEmpty) {
       if (settings.hidePhoneNumber) {
         return '@$trimmedUsername for public contact · phone masked locally';
@@ -28,7 +40,20 @@ class PrivacySecuritySummaryHelper {
   static String conversationSummary({
     required PrivacySettings settings,
     required bool screenshotProtectionEnabled,
+    S? l10n,
   }) {
+    if (l10n != null) {
+      final seconds = settings.defaultSelfDestructSeconds ?? 0;
+      return [
+        settings.defaultEncryptNewChats
+            ? l10n.ui3ChipE2eeDefault
+            : l10n.ui3ChipManualE2ee,
+        if (screenshotProtectionEnabled || settings.privateChatMode)
+          l10n.ui3ChipScreenshotGuard,
+        if (seconds > 0)
+          '${l10n.ui3ChipSelfDestruct} ${SelfDestructService.formatDuration(seconds)}',
+      ].join(' · ');
+    }
     final parts = <String>[
       settings.defaultEncryptNewChats
           ? 'New chats encrypted by default'
@@ -51,7 +76,8 @@ class PrivacySecuritySummaryHelper {
     return parts.join(' · ');
   }
 
-  static String networkSummary(PrivacySettings settings) {
+  static String networkSummary(PrivacySettings settings, {S? l10n}) {
+    if (l10n != null) return _localizedNetworkSummary(settings, l10n);
     final parts = <String>[];
 
     if (settings.useTor) {
@@ -85,10 +111,49 @@ class PrivacySecuritySummaryHelper {
     return parts.join(' · ');
   }
 
+  static String _localizedNetworkSummary(PrivacySettings settings, S l10n) {
+    final proxyUri = settings.proxyEnabled
+        ? resolvePrivacyProxyUri(settings)
+        : null;
+    final String route;
+    if (settings.useTor) {
+      final tor = Uri.parse(kDefaultTorHttpProxy);
+      route = 'Tor / Privoxy: ${tor.host}:${tor.port}';
+    } else if (settings.proxyEnabled) {
+      final endpoint = proxyUri == null
+          ? l10n.ui3InvalidEndpoint
+          : proxyUri.hasPort
+          ? '${proxyUri.host}:${proxyUri.port}'
+          : proxyUri.host;
+      route = '${l10n.ui3CustomProxy}: $endpoint';
+    } else if (settings.protectIpAddress) {
+      route = '${l10n.ui3ProxyEndpoint}: ${l10n.commonNotSet}';
+    } else {
+      route = '${l10n.ui3CustomProxy}: ${l10n.chatTimerOff}';
+    }
+    return [
+      route,
+      if (!settings.showLinkPreviews) l10n.ui3ChipLinkPreviewsOff,
+    ].join(' · ');
+  }
+
   static String encryptionSummary({
     required E2EEStatus status,
     KeyBackupInfo? backupInfo,
+    S? l10n,
   }) {
+    if (l10n != null) {
+      return switch (status) {
+        E2EEStatus.notSupported => l10n.settingsEncryptionNotSupported,
+        E2EEStatus.notInitialized => l10n.settingsNotInitialized,
+        E2EEStatus.ready => [
+          l10n.settingsEnabled,
+          backupInfo == null
+              ? l10n.settingsBackupNotSet
+              : l10n.settingsKeysBackedUp(backupInfo.count),
+        ].join(' · '),
+      };
+    }
     switch (status) {
       case E2EEStatus.notSupported:
         return 'End-to-end encryption unavailable on this session';
@@ -105,7 +170,13 @@ class PrivacySecuritySummaryHelper {
   static String deviceVerificationSummary({
     required int deviceCount,
     required int verifiedDeviceCount,
+    S? l10n,
   }) {
+    if (l10n != null) {
+      if (deviceCount <= 0) return l10n.profileNotLoggedIn;
+      return '${l10n.ui3DeviceCount(deviceCount)} · '
+          '${l10n.settingsVerified} $verifiedDeviceCount/$deviceCount';
+    }
     if (deviceCount <= 0) {
       return 'No active session';
     }

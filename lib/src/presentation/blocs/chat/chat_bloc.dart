@@ -161,6 +161,9 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
     on<ClearChatHistory>(onClearChatHistory);
     on<ExecuteSlashCommand>(onExecuteSlashCommand);
     on<ClearPendingCommand>(_onClearPendingCommand);
+    on<ClearChatError>(
+      (_, emit) => emit(state.copyWith(clearError: true)),
+    );
     on<ReportMessage>(onReportMessage);
 
     // 投票

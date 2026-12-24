@@ -14,11 +14,12 @@ import 'package:video_player/video_player.dart';
 
 import '../../../../../l10n/app_localizations.dart';
 import '../../../../core/di/injection.dart';
-import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/utils/matrix_utils.dart' as mx_utils;
 import '../../../../data/datasources/matrix/matrix_client_manager.dart';
 import '../../../../core/utils/debug_log.dart';
 import '../../../../core/theme/app_dimensions.dart';
+import '../../../widgets/media/media_load_error.dart';
 
 /// 视频播放器页面
 class VideoPlayerPage extends StatefulWidget {
@@ -32,11 +33,12 @@ class VideoPlayerPage extends StatefulWidget {
 }
 
 class _VideoPlayerPageState extends State<VideoPlayerPage> {
-  late VideoPlayerController _controller;
+  VideoPlayerController? _controller;
   ChewieController? _chewieController;
   bool _isLoading = true;
   String? _error;
   File? _tempVideoFile;
+  http.Client? _downloadClient;
 
   @override
   void initState() {
@@ -45,6 +47,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
   }
 
   Future<void> _initializePlayer() async {
+    VideoPlayerController? controller;
     try {
       debugLog('=== Video Player Initialization ===');
       debugLog('Video URL: ${widget.videoUrl}');
@@ -70,45 +73,58 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
         debugLog('iOS: streaming download with auth headers to temp file...');
         final request = http.Request('GET', Uri.parse(widget.videoUrl));
         request.headers.addAll(headers);
-        final httpClient = http.Client();
-        final streamResponse = await httpClient.send(request);
-        if (streamResponse.statusCode != 200) {
-          httpClient.close();
-          throw Exception(
-            'Video download failed: ${streamResponse.statusCode}',
+        final httpClient = _downloadClient = http.Client();
+        final File file;
+        try {
+          final streamResponse = await httpClient.send(request);
+          if (streamResponse.statusCode != 200) {
+            throw Exception(
+              'Video download failed: ${streamResponse.statusCode}',
+            );
+          }
+          final dir = await getTemporaryDirectory();
+          file = File(
+            '${dir.path}/video_${DateTime.now().millisecondsSinceEpoch}.mp4',
           );
+          _tempVideoFile = file;
+          final sink = file.openWrite();
+          await streamResponse.stream.pipe(sink);
+          await sink.close();
+        } finally {
+          httpClient.close();
         }
-        final dir = await getTemporaryDirectory();
-        final file = File(
-          '${dir.path}/video_${DateTime.now().millisecondsSinceEpoch}.mp4',
-        );
-        final sink = file.openWrite();
-        await streamResponse.stream.pipe(sink);
-        await sink.close();
-        httpClient.close();
-        _tempVideoFile = file;
+        if (!mounted) {
+          file.delete().ignore();
+          return;
+        }
         debugLog('iOS: temp file ready, size: ${await file.length()} bytes');
-        _controller = VideoPlayerController.file(file);
+        controller = VideoPlayerController.file(file);
       } else {
-        _controller = VideoPlayerController.networkUrl(
+        controller = VideoPlayerController.networkUrl(
           Uri.parse(widget.videoUrl),
           httpHeaders: headers,
         );
       }
 
       debugLog('Initializing video controller...');
-      await _controller.initialize();
+      await controller.initialize();
       // Seek to first frame to avoid black screen on some platforms
-      await _controller.seekTo(Duration.zero);
+      await controller.seekTo(Duration.zero);
+      // Closed while loading: autoplay would keep sounding with no page.
+      if (!mounted) {
+        await controller.dispose();
+        return;
+      }
       debugLog('Video controller initialized successfully');
-      debugLog('Video duration: ${_controller.value.duration}');
-      debugLog('Video size: ${_controller.value.size}');
+      debugLog('Video duration: ${controller.value.duration}');
+      debugLog('Video size: ${controller.value.size}');
 
+      _controller = controller;
       _chewieController = ChewieController(
-        videoPlayerController: _controller,
+        videoPlayerController: controller,
         autoPlay: true,
         looping: false,
-        aspectRatio: _controller.value.aspectRatio,
+        aspectRatio: controller.value.aspectRatio,
         placeholder: widget.thumbnailUrl != null
             ? CachedNetworkImage(
                 imageUrl: widget.thumbnailUrl!,
@@ -120,31 +136,23 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
                     ),
               )
             : Container(color: Colors.black),
-        errorBuilder: (ctx, errorMessage) => Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Icon(Icons.error, color: AppColors.error, size: 48),
-              const SizedBox(height: AppDimensions.spacing),
-              Text(
-                '${S.of(ctx)?.chatVideoPlaybackFailed ?? 'Video playback failed'}\n$errorMessage',
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: Colors.white),
-              ),
-            ],
-          ),
+        errorBuilder: (ctx, errorMessage) => MediaLoadError(
+          message:
+              S.of(ctx)?.chatVideoPlaybackFailed ?? 'Video playback failed',
+          detail: errorMessage,
         ),
       );
 
-      if (mounted) {
-        setState(() {
-          _isLoading = false;
-        });
-      }
+      setState(() {
+        _isLoading = false;
+      });
     } catch (e, stackTrace) {
       debugLog('=== Video Player Error ===');
       debugLog('Error: $e');
       debugLog('Stack trace: $stackTrace');
+      controller?.dispose().ignore();
+      _tempVideoFile?.delete().ignore();
+      _tempVideoFile = null;
       if (mounted) {
         setState(() {
           _isLoading = false;
@@ -157,10 +165,47 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
   @override
   void dispose() {
     _chewieController?.dispose();
-    _controller.dispose();
+    _controller?.dispose();
+    _downloadClient?.close();
     _tempVideoFile?.delete().ignore();
     super.dispose();
   }
+
+  /// The poster holds the place of the video, so nothing jumps when it starts.
+  Widget _buildLoading(BuildContext context) => Stack(
+    fit: StackFit.expand,
+    children: [
+      if (widget.thumbnailUrl != null)
+        Opacity(
+          opacity: 0.5,
+          child: CachedNetworkImage(
+            imageUrl: widget.thumbnailUrl!,
+            fit: BoxFit.contain,
+            httpHeaders: mx_utils.MatrixUtils.buildAuthenticatedMediaHeaders(
+              widget.thumbnailUrl,
+              client: getIt<MatrixClientManager>().client,
+            ),
+            errorWidget: (_, _, _) => const SizedBox.shrink(),
+          ),
+        ),
+      Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const CircularProgressIndicator(color: Colors.white),
+            const SizedBox(height: AppDimensions.spacing),
+            Text(
+              S.of(context)?.chatLoadingText ?? 'Loading...',
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: AppFontSize.subheadline,
+              ),
+            ),
+          ],
+        ),
+      ),
+    ],
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -171,51 +216,33 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
         iconTheme: const IconThemeData(color: Colors.white),
         title: Text(
           S.of(context)?.chatVideoTitle ?? 'Video',
-          style: const TextStyle(color: Colors.white),
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: AppFontSize.body,
+          ),
         ),
         elevation: 0,
       ),
       body: Center(
         child: _isLoading
-            ? Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const CircularProgressIndicator(color: Colors.white),
-                  const SizedBox(height: AppDimensions.spacing),
-                  Text(
-                    S.of(context)?.chatLoadingText ?? 'Loading...',
-                    style: const TextStyle(color: Colors.white),
-                  ),
-                ],
-              )
+            ? _buildLoading(context)
             : _error != null
-            ? Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Icon(Icons.error, color: AppColors.error, size: 48),
-                  const SizedBox(height: AppDimensions.spacing),
-                  Text(
-                    '${S.of(context)?.chatVideoLoadFailed ?? 'Video load failed'}\n$_error',
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(color: Colors.white),
-                  ),
-                  const SizedBox(height: AppDimensions.spacing),
-                  ElevatedButton(
-                    onPressed: () {
-                      setState(() {
-                        _isLoading = true;
-                        _error = null;
-                      });
-                      _initializePlayer();
-                    },
-                    child: Text(S.of(context)?.chatRetryButton ?? 'Retry'),
-                  ),
-                ],
+            ? MediaLoadError(
+                message:
+                    S.of(context)?.chatVideoLoadFailed ?? 'Video load failed',
+                detail: _error,
+                onRetry: () {
+                  setState(() {
+                    _isLoading = true;
+                    _error = null;
+                  });
+                  _initializePlayer();
+                },
               )
             : _chewieController != null
             ? AspectRatio(
-                aspectRatio: _controller.value.aspectRatio > 0
-                    ? _controller.value.aspectRatio
+                aspectRatio: _controller!.value.aspectRatio > 0
+                    ? _controller!.value.aspectRatio
                     : 16 / 9,
                 child: Chewie(controller: _chewieController!),
               )

@@ -12,8 +12,12 @@ import '../../blocs/bloc_message_keys.dart';
 import '../../blocs/group/group_bloc.dart';
 import '../../blocs/group/group_event.dart';
 import '../../blocs/group/group_state.dart';
+import '../../helpers/bloc_message_helper.dart';
 import '../../widgets/common/common_widgets.dart';
+import '../../widgets/common/me_style_widgets.dart';
+import '../../widgets/community/community_parts.dart';
 import '../../../core/theme/app_dimensions.dart';
+import '../../../core/theme/app_text_styles.dart';
 
 /// 关键词过滤设置页面
 class ContentFilterSettingsPage extends StatefulWidget {
@@ -33,6 +37,7 @@ class _ContentFilterSettingsPageState extends State<ContentFilterSettingsPage> {
   final Set<SensitiveDataType> _sensitiveDataTypes = {};
   final TextEditingController _wordController = TextEditingController();
   bool _isLoading = true;
+  bool _loadFailed = false;
   bool _isSaving = false;
 
   @override
@@ -63,8 +68,20 @@ class _ContentFilterSettingsPageState extends State<ContentFilterSettingsPage> {
       if (!mounted) {
         return;
       }
-      setState(() => _isLoading = false);
+      // Never show an empty form here: saving it would erase the real one.
+      setState(() {
+        _isLoading = false;
+        _loadFailed = true;
+      });
     }
+  }
+
+  void _retryLoad() {
+    setState(() {
+      _isLoading = true;
+      _loadFailed = false;
+    });
+    _loadCurrentConfig();
   }
 
   @override
@@ -103,7 +120,9 @@ class _ContentFilterSettingsPageState extends State<ContentFilterSettingsPage> {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(
-                state.errorMessage ?? 'Failed to update content filter',
+                state.errorMessage != null
+                    ? resolveBlocMessage(context, state.errorMessage!)
+                    : l10n?.commonSaveFailed ?? 'Save failed',
               ),
               backgroundColor: AppColors.errorFill,
             ),
@@ -111,196 +130,178 @@ class _ContentFilterSettingsPageState extends State<ContentFilterSettingsPage> {
         }
       },
       child: Scaffold(
-        appBar: N42AppBar(
-          title: l10n?.groupContentFilter ?? 'Content Filter',
-          actions: [
-            TextButton(
-              onPressed: _isLoading || _isSaving ? null : _save,
-              child: Text(
-                l10n?.commonConfirm ?? 'Save',
-                style: TextStyle(color: AppColors.primaryOf(context)),
-              ),
-            ),
-          ],
-        ),
+        appBar: N42AppBar(title: l10n?.groupContentFilter ?? 'Content Filter'),
         backgroundColor: context.pageBackground,
         body: _isLoading
-            ? const Center(child: CircularProgressIndicator())
-            : ListView(
+            ? const CommunityListSkeleton(rows: 3, leading: false)
+            : _loadFailed
+            ? CommunityErrorState(onRetry: _retryLoad)
+            : Column(
                 children: [
-                  const SizedBox(height: 10),
-                  Material(
-                    color: context.surfaceColor,
-                    child: SwitchListTile(
-                      title: Text(
-                        l10n?.groupContentFilterEnabled ??
-                            'Enable Keyword Filter',
+                  Expanded(
+                    child: CommunityTileTheme(
+                      child: ListView(
+                        padding: mePagePadding,
+                        children: _buildForm(l10n),
                       ),
-                      value: _enabled,
-                      onChanged: (v) => setState(() => _enabled = v),
                     ),
                   ),
-                  if (_enabled) ...[
-                    const SizedBox(height: 10),
-                    Material(
-                      color: context.surfaceColor,
-                      child: RadioGroup<FilterAction>(
-                        groupValue: _action,
-                        onChanged: (value) {
-                          if (value == null) {
-                            return;
-                          }
-                          setState(() => _action = value);
-                        },
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Padding(
-                              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                              child: Text(
-                                l10n?.groupContentFilterReplace ?? 'Action',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  color: context.textSecondary,
-                                ),
-                              ),
-                            ),
-                            RadioListTile<FilterAction>(
-                              title: Text(
-                                l10n?.groupContentFilterReplace ??
-                                    'Replace with ***',
-                              ),
-                              value: FilterAction.replace,
-                            ),
-                            RadioListTile<FilterAction>(
-                              title: Text(
-                                l10n?.groupContentFilterHide ?? 'Hide Message',
-                              ),
-                              value: FilterAction.hide,
-                            ),
-                          ],
-                        ),
-                      ),
+                  CommunityBottomBar(
+                    child: N42Button.primary(
+                      text: l10n?.commonConfirm ?? 'Save',
+                      size: N42ButtonSize.large,
+                      isLoading: _isSaving,
+                      onPressed: _save,
                     ),
-                    const SizedBox(height: 10),
-                    Container(
-                      color: context.surfaceColor,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                            child: Text(
-                              l10n?.groupContentFilterAddWord ?? 'Keywords',
-                              style: TextStyle(
-                                fontSize: 13,
-                                color: context.textSecondary,
-                              ),
-                            ),
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: AppDimensions.spacing,
-                            ),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: TextField(
-                                    controller: _wordController,
-                                    decoration: InputDecoration(
-                                      hintText:
-                                          l10n?.groupContentFilterAddWord ??
-                                          'Add Keyword',
-                                      border: const OutlineInputBorder(),
-                                      isDense: true,
-                                    ),
-                                    onSubmitted: (_) => _addWord(),
-                                  ),
-                                ),
-                                const SizedBox(width: AppDimensions.spacingS),
-                                IconButton(
-                                  icon: Icon(
-                                    Icons.add_circle_outline,
-                                    color: AppColors.primaryOf(context),
-                                  ),
-                                  tooltip: l10n?.commonAdd ?? 'Add',
-                                  onPressed: _addWord,
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(height: AppDimensions.spacingS),
-                          if (_forbiddenWords.isEmpty)
-                            Padding(
-                              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                              child: Text(
-                                '—',
-                                style: TextStyle(color: context.textSecondary),
-                              ),
-                            )
-                          else
-                            Padding(
-                              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                              child: Wrap(
-                                spacing: 8,
-                                runSpacing: 8,
-                                children: _forbiddenWords.map((word) {
-                                  return Chip(
-                                    label: Text(word),
-                                    onDeleted: () => setState(
-                                      () => _forbiddenWords.remove(word),
-                                    ),
-                                  );
-                                }).toList(),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    Material(
-                      color: context.surfaceColor,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                            child: Text(
-                              l10n?.ui3SensitiveDataDetection ??
-                                  'Sensitive Data Detection',
-                              style: TextStyle(
-                                fontSize: 13,
-                                color: context.textSecondary,
-                              ),
-                            ),
-                          ),
-                          ...SensitiveDataType.values.map((type) {
-                            return CheckboxListTile(
-                              value: _sensitiveDataTypes.contains(type),
-                              onChanged: (selected) {
-                                setState(() {
-                                  if (selected ?? false) {
-                                    _sensitiveDataTypes.add(type);
-                                  } else {
-                                    _sensitiveDataTypes.remove(type);
-                                  }
-                                });
-                              },
-                              title: Text(_labelForSensitiveDataType(type)),
-                              subtitle: Text(
-                                _descriptionForSensitiveDataType(type),
-                              ),
-                              controlAffinity: ListTileControlAffinity.leading,
-                            );
-                          }),
-                        ],
-                      ),
-                    ),
-                  ],
+                  ),
                 ],
               ),
       ),
     );
+  }
+
+  List<Widget> _buildForm(S? l10n) {
+    const gap = SizedBox(height: AppDimensions.spacing);
+    return [
+      meGroupCard(
+        context,
+        children: [
+          SwitchListTile(
+            title: Text(
+              l10n?.groupContentFilterEnabled ?? 'Enable Keyword Filter',
+            ),
+            value: _enabled,
+            onChanged: (v) => setState(() => _enabled = v),
+          ),
+        ],
+      ),
+      if (_enabled) ...[
+        gap,
+        RadioGroup<FilterAction>(
+          groupValue: _action,
+          onChanged: (value) {
+            if (value != null) setState(() => _action = value);
+          },
+          child: meGroupCard(
+            context,
+            children: [
+              RadioListTile<FilterAction>(
+                title: Text(
+                  l10n?.groupContentFilterReplace ?? 'Replace with ***',
+                ),
+                value: FilterAction.replace,
+              ),
+              RadioListTile<FilterAction>(
+                title: Text(l10n?.groupContentFilterHide ?? 'Hide Message'),
+                value: FilterAction.hide,
+              ),
+            ],
+          ),
+        ),
+        gap,
+        meGroupCard(
+          context,
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(AppDimensions.spacing),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _wordController,
+                          decoration: InputDecoration(
+                            hintText:
+                                l10n?.groupContentFilterAddWord ??
+                                'Add Keyword',
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(
+                                AppDimensions.buttonRadius,
+                              ),
+                            ),
+                          ),
+                          onSubmitted: (_) => _addWord(),
+                        ),
+                      ),
+                      const SizedBox(width: AppDimensions.spacingS),
+                      IconButton(
+                        icon: Icon(
+                          Icons.add_circle_outline,
+                          color: AppColors.primaryOf(context),
+                        ),
+                        tooltip: l10n?.commonAdd ?? 'Add',
+                        onPressed: _addWord,
+                      ),
+                    ],
+                  ),
+                  if (_forbiddenWords.isNotEmpty) ...[
+                    const SizedBox(height: AppDimensions.spacingM),
+                    Wrap(
+                      spacing: AppDimensions.spacingS,
+                      children: [
+                        for (final word in _forbiddenWords)
+                          Chip(
+                            label: Text(
+                              word,
+                              style: AppTextStyles.bodyMedium.copyWith(
+                                color: context.textPrimary,
+                              ),
+                            ),
+                            backgroundColor: AppColors.disabledBgOf(
+                              context.isDarkMode,
+                            ),
+                            side: BorderSide.none,
+                            shape: const StadiumBorder(),
+                            deleteButtonTooltipMessage:
+                                l10n?.commonDelete ?? 'Delete',
+                            onDeleted: () =>
+                                setState(() => _forbiddenWords.remove(word)),
+                          ),
+                      ],
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppDimensions.spacingS,
+            AppDimensions.spacingL,
+            AppDimensions.spacingS,
+            AppDimensions.spacingS,
+          ),
+          child: Text(
+            l10n?.ui3SensitiveDataDetection ?? 'Sensitive Data Detection',
+            style: AppTextStyles.bodySmall.copyWith(
+              fontWeight: FontWeight.w600,
+              color: context.textSecondary,
+            ),
+          ),
+        ),
+        meGroupCard(
+          context,
+          children: [
+            for (final type in SensitiveDataType.values)
+              CheckboxListTile(
+                value: _sensitiveDataTypes.contains(type),
+                onChanged: (selected) => setState(() {
+                  if (selected ?? false) {
+                    _sensitiveDataTypes.add(type);
+                  } else {
+                    _sensitiveDataTypes.remove(type);
+                  }
+                }),
+                title: Text(_labelForSensitiveDataType(type)),
+                subtitle: Text(_descriptionForSensitiveDataType(type)),
+              ),
+          ],
+        ),
+      ],
+    ];
   }
 
   void _addWord() {

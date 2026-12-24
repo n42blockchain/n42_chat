@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:n42_chat/l10n/app_localizations.dart';
 import 'package:n42_chat/src/domain/entities/message_entity.dart';
 import 'package:n42_chat/src/presentation/pages/chat/message_item.dart';
+import 'package:n42_chat/src/presentation/pages/contact/add_friend_page.dart';
 
 const _pollId = r'$poll-event';
 
@@ -84,6 +85,33 @@ Future<void> _showMessage(
 }
 
 void main() {
+  testWidgets('sending a message to an address opens the friend search', (
+    tester,
+  ) async {
+    const address = '0x742d35Cc6634C0532925a3b844Bc454e4438f44e';
+    await _showMessage(
+      tester,
+      MessageEntity(
+        id: r'$address',
+        roomId: '!r:hs.test',
+        senderId: '@alice:hs.test',
+        senderName: 'Alice',
+        content: 'Pay me at $address',
+        type: MessageType.text,
+        timestamp: DateTime(2026),
+        isFromMe: false,
+      ),
+    );
+    await tester.tap(find.textContaining('0x742d').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Send Message'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(find.byType(AddFriendPage), findsOneWidget);
+    expect(find.widgetWithText(TextField, address), findsOneWidget);
+  });
+
   testWidgets('sticker without uploaded media keeps its text fallback', (
     tester,
   ) async {

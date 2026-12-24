@@ -18,6 +18,8 @@ import '../../blocs/auth/auth_bloc.dart';
 import '../../blocs/auth/auth_event.dart';
 import '../../blocs/auth/auth_state.dart';
 import '../main/chat_main_page.dart';
+import '../../widgets/auth/auth_form_widgets.dart';
+import '../../widgets/common/n42_button.dart';
 import '../../widgets/common/n42_tap_area.dart';
 import '../../helpers/bloc_message_helper.dart';
 
@@ -42,8 +44,6 @@ class _RegisterPageState extends State<RegisterPage> {
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
 
-  bool _obscurePassword = true;
-  bool _obscureConfirmPassword = true;
   bool _agreeToTerms = false;
   bool _anonymousMode = false;
 
@@ -174,6 +174,21 @@ class _RegisterPageState extends State<RegisterPage> {
         ),
         centerTitle: true,
       ),
+      bottomNavigationBar: AuthFormFooter(
+        child: BlocBuilder<AuthBloc, AuthState>(
+          builder: (context, state) => Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              N42Button.primary(
+                text: S.of(context)?.authRegister ?? 'Sign Up',
+                isLoading: state.isLoading,
+                onPressed: _agreeToTerms ? _onRegister : null,
+              ),
+              _buildLoginLink(context),
+            ],
+          ),
+        ),
+      ),
       body: BlocConsumer<AuthBloc, AuthState>(
         listener: (context, state) {
           if (state.hasError) {
@@ -197,430 +212,173 @@ class _RegisterPageState extends State<RegisterPage> {
           }
         },
         builder: (context, state) {
-          final isDarkMode = context.isDarkMode;
-          return SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: Form(
-              key: _formKey,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const SizedBox(height: 12),
-
-                  // 服务器输入
-                  _buildServerInput(context, state, isDarkMode),
-
-                  const SizedBox(height: 10),
-
-                  _buildAnonymousModeToggle(context, isDarkMode),
-
-                  const SizedBox(height: 10),
-
-                  if (_anonymousMode) ...[
-                    _buildAnonymousInfoCard(context, isDarkMode),
-                    const SizedBox(height: 10),
-                  ] else ...[
-                    // 用户名输入
-                    _buildUsernameInput(context, isDarkMode),
-                    const SizedBox(height: 10),
-                  ],
-
-                  // 密码输入
-                  _buildPasswordInput(context, isDarkMode),
-
-                  const SizedBox(height: 10),
-
-                  // 确认密码输入
-                  _buildConfirmPasswordInput(context, isDarkMode),
-
-                  const SizedBox(height: 10),
-
-                  // 同意协议
-                  _buildAgreementCheckbox(context),
-
-                  const SizedBox(height: 16),
-
-                  // 注册按钮
-                  _buildRegisterButton(state),
-
-                  const SizedBox(height: 12),
-
-                  // 已有账号
-                  _buildLoginLink(context),
-
-                  const SizedBox(height: 16),
-                ],
+          return AuthFormBody(
+            formKey: _formKey,
+            children: [
+              AuthServerField(
+                controller: _homeserverController,
+                state: state,
+                onCheck: _checkHomeserver,
+                fallbackHint:
+                    N42Chat.config?.defaultHomeserver ??
+                    AppConstants.defaultHomeserver,
+                validator: (value) {
+                  final server = value?.trim() ?? '';
+                  if (server.isEmpty) {
+                    return S.of(context)?.authEnterServerAddress ??
+                        'Please enter server address';
+                  }
+                  if (!server.startsWith('http://') &&
+                      !server.startsWith('https://')) {
+                    return S.of(context)?.authEnterValidServerAddress ??
+                        'Please enter a valid server address';
+                  }
+                  return null;
+                },
               ),
-            ),
+              const SizedBox(height: AppDimensions.spacing),
+              _buildAnonymousModeToggle(context),
+              const SizedBox(height: AppDimensions.spacing),
+              if (!_anonymousMode) ...[
+                _buildUsernameInput(context),
+                const SizedBox(height: AppDimensions.spacing),
+              ],
+              AuthPasswordField(
+                key: const ValueKey<String>('register_password'),
+                label: S.of(context)?.authPassword ?? 'Password',
+                controller: _passwordController,
+                hint: S.of(context)?.authPasswordHint ?? 'Min 8 characters',
+                validator: (value) {
+                  if (value == null || value.isEmpty) {
+                    return S.of(context)?.authEnterPassword ??
+                        'Please enter password';
+                  }
+                  if (value.length < 8) {
+                    return S.of(context)?.commonPasswordMinLength ??
+                        'Password must be at least 8 characters';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: AppDimensions.spacing),
+              AuthPasswordField(
+                key: const ValueKey<String>('register_confirm_password'),
+                label: S.of(context)?.authConfirmPassword ?? 'Confirm Password',
+                controller: _confirmPasswordController,
+                hint:
+                    S.of(context)?.commonReenterPassword ?? 'Re-enter password',
+                textInputAction: TextInputAction.done,
+                onSubmitted: (_) => _onRegister(),
+                validator: (value) {
+                  if (value == null || value.isEmpty) {
+                    return S.of(context)?.commonReenterPassword ??
+                        'Please re-enter password';
+                  }
+                  if (value != _passwordController.text) {
+                    return S.of(context)?.commonPasswordsDoNotMatch ??
+                        'Passwords do not match';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: AppDimensions.spacingS),
+              _buildAgreementCheckbox(context),
+            ],
           );
         },
       ),
     );
   }
 
-  Widget _buildServerInput(BuildContext context, AuthState state, bool isDark) {
-    final labelColor = context.textSecondary;
-    final inputBgColor = AppColors.inputBgOf(isDark);
-    final textColor = context.textPrimary;
-    final hintColor = context.textSecondary;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          S.of(context)?.authServerAddress ?? 'Server Address',
-          style: TextStyle(fontSize: 14, height: 1.3, color: labelColor),
-        ),
-        const SizedBox(height: 8),
-        TextFormField(
-          controller: _homeserverController,
-          style: TextStyle(color: textColor, fontSize: 16, height: 1.3),
-          decoration: InputDecoration(
-            hintText:
-                S.of(context)?.authServerAddressHint ??
-                (N42Chat.config?.defaultHomeserver ??
-                    AppConstants.defaultHomeserver),
-            hintStyle: TextStyle(color: hintColor),
-            filled: true,
-            fillColor: inputBgColor,
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(8),
-              borderSide: BorderSide.none,
-            ),
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 16,
-              vertical: 14,
-            ),
-            suffixIcon: state.isCheckingHomeserver
-                ? Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        valueColor: AlwaysStoppedAnimation<Color>(
-                          AppColors.primaryOf(context),
-                        ),
-                      ),
-                    ),
-                  )
-                : state.isHomeserverValid
-                ? const Icon(Icons.check_circle, color: AppColors.success)
-                : IconButton(
-                    icon: Icon(Icons.refresh, color: hintColor),
-                    tooltip: S.of(context)?.a11yCheckServer ?? 'Check server',
-                    onPressed: _checkHomeserver,
-                  ),
-          ),
-          keyboardType: TextInputType.url,
-          textInputAction: TextInputAction.next,
-          onChanged: (_) => setState(() {}),
-          onEditingComplete: _checkHomeserver,
-          validator: (value) {
-            final server = value?.trim() ?? '';
-            if (server.isEmpty) {
-              return S.of(context)?.authEnterServerAddress ??
-                  'Please enter server address';
-            }
-            if (!server.startsWith('http://') &&
-                !server.startsWith('https://')) {
-              return S.of(context)?.authEnterValidServerAddress ??
-                  'Please enter a valid server address';
-            }
-            return null;
-          },
-        ),
-        if (state.isHomeserverValid && state.homeserverInfo != null) ...[
-          const SizedBox(height: 4),
-          Text(
-            '✓ ${S.of(context)?.authConnectedTo(state.homeserverInfo!.serverName) ?? 'Connected to ${state.homeserverInfo!.serverName}'}',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 12,
-              height: 1.3,
-              color: AppColors.success,
-            ),
-          ),
-        ],
-      ],
+  Widget _buildAnonymousModeToggle(BuildContext context) {
+    final titleStyle = AppTextStyles.bodyLarge.copyWith(
+      color: context.textPrimary,
     );
-  }
-
-  Widget _buildAnonymousModeToggle(BuildContext context, bool isDark) {
-    final textColor = context.textPrimary;
-    final subtitleColor = context.textSecondary;
-    final cardColor = AppColors.inputBgOf(isDark);
-
+    final detailStyle = AppTextStyles.bodySmall.copyWith(
+      color: context.textSecondary,
+    );
     return Material(
-      color: cardColor,
-      borderRadius: BorderRadius.circular(8),
+      color: context.surfaceColor,
+      borderRadius: BorderRadius.circular(AppDimensions.cardRadius),
       clipBehavior: Clip.antiAlias,
-      child: SwitchListTile(
-        value: _anonymousMode,
-        onChanged: (value) {
-          setState(() {
-            _anonymousMode = value;
-          });
-        },
-        activeThumbColor: AppColors.primaryOf(context),
-        activeTrackColor: AppColors.primaryOf(context).withValues(alpha: 0.35),
-        title: Text(
-          S.of(context)?.ui3AuthAnonymousRegistration ??
-              'Anonymous Registration',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            color: textColor,
-            fontSize: 15,
-            height: 1.3,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        subtitle: Text(
-          S.of(context)?.ui3AuthAnonymousRegistrationDesc ?? 'Create an account without binding phone or email. A username will be generated automatically.',
-          style: TextStyle(color: subtitleColor, fontSize: 12, height: 1.4),
-        ),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-      ),
-    );
-  }
-
-  Widget _buildAnonymousInfoCard(BuildContext context, bool isDark) {
-    final textColor = context.textPrimary;
-    final subtitleColor = context.textSecondary;
-    final cardColor = AppColors.inputBgOf(isDark);
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: cardColor,
-        borderRadius: BorderRadius.circular(8),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            S.of(context)?.ui3AuthAnonymousModeOn ?? 'Anonymous mode is on',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: textColor,
-              fontSize: 15,
-              height: 1.3,
-              fontWeight: FontWeight.w600,
+          SwitchListTile(
+            value: _anonymousMode,
+            onChanged: (value) {
+              setState(() {
+                _anonymousMode = value;
+              });
+            },
+            tileColor: Colors.transparent,
+            title: Text(
+              S.of(context)?.ui3AuthAnonymousRegistration ??
+                  'Anonymous Registration',
+              style: titleStyle,
+            ),
+            subtitle: Text(
+              S.of(context)?.ui3AuthAnonymousRegistrationDesc ?? 'Create an account without binding phone or email. A username will be generated automatically.',
+              style: detailStyle,
+            ),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: AppDimensions.spacing,
+              vertical: AppDimensions.spacingXS,
             ),
           ),
-          const SizedBox(height: 6),
-          Text(
-            S.of(context)?.ui3AuthAnonymousModeOnDesc ?? 'The app will create a random Matrix username for you. You can still sign in later with your generated account and password.',
-            style: TextStyle(color: subtitleColor, fontSize: 13, height: 1.4),
-          ),
+          if (_anonymousMode)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppDimensions.spacing,
+                0,
+                AppDimensions.spacing,
+                AppDimensions.spacing,
+              ),
+              child: Text(
+                '${S.of(context)?.ui3AuthAnonymousModeOn ?? 'Anonymous mode is on'}\n'
+                '${S.of(context)?.ui3AuthAnonymousModeOnDesc ?? 'The app will create a random Matrix username for you. You can still sign in later with your generated account and password.'}',
+                style: detailStyle.copyWith(color: context.textPrimary),
+              ),
+            ),
         ],
       ),
     );
   }
 
-  Widget _buildUsernameInput(BuildContext context, bool isDark) {
-    final labelColor = context.textSecondary;
-    final inputBgColor = AppColors.inputBgOf(isDark);
-    final textColor = context.textPrimary;
-    final hintColor = context.textSecondary;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          S.of(context)?.authUsername ?? 'Username',
-          style: TextStyle(fontSize: 14, height: 1.3, color: labelColor),
-        ),
-        const SizedBox(height: 8),
-        TextFormField(
-          controller: _usernameController,
-          style: TextStyle(color: textColor, fontSize: 16, height: 1.3),
-          maxLength: 20,
-          decoration: InputDecoration(
-            hintText:
-                S.of(context)?.authUsernameHint ??
-                '3-20 chars, letters/numbers/_',
-            hintStyle: TextStyle(color: hintColor, fontSize: 14, height: 1.3),
-            filled: true,
-            fillColor: inputBgColor,
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(8),
-              borderSide: BorderSide.none,
-            ),
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 16,
-              vertical: 14,
-            ),
-            prefixIcon: Icon(Icons.person_outline, color: hintColor),
-            counterText: '',
-          ),
-          textInputAction: TextInputAction.next,
-          validator: (value) {
-            if (_anonymousMode) {
-              return null;
-            }
-            if (value == null || value.isEmpty) {
-              return S.of(context)?.authEnterUsername ??
-                  'Please enter username';
-            }
-            if (value.length < 3) {
-              return S.of(context)?.authUsernameMinLength ??
-                  'Username must be at least 3 characters';
-            }
-            if (value.length > 20) {
-              return S.of(context)?.authUsernameMaxLength ??
-                  'Username must be at most 20 characters';
-            }
-            if (!_usernameRegex.hasMatch(value)) {
-              return S.of(context)?.authUsernameFormat ??
-                  'Username can only contain letters, numbers, and underscores';
-            }
-            return null;
-          },
-        ),
-      ],
-    );
-  }
-
-  Widget _buildPasswordInput(BuildContext context, bool isDark) {
-    final labelColor = context.textSecondary;
-    final inputBgColor = AppColors.inputBgOf(isDark);
-    final textColor = context.textPrimary;
-    final hintColor = context.textSecondary;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          S.of(context)?.authPassword ?? 'Password',
-          style: TextStyle(fontSize: 14, height: 1.3, color: labelColor),
-        ),
-        const SizedBox(height: 8),
-        TextFormField(
-          controller: _passwordController,
-          style: TextStyle(color: textColor, fontSize: 16, height: 1.3),
-          decoration: InputDecoration(
-            hintText: S.of(context)?.authPasswordHint ?? 'Min 8 characters',
-            hintStyle: TextStyle(color: hintColor, fontSize: 14, height: 1.3),
-            filled: true,
-            fillColor: inputBgColor,
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(8),
-              borderSide: BorderSide.none,
-            ),
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 16,
-              vertical: 14,
-            ),
-            prefixIcon: Icon(Icons.lock_outline, color: hintColor),
-            suffixIcon: IconButton(
-              icon: Icon(
-                _obscurePassword ? Icons.visibility_off : Icons.visibility,
-                color: hintColor,
-              ),
-              tooltip: _obscurePassword
-                  ? (S.of(context)?.a11yShowPassword ?? 'Show password')
-                  : (S.of(context)?.a11yHidePassword ?? 'Hide password'),
-              onPressed: () {
-                setState(() {
-                  _obscurePassword = !_obscurePassword;
-                });
-              },
-            ),
-          ),
-          obscureText: _obscurePassword,
-          textInputAction: TextInputAction.next,
-          validator: (value) {
-            if (value == null || value.isEmpty) {
-              return S.of(context)?.authEnterPassword ??
-                  'Please enter password';
-            }
-            if (value.length < 8) {
-              return S.of(context)?.commonPasswordMinLength ??
-                  'Password must be at least 8 characters';
-            }
-            return null;
-          },
-        ),
-      ],
-    );
-  }
-
-  Widget _buildConfirmPasswordInput(BuildContext context, bool isDark) {
-    final labelColor = context.textSecondary;
-    final inputBgColor = AppColors.inputBgOf(isDark);
-    final textColor = context.textPrimary;
-    final hintColor = context.textSecondary;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          S.of(context)?.authConfirmPassword ?? 'Confirm Password',
-          style: TextStyle(fontSize: 14, height: 1.3, color: labelColor),
-        ),
-        const SizedBox(height: 8),
-        TextFormField(
-          controller: _confirmPasswordController,
-          style: TextStyle(color: textColor, fontSize: 16, height: 1.3),
-          decoration: InputDecoration(
-            hintText:
-                S.of(context)?.commonReenterPassword ?? 'Re-enter password',
-            hintStyle: TextStyle(color: hintColor),
-            filled: true,
-            fillColor: inputBgColor,
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(8),
-              borderSide: BorderSide.none,
-            ),
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 16,
-              vertical: 14,
-            ),
-            prefixIcon: Icon(Icons.lock_outline, color: hintColor),
-            suffixIcon: IconButton(
-              icon: Icon(
-                _obscureConfirmPassword
-                    ? Icons.visibility_off
-                    : Icons.visibility,
-                color: hintColor,
-              ),
-              tooltip: _obscureConfirmPassword
-                  ? (S.of(context)?.a11yShowPassword ?? 'Show password')
-                  : (S.of(context)?.a11yHidePassword ?? 'Hide password'),
-              onPressed: () {
-                setState(() {
-                  _obscureConfirmPassword = !_obscureConfirmPassword;
-                });
-              },
-            ),
-          ),
-          obscureText: _obscureConfirmPassword,
-          textInputAction: TextInputAction.done,
-          onFieldSubmitted: (_) => _onRegister(),
-          validator: (value) {
-            if (value == null || value.isEmpty) {
-              return S.of(context)?.commonReenterPassword ??
-                  'Please re-enter password';
-            }
-            if (value != _passwordController.text) {
-              return S.of(context)?.commonPasswordsDoNotMatch ??
-                  'Passwords do not match';
-            }
-            return null;
-          },
-        ),
-      ],
+  Widget _buildUsernameInput(BuildContext context) {
+    return AuthFormField(
+      label: S.of(context)?.authUsername ?? 'Username',
+      controller: _usernameController,
+      maxLength: 20,
+      hint: S.of(context)?.authUsernameHint ?? '3-20 chars, letters/numbers/_',
+      prefixIcon: Icon(Icons.person_outline, color: context.textSecondary),
+      validator: (value) {
+        if (_anonymousMode) {
+          return null;
+        }
+        if (value == null || value.isEmpty) {
+          return S.of(context)?.authEnterUsername ?? 'Please enter username';
+        }
+        if (value.length < 3) {
+          return S.of(context)?.authUsernameMinLength ??
+              'Username must be at least 3 characters';
+        }
+        if (value.length > 20) {
+          return S.of(context)?.authUsernameMaxLength ??
+              'Username must be at most 20 characters';
+        }
+        if (!_usernameRegex.hasMatch(value)) {
+          return S.of(context)?.authUsernameFormat ??
+              'Username can only contain letters, numbers, and underscores';
+        }
+        return null;
+      },
     );
   }
 
   Widget _buildAgreementCheckbox(BuildContext context) {
     final textColor = context.textSecondary;
+    final linkStyle = TextStyle(color: AppColors.primaryOnTintOf(context));
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -664,18 +422,18 @@ class _RegisterPageState extends State<RegisterPage> {
                 text:
                     S.of(context)?.authIHaveReadAndAgree ??
                     'I have read and agree to ',
-                style: TextStyle(fontSize: 13, color: textColor),
+                style: AppTextStyles.bodySmall.copyWith(color: textColor),
                 children: [
                   TextSpan(
                     text:
                         S.of(context)?.authTermsOfService ?? 'Terms of Service',
-                    style: const TextStyle(color: AppColors.link),
+                    style: linkStyle,
                     recognizer: _termsRecognizer,
                   ),
                   TextSpan(text: S.of(context)?.authAnd ?? ' and '),
                   TextSpan(
                     text: S.of(context)?.authPrivacyPolicy ?? 'Privacy Policy',
-                    style: const TextStyle(color: AppColors.link),
+                    style: linkStyle,
                     recognizer: _privacyRecognizer,
                   ),
                 ],
@@ -687,66 +445,22 @@ class _RegisterPageState extends State<RegisterPage> {
     );
   }
 
-  Widget _buildRegisterButton(AuthState state) {
-    final isEnabled = !state.isLoading && _agreeToTerms;
-
-    return SizedBox(
-      height: 48,
-      child: ElevatedButton(
-        onPressed: isEnabled ? _onRegister : null,
-        style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.primaryFillOf(context),
-          disabledBackgroundColor: AppColors.primaryOf(context)
-              .withValues(alpha: 0.5),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-          elevation: 0,
-        ),
-        child: state.isLoading
-            ? const SizedBox(
-                width: 20,
-                height: 20,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                ),
-              )
-            : Text(
-                S.of(context)?.authRegister ?? 'Sign Up',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 17,
-                  height: 1.3,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.white,
-                ),
-              ),
-      ),
-    );
-  }
-
   Widget _buildLoginLink(BuildContext context) {
     final textColor = context.textSecondary;
 
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
+    return Wrap(
+      alignment: WrapAlignment.center,
+      crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         Text(
           S.of(context)?.authAlreadyHaveAccount ?? 'Already have an account?',
-          style: TextStyle(fontSize: 14, color: textColor),
+          style: AppTextStyles.bodyMedium.copyWith(color: textColor),
         ),
         TextButton(
           onPressed: () {
             Navigator.of(context).pop();
           },
-          child: Text(
-            S.of(context)?.authLoginNow ?? 'Log In Now',
-            style: const TextStyle(
-              fontSize: 14,
-              color: AppColors.link,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
+          child: Text(S.of(context)?.authLoginNow ?? 'Log In Now'),
         ),
       ],
     );

@@ -151,6 +151,16 @@ class MatrixMessageOperations {
     final originalEvent = await room.getEventById(originalEventId);
     if (originalEvent == null) return null;
 
+    // An edit replaces the whole content, so without the marker the new text
+    // would never expire and would show up in previews and notifications.
+    final selfDestruct = originalEvent.content['n42.self_destruct'];
+    if (selfDestruct != null) {
+      return await room.sendEvent({
+        ...buildTextMessageContent(newText),
+        'n42.self_destruct': selfDestruct,
+      }, editEventId: originalEventId);
+    }
+
     return await room.sendTextEvent(newText, editEventId: originalEventId);
   }
 
@@ -318,15 +328,12 @@ class MatrixMessageOperations {
 
   /// 停止实时位置共享
   Future<void> stopLiveLocation(String roomId) async {
-    try {
-      await _client!.setRoomStateWithKey(
-        roomId,
-        'n42.live_location',
-        _client!.userID!,
-        {'sharing': false},
-      );
-    } catch (e) {
-      debugLog('MatrixMessageDataSource: Failed to stop live location: $e');
-    }
+    // Let a failure reach the caller: others may still see the sharing.
+    await _client!.setRoomStateWithKey(
+      roomId,
+      'n42.live_location',
+      _client!.userID!,
+      {'sharing': false},
+    );
   }
 }

@@ -2,10 +2,14 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+
 import '../../../../l10n/app_localizations.dart';
 
 import '../../../core/extensions/context_extension.dart';
+import '../../widgets/common/common_widgets.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_dimensions.dart';
+import '../../../core/theme/chat_card_decoration.dart';
 import '../../../core/theme/chat_colors.dart';
 import '../../../core/theme/chat_contrast.dart';
 import '../../../core/theme/app_icons.dart';
@@ -13,7 +17,6 @@ import '../../../data/models/social/social_similarity_model.dart';
 import '../../blocs/social/social_graph_bloc.dart';
 import '../../blocs/social/social_graph_event.dart';
 import '../../blocs/social/social_graph_state.dart';
-import '../../../core/theme/app_dimensions.dart';
 
 /// Detail page showing the similarity breakdown between two on-chain addresses.
 ///
@@ -126,7 +129,7 @@ class _UserSimilarityPageState extends State<UserSimilarityPage>
                 // Circular similarity score
                 _buildScoreIndicator(score, isDark),
 
-                const SizedBox(height: 28),
+                const SizedBox(height: AppDimensions.spacingXL),
 
                 // Dimension breakdown
                 _buildBreakdownSection(resolvedSimilarity, isDark),
@@ -182,30 +185,13 @@ class _UserSimilarityPageState extends State<UserSimilarityPage>
 
     return Container(
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: context.surfaceColor,
-        borderRadius: BorderRadius.circular(AppDimensions.radiusL),
-        boxShadow: isDark
-            ? null
-            : [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.04),
-                  blurRadius: 8,
-                  offset: const Offset(0, 2),
-                ),
-              ],
-      ),
+      decoration: chatCardDecoration(context),
       child: Column(
         children: [
           Container(
             width: 42,
             height: 42,
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [color, color.withValues(alpha: 0.6)],
-              ),
-              shape: BoxShape.circle,
-            ),
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
             child: Center(
               child: Text(
                 address.length >= 4
@@ -214,7 +200,7 @@ class _UserSimilarityPageState extends State<UserSimilarityPage>
                 style: const TextStyle(
                   color: Colors.white,
                   fontWeight: FontWeight.w700,
-                  fontSize: 14,
+                  fontSize: 15,
                 ),
               ),
             ),
@@ -238,7 +224,7 @@ class _UserSimilarityPageState extends State<UserSimilarityPage>
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              fontSize: 11,
+              fontSize: 13,
               height: 1.3,
               color: context.textSecondary,
               fontFamily: 'monospace',
@@ -262,6 +248,7 @@ class _UserSimilarityPageState extends State<UserSimilarityPage>
           child: CustomPaint(
             painter: _CircularScorePainter(
               score: animatedScore,
+              color: _scoreColor(percent),
               trackColor: ChatColors.of(context).meterTrack,
             ),
             child: Center(
@@ -290,7 +277,7 @@ class _UserSimilarityPageState extends State<UserSimilarityPage>
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 12,
+                      fontSize: 13,
                       height: 1.3,
                       color: context.textSecondary,
                     ),
@@ -307,10 +294,7 @@ class _UserSimilarityPageState extends State<UserSimilarityPage>
   Widget _buildBreakdownSection(SocialSimilarityModel similarity, bool isDark) {
     return Container(
       padding: const EdgeInsets.all(AppDimensions.spacing),
-      decoration: BoxDecoration(
-        color: context.surfaceColor,
-        borderRadius: BorderRadius.circular(14),
-      ),
+      decoration: chatCardDecoration(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -403,7 +387,7 @@ class _UserSimilarityPageState extends State<UserSimilarityPage>
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                fontSize: 12,
+                fontSize: 13,
                 height: 1.3,
                 color: context.textSecondary,
               ),
@@ -432,10 +416,7 @@ class _UserSimilarityPageState extends State<UserSimilarityPage>
   Widget _buildCommonItemsSection(SocialSimilarityModel similarity) {
     return Container(
       padding: const EdgeInsets.all(AppDimensions.spacing),
-      decoration: BoxDecoration(
-        color: context.surfaceColor,
-        borderRadius: BorderRadius.circular(14),
-      ),
+      decoration: chatCardDecoration(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -461,7 +442,7 @@ class _UserSimilarityPageState extends State<UserSimilarityPage>
                   S.of(context)?.ui3NoSharedTokens ?? 'No shared tokens found',
             ),
           ),
-          const Divider(height: 20),
+          const SizedBox(height: AppDimensions.spacing),
           _buildCommonItemRow(
             Icons.collections_outlined,
             S.of(context)?.ui3SharedNftCollections ?? 'Shared NFT Collections',
@@ -472,7 +453,7 @@ class _UserSimilarityPageState extends State<UserSimilarityPage>
                   'No shared NFT collections found',
             ),
           ),
-          const Divider(height: 20),
+          const SizedBox(height: AppDimensions.spacing),
           _buildCommonItemRow(
             Icons.link,
             S.of(context)?.ui3SharedChains ?? 'Shared Chains',
@@ -490,19 +471,7 @@ class _UserSimilarityPageState extends State<UserSimilarityPage>
   Widget _buildCommonItemRow(IconData icon, String title, String subtitle) {
     return Row(
       children: [
-        Container(
-          width: 36,
-          height: 36,
-          decoration: BoxDecoration(
-            color: AppColors.primaryOf(context).withValues(alpha: 0.1),
-            borderRadius: BorderRadius.circular(AppDimensions.radiusM),
-          ),
-          child: Icon(
-            icon,
-            size: 18,
-            color: AppColors.primaryOnTintOf(context),
-          ),
-        ),
+        Icon(icon, size: 24, color: context.textSecondary),
         const SizedBox(width: AppDimensions.spacingM),
         Expanded(
           child: Column(
@@ -513,7 +482,7 @@ class _UserSimilarityPageState extends State<UserSimilarityPage>
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 14,
+                  fontSize: 15,
                   height: 1.3,
                   fontWeight: FontWeight.w500,
                   color: context.textPrimary,
@@ -524,7 +493,7 @@ class _UserSimilarityPageState extends State<UserSimilarityPage>
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 12,
+                  fontSize: 13,
                   height: 1.4,
                   color: context.textSecondary,
                 ),
@@ -537,56 +506,14 @@ class _UserSimilarityPageState extends State<UserSimilarityPage>
   }
 
   Widget _buildError(String message) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(AppDimensions.spacingXXL),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(Icons.error_outline, size: 48, color: AppColors.error),
-            const SizedBox(height: AppDimensions.spacingM),
-            Text(
-              S.of(context)?.ui3SimilarityFailed ??
-                  'Failed to calculate similarity',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 16,
-                height: 1.3,
-                fontWeight: FontWeight.w600,
-                color: context.textPrimary,
-              ),
-            ),
-            const SizedBox(height: AppDimensions.spacingXS),
-            Text(
-              message,
-              textAlign: TextAlign.center,
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 13,
-                height: 1.4,
-                color: context.textSecondary,
-              ),
-            ),
-            const SizedBox(height: AppDimensions.spacingL),
-            TextButton.icon(
-              onPressed: () {
-                context.read<SocialGraphBloc>().add(
-                  SocialGraphCalculateSimilarity(
-                    widget.addressA,
-                    widget.addressB,
-                  ),
-                );
-              },
-              icon: const Icon(Icons.refresh, size: 18),
-              label: Text(S.of(context)?.commonRetry ?? 'Retry'),
-              style: TextButton.styleFrom(
-                foregroundColor: AppColors.primaryOnTintOf(context),
-              ),
-            ),
-          ],
-        ),
+    return N42EmptyState.error(
+      title:
+          S.of(context)?.ui3SimilarityFailed ??
+          'Failed to calculate similarity',
+      description: message,
+      buttonText: S.of(context)?.commonRetry ?? 'Retry',
+      onButtonPressed: () => context.read<SocialGraphBloc>().add(
+        SocialGraphCalculateSimilarity(widget.addressA, widget.addressB),
       ),
     );
   }
@@ -594,7 +521,7 @@ class _UserSimilarityPageState extends State<UserSimilarityPage>
   Color _scoreColor(int percent) {
     if (percent >= 60) return AppColors.primaryOf(context);
     if (percent >= 30) return AppColors.warning;
-    return AppColors.textSecondary;
+    return context.textSecondary;
   }
 
   String _shortenAddress(String addr) {
@@ -646,9 +573,14 @@ class _UserSimilarityPageState extends State<UserSimilarityPage>
 /// Circular progress painter for the similarity score.
 class _CircularScorePainter extends CustomPainter {
   final double score;
+  final Color color;
   final Color trackColor;
 
-  _CircularScorePainter({required this.score, required this.trackColor});
+  _CircularScorePainter({
+    required this.score,
+    required this.color,
+    required this.trackColor,
+  });
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -665,13 +597,6 @@ class _CircularScorePainter extends CustomPainter {
     canvas.drawCircle(center, radius, bgPaint);
 
     // Score arc
-    final percent = (score * 100).round();
-    final color = percent >= 60
-        ? AppColors.primary
-        : percent >= 30
-        ? AppColors.warning
-        : AppColors.textSecondary;
-
     final arcPaint = Paint()
       ..color = color
       ..strokeWidth = strokeWidth
@@ -690,6 +615,8 @@ class _CircularScorePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _CircularScorePainter oldDelegate) {
-    return oldDelegate.score != score || oldDelegate.trackColor != trackColor;
+    return oldDelegate.score != score ||
+        oldDelegate.color != color ||
+        oldDelegate.trackColor != trackColor;
   }
 }

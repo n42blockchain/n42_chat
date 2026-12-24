@@ -8,6 +8,9 @@ class BackupState extends Equatable {
   final BackupPreview? preview;
   final BackupSizeEstimate? sizeEstimate;
   final bool isLoading;
+
+  /// The history could not be read, so an empty [backups] says nothing.
+  final bool listFailed;
   final bool isCreating;
   final bool isRestoring;
   final double progress;
@@ -19,6 +22,7 @@ class BackupState extends Equatable {
     this.preview,
     this.sizeEstimate,
     this.isLoading = false,
+    this.listFailed = false,
     this.isCreating = false,
     this.isRestoring = false,
     this.progress = 0,
@@ -35,6 +39,7 @@ class BackupState extends Equatable {
     BackupPreview? preview,
     BackupSizeEstimate? sizeEstimate,
     bool? isLoading,
+    bool? listFailed,
     bool? isCreating,
     bool? isRestoring,
     double? progress,
@@ -49,6 +54,7 @@ class BackupState extends Equatable {
       preview: clearPreview ? null : (preview ?? this.preview),
       sizeEstimate: sizeEstimate ?? this.sizeEstimate,
       isLoading: isLoading ?? this.isLoading,
+      listFailed: listFailed ?? this.listFailed,
       isCreating: isCreating ?? this.isCreating,
       isRestoring: isRestoring ?? this.isRestoring,
       progress: progress ?? this.progress,
@@ -64,6 +70,7 @@ class BackupState extends Equatable {
         preview,
         sizeEstimate,
         isLoading,
+        listFailed,
         isCreating,
         isRestoring,
         progress,

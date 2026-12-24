@@ -15,6 +15,7 @@ import 'package:n42_chat/src/presentation/blocs/group/group_bloc.dart';
 import 'package:n42_chat/src/presentation/blocs/group/group_event.dart';
 import 'package:n42_chat/src/presentation/blocs/group/group_state.dart';
 import 'package:n42_chat/src/presentation/pages/contact/contact_list_page.dart';
+import 'package:n42_chat/src/presentation/widgets/common/detail_group.dart';
 
 class _Contacts extends MockBloc<ContactEvent, ContactState>
     implements ContactBloc {}
@@ -65,7 +66,7 @@ void main() {
 
     await tester.pumpWidget(_buildPage(contacts, groups));
 
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(PeopleListSkeleton), findsOneWidget);
     verify(() => contacts.add(const LoadContacts())).called(1);
   });
 

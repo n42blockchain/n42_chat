@@ -158,9 +158,7 @@ void main() {
     expect(cards, hasLength(3));
     for (final decoration in cards) {
       expect(decoration.border, isNull);
-      expect(decoration.boxShadow, hasLength(1));
-      expect(decoration.boxShadow!.single.offset, const Offset(0, 2));
-      expect(decoration.boxShadow!.single.blurRadius, 8);
+      expect(decoration.boxShadow, isNull);
     }
     expect(find.byType(Divider), findsNWidgets(3));
   });

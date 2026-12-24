@@ -5,12 +5,17 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/di/injection.dart';
+import '../../../core/extensions/context_extension.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_dimensions.dart';
+import '../../../core/theme/app_text_styles.dart';
+import '../../../core/theme/chat_card_decoration.dart';
 import '../../../domain/entities/message_entity.dart';
 import '../../../domain/repositories/message_repository.dart';
 import '../../blocs/thread/thread_bloc.dart';
 import '../../blocs/thread/thread_event.dart';
 import '../../blocs/thread/thread_state.dart';
-import '../../../core/theme/app_dimensions.dart';
+import '../../widgets/common/common_widgets.dart';
 
 /// 线程详情页
 ///
@@ -75,36 +80,46 @@ class _ThreadDetailViewState extends State<_ThreadDetailView> {
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
-    final theme = Theme.of(context);
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(s?.threadTitle ?? 'Thread'),
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_rounded),
-          tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-          onPressed: () => Navigator.of(context).pop(),
-        ),
+      backgroundColor: context.pageBackground,
+      appBar: N42AppBar(
+        title: s?.threadTitle ?? 'Thread',
+        showBackButton: true,
+        onBackPressed: () => Navigator.of(context).pop(),
       ),
       body: BlocBuilder<ThreadBloc, ThreadState>(
         builder: (context, state) {
           if (state.isLoading && state.replies.isEmpty) {
-            return const Center(child: CircularProgressIndicator());
+            return const _ThreadSkeleton();
           }
+
+          final loadFailed =
+              state.error != null &&
+              state.rootMessage == null &&
+              state.replies.isEmpty;
 
           return Column(
             children: [
               if (state.error != null)
                 Padding(
-                  padding: const EdgeInsets.all(AppDimensions.spacingS),
+                  padding: const EdgeInsets.fromLTRB(
+                    AppDimensions.spacing,
+                    AppDimensions.spacing,
+                    AppDimensions.spacing,
+                    AppDimensions.spacingS,
+                  ),
                   child: Text(
-                    state.error!,
-                    style: TextStyle(color: theme.colorScheme.error),
+                    loadFailed
+                        ? (s?.commonLoadFailed ?? state.error!)
+                        : state.error!,
+                    textAlign: TextAlign.center,
+                    style: AppTextStyles.bodyMedium.copyWith(
+                      color: AppColors.errorTextOf(context),
+                    ),
                   ),
                 ),
-              if (state.error != null &&
-                  state.rootMessage == null &&
-                  state.replies.isEmpty &&
+              if (loadFailed &&
                   state.roomId != null &&
                   state.threadRootEventId != null)
                 TextButton.icon(
@@ -158,40 +173,25 @@ class _ThreadDetailViewState extends State<_ThreadDetailView> {
                         child: _buildRootMessage(context, state.rootMessage!),
                       ),
 
-                    // 分隔线 + 回复计数
-                    SliverToBoxAdapter(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppDimensions.spacing,
-                          vertical: AppDimensions.spacingS,
-                        ),
-                        child: Row(
-                          children: [
-                            Text(
-                              state.replies.length == 1
-                                  ? (s?.threadReply ?? '1 reply')
-                                  : (s?.threadReplies(state.replies.length) ??
-                                        '${state.replies.length} replies'),
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                                color: theme.colorScheme.onSurface.withValues(
-                                  alpha: 0.6,
-                                ),
-                              ),
+                    // 回复计数
+                    if (!loadFailed)
+                      SliverToBoxAdapter(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppDimensions.spacing,
+                            vertical: AppDimensions.spacingS,
+                          ),
+                          child: Text(
+                            state.replies.length == 1
+                                ? (s?.threadReply ?? '1 reply')
+                                : (s?.threadReplies(state.replies.length) ??
+                                      '${state.replies.length} replies'),
+                            style: AppTextStyles.bodySmall.copyWith(
+                              color: context.textSupporting,
                             ),
-                            const SizedBox(width: AppDimensions.spacingS),
-                            Expanded(
-                              child: Divider(
-                                color: theme.colorScheme.onSurface.withValues(
-                                  alpha: 0.12,
-                                ),
-                              ),
-                            ),
-                          ],
+                          ),
                         ),
                       ),
-                    ),
 
                     // 回复列表
                     SliverList(
@@ -219,156 +219,88 @@ class _ThreadDetailViewState extends State<_ThreadDetailView> {
   }
 
   Widget _buildRootMessage(BuildContext context, MessageEntity message) {
-    final theme = Theme.of(context);
     return Container(
+      margin: const EdgeInsets.all(AppDimensions.spacing),
       padding: const EdgeInsets.all(AppDimensions.spacing),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
-        border: Border(
-          bottom: BorderSide(
-            color: theme.colorScheme.onSurface.withValues(alpha: 0.08),
-          ),
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // 发送者信息
-          Row(
-            children: [
-              CircleAvatar(
-                radius: 18,
-                backgroundImage: message.senderAvatarUrl != null
-                    ? NetworkImage(message.senderAvatarUrl!)
-                    : null,
-                child: message.senderAvatarUrl == null
-                    ? Text(
-                        message.senderInitials,
-                        style: const TextStyle(fontSize: 14),
-                      )
-                    : null,
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      message.senderName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w600,
-                        fontSize: 14,
-                        height: 1.3,
-                      ),
-                    ),
-                    Text(
-                      _formatTime(message.timestamp),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 12,
-                        height: 1.3,
-                        color: theme.colorScheme.onSurface.withValues(
-                          alpha: 0.6,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppDimensions.spacingM),
-          // 消息内容
-          Text(
-            message.content,
-            style: const TextStyle(fontSize: 15, height: 1.4),
-          ),
-        ],
-      ),
+      decoration: chatCardDecoration(context),
+      child: _buildMessage(context, message),
     );
   }
 
   Widget _buildReplyItem(BuildContext context, MessageEntity reply) {
-    final theme = Theme.of(context);
     return Padding(
       padding: const EdgeInsets.symmetric(
-        horizontal: AppDimensions.spacing,
-        vertical: 6,
+        horizontal: AppDimensions.spacingXXL,
+        vertical: AppDimensions.spacingS,
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          CircleAvatar(
-            radius: 16,
-            backgroundImage: reply.senderAvatarUrl != null
-                ? NetworkImage(reply.senderAvatarUrl!)
-                : null,
-            child: reply.senderAvatarUrl == null
-                ? Text(
-                    reply.senderInitials,
-                    style: const TextStyle(fontSize: 12),
-                  )
-                : null,
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Text(
-                      reply.senderName,
-                      style: const TextStyle(
+      child: _buildMessage(context, reply),
+    );
+  }
+
+  Widget _buildMessage(BuildContext context, MessageEntity message) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        N42Avatar(
+          imageUrl: message.senderAvatarUrl,
+          name: message.senderName,
+          size: AppDimensions.avatarSizeChat,
+          borderRadius: AppDimensions.radiusL,
+        ),
+        const SizedBox(width: AppDimensions.spacingM),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  // The name gives way first, so the time is never pushed out.
+                  Flexible(
+                    child: Text(
+                      message.senderName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyles.bodySmall.copyWith(
                         fontWeight: FontWeight.w600,
-                        fontSize: 13,
+                        color: context.textPrimary,
                       ),
                     ),
-                    const SizedBox(width: AppDimensions.spacingS),
-                    Text(
-                      _formatTime(reply.timestamp),
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: theme.colorScheme.onSurface.withValues(
-                          alpha: 0.6,
-                        ),
-                      ),
+                  ),
+                  const SizedBox(width: AppDimensions.spacingS),
+                  Text(
+                    _formatTime(message.timestamp),
+                    style: AppTextStyles.caption.copyWith(
+                      color: context.textSupporting,
                     ),
-                  ],
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppDimensions.spacingXS),
+              Text(
+                message.content,
+                style: AppTextStyles.bodyMedium.copyWith(
+                  color: context.textPrimary,
                 ),
-                const SizedBox(height: AppDimensions.spacingXS),
-                Text(reply.content, style: const TextStyle(fontSize: 14)),
-              ],
-            ),
+              ),
+            ],
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
   Widget _buildInputBar(BuildContext context, ThreadState state) {
     final s = S.of(context);
-    final theme = Theme.of(context);
 
-    return Container(
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
-        border: Border(
-          top: BorderSide(
-            color: theme.colorScheme.onSurface.withValues(alpha: 0.12),
-          ),
-        ),
-      ),
+    return Padding(
       padding: EdgeInsets.only(
-        left: AppDimensions.spacingM,
+        left: AppDimensions.spacing,
         right: AppDimensions.spacingS,
         top: AppDimensions.spacingS,
         bottom: AppDimensions.spacingS + MediaQuery.of(context).padding.bottom,
       ),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
         children: [
           Expanded(
             child: TextField(
@@ -376,14 +308,14 @@ class _ThreadDetailViewState extends State<_ThreadDetailView> {
               decoration: InputDecoration(
                 hintText: s?.threadReplyPlaceholder ?? 'Reply in thread...',
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(20),
+                  borderRadius: BorderRadius.circular(AppDimensions.radiusXL),
                   borderSide: BorderSide.none,
                 ),
                 filled: true,
-                fillColor: theme.colorScheme.onSurface.withValues(alpha: 0.06),
+                fillColor: context.surfaceColor,
                 contentPadding: const EdgeInsets.symmetric(
                   horizontal: AppDimensions.spacing,
-                  vertical: 10,
+                  vertical: AppDimensions.spacingM,
                 ),
                 isDense: true,
               ),
@@ -393,14 +325,10 @@ class _ThreadDetailViewState extends State<_ThreadDetailView> {
               onSubmitted: (_) => _sendMessage(),
             ),
           ),
-          const SizedBox(width: AppDimensions.spacingS),
           IconButton(
-            icon: Icon(
-              Icons.send,
-              color: state.isSending
-                  ? theme.colorScheme.onSurface.withValues(alpha: 0.3)
-                  : theme.colorScheme.primary,
-            ),
+            icon: const Icon(Icons.send),
+            color: AppColors.primaryOf(context),
+            disabledColor: context.textTertiary,
             tooltip: s?.commonSend ?? 'Send',
             onPressed: state.isSending ? null : _sendMessage,
           ),
@@ -450,5 +378,66 @@ class _ThreadDetailViewState extends State<_ThreadDetailView> {
       return '${time.month}/${time.day} ${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}';
     }
     return '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}';
+  }
+}
+
+/// Placeholder with the shape of the loaded page: the root card, then replies.
+class _ThreadSkeleton extends StatelessWidget {
+  const _ThreadSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    final fill = AppColors.placeholderOf(context.isDarkMode);
+    Widget block(double width, double height, double radius) => Container(
+      width: width,
+      height: height,
+      decoration: BoxDecoration(
+        color: fill,
+        borderRadius: BorderRadius.circular(radius),
+      ),
+    );
+    Widget message(double width) => Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        block(
+          AppDimensions.avatarSizeChat,
+          AppDimensions.avatarSizeChat,
+          AppDimensions.radiusL,
+        ),
+        const SizedBox(width: AppDimensions.spacingM),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            block(72, 12, AppDimensions.radiusS),
+            const SizedBox(height: AppDimensions.spacingS),
+            block(width, 14, AppDimensions.radiusS),
+          ],
+        ),
+      ],
+    );
+    return Semantics(
+      label: S.of(context)?.commonLoading ?? 'Loading...',
+      child: SingleChildScrollView(
+        physics: const NeverScrollableScrollPhysics(),
+        child: Column(
+          children: [
+            Container(
+              margin: const EdgeInsets.all(AppDimensions.spacing),
+              padding: const EdgeInsets.all(AppDimensions.spacing),
+              decoration: chatCardDecoration(context),
+              child: message(200),
+            ),
+            for (var i = 0; i < 6; i++)
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppDimensions.spacingXXL,
+                  vertical: AppDimensions.spacingM,
+                ),
+                child: message(i.isEven ? 180 : 140),
+              ),
+          ],
+        ),
+      ),
+    );
   }
 }

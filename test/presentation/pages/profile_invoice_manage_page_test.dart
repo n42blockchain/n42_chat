@@ -50,7 +50,7 @@ void main() {
   ) async {
     final l10n = await open(tester);
     expect(find.text(l10n.profileNoInvoice), findsOneWidget);
-    await tester.tap(find.text(l10n.profileAddNew));
+    await tester.tap(find.text(l10n.profileAddInvoice));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(ChatFilterChip, l10n.profileCompany));
     await tester.pumpAndSettle();

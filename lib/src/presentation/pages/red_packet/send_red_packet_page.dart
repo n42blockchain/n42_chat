@@ -7,6 +7,7 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_dimensions.dart';
+import '../../../core/theme/app_text_styles.dart';
 import '../../../core/theme/chat_card_decoration.dart';
 import '../../../core/theme/chat_colors.dart';
 import '../../../core/theme/chat_contrast.dart';
@@ -187,19 +188,6 @@ class _SendRedPacketPageState extends State<SendRedPacketPage> {
     return _cachedAmountRegex!;
   }
 
-  String get _currencySymbol {
-    switch (_selectedToken) {
-      case 'CNY':
-        return '¥';
-      case 'ETH':
-        return 'Ξ';
-      case 'BTC':
-        return '₿';
-      default:
-        return '\$';
-    }
-  }
-
   /// 切换币种时验证并截断金额小数位
   void _validateAmountDecimals() {
     final text = _amountController.text;
@@ -294,430 +282,374 @@ class _SendRedPacketPageState extends State<SendRedPacketPage> {
   );
 
   Widget _buildScaffold(BuildContext context) {
-    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+    final l10n = S.of(context);
     final bgColor = context.pageBackground;
-    final textColor = context.textPrimary;
-    final secondaryTextColor = context.textSecondary;
 
     return Scaffold(
       backgroundColor: bgColor,
-      resizeToAvoidBottomInset: false,
       appBar: N42AppBar(
         backgroundColor: bgColor,
-        title: S.of(context)?.commonSendRedPacket ?? 'Send Red Packet',
+        title: l10n?.commonSendRedPacket ?? 'Send Red Packet',
       ),
-      body: SingleChildScrollView(
-        padding: EdgeInsets.only(bottom: bottomInset > 0 ? bottomInset : 48),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            minHeight:
-                MediaQuery.of(context).size.height -
-                MediaQuery.of(context).padding.top -
-                kToolbarHeight -
-                (bottomInset > 0 ? bottomInset : 48) +
-                (widget.isGroup ? 24 : 0),
-          ),
-          child: Builder(
-            builder: (context) {
-              final form = Column(
+      body: Column(
+        children: [
+          Expanded(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(
+                vertical: AppDimensions.spacingS,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const SizedBox(height: 16),
-
-                  // 免责横幅:红包为聊天内记账,不涉及真实链上资产转移
-                  // (接线复审第二轮 P1:此前做真实余额校验+真币种却从不上链,
-                  //  误导用户以为发了真币)。
-                  Container(
-                    margin: const EdgeInsets.fromLTRB(
-                      AppDimensions.spacing,
-                      0,
-                      AppDimensions.spacing,
-                      AppDimensions.spacingM,
-                    ),
-                    padding: const EdgeInsets.all(AppDimensions.spacingM),
-                    decoration: BoxDecoration(
-                      color: AppColors.warning.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(
-                        AppDimensions.radiusL,
-                      ),
-                    ),
-                    child: Builder(
-                      builder: (context) {
-                        // Orange on its own 12% tint is about 1.8:1; derive a
-                        // shade that reaches 4.5:1 over the page background.
-                        final warningText = ChatContrast.onTint(
-                          AppColors.warning,
-                          [bgColor],
-                          dark: context.isDarkMode,
-                          alpha: 0.12,
-                        );
-                        return Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Icon(
-                              Icons.info_outline,
-                              size: AppDimensions.iconSizeXSmall,
-                              color: warningText,
-                            ),
-                            const SizedBox(width: AppDimensions.spacingS),
-                            Expanded(
-                              child: Text(
-                                S.of(context)?.ui3RedPacketDemoNotice ??
-                                    'Demo red packet — an in-chat record '
-                                        'only, no real on-chain asset is '
-                                        'transferred.',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  height: 1.4,
-                                  color: warningText,
-                                ),
-                              ),
-                            ),
-                          ],
-                        );
-                      },
-                    ),
-                  ),
-
-                  // 金额输入
-                  _buildMenuItem(
-                    context: context,
-                    label: S.of(context)?.commonTransferAmount ?? 'Amount',
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        // 代币选择：V3 无描边胶囊，主题色强调，44pt 触控区。
-                        N42TapArea(
-                          onTap: _showTokenPicker,
-                          tooltip:
-                              S.of(context)?.chatSelectCurrency ??
-                              'Select currency',
-                          borderRadius: BorderRadius.circular(
-                            AppDimensions.radiusFull,
-                          ),
-                          child: Ink(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: AppDimensions.spacingS,
-                            ),
-                            decoration: BoxDecoration(
-                              color: AppColors.disabledBgOf(context.isDarkMode),
-                              borderRadius: BorderRadius.circular(
-                                AppDimensions.radiusFull,
-                              ),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  _selectedToken,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    color: AppColors.primaryOf(context),
-                                    fontSize: 14,
-                                    height: 1.3,
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                                Icon(
-                                  Icons.arrow_drop_down,
-                                  color: AppColors.primaryOf(context),
-                                  size: AppDimensions.iconSizeSmall,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: AppDimensions.spacingS),
-                        SizedBox(
-                          width: 140,
-                          child: TextField(
-                            controller: _amountController,
-                            keyboardType: const TextInputType.numberWithOptions(
-                              decimal: true,
-                            ),
-                            inputFormatters: [
-                              FilteringTextInputFormatter.allow(_amountRegex),
-                            ],
-                            textAlign: TextAlign.right,
-                            style: TextStyle(
-                              color: textColor,
-                              fontSize: 16,
-                              fontWeight: FontWeight.w500,
-                            ),
-                            decoration: InputDecoration(
-                              hintText: _decimalPlaces > 2
-                                  ? '0.0'
-                                  : (S.of(context)?.transferAmountHintZero ??
-                                        '0.00'),
-                              hintStyle: TextStyle(
-                                color: secondaryTextColor.withValues(
-                                  alpha: 0.5,
-                                ),
-                              ),
-                              // 逐项覆盖主题 inputDecorationTheme 的边框，
-                              // 避免金额输入框出现多余内框。
-                              filled: false,
-                              border: InputBorder.none,
-                              enabledBorder: InputBorder.none,
-                              focusedBorder: InputBorder.none,
-                              disabledBorder: InputBorder.none,
-                              contentPadding: const EdgeInsets.symmetric(
-                                vertical: 8,
-                              ),
-                              isDense: true,
-                            ),
-                            onChanged: (_) => setState(() {}),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  // 祝福语输入
-                  _buildMenuItem(
-                    context: context,
-                    child: TextField(
-                      controller: _greetingController,
-                      maxLength: 30,
-                      style: TextStyle(color: textColor, fontSize: 16),
-                      decoration: InputDecoration(
-                        hintText:
-                            S.of(context)?.commonRedPacketDefaultGreeting ??
-                            'Best wishes',
-                        hintStyle: TextStyle(
-                          color: secondaryTextColor.withValues(alpha: 0.5),
-                        ),
-                        filled: false,
-                        border: InputBorder.none,
-                        enabledBorder: InputBorder.none,
-                        focusedBorder: InputBorder.none,
-                        disabledBorder: InputBorder.none,
-                        counterText: '',
-                        contentPadding: EdgeInsets.zero,
-                        isDense: true,
-                        suffixIcon: N42IconButton(
-                          icon: Icons.emoji_emotions_outlined,
-                          size: AppDimensions.iconSizeSmall,
-                          color: AppColors.primaryOf(context),
-                          tooltip:
-                              S.of(context)?.chatSelectEmoji ?? 'Select Emoji',
-                          onPressed: _showEmojiPicker,
-                        ),
-                      ),
-                    ),
-                  ),
-
-                  // 红包封面
-                  _buildMenuItem(
-                    context: context,
-                    onTap: _showCoverPicker,
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                S.of(context)?.commonRedPacketCover ??
-                                    'Red Packet Cover',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: textColor,
-                                  fontSize: 16,
-                                  height: 1.3,
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                _coverName(
-                                  context,
-                                  _covers[_selectedCoverIndex],
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: secondaryTextColor,
-                                  fontSize: 13,
-                                  height: 1.3,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        // 封面预览
-                        Container(
-                          width: 60,
-                          height: 80,
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: _covers[_selectedCoverIndex].colors,
-                            ),
-                            borderRadius: BorderRadius.circular(
-                              AppDimensions.radiusM,
-                            ),
-                          ),
-                          child: Center(
-                            child: _buildRedPacketIcon(28, Colors.white70),
-                          ),
-                        ),
-                        const SizedBox(width: AppDimensions.spacingS),
-                        Icon(
-                          AppIcons.chevron,
-                          color: AppColors.primaryOf(context),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  // 群聊选项
+                  _buildDemoNotice(context),
+                  _buildAmountCard(context),
+                  _buildGreetingCard(context),
+                  _buildCoverCard(context),
                   if (widget.isGroup) ...[
-                    const SizedBox(height: 16),
-                    _buildMenuItem(
-                      context: context,
-                      label:
-                          S.of(context)?.commonRedPacketType ??
-                          'Red Packet Type',
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          ChatFilterChip(
-                            label:
-                                S.of(context)?.commonNormalRedPacket ??
-                                'Normal',
-                            selected: !_isLucky,
-                            onSelected: (_) {
-                              setState(() => _isLucky = false);
-                            },
-                          ),
-                          const SizedBox(width: AppDimensions.spacingS),
-                          ChatFilterChip(
-                            label:
-                                S.of(context)?.commonLuckyRedPacket ?? 'Lucky',
-                            selected: _isLucky,
-                            onSelected: (_) {
-                              setState(() => _isLucky = true);
-                            },
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (_isLucky)
-                      _buildMenuItem(
-                        context: context,
-                        label:
-                            S.of(context)?.commonRedPacketCount ??
-                            'Red Packet Count',
-                        trailing: SizedBox(
-                          width: 80,
-                          child: TextField(
-                            controller: _countController,
-                            keyboardType: TextInputType.number,
-                            inputFormatters: [
-                              FilteringTextInputFormatter.digitsOnly,
-                            ],
-                            textAlign: TextAlign.right,
-                            style: TextStyle(color: textColor, fontSize: 16),
-                            decoration: InputDecoration(
-                              filled: false,
-                              border: InputBorder.none,
-                              enabledBorder: InputBorder.none,
-                              focusedBorder: InputBorder.none,
-                              disabledBorder: InputBorder.none,
-                              contentPadding: EdgeInsets.zero,
-                              isDense: true,
-                              suffixText: S.of(context)?.commonPieces ?? 'pcs',
-                              suffixStyle: TextStyle(
-                                color: secondaryTextColor,
-                                fontSize: 14,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
+                    const SizedBox(height: AppDimensions.spacing),
+                    ..._buildGroupOptions(context),
                   ],
-
-                  if (widget.isGroup)
-                    const SizedBox(height: 16)
-                  else
-                    const Spacer(),
-
-                  const SizedBox(height: AppDimensions.spacingXL),
-
-                  // 金额显示
-                  Text(
-                    '$_currencySymbol ${_amount.toStringAsFixed(2)}',
-                    style: TextStyle(
-                      color: textColor,
-                      fontSize: 40,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-
-                  const SizedBox(height: AppDimensions.spacingL),
-
-                  // 发送按钮：V3 Primary 填充，跟随宿主主题色，底部留安全区
-                  SafeArea(
-                    top: false,
-                    left: false,
-                    right: false,
-                    minimum: const EdgeInsets.only(
-                      bottom: AppDimensions.spacingS,
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppDimensions.spacing,
-                      ),
-                      child: N42Button(
-                        text:
-                            S.of(context)?.commonPutMoneyInRedPacket ??
-                            'Put money in',
-                        size: N42ButtonSize.large,
-                        isLoading: _isSending,
-                        onPressed: _amount > 0 && !_isSending
-                            ? () {
-                                unawaited(_send());
-                              }
-                            : null,
-                      ),
-                    ),
-                  ),
-
-                  const SizedBox(height: AppDimensions.spacingM),
-
-                  // 底部提示
                   Padding(
                     padding: const EdgeInsets.symmetric(
                       horizontal: AppDimensions.spacingXXL,
+                      vertical: AppDimensions.spacing,
                     ),
                     child: Text(
-                      S.of(context)?.commonRedPacketRefundNotice ?? 'Unclaimed red packets will be refunded after 24 hours',
+                      l10n?.commonRedPacketRefundNotice ?? 'Unclaimed red packets will be refunded after 24 hours',
                       textAlign: TextAlign.center,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
+                      style: AppTextStyles.bodySmall.copyWith(
                         color: context.textSupporting,
-                        fontSize: 12,
-                        height: 1.4,
                       ),
                     ),
                   ),
-
-                  const SizedBox(height: AppDimensions.spacing),
                 ],
-              );
-              return widget.isGroup ? form : IntrinsicHeight(child: form);
-            },
+              ),
+            ),
           ),
-        ),
+          SafeArea(
+            top: false,
+            left: false,
+            right: false,
+            minimum: const EdgeInsets.only(bottom: AppDimensions.spacing),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppDimensions.spacing,
+                AppDimensions.spacingS,
+                AppDimensions.spacing,
+                0,
+              ),
+              // Typing only rebuilds the button, not the form.
+              child: ListenableBuilder(
+                listenable: _amountController,
+                builder: (context, _) => N42Button(
+                  text: l10n?.commonPutMoneyInRedPacket ?? 'Put money in',
+                  size: N42ButtonSize.large,
+                  isLoading: _isSending,
+                  onPressed: _amount > 0 && !_isSending
+                      ? () {
+                          unawaited(_send());
+                        }
+                      : null,
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
 
+  // 免责横幅:红包为聊天内记账,不涉及真实链上资产转移
+  // (接线复审第二轮 P1:此前做真实余额校验+真币种却从不上链,
+  //  误导用户以为发了真币)。
+  Widget _buildDemoNotice(BuildContext context) {
+    // Orange on its own 12% tint is about 1.8:1; derive a shade that
+    // reaches 4.5:1 over the page background.
+    final warningText = ChatContrast.onTint(
+      AppColors.warning,
+      [context.pageBackground],
+      dark: context.isDarkMode,
+      alpha: 0.12,
+    );
+    return Container(
+      margin: const EdgeInsets.fromLTRB(
+        AppDimensions.spacing,
+        0,
+        AppDimensions.spacing,
+        AppDimensions.spacingM,
+      ),
+      padding: const EdgeInsets.all(AppDimensions.spacingM),
+      decoration: BoxDecoration(
+        color: AppColors.warning.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(AppDimensions.radiusL),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            Icons.info_outline,
+            size: AppDimensions.iconSizeXSmall,
+            color: warningText,
+          ),
+          const SizedBox(width: AppDimensions.spacingS),
+          Expanded(
+            child: Text(
+              S.of(context)?.ui3RedPacketDemoNotice ??
+                  'Demo red packet — an in-chat record '
+                      'only, no real on-chain asset is '
+                      'transferred.',
+              style: AppTextStyles.bodySmall.copyWith(color: warningText),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAmountCard(BuildContext context) {
+    final l10n = S.of(context);
+    return _buildMenuItem(
+      context: context,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  l10n?.commonTransferAmount ?? 'Amount',
+                  style: AppTextStyles.bodyMedium.copyWith(
+                    color: context.textSecondary,
+                  ),
+                ),
+              ),
+              N42TapArea(
+                onTap: _showTokenPicker,
+                tooltip: l10n?.chatSelectCurrency ?? 'Select currency',
+                borderRadius: BorderRadius.circular(AppDimensions.radiusFull),
+                child: Ink(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppDimensions.spacingM,
+                    AppDimensions.spacingXS,
+                    AppDimensions.spacingS,
+                    AppDimensions.spacingXS,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.disabledBgOf(context.isDarkMode),
+                    borderRadius: BorderRadius.circular(
+                      AppDimensions.radiusFull,
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        _selectedToken,
+                        style: AppTextStyles.bodyMedium.copyWith(
+                          color: context.textPrimary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      Icon(
+                        Icons.arrow_drop_down,
+                        color: context.textSecondary,
+                        size: AppDimensions.iconSizeSmall,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+          TextField(
+            controller: _amountController,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            inputFormatters: [FilteringTextInputFormatter.allow(_amountRegex)],
+            style: _amountStyle.copyWith(color: context.textPrimary),
+            decoration: _plainDecoration(
+              context,
+              hint: _decimalPlaces > 2
+                  ? '0.0'
+                  : (l10n?.transferAmountHintZero ?? '0.00'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildGreetingCard(BuildContext context) => _buildMenuItem(
+    context: context,
+    padding: const EdgeInsets.only(left: AppDimensions.spacing),
+    child: Row(
+      children: [
+        Expanded(
+          child: TextField(
+            controller: _greetingController,
+            maxLength: 30,
+            style: AppTextStyles.bodyLarge.copyWith(color: context.textPrimary),
+            decoration: _plainDecoration(
+              context,
+              hint:
+                  S.of(context)?.commonRedPacketDefaultGreeting ??
+                  'Best wishes',
+            ),
+          ),
+        ),
+        N42IconButton(
+          icon: Icons.emoji_emotions_outlined,
+          size: AppDimensions.iconSize,
+          color: AppColors.primaryOf(context),
+          tooltip: S.of(context)?.chatSelectEmoji ?? 'Select Emoji',
+          onPressed: _showEmojiPicker,
+        ),
+      ],
+    ),
+  );
+
+  Widget _buildCoverCard(BuildContext context) => _buildMenuItem(
+    context: context,
+    onTap: _showCoverPicker,
+    child: Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                S.of(context)?.commonRedPacketCover ?? 'Red Packet Cover',
+                style: AppTextStyles.bodyLarge.copyWith(
+                  color: context.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                _coverName(context, _covers[_selectedCoverIndex]),
+                style: AppTextStyles.bodySmall.copyWith(
+                  color: context.textSecondary,
+                ),
+              ),
+            ],
+          ),
+        ),
+        Container(
+          width: 36,
+          height: 48,
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: _covers[_selectedCoverIndex].colors,
+            ),
+            borderRadius: BorderRadius.circular(AppDimensions.radiusM),
+          ),
+          child: Center(child: _buildRedPacketIcon(24)),
+        ),
+        const SizedBox(width: AppDimensions.spacingS),
+        Icon(AppIcons.chevron, color: AppColors.primaryOf(context)),
+      ],
+    ),
+  );
+
+  List<Widget> _buildGroupOptions(BuildContext context) {
+    final l10n = S.of(context);
+    return [
+      _buildMenuItem(
+        context: context,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              l10n?.commonRedPacketType ?? 'Red Packet Type',
+              style: AppTextStyles.bodyMedium.copyWith(
+                color: context.textSecondary,
+              ),
+            ),
+            const SizedBox(height: AppDimensions.spacingS),
+            Wrap(
+              spacing: AppDimensions.spacingS,
+              runSpacing: AppDimensions.spacingS,
+              children: [
+                ChatFilterChip(
+                  label: l10n?.commonNormalRedPacket ?? 'Normal',
+                  selected: !_isLucky,
+                  onSelected: (_) => setState(() => _isLucky = false),
+                ),
+                ChatFilterChip(
+                  label: l10n?.commonLuckyRedPacket ?? 'Lucky',
+                  selected: _isLucky,
+                  onSelected: (_) => setState(() => _isLucky = true),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+      if (_isLucky)
+        _buildMenuItem(
+          context: context,
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  l10n?.commonRedPacketCount ?? 'Red Packet Count',
+                  style: AppTextStyles.bodyLarge.copyWith(
+                    color: context.textPrimary,
+                  ),
+                ),
+              ),
+              SizedBox(
+                width: 96,
+                child: TextField(
+                  controller: _countController,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  textAlign: TextAlign.right,
+                  style: AppTextStyles.bodyLarge.copyWith(
+                    color: context.textPrimary,
+                  ),
+                  decoration: _plainDecoration(context).copyWith(
+                    suffixText: l10n?.commonPieces ?? 'pcs',
+                    suffixStyle: AppTextStyles.bodyLarge.copyWith(
+                      color: context.textSecondary,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+    ];
+  }
+
+  /// The one large number on the page.
+  static const TextStyle _amountStyle = TextStyle(
+    fontSize: 40,
+    height: 1.2,
+    fontWeight: FontWeight.w700,
+    fontFeatures: [FontFeature.tabularFigures()],
+  );
+
+  // The host inputDecorationTheme draws its own borders and fill, so each one
+  // is overridden here.
+  InputDecoration _plainDecoration(BuildContext context, {String? hint}) =>
+      InputDecoration(
+        hintText: hint,
+        hintStyle: TextStyle(color: context.textSecondary),
+        filled: false,
+        border: InputBorder.none,
+        enabledBorder: InputBorder.none,
+        focusedBorder: InputBorder.none,
+        disabledBorder: InputBorder.none,
+        counterText: '',
+        contentPadding: const EdgeInsets.symmetric(
+          vertical: AppDimensions.spacingS,
+        ),
+        isDense: true,
+      );
+
   /// 红包图标（红色方形背景，金色¥符号）
-  Widget _buildRedPacketIcon(double size, Color symbolColor) {
+  Widget _buildRedPacketIcon(double size) {
     return SizedBox(
       width: size,
       height: size,
@@ -749,15 +681,14 @@ class _SendRedPacketPageState extends State<SendRedPacketPage> {
 
   Widget _buildMenuItem({
     required BuildContext context,
-    String? label,
-    Widget? trailing,
-    Widget? child,
+    required Widget child,
     VoidCallback? onTap,
+    EdgeInsets padding = const EdgeInsets.symmetric(
+      horizontal: AppDimensions.spacing,
+      vertical: AppDimensions.spacingM,
+    ),
   }) {
-    final textColor = context.textPrimary;
-
-    // V3 elevCard：亮色无描边 + 阴影，暗色 1px 边框；透明 Material
-    // 让 InkWell 水波纹绘制在卡片之上。
+    // 透明 Material 让 InkWell 水波纹绘制在卡片之上。
     return Padding(
       padding: const EdgeInsets.symmetric(
         horizontal: AppDimensions.spacing,
@@ -771,36 +702,8 @@ class _SendRedPacketPageState extends State<SendRedPacketPage> {
           child: Ink(
             decoration: chatCardDecoration(context),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                minHeight: AppDimensions.buttonHeight,
-              ),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppDimensions.spacing,
-                  vertical: 14,
-                ),
-                child:
-                    child ??
-                    Row(
-                      children: [
-                        if (label != null)
-                          Flexible(
-                            child: Text(
-                              label,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: textColor,
-                                fontSize: 16,
-                                height: 1.3,
-                              ),
-                            ),
-                          ),
-                        const SizedBox(width: AppDimensions.spacingS),
-                        ?trailing,
-                      ],
-                    ),
-              ),
+              constraints: const BoxConstraints(minHeight: 56),
+              child: Padding(padding: padding, child: child),
             ),
           ),
         ),
@@ -832,11 +735,7 @@ class _SendRedPacketPageState extends State<SendRedPacketPage> {
               padding: const EdgeInsets.all(AppDimensions.spacing),
               child: Text(
                 S.of(ctx)?.chatSelectCurrency ?? 'Select currency',
-                style: TextStyle(
-                  color: textColor,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                ),
+                style: AppTextStyles.headlineSmall.copyWith(color: textColor),
               ),
             ),
             ..._tokens.map(
@@ -891,10 +790,8 @@ class _SendRedPacketPageState extends State<SendRedPacketPage> {
                     Expanded(
                       child: Text(
                         S.of(ctx)?.chatSelectEmoji ?? 'Select Emoji',
-                        style: TextStyle(
+                        style: AppTextStyles.headlineSmall.copyWith(
                           color: textColor,
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
                         ),
                         textAlign: TextAlign.center,
                       ),
@@ -921,7 +818,11 @@ class _SendRedPacketPageState extends State<SendRedPacketPage> {
                         onTap: () {
                           // 在当前光标位置插入表情
                           final text = _greetingController.text;
-                          final selection = _greetingController.selection;
+                          // The field has no caret until it was focused.
+                          final selection =
+                              _greetingController.selection.isValid
+                              ? _greetingController.selection
+                              : TextSelection.collapsed(offset: text.length);
                           final newText = text.replaceRange(
                             selection.start,
                             selection.end,
@@ -992,11 +893,7 @@ class _SendRedPacketPageState extends State<SendRedPacketPage> {
               // 标题
               Text(
                 S.of(ctx)?.chatSelectRedPacketCover ?? 'Select Cover',
-                style: TextStyle(
-                  color: textColor,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                ),
+                style: AppTextStyles.headlineSmall.copyWith(color: textColor),
               ),
               const SizedBox(height: AppDimensions.spacing),
               // 封面网格：限制最大宽度并收紧宽高比，宽屏下首行封面依然完整可见
@@ -1044,25 +941,11 @@ class _SendRedPacketPageState extends State<SendRedPacketPage> {
                                       border: isSelected
                                           ? Border.all(color: accent, width: 3)
                                           : null,
-                                      boxShadow: [
-                                        BoxShadow(
-                                          color: Colors.black.withValues(
-                                            alpha: 0.1,
-                                          ),
-                                          blurRadius: 8,
-                                          offset: const Offset(0, 4),
-                                        ),
-                                      ],
                                     ),
                                     child: Stack(
                                       children: [
                                         // 红包图标
-                                        Center(
-                                          child: _buildRedPacketIcon(
-                                            36,
-                                            Colors.white70,
-                                          ),
-                                        ),
+                                        Center(child: _buildRedPacketIcon(36)),
                                         // 选中标记
                                         if (isSelected)
                                           Positioned(
@@ -1093,7 +976,7 @@ class _SendRedPacketPageState extends State<SendRedPacketPage> {
                                     color: isSelected
                                         ? AppColors.primaryOf(ctx)
                                         : secondaryTextColor,
-                                    fontSize: 12,
+                                    fontSize: AppFontSize.footnote,
                                     fontWeight: isSelected
                                         ? FontWeight.w600
                                         : FontWeight.normal,

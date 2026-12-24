@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/app_dimensions.dart';
+import '../../../core/theme/app_text_styles.dart';
+import '../../../core/theme/chat_card_decoration.dart';
+import '../../../core/theme/chat_contrast.dart';
 
 class RedPacketDetailPage extends StatelessWidget {
   /// 发送者名称
@@ -33,6 +37,10 @@ class RedPacketDetailPage extends StatelessWidget {
   final int? claimedCount;
   final String? totalAmount;
 
+  /// Whether packets can still be claimed, so an unclaimed packet is not
+  /// reported as expired or empty.
+  final bool isActive;
+
   const RedPacketDetailPage({
     super.key,
     required this.senderName,
@@ -45,7 +53,12 @@ class RedPacketDetailPage extends StatelessWidget {
     this.totalCount,
     this.claimedCount,
     this.totalAmount,
+    this.isActive = false,
   });
+
+  /// Festive ground of the header; white text on it is 4.9:1.
+  static const Color _red = Color(0xFFD63030);
+  static const Color _gold = Color(0xFFFFE08A);
 
   String _currencyUnit(BuildContext context) {
     switch (token) {
@@ -62,350 +75,237 @@ class RedPacketDetailPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final rows = claimers ?? const <RedPacketClaimer>[];
     return Scaffold(
-      backgroundColor: Colors.black,
+      backgroundColor: context.pageBackground,
+      // The header continues under the bar, so no seam shows between them.
+      extendBodyBehindAppBar: true,
+      appBar: AppBar(
+        backgroundColor: _red,
+        foregroundColor: AppColors.onMedia,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        systemOverlayStyle: SystemUiOverlayStyle.light,
+        leading: IconButton(
+          onPressed: () => Navigator.of(context).pop(),
+          icon: const Icon(AppIcons.back, size: AppDimensions.iconSizeSmall),
+          tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+        ),
+      ),
       body: CustomScrollView(
         slivers: [
-          // ── Red gradient header ──────────────────────────────────────────
-          SliverToBoxAdapter(
-            child: Container(
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [Color(0xFFE64340), Color(0xFFD63030), Colors.black],
-                  stops: [0.0, 0.45, 1.0],
-                ),
-              ),
-              child: SafeArea(
-                bottom: false,
-                child: Column(
-                  children: [
-                    // AppBar row
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppDimensions.spacingS,
-                      ),
-                      child: Row(
-                        children: [
-                          IconButton(
-                            onPressed: () => Navigator.of(context).pop(),
-                            icon: const Icon(
-                              AppIcons.back,
-                              color: Colors.white,
-                              size: 20,
-                            ),
-                            tooltip: MaterialLocalizations.of(
-                              context,
-                            ).backButtonTooltip,
-                          ),
-                          const Spacer(),
-                        ],
-                      ),
-                    ),
-
-                    const SizedBox(height: AppDimensions.spacingXL),
-
-                    // Sender info
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        CircleAvatar(
-                          radius: 20,
-                          backgroundColor: Colors.white24,
-                          backgroundImage: senderAvatar != null
-                              ? NetworkImage(senderAvatar!)
-                              : null,
-                          child: senderAvatar == null
-                              ? Text(
-                                  senderName.isNotEmpty ? senderName[0] : '?',
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                )
-                              : null,
-                        ),
-                        const SizedBox(width: AppDimensions.spacingS),
-                        Flexible(
-                          child: Text(
-                            S
-                                    .of(context)
-                                    ?.commonSenderSentRedPacket(senderName) ??
-                                '$senderName sent a red packet',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 17,
-                              height: 1.3,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-
-                    const SizedBox(height: AppDimensions.spacingM),
-
-                    // Greeting
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppDimensions.spacingXXL,
-                      ),
-                      child: Text(
-                        greeting ??
-                            S.of(context)?.commonRedPacketDefaultGreeting ??
-                            'Best wishes',
-                        textAlign: TextAlign.center,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        // Fixed overlay color: white reaches 4.0-4.9:1 on the
-                        // red header (white 70% was 2.7-3.1:1).
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 15,
-                          height: 1.4,
-                        ),
-                      ),
-                    ),
-
-                    const SizedBox(height: AppDimensions.spacingXXL),
-
-                    // Claimed amount for current user
-                    if (isClaimed && claimedAmount != null) ...[
-                      Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppDimensions.spacingXL,
-                        ),
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            crossAxisAlignment: CrossAxisAlignment.end,
-                            children: [
-                              Text(
-                                claimedAmount!,
-                                style: const TextStyle(
-                                  color: Color(0xFFFFD700),
-                                  fontSize: 56,
-                                  fontWeight: FontWeight.w300,
-                                ),
-                              ),
-                              Padding(
-                                padding: const EdgeInsets.only(bottom: 10),
-                                child: Text(
-                                  _currencyUnit(context),
-                                  style: const TextStyle(
-                                    color: Color(0xFFFFD700),
-                                    fontSize: 20,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-
-                      const SizedBox(height: AppDimensions.spacing),
-
-                      GestureDetector(
-                        onTap: () {},
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Flexible(
-                              child: Text(
-                                S.of(context)?.commonSavedToBalance ??
-                                    'Saved to balance, can transfer directly',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 14,
-                                  height: 1.3,
-                                ),
-                              ),
-                            ),
-                            const Icon(
-                              AppIcons.chevron,
-                              color: Colors.white,
-                              size: 18,
-                            ),
-                          ],
-                        ),
-                      ),
-
-                      const SizedBox(height: AppDimensions.spacingXL),
-
-                      // Emoji reply button
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppDimensions.spacingL,
-                          vertical: 10,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.15),
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Container(
-                              width: 32,
-                              height: 32,
-                              decoration: BoxDecoration(
-                                color: AppColors.warning.withValues(alpha: 0.2),
-                                borderRadius: BorderRadius.circular(
-                                  AppDimensions.radiusS,
-                                ),
-                              ),
-                              child: const Center(
-                                child: Text(
-                                  '🐕',
-                                  style: TextStyle(fontSize: 20),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: AppDimensions.spacingM),
-                            Text(
-                              S.of(context)?.commonReplyWithEmoji ??
-                                  'Reply with this emoji',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 14,
-                                height: 1.3,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ] else ...[
-                      Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppDimensions.spacingXXL,
-                        ),
-                        child: Text(
-                          S.of(context)?.commonRedPacketExpiredOrEmpty ??
-                              'Red packet expired/all claimed',
-                          textAlign: TextAlign.center,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 16,
-                            height: 1.4,
-                          ),
-                        ),
-                      ),
-                    ],
-
-                    const SizedBox(height: 40),
-                  ],
-                ),
-              ),
-            ),
-          ),
-
-          // ── Stats bar ────────────────────────────────────────────────────
+          SliverToBoxAdapter(child: _buildHeader(context)),
           if (totalCount != null)
             SliverToBoxAdapter(
               child: _StatsBar(
                 claimedCount: claimedCount ?? 0,
                 totalCount: totalCount!,
                 totalAmount: totalAmount,
-                token: token,
                 currencyUnit: _currencyUnit(context),
               ),
             ),
-
-          // ── Claim list ───────────────────────────────────────────────────
-          if (claimers != null && claimers!.isNotEmpty)
-            SliverList(
-              delegate: SliverChildBuilderDelegate(
-                (context, index) => _ClaimerRow(
-                  claimer: claimers![index],
-                  currencyUnit: _currencyUnit(context),
+          if (rows.isNotEmpty)
+            SliverPadding(
+              padding: EdgeInsets.fromLTRB(
+                AppDimensions.spacing,
+                totalCount == null ? AppDimensions.spacingXL : 0,
+                AppDimensions.spacing,
+                0,
+              ),
+              sliver: DecoratedSliver(
+                decoration: chatCardDecoration(context),
+                sliver: SliverList.builder(
+                  itemCount: rows.length,
+                  itemBuilder: (context, index) => _ClaimerRow(
+                    claimer: rows[index],
+                    currencyUnit: _currencyUnit(context),
+                  ),
                 ),
-                childCount: claimers!.length,
               ),
             ),
-
-          // Bottom padding
-          const SliverToBoxAdapter(
-            child: SizedBox(height: AppDimensions.spacingXXL),
+          SliverToBoxAdapter(
+            child: SizedBox(
+              height:
+                  AppDimensions.spacingXL +
+                  MediaQuery.paddingOf(context).bottom,
+            ),
           ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildHeader(BuildContext context) {
+    final l10n = S.of(context);
+    const onRed = AppColors.onMedia;
+    return Container(
+      padding: EdgeInsets.fromLTRB(
+        AppDimensions.spacingXL,
+        MediaQuery.paddingOf(context).top + kToolbarHeight,
+        AppDimensions.spacingXL,
+        AppDimensions.spacingXXL,
+      ),
+      decoration: const BoxDecoration(
+        color: _red,
+        borderRadius: BorderRadius.vertical(
+          bottom: Radius.circular(AppDimensions.dialogRadius),
+        ),
+      ),
+      child: Column(
+        children: [
+          _Avatar(
+            name: senderName,
+            url: senderAvatar,
+            size: AppDimensions.avatarSizeConversation,
+            background: Colors.white24,
+            foreground: onRed,
+          ),
+          const SizedBox(height: AppDimensions.spacingM),
+          Text(
+            l10n?.commonSenderSentRedPacket(senderName) ??
+                '$senderName sent a red packet',
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: AppTextStyles.headlineSmall.copyWith(color: onRed),
+          ),
+          const SizedBox(height: AppDimensions.spacingXS),
+          Text(
+            greeting ?? l10n?.commonRedPacketDefaultGreeting ?? 'Best wishes',
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: AppTextStyles.bodyMedium.copyWith(color: onRed),
+          ),
+          const SizedBox(height: AppDimensions.spacingXL),
+          if (isClaimed && claimedAmount != null) ...[
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text.rich(
+                TextSpan(
+                  text: claimedAmount,
+                  children: [
+                    TextSpan(
+                      text: ' ${_currencyUnit(context)}',
+                      style: AppTextStyles.headlineSmall.copyWith(color: _gold),
+                    ),
+                  ],
+                ),
+                style: const TextStyle(
+                  color: _gold,
+                  fontSize: 52,
+                  height: 1.15,
+                  fontWeight: FontWeight.w700,
+                  fontFeatures: [FontFeature.tabularFigures()],
+                ),
+              ),
+            ),
+            const SizedBox(height: AppDimensions.spacingXS),
+            Text(
+              l10n?.commonSavedToBalance ??
+                  'Saved to balance, can transfer directly',
+              textAlign: TextAlign.center,
+              style: AppTextStyles.bodyMedium.copyWith(color: onRed),
+            ),
+          ] else
+            Text(
+              isActive
+                  ? l10n?.ui3RedPacketActive ?? 'Active'
+                  : l10n?.commonRedPacketExpiredOrEmpty ??
+                        'Red packet expired/all claimed',
+              textAlign: TextAlign.center,
+              style: AppTextStyles.headlineSmall.copyWith(color: onRed),
+            ),
         ],
       ),
     );
   }
 }
 
-// ─── Stats bar ───────────────────────────────────────────────────────────────
+/// Initial or network avatar, decoded at its drawn size.
+class _Avatar extends StatelessWidget {
+  const _Avatar({
+    required this.name,
+    required this.url,
+    required this.size,
+    required this.background,
+    required this.foreground,
+  });
+
+  final String name;
+  final String? url;
+  final double size;
+  final Color background;
+  final Color foreground;
+
+  @override
+  Widget build(BuildContext context) {
+    final hasImage = url != null && url!.isNotEmpty;
+    return CircleAvatar(
+      radius: size / 2,
+      backgroundColor: background,
+      foregroundImage: hasImage
+          ? ResizeImage(
+              NetworkImage(url!),
+              width: (size * MediaQuery.devicePixelRatioOf(context)).round(),
+              policy: ResizeImagePolicy.fit,
+            )
+          : null,
+      onForegroundImageError: hasImage ? (_, _) {} : null,
+      child: Text(
+        name.isNotEmpty ? name.characters.first : '?',
+        style: AppTextStyles.headlineSmall.copyWith(color: foreground),
+      ),
+    );
+  }
+}
 
 class _StatsBar extends StatelessWidget {
   final int claimedCount;
   final int totalCount;
   final String? totalAmount;
-  final String token;
   final String currencyUnit;
 
   const _StatsBar({
     required this.claimedCount,
     required this.totalCount,
     required this.totalAmount,
-    required this.token,
     required this.currencyUnit,
   });
 
   @override
   Widget build(BuildContext context) {
     final l10n = S.of(context);
-    final statsText =
-        l10n?.redPacketStats(claimedCount, totalCount) ??
-        '$claimedCount / $totalCount claimed';
-    final amountText = totalAmount != null
-        ? '  •  $totalAmount $currencyUnit ${l10n?.redPacketStatsTotal ?? 'total'}'
-        : '';
-
-    return Container(
-      color: Colors.black,
-      child: Column(
+    final style = AppTextStyles.bodySmall.copyWith(
+      color: context.textSecondary,
+    );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppDimensions.spacing * 2,
+        AppDimensions.spacingXL,
+        AppDimensions.spacing * 2,
+        AppDimensions.spacingS,
+      ),
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        spacing: AppDimensions.spacingM,
         children: [
-          const Divider(height: 1, color: Colors.white10),
-          Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppDimensions.spacing,
-              vertical: AppDimensions.spacingM,
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    '$statsText$amountText',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.5),
-                      fontSize: 13,
-                      height: 1.3,
-                    ),
-                  ),
-                ),
-              ],
-            ),
+          Text(
+            l10n?.redPacketStats(claimedCount, totalCount) ??
+                '$claimedCount / $totalCount claimed',
+            style: style,
           ),
-          const Divider(height: 1, color: Colors.white10),
+          if (totalAmount != null)
+            Text(
+              '${l10n?.redPacketStatsTotal ?? 'total'} '
+              '$totalAmount $currencyUnit',
+              style: style,
+            ),
         ],
       ),
     );
   }
 }
-
-// ─── Claim row ────────────────────────────────────────────────────────────────
 
 class _ClaimerRow extends StatelessWidget {
   final RedPacketClaimer claimer;
@@ -415,96 +315,65 @@ class _ClaimerRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = S.of(context);
-
-    return Container(
-      color: Colors.black,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppDimensions.spacing,
-          vertical: AppDimensions.spacingM,
-        ),
-        child: Row(
-          children: [
-            // Avatar
-            CircleAvatar(
-              radius: 22,
-              backgroundColor: Colors.white24,
-              backgroundImage: claimer.avatarUrl != null
-                  ? NetworkImage(claimer.avatarUrl!)
-                  : null,
-              child: claimer.avatarUrl == null
-                  ? Text(
-                      claimer.name.isNotEmpty ? claimer.name[0] : '?',
-                      style: const TextStyle(color: Colors.white, fontSize: 16),
-                    )
-                  : null,
-            ),
-            const SizedBox(width: AppDimensions.spacingM),
-
-            // Name + time
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Flexible(
-                        child: Text(
-                          claimer.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 16,
-                            height: 1.3,
-                          ),
-                        ),
-                      ),
-                      if (claimer.isBestLuck) ...[
-                        const SizedBox(width: 6),
-                        _BestLuckBadge(
-                          label: l10n?.redPacketBestLuck ?? 'Best Luck',
-                        ),
-                      ],
-                    ],
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppDimensions.spacing,
+        vertical: AppDimensions.spacingM,
+      ),
+      child: Row(
+        children: [
+          _Avatar(
+            name: claimer.name,
+            url: claimer.avatarUrl,
+            size: AppDimensions.avatarSizeChat,
+            background: AppColors.disabledBgOf(context.isDarkMode),
+            foreground: context.textSecondary,
+          ),
+          const SizedBox(width: AppDimensions.spacingM),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  claimer.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTextStyles.bodyLarge.copyWith(
+                    color: context.textPrimary,
                   ),
-                  if (claimer.claimTime != null)
-                    Text(
-                      claimer.claimTime!,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.5),
-                        fontSize: 13,
-                        height: 1.3,
-                      ),
+                ),
+                if (claimer.claimTime != null)
+                  Text(
+                    claimer.claimTime!,
+                    style: AppTextStyles.bodySmall.copyWith(
+                      color: context.textSecondary,
                     ),
-                ],
-              ),
+                  ),
+              ],
             ),
-
-            // Amount — gold if best luck
-            Text(
-              '${claimer.amount}$currencyUnit',
-              style: TextStyle(
-                color: claimer.isBestLuck
-                    ? const Color(0xFFFFD700)
-                    : Colors.white70,
-                fontSize: 16,
-                fontWeight: claimer.isBestLuck
-                    ? FontWeight.w600
-                    : FontWeight.w500,
+          ),
+          const SizedBox(width: AppDimensions.spacingS),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                '${claimer.amount} $currencyUnit',
+                style: AppTextStyles.bodyLarge.copyWith(
+                  color: context.textPrimary,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
-            ),
-          ],
-        ),
+              if (claimer.isBestLuck)
+                _BestLuckBadge(
+                  label: S.of(context)?.redPacketBestLuck ?? 'Best Luck',
+                ),
+            ],
+          ),
+        ],
       ),
     );
   }
 }
-
-// ─── Best luck badge ─────────────────────────────────────────────────────────
 
 class _BestLuckBadge extends StatelessWidget {
   final String label;
@@ -513,30 +382,29 @@ class _BestLuckBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFFFFD700), Color(0xFFFF8C00)],
+    final color = ChatContrast.onTint(
+      AppColors.warning,
+      [context.surfaceColor],
+      dark: context.isDarkMode,
+      alpha: 0,
+    );
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(
+          Icons.emoji_events_rounded,
+          size: AppDimensions.iconSizeXSmall,
+          color: color,
         ),
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Text('👑', style: TextStyle(fontSize: 10)),
-          const SizedBox(width: 2),
-          Text(
-            label,
-            // Dark label: white on the gold gradient was 1.4-2.3:1.
-            style: const TextStyle(
-              color: Color(0xFF3D2600),
-              fontSize: 10,
-              fontWeight: FontWeight.w600,
-            ),
+        const SizedBox(width: 2),
+        Text(
+          label,
+          style: AppTextStyles.bodySmall.copyWith(
+            color: color,
+            fontWeight: FontWeight.w600,
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

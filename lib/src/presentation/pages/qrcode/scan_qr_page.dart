@@ -5,11 +5,14 @@ import 'package:image_picker/image_picker.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import 'dart:async';
+import 'dart:math' as math;
 
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/di/injection.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_dimensions.dart';
+import '../../../core/theme/app_text_styles.dart';
 import '../../../core/utils/social_scan_payload_parser.dart';
 import '../../../core/utils/payment_request_uri.dart';
 import '../../../core/utils/payment_asset_match.dart';
@@ -39,7 +42,8 @@ class _ScanQRPageState extends State<ScanQRPage> with WidgetsBindingObserver {
   bool _showManualInput = false;
   bool _hasPermission = false;
   bool _isCheckingPermission = true;
-  bool _torchEnabled = false;
+  final _torchOn = ValueNotifier<bool>(false);
+  bool _permanentlyDenied = false;
   String? _permissionError;
   String? _scanError;
   bool _permissionCheckInFlight = false;
@@ -98,10 +102,17 @@ class _ScanQRPageState extends State<ScanQRPage> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _resumeTimer?.cancel();
+    _scannerController?.removeListener(_syncTorch);
     _scannerController?.dispose();
+    _torchOn.dispose();
     _inputController.dispose();
     super.dispose();
   }
+
+  /// The camera owns the torch: it goes off whenever the preview stops, so
+  /// the icon follows the controller instead of counting taps.
+  void _syncTorch() =>
+      _torchOn.value = _scannerController?.value.torchState == TorchState.on;
 
   Future<void> _checkCameraPermission({bool requestIfDenied = true}) async {
     if (!mounted || _permissionCheckInFlight) return;
@@ -129,13 +140,14 @@ class _ScanQRPageState extends State<ScanQRPage> with WidgetsBindingObserver {
           detectionSpeed: DetectionSpeed.normal,
           facing: CameraFacing.back,
           torchEnabled: false,
-        );
+        )..addListener(_syncTorch);
       } else {
         await _setCameraRunning(false);
         if (!mounted) return;
       }
       setState(() {
         _hasPermission = granted;
+        _permanentlyDenied = status.isPermanentlyDenied;
         _isCheckingPermission = false;
         _permissionError = granted
             ? null
@@ -164,7 +176,11 @@ class _ScanQRPageState extends State<ScanQRPage> with WidgetsBindingObserver {
   }
 
   void _onDetect(BarcodeCapture capture) {
-    if (_isProcessing || _isPickingImage) return;
+    if (_isProcessing ||
+        _isPickingImage ||
+        ModalRoute.of(context)?.isCurrent == false) {
+      return;
+    }
 
     final List<Barcode> barcodes = capture.barcodes;
     for (final barcode in barcodes) {
@@ -341,16 +357,14 @@ class _ScanQRPageState extends State<ScanQRPage> with WidgetsBindingObserver {
                       children: [
                         Text(
                           amountLine,
-                          style: const TextStyle(
-                            fontSize: 22,
-                            fontWeight: FontWeight.w700,
+                          style: AppTextStyles.headlineLarge.copyWith(
+                            color: ctx.textPrimary,
                           ),
                         ),
                         const SizedBox(height: 8),
                         Text(
                           payment.receiverAddress,
-                          style: TextStyle(
-                            fontSize: 13,
+                          style: AppTextStyles.bodySmall.copyWith(
                             fontFamily: 'monospace',
                             color: ctx.textSupporting,
                           ),
@@ -637,9 +651,13 @@ class _ScanQRPageState extends State<ScanQRPage> with WidgetsBindingObserver {
     }
   }
 
-  void _showMyQRCode() {
-    Navigator.of(context)
+  Future<void> _showMyQRCode() async {
+    // The scanner stays mounted under the next page: without this it would
+    // keep the camera on and react to codes the user cannot see.
+    unawaited(_setCameraRunning(false));
+    await Navigator.of(context)
         .push(MaterialPageRoute<void>(builder: (_) => const MyQRCodePage()));
+    if (mounted) await _setCameraRunning(true);
   }
 
   void _toggleManualInput() {
@@ -655,21 +673,13 @@ class _ScanQRPageState extends State<ScanQRPage> with WidgetsBindingObserver {
     }
   }
 
-  void _toggleTorch() {
-    _scannerController?.toggleTorch();
-    setState(() {
-      _torchEnabled = !_torchEnabled;
-    });
-  }
-
   Future<void> _openSettings() async {
     await openAppSettings();
   }
 
   @override
   Widget build(BuildContext context) {
-    final screenSize = MediaQuery.of(context).size;
-    final scanSize = screenSize.width * 0.7;
+    final controller = _scannerController;
 
     return Scaffold(
       backgroundColor: Colors.black,
@@ -683,7 +693,7 @@ class _ScanQRPageState extends State<ScanQRPage> with WidgetsBindingObserver {
         ),
         title: Text(
           S.of(context)?.qrcodeScanQrCode ?? 'Scan QR Code',
-          style: const TextStyle(color: Colors.white, fontSize: 18),
+          style: AppTextStyles.headlineSmall.copyWith(color: Colors.white),
         ),
         centerTitle: true,
         actions: [
@@ -698,16 +708,25 @@ class _ScanQRPageState extends State<ScanQRPage> with WidgetsBindingObserver {
             ),
             child: Text(S.of(context)?.qrcodeAlbum ?? 'Album'),
           ),
-          if (_hasPermission)
-            IconButton(
-              icon: Icon(
-                _torchEnabled ? Icons.flash_on : Icons.flash_off,
-                color: _torchEnabled ? Colors.yellow : Colors.white,
-              ),
-              tooltip: _torchEnabled
-                  ? S.of(context)?.a11yFlashlightOff ?? 'Turn off flashlight'
-                  : S.of(context)?.a11yFlashlightOn ?? 'Turn on flashlight',
-              onPressed: _isProcessing || _isPickingImage ? null : _toggleTorch,
+          if (_hasPermission && controller != null)
+            ValueListenableBuilder<bool>(
+              valueListenable: _torchOn,
+              builder: (context, torchOn, _) {
+                return IconButton(
+                  icon: Icon(
+                    torchOn ? Icons.flash_on : Icons.flash_off,
+                    color: Colors.white,
+                  ),
+                  isSelected: torchOn,
+                  tooltip: torchOn
+                      ? S.of(context)?.a11yFlashlightOff ??
+                            'Turn off flashlight'
+                      : S.of(context)?.a11yFlashlightOn ?? 'Turn on flashlight',
+                  onPressed: _isProcessing || _isPickingImage
+                      ? null
+                      : controller.toggleTorch,
+                );
+              },
             ),
         ],
       ),
@@ -718,379 +737,288 @@ class _ScanQRPageState extends State<ScanQRPage> with WidgetsBindingObserver {
               liveRegion: true,
               child: Container(
                 width: double.infinity,
-                padding: const EdgeInsets.all(16),
-                color: Colors.black,
-                child: Text(
-                  _scanError!,
-                  style: const TextStyle(color: Colors.white),
+                margin: const EdgeInsets.symmetric(
+                  horizontal: AppDimensions.spacing,
+                  vertical: AppDimensions.spacingS,
+                ),
+                padding: const EdgeInsets.all(AppDimensions.spacingM),
+                decoration: _panelDecoration,
+                child: Row(
+                  children: [
+                    const Icon(Icons.error_outline, color: Colors.white),
+                    const SizedBox(width: AppDimensions.spacingM),
+                    Expanded(
+                      child: Text(
+                        _scanError!,
+                        style: AppTextStyles.bodyMedium.copyWith(
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
-          Expanded(child: _buildBody(screenSize, scanSize)),
+          Expanded(child: _buildBody()),
         ],
       ),
     );
   }
 
-  Widget _buildBody(Size screenSize, double scanSize) {
+  /// Translucent panel for controls on the always black camera screen.
+  static final _panelDecoration = BoxDecoration(
+    color: Colors.white.withValues(alpha: 0.12),
+    borderRadius: BorderRadius.circular(AppDimensions.cardRadius),
+  );
+
+  Widget _buildBody() {
     if (_isCheckingPermission) {
       return Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            CircularProgressIndicator(
-              valueColor: AlwaysStoppedAnimation<Color>(
-                AppColors.primaryOf(context),
-              ),
-            ),
-            const SizedBox(height: 16),
+            const CircularProgressIndicator(color: Colors.white),
+            const SizedBox(height: AppDimensions.spacing),
             Text(
               S.of(context)?.qrcodeCheckingCameraPermission ??
                   'Checking camera permission...',
-              style: const TextStyle(color: Colors.white70, fontSize: 14),
+              textAlign: TextAlign.center,
+              style: AppTextStyles.bodyMedium.copyWith(color: Colors.white70),
             ),
           ],
         ),
       );
     }
 
-    if (!_hasPermission) {
-      return Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(32),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Container(
-                width: 80,
-                height: 80,
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.1),
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  Icons.camera_alt_outlined,
-                  color: Colors.white54,
-                  size: 40,
-                ),
-              ),
-              const SizedBox(height: 24),
-              Text(
-                S.of(context)?.qrcodeNeedCameraPermission ??
-                    'Camera Permission Required',
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 18,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                _permissionError ??
-                    (S.of(context)?.qrcodeCameraPermissionRequired ??
-                        'Camera permission is required to scan QR code'),
-                style: const TextStyle(color: Colors.white54, fontSize: 14),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 32),
-              Wrap(
-                alignment: WrapAlignment.center,
-                spacing: 16,
-                runSpacing: 12,
-                children: [
-                  ElevatedButton(
-                    onPressed: _checkCameraPermission,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primaryFillOf(context),
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 24,
-                        vertical: 12,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                    ),
-                    child: Text(
-                      S.of(context)?.qrcodeRetryPermission ?? 'Retry',
-                    ),
-                  ),
-                  OutlinedButton(
-                    onPressed: _openSettings,
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: Colors.white,
-                      side: const BorderSide(color: Colors.white54),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 24,
-                        vertical: 12,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                    ),
-                    child: Text(
-                      S.of(context)?.qrcodeOpenSettings ?? 'Open Settings',
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 24),
-              TextButton(
-                onPressed: _toggleManualInput,
-                child: Text(
-                  _showManualInput
-                      ? (S.of(context)?.qrcodeCloseManualInput ??
-                            'Close Manual Input')
-                      : (S.of(context)?.qrcodeManualInputUserId ??
-                            'Manual Input User ID'),
-                  style: TextStyle(
-                    color: AppColors.primaryOf(context),
-                    fontSize: 14,
-                  ),
-                ),
-              ),
-              if (_showManualInput) _buildManualInputSection(scanSize),
-            ],
-          ),
-        ),
-      );
-    }
+    if (!_hasPermission) return _buildPermissionDenied();
 
-    return Stack(
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // Same frame rule as the wallet scanner.
+        final side = math.min(
+          constraints.maxWidth * 0.8,
+          constraints.maxHeight * 0.55,
+        );
+        final scanRect = Rect.fromLTWH(
+          (constraints.maxWidth - side) / 2,
+          constraints.maxHeight * 0.08,
+          side,
+          side,
+        );
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            MobileScanner(
+              controller: _scannerController,
+              onDetect: _onDetect,
+              errorBuilder: _buildCameraError,
+            ),
+            IgnorePointer(
+              child: CustomPaint(
+                painter: _ScanOverlayPainter(
+                  scanRect: scanRect,
+                  accent: AppColors.primaryOf(context),
+                ),
+              ),
+            ),
+            Positioned(
+              top: scanRect.bottom + AppDimensions.spacing,
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: SafeArea(
+                top: false,
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppDimensions.spacing,
+                  ),
+                  child: Column(
+                    children: [
+                      Text(
+                        S.of(context)?.qrcodePlaceQrCodeInFrame ??
+                            'Place QR code within the frame to scan',
+                        style: AppTextStyles.bodyMedium.copyWith(
+                          color: Colors.white,
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: AppDimensions.spacingXL),
+                      _buildControls(),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            if (_isProcessing || _isPickingImage)
+              const ColoredBox(
+                color: AppColors.overlay,
+                child: Center(
+                  child: CircularProgressIndicator(color: Colors.white),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildCameraError(BuildContext context, MobileScannerException error) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(AppDimensions.spacingXL),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(Icons.error_outline, color: Colors.white, size: 48),
+            const SizedBox(height: AppDimensions.spacing),
+            Text(
+              S.of(context)?.qrcodeCameraStartFailed ??
+                  'Camera failed to start',
+              textAlign: TextAlign.center,
+              style: AppTextStyles.bodyMedium.copyWith(color: Colors.white),
+            ),
+            const SizedBox(height: AppDimensions.spacingS),
+            Text(
+              error.errorDetails?.message ??
+                  (S.of(context)?.qrcodeUnknownError ?? 'Unknown error'),
+              style: AppTextStyles.bodySmall.copyWith(color: Colors.white70),
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPermissionDenied() {
+    final s = S.of(context);
+    final retry = s?.qrcodeRetryPermission ?? 'Retry';
+    final settings = s?.qrcodeOpenSettings ?? 'Open Settings';
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(AppDimensions.spacing),
+        child: Column(
+          children: [
+            const Icon(
+              Icons.camera_alt_outlined,
+              color: Colors.white70,
+              size: 64,
+            ),
+            const SizedBox(height: AppDimensions.spacingXL),
+            Text(
+              s?.qrcodeNeedCameraPermission ?? 'Camera Permission Required',
+              textAlign: TextAlign.center,
+              style: AppTextStyles.headlineMedium.copyWith(color: Colors.white),
+            ),
+            const SizedBox(height: AppDimensions.spacingS),
+            Text(
+              _permissionError ??
+                  (s?.qrcodeCameraPermissionRequired ??
+                      'Camera permission is required to scan QR code'),
+              style: AppTextStyles.bodyMedium.copyWith(color: Colors.white70),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: AppDimensions.spacingXL),
+            // Asking again does nothing after a permanent denial, so the
+            // settings become the main way out.
+            N42Button.primary(
+              text: _permanentlyDenied ? settings : retry,
+              onPressed: _permanentlyDenied
+                  ? _openSettings
+                  : _checkCameraPermission,
+            ),
+            const SizedBox(height: AppDimensions.spacingS),
+            TextButton(
+              onPressed: _permanentlyDenied
+                  ? _checkCameraPermission
+                  : _openSettings,
+              style: _quietButtonStyle,
+              child: Text(_permanentlyDenied ? retry : settings),
+            ),
+            const SizedBox(height: AppDimensions.spacingXL),
+            _buildControls(),
+          ],
+        ),
+      ),
+    );
+  }
+
+  static final _quietButtonStyle = TextButton.styleFrom(
+    foregroundColor: Colors.white,
+    minimumSize: const Size(44, 44),
+  );
+
+  /// Ways to go on without the camera: own code and typed ID.
+  Widget _buildControls() {
+    return Column(
       children: [
-        MobileScanner(
-          controller: _scannerController,
-          onDetect: _onDetect,
-          errorBuilder: (context, error) {
-            return Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Icon(
-                    Icons.error_outline,
-                    color: AppColors.error,
-                    size: 48,
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    S.of(context)?.qrcodeCameraStartFailed ??
-                        'Camera failed to start',
-                    style: const TextStyle(color: Colors.white),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    error.errorDetails?.message ??
-                        (S.of(context)?.qrcodeUnknownError ?? 'Unknown error'),
-                    style: const TextStyle(color: Colors.white70, fontSize: 12),
-                    textAlign: TextAlign.center,
-                  ),
-                ],
-              ),
-            );
-          },
-        ),
-        _buildScanOverlay(screenSize, scanSize),
-        Positioned(
-          top: (screenSize.height - scanSize) / 2 + scanSize + 16,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          child: SingleChildScrollView(
-            child: Column(
-              children: [
-                Text(
-                  S.of(context)?.qrcodePlaceQrCodeInFrame ??
-                      'Place QR code within the frame to scan',
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.7),
-                    fontSize: 14,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 8),
-                TextButton(
-                  onPressed: _toggleManualInput,
-                  child: Text(
-                    _showManualInput
-                        ? (S.of(context)?.qrcodeCloseManualInput ??
-                              'Close Manual Input')
-                        : (S.of(context)?.qrcodeManualInputUserId ??
-                              'Manual Input User ID'),
-                    style: TextStyle(
-                      color: AppColors.primaryOf(context),
-                      fontSize: 14,
-                    ),
-                  ),
-                ),
-                if (_showManualInput) _buildManualInputSection(scanSize),
-                const SizedBox(height: 24),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                  children: [
-                    _buildBottomButton(
-                      icon: Icons.qr_code,
-                      label: S.of(context)?.commonMyQrCode ?? 'My QR Code',
-                      onTap: _showMyQRCode,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 40),
-              ],
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: AppDimensions.spacingS,
+          children: [
+            TextButton.icon(
+              onPressed: _showMyQRCode,
+              style: _quietButtonStyle,
+              icon: const Icon(Icons.qr_code),
+              label: Text(S.of(context)?.commonMyQrCode ?? 'My QR Code'),
             ),
-          ),
-        ),
-        if (_isProcessing || _isPickingImage)
-          Container(
-            color: Colors.black54,
-            child: Center(
-              child: CircularProgressIndicator(
-                valueColor: AlwaysStoppedAnimation<Color>(
-                  AppColors.primaryOf(context),
-                ),
+            TextButton.icon(
+              onPressed: _toggleManualInput,
+              style: _quietButtonStyle,
+              icon: const Icon(Icons.keyboard_outlined),
+              label: Text(
+                _showManualInput
+                    ? (S.of(context)?.qrcodeCloseManualInput ??
+                          'Close Manual Input')
+                    : (S.of(context)?.qrcodeManualInputUserId ??
+                          'Manual Input User ID'),
               ),
             ),
-          ),
+          ],
+        ),
+        if (_showManualInput) _buildManualInputSection(),
       ],
     );
   }
 
-  Widget _buildScanOverlay(Size screenSize, double scanSize) {
-    final scanRect = Rect.fromCenter(
-      center: Offset(screenSize.width / 2, (screenSize.height - 150) / 2),
-      width: scanSize,
-      height: scanSize,
-    );
-
-    return CustomPaint(
-      size: screenSize,
-      painter: _ScanOverlayPainter(scanRect: scanRect),
-      child: Stack(
-        children: [
-          Positioned(
-            left: scanRect.left,
-            top: scanRect.top,
-            child: _buildCorner(isTop: true, isLeft: true),
-          ),
-          Positioned(
-            right: screenSize.width - scanRect.right,
-            top: scanRect.top,
-            child: _buildCorner(isTop: true, isLeft: false),
-          ),
-          Positioned(
-            left: scanRect.left,
-            top: scanRect.bottom - 24,
-            child: _buildCorner(isTop: false, isLeft: true),
-          ),
-          Positioned(
-            right: screenSize.width - scanRect.right,
-            top: scanRect.bottom - 24,
-            child: _buildCorner(isTop: false, isLeft: false),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildCorner({required bool isTop, required bool isLeft}) {
-    return Container(
-      width: 24,
-      height: 24,
-      decoration: BoxDecoration(
-        border: Border(
-          top: isTop
-              ? BorderSide(color: AppColors.primaryOf(context), width: 3)
-              : BorderSide.none,
-          bottom: isTop
-              ? BorderSide.none
-              : BorderSide(color: AppColors.primaryOf(context), width: 3),
-          left: isLeft
-              ? BorderSide(color: AppColors.primaryOf(context), width: 3)
-              : BorderSide.none,
-          right: isLeft
-              ? BorderSide.none
-              : BorderSide(color: AppColors.primaryOf(context), width: 3),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildManualInputSection(double scanSize) {
+  Widget _buildManualInputSection() {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
+      padding: const EdgeInsets.symmetric(vertical: AppDimensions.spacing),
       child: Row(
         children: [
           Expanded(
             child: TextField(
               controller: _inputController,
-              style: const TextStyle(color: Colors.white),
+              style: AppTextStyles.bodyMedium.copyWith(color: Colors.white),
+              cursorColor: Colors.white,
               decoration: InputDecoration(
                 hintText:
                     S.of(context)?.commonMatrixIdHint ?? '@username:server.com',
-                hintStyle: const TextStyle(color: Colors.white38),
+                hintStyle: AppTextStyles.bodyMedium.copyWith(
+                  color: Colors.white70,
+                ),
                 filled: true,
-                fillColor: Colors.white.withValues(alpha: 0.1),
+                fillColor: Colors.white.withValues(alpha: 0.12),
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(
+                    AppDimensions.buttonRadius,
+                  ),
                   borderSide: BorderSide.none,
                 ),
                 contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 12,
+                  horizontal: AppDimensions.spacing,
+                  vertical: AppDimensions.spacingM,
                 ),
               ),
             ),
           ),
-          const SizedBox(width: 12),
-          ElevatedButton(
+          const SizedBox(width: AppDimensions.spacingM),
+          TextButton(
             onPressed: _isProcessing || _isPickingImage
                 ? null
                 : _submitManualInput,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primaryFillOf(context),
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8),
-              ),
-            ),
-            child: _isProcessing
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Colors.white,
-                    ),
-                  )
-                : Text(S.of(context)?.commonAdd ?? 'Add'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildBottomButton({
-    required IconData icon,
-    required String label,
-    required VoidCallback onTap,
-  }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 56,
-            height: 56,
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.15),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(icon, color: Colors.white, size: 28),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            label,
-            style: const TextStyle(color: Colors.white, fontSize: 12),
+            style: _quietButtonStyle,
+            child: Text(S.of(context)?.commonAdd ?? 'Add'),
           ),
         ],
       ),
@@ -1098,36 +1026,71 @@ class _ScanQRPageState extends State<ScanQRPage> with WidgetsBindingObserver {
   }
 }
 
-/// Scan overlay painter
+/// Dims everything outside the frame and marks its corners.
 class _ScanOverlayPainter extends CustomPainter {
-  final Rect scanRect;
+  _ScanOverlayPainter({required this.scanRect, required this.accent});
 
-  _ScanOverlayPainter({required this.scanRect});
+  final Rect scanRect;
+  final Color accent;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = Colors.black.withValues(alpha: 0.5)
-      ..style = PaintingStyle.fill;
-
-    final path = Path()
-      ..addRect(Rect.fromLTWH(0, 0, size.width, size.height))
-      ..addRRect(RRect.fromRectAndRadius(scanRect, const Radius.circular(12)))
-      ..fillType = PathFillType.evenOdd;
-
-    canvas.drawPath(path, paint);
-
-    final borderPaint = Paint()
-      ..color = Colors.white.withValues(alpha: 0.3)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1;
-
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(scanRect, const Radius.circular(12)),
-      borderPaint,
+    final frame = RRect.fromRectAndRadius(
+      scanRect,
+      const Radius.circular(AppDimensions.cardRadius),
     );
+    canvas.drawPath(
+      Path()
+        ..addRect(Offset.zero & size)
+        ..addRRect(frame)
+        ..fillType = PathFillType.evenOdd,
+      Paint()..color = AppColors.overlay,
+    );
+
+    // The rounded frame, visible only near its corners.
+    const reach = AppDimensions.spacingXL;
+    canvas
+      ..save()
+      ..clipPath(
+        Path()
+          ..addRect(scanRect.inflate(2))
+          ..addRect(
+            Rect.fromLTRB(
+              scanRect.left + reach,
+              scanRect.top - 2,
+              scanRect.right - reach,
+              scanRect.bottom + 2,
+            ),
+          )
+          ..addRect(
+            Rect.fromLTRB(
+              scanRect.left - 2,
+              scanRect.top + reach,
+              scanRect.left + reach,
+              scanRect.bottom - reach,
+            ),
+          )
+          ..addRect(
+            Rect.fromLTRB(
+              scanRect.right - reach,
+              scanRect.top + reach,
+              scanRect.right + 2,
+              scanRect.bottom - reach,
+            ),
+          )
+          ..fillType = PathFillType.evenOdd,
+      )
+      ..drawRRect(
+        frame,
+        Paint()
+          ..color = accent
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3,
+      )
+      ..restore();
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(_ScanOverlayPainter oldDelegate) =>
+      oldDelegate.scanRect != scanRect || oldDelegate.accent != accent;
 }

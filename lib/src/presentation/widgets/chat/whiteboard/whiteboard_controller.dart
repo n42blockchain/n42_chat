@@ -66,6 +66,7 @@ class WhiteboardStroke {
 /// 并在「发送」时把画布栅格化为 PNG。
 class WhiteboardController extends ChangeNotifier {
   final List<WhiteboardStroke> _strokes = <WhiteboardStroke>[];
+  final Set<WhiteboardStroke> _remoteStrokes = Set.identity();
   // 本端正在绘制的笔画引用。addPoint 只追加到它,不认 _strokes.last——
   // 否则双方同时作画时远端笔画插到末尾会把本地采样点串进对方笔画(复审 P1)。
   WhiteboardStroke? _activeLocalStroke;
@@ -123,6 +124,7 @@ class WhiteboardController extends ChangeNotifier {
   void addRemoteStroke(WhiteboardStroke stroke) {
     if (stroke.isEmpty) return;
     _strokes.add(stroke);
+    _remoteStrokes.add(stroke);
     notifyListeners();
   }
 
@@ -133,9 +135,10 @@ class WhiteboardController extends ChangeNotifier {
 
   /// 撤销本端最后一笔(不动远端笔画)。
   void undo() {
-    if (_strokes.isEmpty) return;
     // 从末尾找最近一条本端笔画撤销;远端笔画跳过(复审 P2)。
-    _strokes.removeLast();
+    final index = _strokes.lastIndexWhere((s) => !_remoteStrokes.contains(s));
+    if (index < 0) return;
+    _strokes.removeAt(index);
     _activeLocalStroke = null;
     notifyListeners();
   }
@@ -144,6 +147,7 @@ class WhiteboardController extends ChangeNotifier {
   void clear() {
     if (_strokes.isEmpty) return;
     _strokes.clear();
+    _remoteStrokes.clear();
     _activeLocalStroke = null;
     notifyListeners();
   }

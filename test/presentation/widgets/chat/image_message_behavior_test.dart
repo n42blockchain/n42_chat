@@ -77,6 +77,26 @@ void main() {
     },
   );
 
+  testWidgets('a 12 MP photo is decoded at bubble size', (tester) async {
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.resetDevicePixelRatio);
+    when(
+      () => policy.shouldAutoDownload(AutoDownloadMediaType.image),
+    ).thenAnswer((_) async => true);
+    await show(
+      tester,
+      url: 'https://media/photo.jpg',
+      width: 3024,
+      height: 4032,
+    );
+    final image = tester.widget<CachedNetworkImage>(
+      find.byType(CachedNetworkImage),
+    );
+    // The 200x300 bubble is cover-filled by a 225pt wide image: 675 x 900
+    // px (2.4 MB) instead of 3024 x 4032 px (48.8 MB).
+    expect(image.memCacheWidth, 675);
+  });
+
   group('encrypted thumbnails', () {
     late MockMediaResolver resolver;
     final pngBytes = base64Decode(

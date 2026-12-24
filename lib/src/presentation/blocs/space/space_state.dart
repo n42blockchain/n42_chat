@@ -23,10 +23,15 @@ class SpaceState extends Equatable {
   // ── 发现/搜索结果 ──
   final List<SpaceEntity> publicSpaces;
   final bool isDiscovering;
+  final bool discoverFailed;
 
   // ── 当前查看的 Space 详情 ──
   final SpaceEntity? currentSpace;
   final bool isLoadingDetail;
+  final bool detailFailed;
+
+  /// The Space [currentSpace] and [currentMembers] were last requested for.
+  final String? detailSpaceId;
 
   // ── 成员列表 ──
   final List<GroupMember> currentMembers;
@@ -42,8 +47,11 @@ class SpaceState extends Equatable {
     this.joinedSpaces = const [],
     this.publicSpaces = const [],
     this.isDiscovering = false,
+    this.discoverFailed = false,
     this.currentSpace,
     this.isLoadingDetail = false,
+    this.detailFailed = false,
+    this.detailSpaceId,
     this.currentMembers = const [],
     this.isLoadingMembers = false,
     this.isOperating = false,
@@ -62,9 +70,12 @@ class SpaceState extends Equatable {
     List<SpaceEntity>? joinedSpaces,
     List<SpaceEntity>? publicSpaces,
     bool? isDiscovering,
+    bool? discoverFailed,
     SpaceEntity? currentSpace,
     bool clearCurrentSpace = false,
     bool? isLoadingDetail,
+    bool? detailFailed,
+    String? detailSpaceId,
     List<GroupMember>? currentMembers,
     bool? isLoadingMembers,
     bool? isOperating,
@@ -77,9 +88,12 @@ class SpaceState extends Equatable {
       joinedSpaces: joinedSpaces ?? this.joinedSpaces,
       publicSpaces: publicSpaces ?? this.publicSpaces,
       isDiscovering: isDiscovering ?? this.isDiscovering,
+      discoverFailed: discoverFailed ?? this.discoverFailed,
       currentSpace:
           clearCurrentSpace ? null : (currentSpace ?? this.currentSpace),
       isLoadingDetail: isLoadingDetail ?? this.isLoadingDetail,
+      detailFailed: detailFailed ?? this.detailFailed,
+      detailSpaceId: detailSpaceId ?? this.detailSpaceId,
       currentMembers: currentMembers ?? this.currentMembers,
       isLoadingMembers: isLoadingMembers ?? this.isLoadingMembers,
       isOperating: isOperating ?? this.isOperating,
@@ -96,8 +110,11 @@ class SpaceState extends Equatable {
         joinedSpaces,
         publicSpaces,
         isDiscovering,
+        discoverFailed,
         currentSpace,
         isLoadingDetail,
+        detailFailed,
+        detailSpaceId,
         currentMembers,
         isLoadingMembers,
         isOperating,

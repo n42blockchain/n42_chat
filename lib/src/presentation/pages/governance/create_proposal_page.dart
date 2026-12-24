@@ -5,13 +5,16 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/chat_colors.dart';
+import '../../../core/theme/app_text_styles.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../blocs/governance/governance_bloc.dart';
 import '../../blocs/governance/governance_event.dart';
 import '../../blocs/governance/governance_state.dart';
 import '../../../core/theme/app_dimensions.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../widgets/common/common_widgets.dart';
+import '../../widgets/community/community_parts.dart';
+import 'governance_parts.dart';
 
 /// Page for creating a new governance proposal.
 ///
@@ -176,11 +179,11 @@ class _CreateProposalPageState extends State<CreateProposalPage> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
+            child: Text(S.of(ctx)?.commonCancel ?? 'Cancel'),
           ),
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Create'),
+            child: Text(S.of(ctx)?.ui3Create ?? 'Create'),
           ),
         ],
       ),
@@ -204,24 +207,17 @@ class _CreateProposalPageState extends State<CreateProposalPage> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
     return Scaffold(
       backgroundColor: context.pageBackground,
-      appBar: AppBar(
-        title: const Text('Create Proposal'),
-        backgroundColor: context.navBarColor,
-        elevation: 0.5,
+      appBar: N42AppBar(
+        title: S.of(context)?.a11yGovernanceCreateProposal ?? 'Create Proposal',
       ),
-      body: BlocConsumer<GovernanceBloc, GovernanceState>(
+      body: BlocListener<GovernanceBloc, GovernanceState>(
         listenWhen: (previous, current) => previous.status != current.status,
         listener: (context, state) {
           if (_submitInFlight && state.status == GovernanceStatus.created) {
             ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('Proposal created successfully!'),
-                backgroundColor: AppColors.success,
-              ),
+              const SnackBar(content: Text('Proposal created successfully!')),
             );
             _submitInFlight = false;
             Navigator.of(context).pop(true);
@@ -233,383 +229,195 @@ class _CreateProposalPageState extends State<CreateProposalPage> {
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
                   content: Text(state.errorMessage!),
-                  backgroundColor: AppColors.error,
+                  backgroundColor: AppColors.errorFill,
                 ),
               );
             }
           }
         },
-        builder: (context, state) {
-          final isCreating =
-              _submitInFlight && state.status == GovernanceStatus.creating;
-
-          return Stack(
-            children: [
-              SingleChildScrollView(
-                padding: const EdgeInsets.all(AppDimensions.spacing),
-                child: Form(
-                  key: _formKey,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _buildTitleField(context),
-                      const SizedBox(height: AppDimensions.spacing),
-                      _buildBodyField(context),
-                      const SizedBox(height: AppDimensions.spacingXL),
-                      _buildChoicesSection(context),
-                      const SizedBox(height: AppDimensions.spacingXL),
-                      _buildDateTimeSection(context),
-                      const SizedBox(height: AppDimensions.spacingXXL),
-                      // Disabled for the whole request, not only while the
-                      // bloc reports creating (prevents a double submit).
-                      _buildSubmitButton(isDark, isCreating || _submitInFlight),
-                      const SizedBox(height: AppDimensions.spacingXXL),
-                    ],
+        child: Column(
+          children: [
+            Expanded(
+              // The form is what is being signed: fixed while in flight.
+              child: AbsorbPointer(
+                absorbing: _submitInFlight,
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppDimensions.spacing,
+                    AppDimensions.spacingS,
+                    AppDimensions.spacing,
+                    AppDimensions.spacingM,
+                  ),
+                  child: Form(
+                    key: _formKey,
+                    child: Column(
+                      children: [
+                        _buildTitleField(),
+                        _buildBodyField(),
+                        _buildChoicesSection(),
+                        _buildDateTimeSection(),
+                      ],
+                    ),
                   ),
                 ),
               ),
-              if (isCreating)
-                const Positioned.fill(
-                  child: ColoredBox(
-                    color: Color(0x40000000),
-                    child: Center(child: CircularProgressIndicator()),
-                  ),
-                ),
-            ],
-          );
+            ),
+            CommunityBottomBar(
+              child: N42Button.primary(
+                text:
+                    S.of(context)?.a11yGovernanceCreateProposal ??
+                    'Create Proposal',
+                size: N42ButtonSize.large,
+                isLoading: _submitInFlight,
+                onPressed: () => unawaited(_submitProposal()),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  InputDecoration _inputDecoration(String hint) {
+    OutlineInputBorder border(Color color) => OutlineInputBorder(
+      borderRadius: BorderRadius.circular(AppDimensions.buttonRadius),
+      borderSide: BorderSide(color: color),
+    );
+    return InputDecoration(
+      hintText: hint,
+      hintStyle: TextStyle(color: context.textSecondary),
+      border: border(context.dividerColor),
+      enabledBorder: border(context.dividerColor),
+      focusedBorder: border(AppColors.primaryOf(context)),
+      contentPadding: const EdgeInsets.all(AppDimensions.spacingM),
+    );
+  }
+
+  Widget _buildTitleField() {
+    final l10n = S.of(context);
+    return GovernanceCard(
+      title: l10n?.ui3EventTitleLabel ?? 'Title',
+      child: TextFormField(
+        controller: _titleController,
+        decoration: _inputDecoration('Enter proposal title...'),
+        maxLength: 256,
+        validator: (value) {
+          if (value == null || value.trim().isEmpty) {
+            return l10n?.ui3EventTitleRequired ?? 'Title is required';
+          }
+          if (value.trim().length < 5) {
+            return 'Title must be at least 5 characters';
+          }
+          return null;
         },
       ),
     );
   }
 
-  Widget _buildTitleField(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(AppDimensions.spacing),
-      decoration: BoxDecoration(
-        color: context.surfaceColor,
-        borderRadius: BorderRadius.circular(AppDimensions.radiusL),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Title',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 15,
-              height: 1.3,
-              fontWeight: FontWeight.w600,
-              color: context.textPrimary,
-            ),
-          ),
-          const SizedBox(height: AppDimensions.spacingS),
-          TextFormField(
-            controller: _titleController,
-            decoration: InputDecoration(
-              hintText: 'Enter proposal title...',
-              hintStyle: TextStyle(color: context.textSecondary),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(AppDimensions.radiusM),
-                borderSide: const BorderSide(color: AppColors.inputBorder),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(AppDimensions.radiusM),
-                borderSide: BorderSide(color: AppColors.primaryOf(context)),
-              ),
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: AppDimensions.spacingM,
-                vertical: AppDimensions.spacingM,
-              ),
-            ),
-            maxLength: 256,
-            validator: (value) {
-              if (value == null || value.trim().isEmpty) {
-                return 'Title is required';
-              }
-              if (value.trim().length < 5) {
-                return 'Title must be at least 5 characters';
-              }
-              return null;
-            },
-          ),
-        ],
+  Widget _buildBodyField() {
+    return GovernanceCard(
+      title: S.of(context)?.spacesDescription ?? 'Description',
+      child: TextFormField(
+        controller: _bodyController,
+        decoration: _inputDecoration('Describe your proposal...'),
+        maxLines: 8,
+        minLines: 4,
+        maxLength: 10000,
+        validator: (value) {
+          if (value == null || value.trim().isEmpty) {
+            return 'Description is required';
+          }
+          return null;
+        },
       ),
     );
   }
 
-  Widget _buildBodyField(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(AppDimensions.spacing),
-      decoration: BoxDecoration(
-        color: context.surfaceColor,
-        borderRadius: BorderRadius.circular(AppDimensions.radiusL),
-      ),
+  Widget _buildChoicesSection() {
+    final note = AppTextStyles.bodySmall.copyWith(color: context.textSecondary);
+    return GovernanceCard(
+      title: 'Choices',
+      trailing: Text('${_choiceControllers.length}/10', style: note),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Description',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 15,
-              height: 1.3,
-              fontWeight: FontWeight.w600,
-              color: context.textPrimary,
-            ),
-          ),
-          const SizedBox(height: AppDimensions.spacingS),
-          TextFormField(
-            controller: _bodyController,
-            decoration: InputDecoration(
-              hintText: 'Describe your proposal...',
-              hintStyle: TextStyle(color: context.textSecondary),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(AppDimensions.radiusM),
-                borderSide: const BorderSide(color: AppColors.inputBorder),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(AppDimensions.radiusM),
-                borderSide: BorderSide(color: AppColors.primaryOf(context)),
-              ),
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: AppDimensions.spacingM,
-                vertical: AppDimensions.spacingM,
-              ),
-            ),
-            maxLines: 8,
-            minLines: 4,
-            maxLength: 10000,
-            validator: (value) {
-              if (value == null || value.trim().isEmpty) {
-                return 'Description is required';
-              }
-              return null;
-            },
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildChoicesSection(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(AppDimensions.spacing),
-      decoration: BoxDecoration(
-        color: context.surfaceColor,
-        borderRadius: BorderRadius.circular(AppDimensions.radiusL),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Text(
-                'Choices',
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                  color: context.textPrimary,
-                ),
-              ),
-              const Spacer(),
-              Text(
-                '${_choiceControllers.length}/10',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 13,
-                  height: 1.3,
-                  color: context.textSupporting,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppDimensions.spacingM),
-          ...List.generate(_choiceControllers.length, (index) {
-            return Padding(
+          for (final (index, controller) in _choiceControllers.indexed)
+            Padding(
               padding: const EdgeInsets.only(bottom: AppDimensions.spacingS),
               child: Row(
                 children: [
-                  // Choice number
-                  SizedBox(
-                    width: 28,
-                    child: Text(
-                      '${index + 1}.',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 14,
-                        height: 1.3,
-                        fontWeight: FontWeight.w500,
-                        color: context.textSecondary,
-                      ),
-                    ),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(minWidth: 28),
+                    child: Text('${index + 1}.', style: note),
                   ),
-                  // Choice input
                   Expanded(
                     child: TextFormField(
-                      controller: _choiceControllers[index],
-                      decoration: InputDecoration(
-                        hintText: 'Choice ${index + 1}',
-                        hintStyle: TextStyle(color: context.textSecondary),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(
-                            AppDimensions.radiusM,
-                          ),
-                          borderSide: const BorderSide(
-                            color: AppColors.inputBorder,
-                          ),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(
-                            AppDimensions.radiusM,
-                          ),
-                          borderSide: BorderSide(
-                            color: AppColors.primaryOf(context),
-                          ),
-                        ),
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: AppDimensions.spacingM,
-                          vertical: 10,
-                        ),
-                        isDense: true,
-                      ),
+                      controller: controller,
+                      decoration: _inputDecoration('Choice ${index + 1}'),
                       maxLength: 32,
-                      buildCounter:
-                          (
-                            _, {
-                            required currentLength,
-                            required isFocused,
-                            maxLength,
-                          }) => null,
+                      buildCounter: (
+                        _, {
+                        required currentLength,
+                        required isFocused,
+                        maxLength,
+                      }) => null,
                     ),
                   ),
-                  // Remove button
                   if (_choiceControllers.length > 2)
                     // Default IconButton constraints: 48x48 hit area.
                     IconButton(
                       tooltip:
                           S.of(context)?.a11yGovernanceRemoveChoice ??
                           'Remove choice',
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.remove_circle_outline,
-                        color: AppColors.error,
-                        size: 20,
+                        color: AppColors.errorTextOf(context),
+                        size: AppDimensions.iconSizeSmall,
                       ),
                       onPressed: () => _removeChoice(index),
                     ),
                 ],
               ),
-            );
-          }),
-          const SizedBox(height: AppDimensions.spacingS),
-          // Add choice button
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton.icon(
-              onPressed: _addChoice,
-              icon: const Icon(Icons.add, size: 18),
-              label: const Text('Add Choice'),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: AppColors.primaryOnTintOf(context),
-                side: BorderSide(
-                  color: AppColors.primaryOf(context).withValues(alpha: 0.5),
-                ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(AppDimensions.radiusM),
-                ),
-              ),
             ),
+          N42Button.text(
+            text: 'Add Choice',
+            icon: Icons.add,
+            onPressed: _addChoice,
           ),
         ],
       ),
     );
   }
 
-  Widget _buildDateTimeSection(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(AppDimensions.spacing),
-      decoration: BoxDecoration(
-        color: context.surfaceColor,
-        borderRadius: BorderRadius.circular(AppDimensions.radiusL),
-      ),
+  Widget _buildDateTimeSection() {
+    final l10n = S.of(context);
+    return GovernanceCard(
+      title: 'Voting Period',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Voting Period',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 15,
-              height: 1.3,
-              fontWeight: FontWeight.w600,
-              color: context.textPrimary,
-            ),
-          ),
-          const SizedBox(height: AppDimensions.spacingM),
           _DateTimeTile(
-            label: 'Start',
+            label: l10n?.ui3ExportStart ?? 'Start',
             dateTime: _startTime,
             onTap: _pickStartTime,
           ),
-          Divider(height: 1, color: context.dividerColor),
-          _DateTimeTile(label: 'End', dateTime: _endTime, onTap: _pickEndTime),
+          Divider(
+            height: AppDimensions.dividerThickness,
+            thickness: AppDimensions.dividerThickness,
+            color: context.dividerThin,
+          ),
+          _DateTimeTile(
+            label: l10n?.ui3ExportEnd ?? 'End',
+            dateTime: _endTime,
+            onTap: _pickEndTime,
+          ),
           const SizedBox(height: AppDimensions.spacingS),
           Text(
             'Duration: ${_formatDuration(_endTime.difference(_startTime))}',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 12,
-              height: 1.3,
-              color: context.textSupporting,
+            style: AppTextStyles.bodySmall.copyWith(
+              color: context.textSecondary,
             ),
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _buildSubmitButton(bool isDark, bool isCreating) {
-    return SizedBox(
-      width: double.infinity,
-      height: 50,
-      child: ElevatedButton(
-        onPressed: isCreating
-            ? null
-            : () {
-                unawaited(_submitProposal());
-              },
-        style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.primaryFillOf(context),
-          disabledBackgroundColor: ChatColors.of(context).buttonDisabledBg,
-          foregroundColor: Colors.white,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppDimensions.radiusM),
-          ),
-        ),
-        child: isCreating
-            ? const SizedBox(
-                width: AppDimensions.spacingXL,
-                height: 24,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                ),
-              )
-            : const Text(
-                'Create Proposal',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 16,
-                  height: 1.3,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
       ),
     );
   }
@@ -652,48 +460,33 @@ class _DateTimeTile extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: AppDimensions.spacingM),
           child: Row(
             children: [
-              Icon(
-                Icons.calendar_today,
-                size: 18,
-                color: context.textSecondary,
-              ),
-              const SizedBox(width: AppDimensions.spacingM),
               Text(
                 label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 14,
-                  height: 1.3,
+                style: AppTextStyles.bodyMedium.copyWith(
                   color: context.textSecondary,
                 ),
               ),
-              const Spacer(),
-              Text(
-                _formatDateTime(dateTime),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 14,
-                  height: 1.3,
-                  fontWeight: FontWeight.w500,
-                  color: context.textPrimary,
+              const SizedBox(width: AppDimensions.spacingM),
+              Expanded(
+                child: Text(
+                  formatProposalTime(dateTime),
+                  textAlign: TextAlign.end,
+                  style: AppTextStyles.bodyMedium.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: context.textPrimary,
+                  ),
                 ),
               ),
               const SizedBox(width: AppDimensions.spacingXS),
-              Icon(AppIcons.chevron, size: 20, color: context.textTertiary),
+              Icon(
+                AppIcons.chevron,
+                size: AppDimensions.iconSizeSmall,
+                color: context.textSecondary,
+              ),
             ],
           ),
         ),
       ),
     );
-  }
-
-  String _formatDateTime(DateTime dt) {
-    final month = dt.month.toString().padLeft(2, '0');
-    final day = dt.day.toString().padLeft(2, '0');
-    final hour = dt.hour.toString().padLeft(2, '0');
-    final minute = dt.minute.toString().padLeft(2, '0');
-    return '${dt.year}-$month-$day $hour:$minute';
   }
 }

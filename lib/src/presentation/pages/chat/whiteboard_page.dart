@@ -12,8 +12,10 @@ import '../../../core/extensions/context_extension.dart';
 import '../../../core/utils/debug_log.dart';
 import '../../../data/datasources/matrix/matrix_client_manager.dart';
 import '../../widgets/chat/whiteboard/whiteboard_controller.dart';
+import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_dimensions.dart';
-import '../../widgets/common/n42_tap_area.dart';
+import '../../../core/theme/app_text_styles.dart';
+import '../../widgets/common/common_widgets.dart';
 
 /// 白板 / 涂鸦页（仿微信「涂鸦」、对标 iMessage Digital Touch / Apple Freeform）。
 ///
@@ -43,7 +45,16 @@ class _WhiteboardPageState extends State<WhiteboardPage> {
   static const String strokeEventType = 'n42.whiteboard.stroke';
   static const String clearEventType = 'n42.whiteboard.clear';
 
-  final WhiteboardController _controller = WhiteboardController();
+  // The board is dark, so the controller's default dark pen would be invisible.
+  final WhiteboardController _controller = WhiteboardController(
+    color: _palette.last,
+  );
+
+  /// What the toolbar shows. The controller also notifies for every sampled
+  /// point, which must repaint the board only.
+  late final ValueNotifier<({Color color, bool hasInk})> _tools = ValueNotifier(
+    (color: _controller.color, hasInk: false),
+  );
   final GlobalKey _canvasKey = GlobalKey();
   bool _exporting = false;
 
@@ -54,8 +65,12 @@ class _WhiteboardPageState extends State<WhiteboardPage> {
   @override
   void initState() {
     super.initState();
+    _controller.addListener(_syncTools);
     _initCollaboration();
   }
+
+  void _syncTools() =>
+      _tools.value = (color: _controller.color, hasInk: _controller.isNotEmpty);
 
   /// 共绘模式：解析房间 + 订阅远端笔画/清空事件。
   void _initCollaboration() {
@@ -175,6 +190,7 @@ class _WhiteboardPageState extends State<WhiteboardPage> {
   void dispose() {
     _remoteSub?.cancel();
     _controller.dispose();
+    _tools.dispose();
     super.dispose();
   }
 
@@ -207,58 +223,64 @@ class _WhiteboardPageState extends State<WhiteboardPage> {
     final s = S.of(context);
     final sendLabel = s?.chatSendButton ?? 'Send';
     return Scaffold(
-      backgroundColor: Colors.black,
-      appBar: AppBar(
-        backgroundColor: Colors.black,
-        foregroundColor: Colors.white,
-        title: Text(
-          _room != null
-              ? '${s?.ui3WhiteboardLive ?? 'Whiteboard · Live'}${_peerStrokeCount > 0 ? ' ✏️' : ''}'
-              : (s?.chatAttachmentWhiteboard ?? 'Whiteboard'),
-        ),
+      backgroundColor: context.pageBackground,
+      appBar: N42AppBar(
+        title: _room != null
+            ? '${s?.ui3WhiteboardLive ?? 'Whiteboard · Live'}${_peerStrokeCount > 0 ? ' ✏️' : ''}'
+            : (s?.chatAttachmentWhiteboard ?? 'Whiteboard'),
+        showBackButton: true,
+        onBackPressed: () => Navigator.of(context).pop(),
         actions: [
-          AnimatedBuilder(
-            animation: _controller,
-            builder: (context, _) => Semantics(
-              button: true,
-              label: sendLabel,
-              child: TextButton(
-                onPressed: _controller.isNotEmpty && !_exporting
-                    ? _export
-                    : null,
-                child: Text(
-                  sendLabel,
-                  style: TextStyle(
-                    color: _controller.isNotEmpty
-                        ? Colors.lightBlueAccent
-                        : Colors.white38,
-                    fontWeight: FontWeight.w600,
+          ValueListenableBuilder(
+            valueListenable: _tools,
+            builder: (context, tools, _) {
+              final enabled = tools.hasInk && !_exporting;
+              return Semantics(
+                button: true,
+                label: sendLabel,
+                child: TextButton(
+                  onPressed: enabled ? _export : null,
+                  child: Text(
+                    sendLabel,
+                    style: AppTextStyles.headlineSmall.copyWith(
+                      color: enabled
+                          ? AppColors.primaryOf(context)
+                          : context.textSecondary,
+                    ),
                   ),
                 ),
-              ),
-            ),
+              );
+            },
           ),
         ],
       ),
       body: Column(
         children: [
           Expanded(
-            child: RepaintBoundary(
-              key: _canvasKey,
-              child: Container(
-                color: const Color(0xFF181818),
-                child: GestureDetector(
-                  onPanStart: (d) => _controller.startStroke(d.localPosition),
-                  onPanUpdate: (d) => _controller.addPoint(d.localPosition),
-                  onPanEnd: (_) {
-                    _broadcastLastStroke();
-                    _controller.endLocalStroke();
-                  },
-                  child: AnimatedBuilder(
-                    animation: _controller,
-                    builder: (context, _) => CustomPaint(
-                      painter: _WhiteboardPainter(_controller.strokes),
-                      size: Size.infinite,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppDimensions.spacing,
+              ),
+              // Clipped outside the boundary: the sent picture keeps its
+              // square corners.
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(AppDimensions.cardRadius),
+                child: RepaintBoundary(
+                  key: _canvasKey,
+                  child: ColoredBox(
+                    color: _palette.first,
+                    child: GestureDetector(
+                      onPanStart: (d) =>
+                          _controller.startStroke(d.localPosition),
+                      onPanUpdate: (d) => _controller.addPoint(d.localPosition),
+                      onPanEnd: (_) {
+                        _broadcastLastStroke();
+                        _controller.endLocalStroke();
+                      },
+                      child: CustomPaint(
+                        painter: _WhiteboardPainter(_controller),
+                        size: Size.infinite,
+                      ),
                     ),
                   ),
                 ),
@@ -272,39 +294,43 @@ class _WhiteboardPageState extends State<WhiteboardPage> {
   }
 
   Widget _buildToolbar(S? s) {
-    return Container(
-      color: Colors.black,
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppDimensions.spacingM,
-        vertical: 10,
-      ),
-      child: SafeArea(
-        top: false,
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppDimensions.spacing,
+          vertical: AppDimensions.spacingS,
+        ),
         child: Row(
           children: [
             IconButton(
               tooltip: s?.mediaEditorUndo ?? 'Undo',
-              icon: const Icon(Icons.undo, color: Colors.white),
+              icon: Icon(Icons.undo, color: context.textPrimary),
               onPressed: _controller.undo,
             ),
             IconButton(
               tooltip: s?.commonClear ?? 'Clear',
-              icon: const Icon(Icons.delete_outline, color: Colors.white),
+              icon: Icon(Icons.delete_outline, color: context.textPrimary),
               onPressed: _confirmClearBoard,
             ),
             const SizedBox(width: AppDimensions.spacingXS),
             Expanded(
-              child: AnimatedBuilder(
-                animation: _controller,
+              child: ValueListenableBuilder(
+                valueListenable: _tools,
                 // 44pt swatches no longer fit one row on a phone: scroll
                 // horizontally, right-aligned while they fit.
-                builder: (context, _) => SingleChildScrollView(
+                builder: (context, tools, _) => SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   reverse: true,
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      for (final color in _palette) _buildColorDot(color, s),
+                      for (final color in _palette)
+                        _buildColorDot(
+                          color,
+                          s,
+                          selected: tools.color == color,
+                        ),
                     ],
                   ),
                 ),
@@ -316,8 +342,7 @@ class _WhiteboardPageState extends State<WhiteboardPage> {
     );
   }
 
-  Widget _buildColorDot(Color color, S? s) {
-    final selected = _controller.color == color;
+  Widget _buildColorDot(Color color, S? s, {required bool selected}) {
     return Semantics(
       button: true,
       selected: selected,
@@ -333,10 +358,21 @@ class _WhiteboardPageState extends State<WhiteboardPage> {
             color: color,
             shape: BoxShape.circle,
             border: Border.all(
-              color: selected ? Colors.lightBlueAccent : Colors.white24,
+              color: selected
+                  ? AppColors.primaryOf(context)
+                  : context.dividerColor,
               width: selected ? 2.5 : 1,
             ),
           ),
+          child: selected
+              ? Icon(
+                  Icons.check,
+                  size: AppDimensions.spacing,
+                  color: color.computeLuminance() > 0.4
+                      ? _palette.first
+                      : _palette.last,
+                )
+              : null,
         ),
       ),
     );
@@ -344,13 +380,13 @@ class _WhiteboardPageState extends State<WhiteboardPage> {
 }
 
 class _WhiteboardPainter extends CustomPainter {
-  final List<WhiteboardStroke> strokes;
+  final WhiteboardController controller;
 
-  _WhiteboardPainter(this.strokes);
+  _WhiteboardPainter(this.controller) : super(repaint: controller);
 
   @override
   void paint(Canvas canvas, Size size) {
-    for (final stroke in strokes) {
+    for (final stroke in controller.strokes) {
       if (stroke.points.isEmpty) continue;
       final paint = Paint()
         ..color = stroke.color
@@ -379,5 +415,5 @@ class _WhiteboardPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _WhiteboardPainter oldDelegate) =>
-      oldDelegate.strokes != strokes;
+      oldDelegate.controller != controller;
 }

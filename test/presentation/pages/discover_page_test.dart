@@ -10,7 +10,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:n42_chat/l10n/app_localizations.dart';
 import 'package:n42_chat/src/presentation/blocs/moment/moment_bloc.dart';
 import 'package:n42_chat/src/presentation/blocs/moment/moment_state.dart';
-import 'package:n42_chat/src/core/theme/app_colors.dart';
+import 'package:n42_chat/src/core/extensions/context_extension.dart';
 import 'package:n42_chat/src/core/theme/app_icons.dart';
 import 'package:n42_chat/src/core/theme/chat_appearance.dart';
 import 'package:n42_chat/src/presentation/blocs/story/story_bloc.dart';
@@ -309,66 +309,37 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('light cards use V3 elevCard and host accent icons', (
-      tester,
-    ) async {
-      const accent = Color(0xFF2E9E5B);
-      await pumpHub(
+    for (final dark in [false, true]) {
+      testWidgets('entries share one card with neutral icons, dark: $dark', (
         tester,
-        hostTheme: ThemeData(
-          colorScheme: const ColorScheme.light(primary: accent),
-        ),
-      );
+      ) async {
+        await pumpHub(
+          tester,
+          hostTheme: ThemeData(
+            brightness: dark ? Brightness.dark : Brightness.light,
+          ),
+        );
 
-      final context = tester.element(find.byType(SocialHubPage));
-      final expectedIconColor = AppColors.primaryOnTintOf(context);
-      final expectedTint = AppColors.primaryOf(context).withValues(alpha: 0.1);
-
-      for (final icon in actionIcons) {
-        expect(tester.widget<Icon>(find.byIcon(icon)).color, expectedIconColor);
-      }
-
-      final v3Cards = find.byWidgetPredicate((widget) {
-        if (widget is! DecoratedBox || widget.decoration is! BoxDecoration) {
-          return false;
+        final context = tester.element(find.byType(SocialHubPage));
+        for (final icon in actionIcons) {
+          expect(
+            tester.widget<Icon>(find.byIcon(icon)).color,
+            context.textSecondary,
+          );
         }
-        final decoration = widget.decoration as BoxDecoration;
-        return decoration.borderRadius == BorderRadius.circular(16) &&
-            decoration.border == null &&
-            decoration.boxShadow?.length == 1 &&
-            decoration.boxShadow!.single.offset == const Offset(0, 2) &&
-            decoration.boxShadow!.single.blurRadius == 8;
-      });
-      // 1 hero card + 7 action cards
-      expect(v3Cards, findsNWidgets(8));
 
-      final iconTiles = find.byWidgetPredicate((widget) {
-        if (widget is! Container || widget.decoration is! BoxDecoration) {
-          return false;
-        }
-        final decoration = widget.decoration as BoxDecoration;
-        return decoration.color == expectedTint;
+        final cards = find.byWidgetPredicate((widget) {
+          if (widget is! DecoratedBox || widget.decoration is! BoxDecoration) {
+            return false;
+          }
+          final decoration = widget.decoration as BoxDecoration;
+          return decoration.borderRadius == BorderRadius.circular(20) &&
+              (decoration.border != null) == dark &&
+              decoration.boxShadow == null;
+        });
+        expect(cards, findsOneWidget);
       });
-      expect(iconTiles, findsNWidgets(actionIcons.length));
-    });
-
-    testWidgets('dark cards use bordered elevCard without shadow', (
-      tester,
-    ) async {
-      await pumpHub(tester, hostTheme: ThemeData(brightness: Brightness.dark));
-
-      final darkCards = find.byWidgetPredicate((widget) {
-        if (widget is! DecoratedBox || widget.decoration is! BoxDecoration) {
-          return false;
-        }
-        final decoration = widget.decoration as BoxDecoration;
-        return decoration.borderRadius == BorderRadius.circular(16) &&
-            decoration.border != null &&
-            decoration.boxShadow == null;
-      });
-      // 1 hero card + 7 action cards
-      expect(darkCards, findsNWidgets(8));
-    });
+    }
 
     testWidgets('compact layout survives 130% text scale on 320pt', (
       tester,
