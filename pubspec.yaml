@@ -2,7 +2,7 @@ name: n42_chat
 publish_to: none
 description: >
   A Matrix-based chat module with WeChat-style UI for N42 Wallet integration.
-  可独立运行或作为package嵌入其他Flutter应用的聊天模块。
+  A chat module that runs standalone or embeds in other Flutter apps.
 version: 0.1.0
 homepage: https://github.com/n42/n42_chat
 repository: https://github.com/n42/n42_chat
@@ -20,37 +20,37 @@ dependencies:
     sdk: flutter
 
   # ============================================
-  # Matrix Protocol - 核心通信协议
+  # Matrix Protocol
   # ============================================
-  # Apache 2.0 License - 商业友好
+  # Apache 2.0 License
   # Matrix 16: vodozemac encryption backend and MatrixSdkDatabase
   matrix: ^16.0.1
-  # End-to-End Encryption - vodozemac 加密后端（替代 flutter_olm）
+  # End-to-End Encryption - vodozemac backend (replaces flutter_olm)
   flutter_rust_bridge: 2.13.0
   flutter_vodozemac: ^0.9.0
 
   # ============================================
-  # State Management - 状态管理
+  # State Management
   # ============================================
   # MIT License
   flutter_bloc: ^9.1.1
   bloc: ^9.2.0
 
   # ============================================
-  # Dependency Injection - 依赖注入
+  # Dependency Injection
   # ============================================
   # MIT License
   get_it: ^9.2.1
   injectable: ^3.0.0
 
   # ============================================
-  # Routing - 路由管理
+  # Routing
   # ============================================
   # BSD-3-Clause License
   go_router: ^18.0.1
 
   # ============================================
-  # Local Storage - 本地存储
+  # Local Storage
   # ============================================
   # MIT License
   drift: ^2.35.1
@@ -69,13 +69,13 @@ dependencies:
   path: ^1.9.0
 
   # ============================================
-  # Device Features - 设备功能
+  # Device Features
   # ============================================
   # MIT License
   flutter_contacts: ^2.0.2
 
   # ============================================
-  # Network - 网络请求
+  # Network
   # ============================================
   # MIT License
   dio: ^5.9.2
@@ -83,7 +83,7 @@ dependencies:
   connectivity_plus: ^7.3.2
 
   # ============================================
-  # UI Components - UI组件
+  # UI Components
   # ============================================
   # MIT License
   cached_network_image: ^4.0.4
@@ -91,7 +91,7 @@ dependencies:
   flutter_slidable: ^5.2.0
 
   # ============================================
-  # Image & Media - 图片和媒体
+  # Image & Media
   # ============================================
   # Apache 2.0 / MIT License
   image_picker: ^1.2.1
@@ -110,11 +110,11 @@ dependencies:
   material_ui: ^1.5.0
 
   # ============================================
-  # Utils - 工具库
+  # Utils
   # ============================================
   # MIT / BSD-3-Clause License
   equatable: ">=2.1.0 <4.0.0"
-  # MIME 类型检测
+  # MIME type detection
   mime: ^2.0.0
   json_annotation: ^4.8.1
   intl: ^0.20.3
@@ -122,7 +122,7 @@ dependencies:
   collection: ^1.18.0
   rxdart: ^0.28.0
   logger: ^2.7.0
-  # Cryptography - 加密工具
+  # Cryptography
   crypto: ^3.0.7
   cryptography: ^2.9.0
   pointycastle: ^4.0.0
@@ -140,102 +140,102 @@ dependencies:
   unorm_dart: ^0.3.3
 
   # ============================================
-  # ML Kit - 机器学习
+  # ML Kit
   # ============================================
-  # Apache 2.0 License - 人脸检测（自动模糊）
+  # Apache 2.0 License - face detection (automatic blur)
   google_mlkit_face_detection: ^0.15.1
   # On-device structured OCR and image-text translation.
   google_mlkit_text_recognition: ^0.17.1
   google_mlkit_translation: ^0.15.1
-  # Apache 2.0 License - 人像分割（通话虚拟背景 / 背景模糊）
+  # Apache 2.0 License - selfie segmentation (virtual / blurred call background)
   google_mlkit_selfie_segmentation: ^0.12.1
-  # image codec - 图片编解码
+  # image codec
   image: ^4.8.0
 
   # ============================================
-  # Text-to-Speech - 消息朗读
+  # Text-to-Speech
   # ============================================
   flutter_tts: ^4.2.0
 
   # ============================================
-  # PDF Viewer - PDF 预览
+  # PDF Viewer
   # ============================================
   pdfx: ^2.9.0
   
   # ============================================
-  # Location & Maps - 位置服务与地图
+  # Location & Maps
   # ============================================
   # MIT License
   geolocator: ^14.0.0
   geocoding: ^5.0.0
-  # BSD License - OpenStreetMap 地图组件
+  # BSD License - OpenStreetMap widget
   flutter_map: ^8.3.2
   latlong2: ^0.10.1
   
   # ============================================
-  # URL Launcher - 启动外部应用
+  # URL Launcher
   # ============================================
   # BSD-3-Clause License
   url_launcher: ^6.3.2
 
   # ============================================
-  # WebView - Mini App 框架
+  # WebView - Mini App framework
   # ============================================
   # BSD-3-Clause License
   webview_flutter: ^4.13.1
   
   # ============================================
-  # QR Code Scanner - 二维码扫描
+  # QR Code Scanner
   # ============================================
   # BSD-3-Clause License
   mobile_scanner: ^7.2.0
   
   # ============================================
-  # VoIP & WebRTC - 音视频通话
+  # VoIP & WebRTC
   # ============================================
   # MIT License
   flutter_webrtc: ^1.2.1
-  # LiveKit 多人会议 - 需要解决 pointycastle 版本冲突后启用
+  # LiveKit group calls - enable once the pointycastle version conflict is resolved
   livekit_client: ^2.6.0
-  # 屏幕共享前台服务（Android mediaProjection，T8）
+  # Foreground service for screen sharing (Android mediaProjection, T8)
   flutter_background: ^1.3.1
   
   # ============================================
-  # Push Notifications & Call Kit - 来电推送
+  # Push Notifications & Call Kit
   # ============================================
   # MIT License
   flutter_callkit_incoming: ^3.1.6
   firebase_core: ^5.1.0
   firebase_messaging: ^17.0.1
   flutter_local_notifications: ^23.2.0
-  # 系统级集成：动态快捷方式（Android Shortcuts / iOS Quick Actions）
+  # Dynamic shortcuts (Android Shortcuts / iOS Quick Actions)
   quick_actions: ^1.1.0
-  # 系统级集成：应用角标未读数（桌面 任务栏/Dock + 移动端图标角标）
+  # Unread badge on the app icon (desktop taskbar/Dock and mobile)
   app_badge_plus: ^1.3.1
-  # 端侧 AI 推理：Gemma on-device（MediaPipe LLM Inference）。模型为运行时下载，
-  # 不打进包体；未下载/不支持时 LocalLlmService 恒 unavailable 回退云端。
+  # On-device AI: Gemma via MediaPipe LLM Inference. The model is downloaded at runtime,
+  # not bundled; without it LocalLlmService stays unavailable and falls back to the cloud.
   flutter_edge_ai: ^2.0.0
   flutter_edge_ai_mediapipe: ^1.4.0
   
   # ============================================
-  # Wakelock - 保持屏幕常亮
+  # Wakelock
   # ============================================
   wakelock_plus: ^1.8.1
   
   # ============================================
-  # Auth - 认证相关
+  # Auth
   # ============================================
-  # Passkey / WebAuthn - 需要时启用
-  # passkeys: ^2.0.5  # 需要配置 RP ID 和 Origin
-  # 第三方登录
+  # Passkey / WebAuthn - enable when needed
+  # passkeys: ^2.0.5  # needs an RP ID and Origin
+  # Third-party login
   google_sign_in: ^7.2.0
   sign_in_with_apple: ^8.1.0
-  flutter_facebook_auth: ^7.1.1  # Facebook 登录
-  twitter_login: ^4.4.2  # Twitter 登录
-  fluwx: ^6.0.4  # 微信 SDK（登录、分享等）
-  # OTP 输入框
+  flutter_facebook_auth: ^7.1.1  # Facebook
+  twitter_login: ^4.4.2  # Twitter
+  fluwx: ^6.0.4  # WeChat SDK (login, sharing)
+  # OTP input
   pinput: ^7.0.0
-  # 生物识别 - 面部/指纹登录
+  # Biometric login
   local_auth: ^3.0.1
 
   flutter_cache_manager: ^3.4.1
