@@ -8,7 +8,12 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/chat_contrast.dart';
 import '../../../domain/entities/subscription_entity.dart';
 import '../../../core/theme/app_dimensions.dart';
+import '../../../core/theme/app_icons.dart';
+import '../../../core/theme/chat_card_decoration.dart';
 import '../../widgets/common/chat_filter_chip.dart';
+import '../../widgets/common/dialog_controller_scope.dart';
+import '../../widgets/common/n42_button.dart';
+import '../../widgets/common/n42_empty_state.dart';
 
 /// 订阅页：我的订阅 + 可用计划 + 创建计划
 class SubscriptionPage extends StatefulWidget {
@@ -63,6 +68,7 @@ class _SubscriptionPageState extends State<SubscriptionPage> {
         content: Text(
           S.of(context)?.ui3SubscribedTo(plan.name) ??
               'Subscribed to ${plan.name}',
+          style: const TextStyle(color: Colors.white),
         ),
         backgroundColor: AppColors.primaryFillOf(context),
         duration: const Duration(seconds: 2),
@@ -113,23 +119,54 @@ class _SubscriptionPageState extends State<SubscriptionPage> {
               ? (l10n?.ui3ProfileSubscriptions ?? 'Subscriptions')
               : (l10n?.ui3CreatorPlans(widget.creatorName!) ??
                     '${widget.creatorName} · Plans'),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: 17,
+            height: 1.3,
+            fontWeight: FontWeight.w600,
+            color: context.textPrimary,
+          ),
+        ),
+        centerTitle: true,
+        backgroundColor: context.navBarColor,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        leading: IconButton(
+          icon: Icon(
+            AppIcons.back,
+            color: context.textPrimary,
+            size: AppDimensions.iconSizeSmall,
+          ),
+          constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+          tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+          onPressed: () => Navigator.of(context).pop(),
         ),
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _createPlan,
-        backgroundColor: AppColors.primaryFillOf(context),
-        icon: const Icon(Icons.add, color: Colors.white),
-        label: Text(
-          l10n?.ui3NewPlan ?? 'New plan',
-          style: const TextStyle(color: Colors.white),
+      bottomNavigationBar: SafeArea(
+        minimum: const EdgeInsets.fromLTRB(
+          AppDimensions.screenPaddingH,
+          AppDimensions.spacingS,
+          AppDimensions.screenPaddingH,
+          AppDimensions.spacingM,
+        ),
+        child: N42Button.primary(
+          text: l10n?.ui3NewPlan ?? 'New plan',
+          icon: Icons.add,
+          onPressed: _createPlan,
         ),
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const N42Loading()
           : RefreshIndicator(
               onRefresh: _load,
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
+                padding: const EdgeInsets.fromLTRB(
+                  AppDimensions.screenPaddingH,
+                  AppDimensions.spacingM,
+                  AppDimensions.screenPaddingH,
+                  AppDimensions.spacingL,
+                ),
                 children: [
                   if (_mySubs.isNotEmpty) ...[
                     _sectionTitle(
@@ -164,15 +201,13 @@ class _SubscriptionPageState extends State<SubscriptionPage> {
     ),
   );
 
-  Widget _emptyPlans() => Container(
-    padding: const EdgeInsets.symmetric(vertical: 28),
-    alignment: Alignment.center,
-    child: Text(
-      S.of(context)?.ui3NoPlansYet ??
-          'No plans yet · tap “New plan” to create one',
-      // textTertiary is decorative only (1.7:1 on light surfaces).
-      style: TextStyle(color: context.textSecondary),
-    ),
+  Widget _emptyPlans() => N42EmptyState(
+    icon: Icons.card_membership_outlined,
+    iconSize: 64,
+    iconColor: context.textTertiary,
+    title:
+        S.of(context)?.ui3NoPlansYet ??
+        'No plans yet · tap “New plan” to create one',
   );
 
   Widget _buildMySubCard(UserSubscription sub) {
@@ -184,173 +219,193 @@ class _SubscriptionPageState extends State<SubscriptionPage> {
         : (sub.status == SubscriptionStatus.cancelled
               ? AppColors.warning
               : context.textTertiary);
-    return Card(
-      color: context.surfaceColor,
-      margin: const EdgeInsets.only(bottom: 10),
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppDimensions.spacingM),
+      child: Material(
+        type: MaterialType.transparency,
+        child: Ink(
+          decoration: chatCardDecoration(context),
+          child: Padding(
+            padding: const EdgeInsets.all(AppDimensions.spacing),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(
-                  child: Text(
-                    sub.plan.name,
-                    style: TextStyle(
-                      color: context.textPrimary,
-                      fontWeight: FontWeight.w600,
-                      fontSize: 15,
-                    ),
-                  ),
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppDimensions.spacingS,
-                    vertical: 3,
-                  ),
-                  decoration: BoxDecoration(
-                    color: statusColor.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Text(
-                    active
-                        ? (l10n?.ui3DaysLeft(sub.daysLeft) ??
-                              '${sub.daysLeft}d left')
-                        : sub.status == SubscriptionStatus.cancelled
-                        ? (l10n?.ui3SubscriptionCancelled ?? 'Cancelled')
-                        : (l10n?.commonExpired ?? 'Expired'),
-                    style: TextStyle(
-                      // Text-safe shade on the 12% tint (raw green/orange/
-                      // grey measured 1.7-2.2:1).
-                      color: ChatContrast.onTint(
-                        statusColor,
-                        [context.surfaceColor],
-                        dark: context.isDarkMode,
-                        alpha: 0.12,
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        sub.plan.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: context.textPrimary,
+                          fontWeight: FontWeight.w600,
+                          fontSize: 15,
+                        ),
                       ),
-                      fontSize: 11,
                     ),
-                  ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppDimensions.spacingS,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: statusColor.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(
+                          AppDimensions.radiusM,
+                        ),
+                      ),
+                      child: Text(
+                        active
+                            ? (l10n?.ui3DaysLeft(sub.daysLeft) ??
+                                  '${sub.daysLeft}d left')
+                            : sub.status == SubscriptionStatus.cancelled
+                            ? (l10n?.ui3SubscriptionCancelled ?? 'Cancelled')
+                            : (l10n?.commonExpired ?? 'Expired'),
+                        style: TextStyle(
+                          // Text-safe shade on the 12% tint (raw green/orange/
+                          // grey measured 1.7-2.2:1).
+                          color: ChatContrast.onTint(
+                            statusColor,
+                            [context.surfaceColor],
+                            dark: context.isDarkMode,
+                            alpha: 0.12,
+                          ),
+                          fontSize: 11,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
-            const SizedBox(height: AppDimensions.spacingXS),
-            Text(
-              '${sub.plan.creatorName} · ${sub.plan.priceLabel}',
-              style: TextStyle(color: context.textSecondary, fontSize: 12),
-            ),
-            if (active) ...[
-              const SizedBox(height: 6),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  TextButton(
-                    onPressed: busy ? null : () => _toggleAutoRenew(sub),
-                    child: Text(
-                      sub.autoRenew
-                          ? (l10n?.ui3AutoRenewOn ?? 'Auto-renew: on')
-                          : (l10n?.ui3AutoRenewOff ?? 'Auto-renew: off'),
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: busy ? null : () => _cancel(sub),
-                    style: TextButton.styleFrom(
-                      // errorFill keeps 4.5:1 on light surfaces.
-                      foregroundColor: context.isDarkMode
-                          ? AppColors.error
-                          : AppColors.errorFill,
-                    ),
-                    child: Text(l10n?.commonCancel ?? 'Cancel'),
+                const SizedBox(height: AppDimensions.spacingXS),
+                Text(
+                  '${sub.plan.creatorName} · ${sub.plan.priceLabel}',
+                  style: TextStyle(color: context.textSecondary, fontSize: 12),
+                ),
+                if (active) ...[
+                  const SizedBox(height: AppDimensions.spacingXS),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      N42Button.text(
+                        text: sub.autoRenew
+                            ? (l10n?.ui3AutoRenewOn ?? 'Auto-renew: on')
+                            : (l10n?.ui3AutoRenewOff ?? 'Auto-renew: off'),
+                        size: N42ButtonSize.small,
+                        onPressed: busy ? null : () => _toggleAutoRenew(sub),
+                      ),
+                      N42Button.text(
+                        text: l10n?.commonCancel ?? 'Cancel',
+                        size: N42ButtonSize.small,
+                        // errorFill keeps 4.5:1 on light surfaces.
+                        foregroundColor: context.isDarkMode
+                            ? AppColors.error
+                            : AppColors.errorFill,
+                        onPressed: busy ? null : () => _cancel(sub),
+                      ),
+                    ],
                   ),
                 ],
-              ),
-            ],
-          ],
+              ],
+            ),
+          ),
         ),
       ),
     );
   }
 
   Widget _buildPlanCard(SubscriptionPlan plan) {
-    return Card(
-      color: context.surfaceColor,
-      margin: const EdgeInsets.only(bottom: 10),
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              plan.name,
-              style: TextStyle(
-                color: context.textPrimary,
-                fontWeight: FontWeight.w600,
-                fontSize: 16,
-              ),
-            ),
-            if (plan.description != null && plan.description!.isNotEmpty) ...[
-              const SizedBox(height: AppDimensions.spacingXS),
-              Text(
-                plan.description!,
-                style: TextStyle(color: context.textSecondary, fontSize: 13),
-              ),
-            ],
-            const SizedBox(height: AppDimensions.spacingS),
-            ...plan.benefits.map(
-              (b) => Padding(
-                padding: const EdgeInsets.only(bottom: 2),
-                child: Row(
-                  children: [
-                    const Icon(
-                      Icons.check_circle_outline,
-                      size: 15,
-                      color: AppColors.success,
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppDimensions.spacingM),
+      child: Material(
+        type: MaterialType.transparency,
+        child: Ink(
+          decoration: chatCardDecoration(context),
+          child: Padding(
+            padding: const EdgeInsets.all(AppDimensions.spacing),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  plan.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: context.textPrimary,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 16,
+                  ),
+                ),
+                if (plan.description != null &&
+                    plan.description!.isNotEmpty) ...[
+                  const SizedBox(height: AppDimensions.spacingXS),
+                  Text(
+                    plan.description!,
+                    style: TextStyle(
+                      color: context.textSecondary,
+                      fontSize: 13,
                     ),
-                    const SizedBox(width: 6),
+                  ),
+                ],
+                const SizedBox(height: AppDimensions.spacingS),
+                ...plan.benefits.map(
+                  (b) => Padding(
+                    padding: const EdgeInsets.only(
+                      bottom: AppDimensions.spacingXS,
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.check_circle_outline,
+                          size: 15,
+                          color: AppColors.success,
+                        ),
+                        const SizedBox(width: AppDimensions.spacingXS + 2),
+                        Expanded(
+                          child: Text(
+                            b,
+                            style: TextStyle(
+                              color: context.textSecondary,
+                              fontSize: 12.5,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: AppDimensions.spacingS),
+                Row(
+                  children: [
                     Expanded(
                       child: Text(
-                        b,
+                        plan.priceLabel,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          color: context.textSecondary,
-                          fontSize: 12.5,
+                          color: AppColors.primaryOf(context),
+                          fontWeight: FontWeight.w700,
+                          fontSize: 15,
                         ),
+                      ),
+                    ),
+                    const SizedBox(width: AppDimensions.spacingS),
+                    SizedBox(
+                      width: 104,
+                      // Disabled while any request is in flight (no double pay).
+                      child: N42Button.primary(
+                        text: S.of(context)?.ui3Subscribe ?? 'Subscribe',
+                        size: N42ButtonSize.small,
+                        isLoading: _busyId == plan.id,
+                        disabled: _busyId != null,
+                        onPressed: () => _subscribe(plan),
                       ),
                     ),
                   ],
                 ),
-              ),
-            ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Text(
-                  plan.priceLabel,
-                  style: TextStyle(
-                    color: AppColors.primaryOf(context),
-                    fontWeight: FontWeight.w700,
-                    fontSize: 15,
-                  ),
-                ),
-                const Spacer(),
-                ElevatedButton(
-                  // Disabled while any request is in flight (no double pay).
-                  onPressed: _busyId != null ? null : () => _subscribe(plan),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primaryFillOf(context),
-                    foregroundColor: Colors.white,
-                  ),
-                  child: _busyId == plan.id
-                      ? const SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : Text(S.of(context)?.ui3Subscribe ?? 'Subscribe'),
-                ),
               ],
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -360,102 +415,200 @@ class _SubscriptionPageState extends State<SubscriptionPage> {
   // 创建计划
   // ============================================
 
+  InputDecoration _planFieldDecoration(
+    BuildContext context,
+    String label, {
+    String? errorText,
+  }) {
+    // The host theme supplies an enabledBorder; override every border state
+    // so the V3 form card has no inner outlines.
+    const noBorder = InputBorder.none;
+    return InputDecoration(
+      labelText: label,
+      errorText: errorText,
+      errorStyle: TextStyle(
+        color: AppColors.errorTextOf(context),
+        fontSize: 12,
+      ),
+      isDense: true,
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: AppDimensions.spacing,
+        vertical: AppDimensions.spacingM,
+      ),
+      border: noBorder,
+      enabledBorder: noBorder,
+      focusedBorder: noBorder,
+      disabledBorder: noBorder,
+      errorBorder: noBorder,
+      focusedErrorBorder: noBorder,
+    );
+  }
+
   Future<void> _createPlan() async {
     final nameC = TextEditingController();
     final priceC = TextEditingController();
     final descC = TextEditingController();
     final benefitsC = TextEditingController();
     var period = SubscriptionPeriod.monthly;
+    String? error;
     final l10n = S.of(context);
 
     final created = await showDialog<bool>(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setLocal) => AlertDialog(
-          backgroundColor: context.surfaceColor,
-          title: Text(l10n?.ui3NewPlan ?? 'New plan'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: nameC,
-                  decoration: InputDecoration(
-                    labelText: l10n?.profileName ?? 'Name',
-                  ),
-                ),
-                TextField(
-                  controller: priceC,
-                  keyboardType: TextInputType.number,
-                  decoration: InputDecoration(
-                    labelText:
-                        l10n?.ui3PlanPriceLabel ?? 'Price (e.g. 9.9 USDT)',
-                  ),
-                ),
-                TextField(
-                  controller: descC,
-                  decoration: InputDecoration(
-                    labelText:
-                        l10n?.ui3PlanDescriptionLabel ??
-                        'Description (optional)',
-                  ),
-                ),
-                TextField(
-                  controller: benefitsC,
-                  decoration: InputDecoration(
-                    labelText:
-                        l10n?.ui3PlanBenefitsLabel ??
-                        'Benefits (comma separated)',
-                  ),
-                ),
-                const SizedBox(height: AppDimensions.spacingS),
-                // Wrap (not Row): the chips no longer overflow at 320pt
-                // width or 130% text size.
-                Wrap(
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: AppDimensions.spacingS,
-                  children: [
-                    Text(l10n?.ui3PlanPeriod ?? 'Period:'),
-                    ChatFilterChip(
-                      label: l10n?.ui3Monthly ?? 'Monthly',
-                      selected: period == SubscriptionPeriod.monthly,
-                      onSelected: (_) =>
-                          setLocal(() => period = SubscriptionPeriod.monthly),
-                    ),
-                    ChatFilterChip(
-                      label: l10n?.ui3Yearly ?? 'Yearly',
-                      selected: period == SubscriptionPeriod.yearly,
-                      onSelected: (_) =>
-                          setLocal(() => period = SubscriptionPeriod.yearly),
-                    ),
-                  ],
-                ),
-              ],
+      builder: (ctx) => DialogControllerScope(
+        // Keep controllers alive until the dialog route is fully disposed:
+        // showDialog completes at pop start while the exit animation (and
+        // TextField rebuilds) are still running.
+        controllers: [nameC, priceC, descC, benefitsC],
+        child: StatefulBuilder(
+          builder: (ctx, setLocal) => AlertDialog(
+            backgroundColor: ctx.surfaceColor,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppDimensions.dialogRadius),
             ),
+            title: Text(
+              l10n?.ui3NewPlan ?? 'New plan',
+              style: TextStyle(
+                color: ctx.textPrimary,
+                fontSize: 18,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // V3 form card: no inner outlines, just thin dividers.
+                  Container(
+                    decoration: chatCardDecoration(ctx),
+                    child: Column(
+                      children: [
+                        TextField(
+                          controller: nameC,
+                          decoration: _planFieldDecoration(
+                            ctx,
+                            l10n?.profileName ?? 'Name',
+                            errorText: error,
+                          ),
+                          onChanged: (_) {
+                            if (error != null) setLocal(() => error = null);
+                          },
+                        ),
+                        Divider(
+                          height: 1,
+                          color: ctx.dividerThin,
+                          indent: AppDimensions.spacing,
+                          endIndent: AppDimensions.spacing,
+                        ),
+                        TextField(
+                          controller: priceC,
+                          keyboardType: TextInputType.number,
+                          decoration: _planFieldDecoration(
+                            ctx,
+                            l10n?.ui3PlanPriceLabel ?? 'Price (e.g. 9.9 USDT)',
+                          ),
+                        ),
+                        Divider(
+                          height: 1,
+                          color: ctx.dividerThin,
+                          indent: AppDimensions.spacing,
+                          endIndent: AppDimensions.spacing,
+                        ),
+                        TextField(
+                          controller: descC,
+                          decoration: _planFieldDecoration(
+                            ctx,
+                            l10n?.ui3PlanDescriptionLabel ??
+                                'Description (optional)',
+                          ),
+                        ),
+                        Divider(
+                          height: 1,
+                          color: ctx.dividerThin,
+                          indent: AppDimensions.spacing,
+                          endIndent: AppDimensions.spacing,
+                        ),
+                        TextField(
+                          controller: benefitsC,
+                          decoration: _planFieldDecoration(
+                            ctx,
+                            l10n?.ui3PlanBenefitsLabel ??
+                                'Benefits (comma separated)',
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: AppDimensions.spacingM),
+                  // Wrap (not Row): the chips no longer overflow at 320pt
+                  // width or 130% text size.
+                  Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: AppDimensions.spacingS,
+                    children: [
+                      Text(
+                        l10n?.ui3PlanPeriod ?? 'Period:',
+                        style: TextStyle(color: ctx.textSecondary),
+                      ),
+                      ChatFilterChip(
+                        label: l10n?.ui3Monthly ?? 'Monthly',
+                        selected: period == SubscriptionPeriod.monthly,
+                        onSelected: (_) =>
+                            setLocal(() => period = SubscriptionPeriod.monthly),
+                      ),
+                      ChatFilterChip(
+                        label: l10n?.ui3Yearly ?? 'Yearly',
+                        selected: period == SubscriptionPeriod.yearly,
+                        onSelected: (_) =>
+                            setLocal(() => period = SubscriptionPeriod.yearly),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: Text(
+                  l10n?.commonCancel ?? 'Cancel',
+                  style: TextStyle(color: ctx.textSecondary),
+                ),
+              ),
+              TextButton(
+                onPressed: () {
+                  if (nameC.text.trim().isEmpty) {
+                    setLocal(
+                      () => error =
+                          l10n?.spacesNameRequired ?? 'Name is required',
+                    );
+                    return;
+                  }
+                  Navigator.pop(ctx, true);
+                },
+                child: Text(
+                  l10n?.ui3Create ?? 'Create',
+                  style: TextStyle(
+                    color: AppColors.primaryOnTintOf(ctx),
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: Text(l10n?.commonCancel ?? 'Cancel'),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: Text(l10n?.ui3Create ?? 'Create'),
-            ),
-          ],
         ),
       ),
     );
 
-    if (created == true &&
-        mounted &&
-        nameC.text.trim().isNotEmpty &&
-        priceC.text.trim().isNotEmpty) {
+    if (created == true && mounted) {
+      final price = priceC.text.trim();
       final plan = SubscriptionPlan(
         id: 'plan_${DateTime.now().microsecondsSinceEpoch}',
         name: nameC.text.trim(),
         description: descC.text.trim().isEmpty ? null : descC.text.trim(),
-        price: priceC.text.trim(),
+        // Blank price means a free plan (matches SubscriptionPlan.fromJson).
+        price: price.isEmpty ? '0' : price,
         period: period,
         creatorId: widget.creatorId ?? 'me',
         creatorName: widget.creatorName ?? 'Me',
@@ -468,9 +621,5 @@ class _SubscriptionPageState extends State<SubscriptionPage> {
       await _service.upsertPlan(plan);
       await _load();
     }
-    nameC.dispose();
-    priceC.dispose();
-    descC.dispose();
-    benefitsC.dispose();
   }
 }
