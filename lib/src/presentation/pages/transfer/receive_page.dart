@@ -5,6 +5,10 @@ import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/extensions/context_extension.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_dimensions.dart';
+import '../../../core/theme/app_icons.dart';
+import '../../../core/theme/chat_card_decoration.dart';
 import '../../../core/utils/payment_asset_match.dart';
 import '../../../core/utils/payment_request_uri.dart';
 import '../../../integration/wallet_bridge.dart';
@@ -150,7 +154,7 @@ class _ReceivePageState extends State<ReceivePage> {
           appBar: N42AppBar(
             title: S.of(context)?.transferReceive ?? 'Receive',
             leading: IconButton(
-              icon: const Icon(Icons.close),
+              icon: const Icon(AppIcons.close),
               tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
               onPressed: () => Navigator.pop(context),
             ),
@@ -167,7 +171,13 @@ class _ReceivePageState extends State<ReceivePage> {
     TransferState state,
   ) {
     if (state.isProcessing) {
-      return const Center(child: CircularProgressIndicator());
+      return Center(
+        child: CircularProgressIndicator(
+          valueColor: AlwaysStoppedAnimation<Color>(
+            AppColors.primaryOf(context),
+          ),
+        ),
+      );
     }
 
     if (walletAddress == null) {
@@ -185,34 +195,42 @@ class _ReceivePageState extends State<ReceivePage> {
     }
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
+      padding: const EdgeInsets.all(AppDimensions.spacing),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // 收款二维码
+          // 代币选择
+          _buildSectionTitle(
+            S.of(context)?.transferSelectToken ?? 'Select Token',
+          ),
+          const SizedBox(height: AppDimensions.spacingS),
           _buildTokenSelector(tokens),
           if (_selectedToken != null && _hasIdentity(_selectedToken!)) ...[
-            const SizedBox(height: 8),
+            const SizedBox(height: AppDimensions.spacingXS),
             _buildSelectedAssetDetail(),
           ],
 
-          const SizedBox(height: 16),
+          const SizedBox(height: AppDimensions.spacingL),
 
+          // 收款二维码
           _buildQRCode(walletAddress),
 
-          const SizedBox(height: 24),
+          const SizedBox(height: AppDimensions.spacingM),
 
           // 钱包地址
           if (_receiveAddress(walletAddress) != null)
             _buildAddressSection(_receiveAddress(walletAddress)!),
 
-          const SizedBox(height: 32),
+          const SizedBox(height: AppDimensions.spacingXL),
 
-          // 商户收款码（带金额二维码）
+          // 商户收款码（带金额二维码）：独立收款页作为主操作，主题色填充
           N42Button(
             text:
                 S.of(context)?.ui3TransferMerchantQrWithAmount ??
                 'Merchant QR (with amount)',
-            type: N42ButtonType.secondary,
+            type: widget.roomId == null
+                ? N42ButtonType.primary
+                : N42ButtonType.secondary,
             onPressed: () {
               Navigator.push(
                 context,
@@ -223,7 +241,7 @@ class _ReceivePageState extends State<ReceivePage> {
 
           // 发送收款请求按钮
           if (widget.roomId != null) ...[
-            const SizedBox(height: 16),
+            const SizedBox(height: AppDimensions.spacingM),
             if (!_showRequestForm) ...[
               N42Button(
                 text:
@@ -240,6 +258,7 @@ class _ReceivePageState extends State<ReceivePage> {
               _buildRequestForm(tokens),
             ],
           ],
+          const SizedBox(height: AppDimensions.spacingS),
         ],
       ),
     );
@@ -256,60 +275,56 @@ class _ReceivePageState extends State<ReceivePage> {
         ? (request == null ? null : PaymentRequestUri.encode(request))
         : asset.receiverAddress ?? walletAddress;
     return Container(
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.1),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+      padding: const EdgeInsets.all(AppDimensions.spacingL),
+      decoration: chatCardDecoration(context),
       child: Column(
         children: [
-          if (data != null)
-            QrImageView(
-              key: ValueKey<String>(data),
-              data: data,
-              version: QrVersions.auto,
-              size: 200,
-              backgroundColor: Colors.white,
-              errorStateBuilder: (ctx, error) => Center(
-                child: Text(
-                  S.of(context)?.transferQrCodeGenerateFailed ??
-                      'QR code generation failed',
-                  style: const TextStyle(color: _qrCardText),
-                ),
-              ),
-            )
-          else
-            SizedBox(
-              height: 200,
-              child: Center(
-                child: Text(
-                  S.of(context)?.transferAssetUnavailable ??
-                      'Payment asset is unavailable',
-                  style: const TextStyle(color: _qrCardText),
-                ),
-              ),
+          // 二维码本身保持白底黑码以确保可扫描，卡片与说明文字跟随主题
+          Container(
+            padding: const EdgeInsets.all(AppDimensions.spacing),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(AppDimensions.radiusL),
             ),
-          const SizedBox(height: 16),
+            child: data != null
+                ? QrImageView(
+                    key: ValueKey<String>(data),
+                    data: data,
+                    version: QrVersions.auto,
+                    size: 200,
+                    backgroundColor: Colors.white,
+                    errorStateBuilder: (ctx, error) => Center(
+                      child: Text(
+                        S.of(context)?.transferQrCodeGenerateFailed ??
+                            'QR code generation failed',
+                        style: const TextStyle(color: _qrCardText),
+                      ),
+                    ),
+                  )
+                : SizedBox(
+                    height: 200,
+                    child: Center(
+                      child: Text(
+                        S.of(context)?.transferAssetUnavailable ??
+                            'Payment asset is unavailable',
+                        style: const TextStyle(color: _qrCardText),
+                      ),
+                    ),
+                  ),
+          ),
+          const SizedBox(height: AppDimensions.spacingM),
           Text(
             S.of(context)?.transferScanQrToPayMe ?? 'Scan QR code to pay me',
-            style: const TextStyle(fontSize: 14, color: _qrCardSecondaryText),
+            style: TextStyle(fontSize: 14, color: context.textSecondary),
           ),
         ],
       ),
     );
   }
 
-  /// Text on the always-white QR card (theme text would be white in dark
+  /// Text on the always-white QR area (theme text would be white in dark
   /// mode; AppColors.textSecondary is 3.4:1 on white).
   static const Color _qrCardText = Colors.black87;
-  static const Color _qrCardSecondaryText = Color(0xFF6C6C70);
 
   bool _hasIdentity(TokenInfo asset) =>
       asset.chain != null ||
@@ -325,52 +340,83 @@ class _ReceivePageState extends State<ReceivePage> {
         : asset.receiverAddress ?? walletAddress;
   }
 
-  Widget _buildTokenSelector(
-    List<TokenInfo> tokens,
-  ) => DropdownButtonFormField<TokenInfo>(
-    isExpanded: true,
-    itemHeight: 86,
-    initialValue: _selectedToken,
-    decoration: InputDecoration(
-      labelText: S.of(context)?.transferSelectToken ?? 'Select Token',
-      border: const OutlineInputBorder(),
+  Widget _buildSectionTitle(String title) {
+    return Text(
+      title,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(
+        fontSize: 14,
+        height: 1.3,
+        fontWeight: FontWeight.w500,
+        color: context.textSecondary,
+      ),
+    );
+  }
+
+  Widget _buildTokenSelector(List<TokenInfo> tokens) => Container(
+    decoration: chatCardDecoration(context),
+    child: DropdownButtonFormField<TokenInfo>(
+      isExpanded: true,
+      itemHeight: 86,
+      initialValue: _selectedToken,
+      icon: Icon(Icons.arrow_drop_down, color: AppColors.primaryOf(context)),
+      dropdownColor: context.surfaceColor,
+      style: TextStyle(
+        fontSize: 16,
+        fontWeight: FontWeight.w500,
+        color: context.textPrimary,
+      ),
+      decoration: const InputDecoration(
+        filled: false,
+        border: InputBorder.none,
+        enabledBorder: InputBorder.none,
+        focusedBorder: InputBorder.none,
+        disabledBorder: InputBorder.none,
+        errorBorder: InputBorder.none,
+        focusedErrorBorder: InputBorder.none,
+        contentPadding: EdgeInsets.symmetric(
+          horizontal: AppDimensions.spacing,
+          vertical: AppDimensions.spacingM,
+        ),
+      ),
+      items: tokens
+          .map(
+            (token) => DropdownMenuItem(
+              value: token,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('${token.symbol} - ${token.name}'),
+                  if (_hasIdentity(token))
+                    Text(
+                      '${token.chain} / ${token.network} · ${token.assetType}',
+                    ),
+                  if (token.assetId != null)
+                    Text(
+                      token.assetId!,
+                      softWrap: true,
+                      style: const TextStyle(fontSize: 11),
+                    ),
+                ],
+              ),
+            ),
+          )
+          .toList(),
+      selectedItemBuilder: (_) => tokens
+          .map(
+            (token) => Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                '${token.symbol} - ${token.name}',
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          )
+          .toList(),
+      onChanged: (value) => setState(() => _selectedToken = value),
     ),
-    items: tokens
-        .map(
-          (token) => DropdownMenuItem(
-            value: token,
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('${token.symbol} - ${token.name}'),
-                if (_hasIdentity(token))
-                  Text(
-                    '${token.chain} / ${token.network} · ${token.assetType}',
-                  ),
-                if (token.assetId != null)
-                  Text(
-                    token.assetId!,
-                    softWrap: true,
-                    style: const TextStyle(fontSize: 11),
-                  ),
-              ],
-            ),
-          ),
-        )
-        .toList(),
-    selectedItemBuilder: (_) => tokens
-        .map(
-          (token) => Align(
-            alignment: Alignment.centerLeft,
-            child: Text(
-              '${token.symbol} - ${token.name}',
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-        )
-        .toList(),
-    onChanged: (value) => setState(() => _selectedToken = value),
   );
 
   Widget _buildSelectedAssetDetail() {
@@ -394,11 +440,8 @@ class _ReceivePageState extends State<ReceivePage> {
 
   Widget _buildAddressSection(String walletAddress) {
     return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: context.surfaceColor,
-        borderRadius: BorderRadius.circular(12),
-      ),
+      padding: const EdgeInsets.all(AppDimensions.spacing),
+      decoration: chatCardDecoration(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -406,7 +449,7 @@ class _ReceivePageState extends State<ReceivePage> {
             S.of(context)?.transferMyWalletAddress ?? 'My Wallet Address',
             style: TextStyle(fontSize: 13, color: context.textSecondary),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppDimensions.spacingS),
           Row(
             children: [
               Expanded(
@@ -419,8 +462,10 @@ class _ReceivePageState extends State<ReceivePage> {
                   ),
                 ),
               ),
-              IconButton(
-                icon: const Icon(Icons.copy, size: 20),
+              N42IconButton(
+                icon: Icons.copy,
+                size: AppDimensions.iconSizeSmall,
+                color: AppColors.primaryOf(context),
                 tooltip: S.of(context)?.chatCopy ?? 'Copy',
                 onPressed: () {
                   Clipboard.setData(ClipboardData(text: walletAddress));
@@ -442,11 +487,8 @@ class _ReceivePageState extends State<ReceivePage> {
 
   Widget _buildRequestForm(List<TokenInfo> tokens) {
     return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: context.surfaceColor,
-        borderRadius: BorderRadius.circular(12),
-      ),
+      padding: const EdgeInsets.all(AppDimensions.spacing),
+      decoration: chatCardDecoration(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -460,43 +502,67 @@ class _ReceivePageState extends State<ReceivePage> {
             ),
           ),
 
-          const SizedBox(height: 16),
+          const SizedBox(height: AppDimensions.spacingM),
 
-          // 代币选择
-          Text(
+          // 代币选择与资产详情
+          _buildSectionTitle(
             _selectedToken?.name ??
                 (S.of(context)?.transferPleaseSelectToken ??
                     'Please select a token'),
           ),
-          if (_selectedToken != null && _hasIdentity(_selectedToken!))
+          if (_selectedToken != null && _hasIdentity(_selectedToken!)) ...[
+            const SizedBox(height: AppDimensions.spacingXS),
             _buildSelectedAssetDetail(),
+          ],
 
-          const SizedBox(height: 16),
+          const Divider(height: AppDimensions.spacingL),
 
           // 金额输入
+          _buildSectionTitle(S.of(context)?.commonTransferAmount ?? 'Amount'),
+          const SizedBox(height: AppDimensions.spacingXS),
           TextField(
             controller: _amountController,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            style: TextStyle(fontSize: 16, color: context.textPrimary),
             decoration: InputDecoration(
-              labelText: S.of(context)?.commonTransferAmount ?? 'Amount',
-              border: const OutlineInputBorder(),
+              hintText: S.of(context)?.transferAmountHintZero ?? '0.00',
+              hintStyle: TextStyle(color: context.textSecondary),
+              filled: false,
+              border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
+              disabledBorder: InputBorder.none,
               suffixText: _selectedToken?.symbol,
+              suffixStyle: TextStyle(color: context.textSecondary),
+              contentPadding: EdgeInsets.zero,
+              isDense: true,
             ),
           ),
 
-          const SizedBox(height: 16),
+          const Divider(height: AppDimensions.spacingL),
 
           // 备注输入
+          _buildSectionTitle(
+            S.of(context)?.transferMemoOptional ?? 'Memo (optional)',
+          ),
+          const SizedBox(height: AppDimensions.spacingXS),
           TextField(
             controller: _memoController,
+            style: TextStyle(fontSize: 16, color: context.textPrimary),
             decoration: InputDecoration(
-              labelText:
-                  S.of(context)?.transferMemoOptional ?? 'Memo (optional)',
-              border: const OutlineInputBorder(),
+              hintText: S.of(context)?.transferAddMemoHint ?? 'Add memo',
+              hintStyle: TextStyle(color: context.textSecondary),
+              filled: false,
+              border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
+              disabledBorder: InputBorder.none,
+              contentPadding: EdgeInsets.zero,
+              isDense: true,
             ),
           ),
 
-          const SizedBox(height: 24),
+          const Divider(height: AppDimensions.spacingL),
 
           // 按钮
           Row(
@@ -512,7 +578,7 @@ class _ReceivePageState extends State<ReceivePage> {
                   },
                 ),
               ),
-              const SizedBox(width: 16),
+              const SizedBox(width: AppDimensions.spacingM),
               Expanded(
                 child: N42Button(
                   text: S.of(context)?.transferSendRequest ?? 'Send Request',

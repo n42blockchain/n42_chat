@@ -9,6 +9,9 @@ import 'package:share_plus/share_plus.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/di/injection.dart';
 import '../../../core/extensions/context_extension.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_dimensions.dart';
+import '../../../core/theme/chat_card_decoration.dart';
 import '../../../core/utils/debug_log.dart';
 import '../../../core/utils/payment_request_uri.dart';
 import '../../../core/utils/payment_asset_match.dart';
@@ -157,7 +160,13 @@ class _MerchantQrPageState extends State<MerchantQrPage> {
         onBackPressed: () => Navigator.pop(context),
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? Center(
+              child: CircularProgressIndicator(
+                valueColor: AlwaysStoppedAnimation<Color>(
+                  AppColors.primaryOf(context),
+                ),
+              ),
+            )
           : _walletAddress == null && _selectedToken?.receiverAddress == null
           ? Center(
               child: N42EmptyState(
@@ -170,17 +179,18 @@ class _MerchantQrPageState extends State<MerchantQrPage> {
               ),
             )
           : SingleChildScrollView(
-              padding: const EdgeInsets.all(24),
+              padding: const EdgeInsets.all(AppDimensions.spacing),
               child: Column(
                 children: [
                   _buildQrCard(l10n),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: AppDimensions.spacingM),
                   _buildForm(l10n),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: AppDimensions.spacingL),
                   N42Button(
                     text: l10n?.commonShare ?? 'Share',
                     onPressed: _qrData == null ? null : _shareQr,
                   ),
+                  const SizedBox(height: AppDimensions.spacingS),
                 ],
               ),
             ),
@@ -194,51 +204,48 @@ class _MerchantQrPageState extends State<MerchantQrPage> {
     return RepaintBoundary(
       key: _qrKey,
       child: Container(
-        padding: const EdgeInsets.all(24),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.1),
-              blurRadius: 10,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
+        padding: const EdgeInsets.all(AppDimensions.spacingL),
+        decoration: chatCardDecoration(context),
         child: Column(
           children: [
-            if (data != null)
-              QrImageView(
-                key: ValueKey<String>(data),
-                data: data,
-                version: QrVersions.auto,
-                size: 220,
-                backgroundColor: Colors.white,
-                errorStateBuilder: (ctx, error) => SizedBox(
-                  height: 220,
-                  child: Center(
-                    child: Text(
-                      l10n?.transferQrCodeGenerateFailed ??
-                          'QR code generation failed',
-                      style: const TextStyle(color: _qrCardText),
-                    ),
-                  ),
-                ),
-              )
-            else
-              SizedBox(
-                height: 220,
-                child: Center(
-                  child: Text(
-                    l10n?.transferAssetUnavailable ??
-                        'Payment asset is unavailable',
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(color: _qrCardText),
-                  ),
-                ),
+            // 二维码本身保持白底黑码以确保可扫描，卡片与说明文字跟随主题
+            Container(
+              padding: const EdgeInsets.all(AppDimensions.spacing),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(AppDimensions.radiusL),
               ),
-            const SizedBox(height: 16),
+              child: data != null
+                  ? QrImageView(
+                      key: ValueKey<String>(data),
+                      data: data,
+                      version: QrVersions.auto,
+                      size: 220,
+                      backgroundColor: Colors.white,
+                      errorStateBuilder: (ctx, error) => SizedBox(
+                        height: 220,
+                        child: Center(
+                          child: Text(
+                            l10n?.transferQrCodeGenerateFailed ??
+                                'QR code generation failed',
+                            style: const TextStyle(color: _qrCardText),
+                          ),
+                        ),
+                      ),
+                    )
+                  : SizedBox(
+                      height: 220,
+                      child: Center(
+                        child: Text(
+                          l10n?.transferAssetUnavailable ??
+                              'Payment asset is unavailable',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(color: _qrCardText),
+                        ),
+                      ),
+                    ),
+            ),
+            const SizedBox(height: AppDimensions.spacingM),
             Text(
               amount.isNotEmpty
                   ? '$amount $symbol'
@@ -248,16 +255,16 @@ class _MerchantQrPageState extends State<MerchantQrPage> {
                 fontWeight: amount.isNotEmpty
                     ? FontWeight.w700
                     : FontWeight.w400,
-                color: Colors.black87,
+                color: context.textPrimary,
               ),
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: AppDimensions.spacingXS),
             Text(
               _shortAddress(_receiveAddress ?? ''),
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
                 fontFamily: 'monospace',
-                color: _qrCardSecondaryText,
+                color: context.textSecondary,
               ),
             ),
           ],
@@ -266,18 +273,14 @@ class _MerchantQrPageState extends State<MerchantQrPage> {
     );
   }
 
-  /// Text on the always-white QR card (theme text would be white in dark
+  /// Text on the always-white QR area (theme text would be white in dark
   /// mode; AppColors.textSecondary is 3.4:1 on white).
   static const Color _qrCardText = Colors.black87;
-  static const Color _qrCardSecondaryText = Color(0xFF6C6C70);
 
   Widget _buildForm(S? l10n) {
     return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: context.surfaceColor,
-        borderRadius: BorderRadius.circular(12),
-      ),
+      padding: const EdgeInsets.all(AppDimensions.spacing),
+      decoration: chatCardDecoration(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -285,9 +288,21 @@ class _MerchantQrPageState extends State<MerchantQrPage> {
             isExpanded: true,
             itemHeight: 86,
             initialValue: _selectedToken,
+            icon: Icon(
+              Icons.arrow_drop_down,
+              color: AppColors.primaryOf(context),
+            ),
+            dropdownColor: context.surfaceColor,
             decoration: InputDecoration(
               labelText: l10n?.transferSelectToken ?? 'Select Token',
-              border: const OutlineInputBorder(),
+              filled: false,
+              border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
+              disabledBorder: InputBorder.none,
+              contentPadding: const EdgeInsets.symmetric(
+                vertical: AppDimensions.spacingS,
+              ),
             ),
             items: _tokens
                 .map(
@@ -327,7 +342,7 @@ class _MerchantQrPageState extends State<MerchantQrPage> {
             onChanged: (value) => setState(() => _selectedToken = value),
           ),
           if (_selectedToken != null && _hasIdentity(_selectedToken!)) ...[
-            const SizedBox(height: 8),
+            const SizedBox(height: AppDimensions.spacingXS),
             Text(
               '${_selectedToken!.chain} / ${_selectedToken!.network} · ${_selectedToken!.assetType}',
               style: TextStyle(fontSize: 12, color: context.textSecondary),
@@ -339,7 +354,7 @@ class _MerchantQrPageState extends State<MerchantQrPage> {
                 style: TextStyle(fontSize: 12, color: context.textSecondary),
               ),
           ],
-          const SizedBox(height: 16),
+          const Divider(height: AppDimensions.spacingL),
           TextField(
             controller: _amountController,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -348,20 +363,35 @@ class _MerchantQrPageState extends State<MerchantQrPage> {
               hintText:
                   l10n?.ui3TransferOpenAmountHint ??
                   'Leave empty for open amount',
-              border: const OutlineInputBorder(),
+              filled: false,
+              border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
+              disabledBorder: InputBorder.none,
               suffixText: _selectedToken?.symbol,
+              contentPadding: const EdgeInsets.symmetric(
+                vertical: AppDimensions.spacingS,
+              ),
             ),
           ),
-          const SizedBox(height: 16),
-          if (_selectedToken != null && !_hasIdentity(_selectedToken!))
+          if (_selectedToken != null && !_hasIdentity(_selectedToken!)) ...[
+            const Divider(height: AppDimensions.spacingL),
             TextField(
               controller: _memoController,
               decoration: InputDecoration(
                 labelText: l10n?.transferMemoOptional ?? 'Memo (optional)',
-                border: const OutlineInputBorder(),
+                filled: false,
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                disabledBorder: InputBorder.none,
+                contentPadding: const EdgeInsets.symmetric(
+                  vertical: AppDimensions.spacingS,
+                ),
               ),
             ),
-          const SizedBox(height: 12),
+          ],
+          const Divider(height: AppDimensions.spacingL),
           Row(
             children: [
               Expanded(
@@ -374,8 +404,10 @@ class _MerchantQrPageState extends State<MerchantQrPage> {
                   ),
                 ),
               ),
-              IconButton(
-                icon: const Icon(Icons.copy, size: 18),
+              N42IconButton(
+                icon: Icons.copy,
+                size: AppDimensions.iconSizeSmall,
+                color: AppColors.primaryOf(context),
                 tooltip: l10n?.chatCopy ?? 'Copy',
                 onPressed: () {
                   final address = _receiveAddress;
