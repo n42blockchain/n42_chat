@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/chat_card_decoration.dart';
 import '../../../core/theme/chat_contrast.dart';
 import '../../../domain/entities/ai_assistant_entity.dart';
 import '../../blocs/ai_assistant/ai_assistant_bloc.dart';
@@ -138,17 +139,27 @@ class AiAssistantSettingsPage extends StatelessWidget {
             style: TextStyle(
               fontSize: 13,
               color: context.textSecondary,
-              fontWeight: FontWeight.w500,
+              fontWeight: FontWeight.w600,
             ),
           ),
         ),
         Container(
           margin: const EdgeInsets.symmetric(horizontal: AppDimensions.spacing),
-          decoration: BoxDecoration(
-            color: context.surfaceColor,
-            borderRadius: BorderRadius.circular(10),
+          decoration: chatCardDecoration(context),
+          child: Column(
+            children: [
+              for (var i = 0; i < children.length; i++) ...[
+                if (i > 0)
+                  Divider(
+                    height: 1,
+                    color: context.dividerThin,
+                    indent: 56,
+                    endIndent: AppDimensions.spacing,
+                  ),
+                children[i],
+              ],
+            ],
           ),
-          child: Column(children: children),
         ),
       ],
     );
@@ -163,6 +174,11 @@ class AiAssistantSettingsPage extends StatelessWidget {
     Color? subtitleColor,
   }) {
     return ListTile(
+      minLeadingWidth: 24,
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: AppDimensions.spacing,
+        vertical: 2,
+      ),
       leading: Icon(icon, color: AppColors.primaryOf(context), size: 22),
       title: Text(
         title,

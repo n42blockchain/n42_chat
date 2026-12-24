@@ -84,6 +84,7 @@ class N42AppBar extends StatelessWidget implements PreferredSizeWidget {
       backgroundColor: bgColor,
       foregroundColor: fgColor,
       elevation: elevation,
+      scrolledUnderElevation: 0,
       centerTitle: centerTitle,
       titleSpacing: titleSpacing,
       leadingWidth: leadingWidth,

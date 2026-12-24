@@ -7,6 +7,8 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../core/di/injection.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_dimensions.dart';
+import '../../../core/theme/chat_card_decoration.dart';
 import '../../../core/theme/chat_colors.dart';
 import '../../../core/theme/chat_contrast.dart';
 import '../../../domain/entities/ai_assistant_entity.dart';
@@ -226,32 +228,45 @@ class _AiAssistantViewState extends State<_AiAssistantView> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Text(
-              state.assistant?.avatar ?? '🤖',
-              style: const TextStyle(fontSize: 64),
+            Container(
+              width: 72,
+              height: 72,
+              decoration: chatCircleDecoration(
+                context,
+                color: ChatColors.of(context)
+                    .brandTint(AppColors.primaryOf(context)),
+              ),
+              child: Icon(
+                Icons.smart_toy_outlined,
+                size: 36,
+                color: AppColors.primaryOf(context),
+              ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppDimensions.spacingM),
             Text(
               state.assistant?.name ?? 'N42 AI',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                fontSize: 24,
+                fontSize: 20,
                 height: 1.3,
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w600,
                 color: context.textPrimary,
               ),
             ),
-            const SizedBox(height: 8),
-            Text(
-              l10n?.aiAssistantWelcome ?? 'Ask me anything! I can help with questions, writing, analysis, and more.',
-              textAlign: TextAlign.center,
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 14,
-                height: 1.4,
-                color: context.textSecondary,
+            const SizedBox(height: AppDimensions.spacingS),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 320),
+              child: Text(
+                l10n?.aiAssistantWelcome ?? 'Ask me anything! I can help with questions, writing, analysis, and more.',
+                textAlign: TextAlign.center,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 14,
+                  height: 1.4,
+                  color: context.textSecondary,
+                ),
               ),
             ),
             if (!state.isAvailable) ...[
@@ -327,23 +342,51 @@ class _AiAssistantViewState extends State<_AiAssistantView> {
     String label,
     IconData icon,
   ) {
-    return ActionChip(
-      avatar: Icon(icon, size: 16, color: AppColors.primaryOf(context)),
-      label: Text(
-        label,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(fontSize: 13, height: 1.3, color: context.textPrimary),
+    final accent = AppColors.primaryOf(context);
+    final radius = BorderRadius.circular(AppDimensions.radiusFull);
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () {
+          context.read<AiAssistantBloc>().add(SendAiMessage(label));
+        },
+        borderRadius: radius,
+        child: Ink(
+          decoration: BoxDecoration(
+            color: ChatColors.of(context).brandTint(accent),
+            borderRadius: radius,
+          ),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              minHeight: AppDimensions.buttonHeight,
+              maxHeight: AppDimensions.buttonHeight,
+            ),
+            // Row(mainAxisSize.min) keeps the chip compact inside Wrap.
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppDimensions.spacingM,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(icon, size: 16, color: accent),
+                  const SizedBox(width: AppDimensions.spacingXS + 2),
+                  Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 13,
+                      height: 1.3,
+                      color: context.textPrimary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
-      backgroundColor: ChatColors.of(context)
-          .brandTint(AppColors.primaryOf(context)),
-      side: BorderSide(
-        color: AppColors.primaryOf(context).withValues(alpha: 0.2),
-      ),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      onPressed: () {
-        context.read<AiAssistantBloc>().add(SendAiMessage(label));
-      },
     );
   }
 
@@ -370,23 +413,19 @@ class _AiAssistantViewState extends State<_AiAssistantView> {
           Flexible(
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              decoration: BoxDecoration(
-                // Fill shade keeps the white user text at 4.5:1.
-                color: isUser
-                    ? AppColors.primaryFillOf(context)
-                    : context.surfaceColor,
-                borderRadius: BorderRadius.circular(16).copyWith(
-                  topLeft: isUser ? null : const Radius.circular(4),
-                  topRight: isUser ? const Radius.circular(4) : null,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.05),
-                    blurRadius: 4,
-                    offset: const Offset(0, 1),
+              decoration:
+                  chatCardDecoration(
+                    context,
+                    // Fill shade keeps the white user text at 4.5:1.
+                    color: isUser
+                        ? AppColors.primaryFillOf(context)
+                        : context.surfaceColor,
+                  ).copyWith(
+                    borderRadius: BorderRadius.circular(16).copyWith(
+                      topLeft: isUser ? null : const Radius.circular(4),
+                      topRight: isUser ? const Radius.circular(4) : null,
+                    ),
                   ),
-                ],
-              ),
               child: GestureDetector(
                 onLongPress: () => _copyMessage(message.content),
                 child: isUser
@@ -465,8 +504,7 @@ class _AiAssistantViewState extends State<_AiAssistantView> {
           Flexible(
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              decoration: BoxDecoration(
-                color: context.surfaceColor,
+              decoration: chatCardDecoration(context).copyWith(
                 borderRadius: BorderRadius.circular(16)
                     .copyWith(topLeft: const Radius.circular(4)),
               ),
@@ -507,16 +545,17 @@ class _AiAssistantViewState extends State<_AiAssistantView> {
     final l10n = S.of(context);
     final canSend = _canSend(state);
 
+    const noBorder = InputBorder.none;
     return Container(
       padding: EdgeInsets.only(
-        left: 12,
-        right: 12,
-        top: 8,
-        bottom: MediaQuery.of(context).padding.bottom + 8,
+        left: AppDimensions.spacing,
+        right: AppDimensions.spacing,
+        top: AppDimensions.spacingS,
+        bottom: MediaQuery.of(context).padding.bottom + AppDimensions.spacingS,
       ),
       decoration: BoxDecoration(
-        color: context.surfaceColor,
-        border: Border(top: BorderSide(color: AppColors.dividerOf(isDark))),
+        color: context.pageBackground,
+        border: Border(top: BorderSide(color: context.dividerThin, width: 0.5)),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.end,
@@ -526,7 +565,7 @@ class _AiAssistantViewState extends State<_AiAssistantView> {
               constraints: const BoxConstraints(maxHeight: 120),
               decoration: BoxDecoration(
                 color: AppColors.inputBgOf(isDark),
-                borderRadius: BorderRadius.circular(20),
+                borderRadius: BorderRadius.circular(AppDimensions.buttonRadius),
               ),
               child: TextField(
                 controller: _textController,
@@ -537,9 +576,12 @@ class _AiAssistantViewState extends State<_AiAssistantView> {
                 decoration: InputDecoration(
                   hintText: l10n?.aiAssistantWelcome ?? 'Ask anything...',
                   hintStyle: TextStyle(color: context.textSecondary),
-                  border: InputBorder.none,
+                  border: noBorder,
+                  enabledBorder: noBorder,
+                  focusedBorder: noBorder,
+                  disabledBorder: noBorder,
                   contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 16,
+                    horizontal: AppDimensions.spacing,
                     vertical: 10,
                   ),
                 ),
@@ -552,39 +594,54 @@ class _AiAssistantViewState extends State<_AiAssistantView> {
               ),
             ),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: AppDimensions.spacingS),
           if (state.isGenerating)
             IconButton(
               tooltip: l10n?.aiAssistantStopGenerating ?? 'Stop generating',
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(
+                minWidth: AppDimensions.buttonHeight,
+                minHeight: AppDimensions.buttonHeight,
+              ),
               onPressed: () =>
                   context.read<AiAssistantBloc>().add(const StopAiGeneration()),
               icon: Container(
-                width: 32,
-                height: 32,
+                width: AppDimensions.buttonHeight,
+                height: AppDimensions.buttonHeight,
                 decoration: BoxDecoration(
-                  color: AppColors.error,
-                  borderRadius: BorderRadius.circular(16),
+                  color: AppColors.errorFill,
+                  borderRadius: BorderRadius.circular(
+                    AppDimensions.buttonRadius,
+                  ),
                 ),
-                child: const Icon(Icons.stop, color: Colors.white, size: 18),
+                child: const Icon(Icons.stop, color: Colors.white, size: 20),
               ),
             )
           else
             IconButton(
               tooltip: l10n?.commonSend ?? 'Send',
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(
+                minWidth: AppDimensions.buttonHeight,
+                minHeight: AppDimensions.buttonHeight,
+              ),
               onPressed: canSend ? _sendMessage : null,
               icon: Container(
-                width: 32,
-                height: 32,
+                width: AppDimensions.buttonHeight,
+                height: AppDimensions.buttonHeight,
                 decoration: BoxDecoration(
                   color: canSend
                       ? AppColors.primaryFillOf(context)
-                      : Colors.grey,
-                  borderRadius: BorderRadius.circular(16),
+                      : AppColors.primaryFillOf(context)
+                            .withValues(alpha: 0.35),
+                  borderRadius: BorderRadius.circular(
+                    AppDimensions.buttonRadius,
+                  ),
                 ),
                 child: const Icon(
                   Icons.arrow_upward,
                   color: Colors.white,
-                  size: 18,
+                  size: 20,
                 ),
               ),
             ),
@@ -620,15 +677,26 @@ class _AiAssistantViewState extends State<_AiAssistantView> {
     showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(l10n?.aiAssistantClearHistory ?? 'Clear History'),
+        backgroundColor: dialogContext.surfaceColor,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppDimensions.dialogRadius),
+        ),
+        title: Text(
+          l10n?.aiAssistantClearHistory ?? 'Clear History',
+          style: TextStyle(color: dialogContext.textPrimary),
+        ),
         content: Text(
           l10n?.aiAssistantClearHistoryConfirm ??
               'Are you sure you want to clear all chat history?',
+          style: TextStyle(color: dialogContext.textSecondary),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: Text(l10n?.commonCancel ?? 'Cancel'),
+            child: Text(
+              l10n?.commonCancel ?? 'Cancel',
+              style: TextStyle(color: dialogContext.textSecondary),
+            ),
           ),
           TextButton(
             onPressed: () {
@@ -638,12 +706,8 @@ class _AiAssistantViewState extends State<_AiAssistantView> {
             child: Text(
               l10n?.commonDelete ?? 'Delete',
               style: TextStyle(
-                color: ChatContrast.onTint(
-                  AppColors.error,
-                  [Theme.of(dialogContext).colorScheme.surface],
-                  dark: Theme.of(dialogContext).brightness == Brightness.dark,
-                  alpha: 0,
-                ),
+                color: AppColors.errorTextOf(dialogContext),
+                fontWeight: FontWeight.w600,
               ),
             ),
           ),
