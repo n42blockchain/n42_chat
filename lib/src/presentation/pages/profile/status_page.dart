@@ -1,10 +1,16 @@
 import 'package:flutter/material.dart';
 
 import '../../../../l10n/app_localizations.dart';
-import '../../../core/theme/app_icons.dart';
+import '../../../core/extensions/context_extension.dart';
+import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_dimensions.dart';
+import '../../../core/theme/app_icons.dart';
+import '../../widgets/common/dialog_controller_scope.dart';
+import '../../widgets/common/me_style_widgets.dart';
+import '../../widgets/common/n42_app_bar.dart';
+import '../../widgets/common/n42_button.dart';
 
-/// Status setting page (WeChat-style)
+/// Status setting page, following the Me V3 card / icon-box template.
 class StatusPage extends StatefulWidget {
   final String? currentStatus;
 
@@ -15,14 +21,6 @@ class StatusPage extends StatefulWidget {
 }
 
 class _StatusPageState extends State<StatusPage> {
-  final TextEditingController _customController = TextEditingController();
-
-  @override
-  void dispose() {
-    _customController.dispose();
-    super.dispose();
-  }
-
   List<StatusCategory> _getCategories(BuildContext context) {
     final s = S.of(context);
     return [
@@ -183,216 +181,135 @@ class _StatusPageState extends State<StatusPage> {
   Widget build(BuildContext context) {
     final categories = _getCategories(context);
     return Scaffold(
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            // Darkened from 0xFF8B9A6B / 0xFFB5A87A so white labels on the
-            // 15% white cards reach 4.5:1 (was 2.0-2.5:1).
-            colors: [Color(0xFF4F583C), Color(0xFF5D5434)],
+      backgroundColor: context.pageBackground,
+      appBar: N42AppBar(
+        title: S.of(context)?.profileSetStatus ?? 'Set Status',
+        leading: IconButton(
+          icon: Icon(
+            AppIcons.close,
+            color: context.textPrimary,
+            size: AppDimensions.iconSizeSmall,
           ),
+          tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+          constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+          splashRadius: 22,
+          onPressed: () => Navigator.pop(context),
         ),
-        child: SafeArea(
-          child: Column(
-            children: [
-              _buildHeader(),
-              Expanded(
-                child: SingleChildScrollView(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _buildCustomInput(),
-                      ...categories.map((category) => _buildCategory(category)),
-                      const SizedBox(height: 40),
-                    ],
-                  ),
-                ),
-              ),
+      ),
+      body: SafeArea(
+        child: ListView(
+          padding: mePagePadding,
+          children: [
+            _buildSubtitle(context),
+            const SizedBox(height: AppDimensions.spacingM),
+            _buildCustomInput(context),
+            const SizedBox(height: AppDimensions.spacingM),
+            for (final category in categories) ...[
+              meSectionTitle(context, category.title),
+              const SizedBox(height: AppDimensions.spacingS),
+              _buildCategory(context, category),
+              const SizedBox(height: AppDimensions.spacingM),
             ],
-          ),
+          ],
         ),
       ),
     );
   }
 
-  Widget _buildHeader() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppDimensions.spacing,
-        vertical: AppDimensions.spacingS,
-      ),
-      child: Row(
-        children: [
-          IconButton(
-            icon: const Icon(AppIcons.close, color: Colors.white, size: 28),
-            tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-            splashRadius: 22,
-            onPressed: () => Navigator.pop(context),
-          ),
-          Expanded(
-            child: Column(
-              children: [
-                Text(
-                  S.of(context)?.profileSetStatus ?? 'Set Status',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w600,
-                    height: 1.3,
-                    color: Colors.white,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  S.of(context)?.profileVisibleToFriends24h ??
-                      'Visible to friends for 24 hours',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 12,
-                    height: 1.3,
-                    color: Colors.white.withValues(alpha: 0.9),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 28),
-        ],
-      ),
+  Widget _buildSubtitle(BuildContext context) {
+    return Text(
+      S.of(context)?.profileVisibleToFriends24h ??
+          'Visible to friends for 24 hours',
+      textAlign: TextAlign.center,
+      style: TextStyle(fontSize: 13, height: 1.3, color: context.textSecondary),
     );
   }
 
-  Widget _buildCustomInput() {
-    return Container(
-      margin: const EdgeInsets.all(AppDimensions.spacing),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(AppDimensions.radiusL),
-      ),
-      // The whole card is the target (was only the 40pt row inside it).
-      child: Material(
-        type: MaterialType.transparency,
-        child: InkWell(
-          onTap: () => _showCustomStatusDialog(),
-          borderRadius: BorderRadius.circular(AppDimensions.radiusL),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppDimensions.spacingL,
-              vertical: AppDimensions.spacingXL,
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.6),
-                      width: 2,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: AppDimensions.spacingM),
-                Text(
-                  S.of(context)?.profileWriteStatus ?? 'Write Status',
-                  style: TextStyle(
-                    fontSize: 16,
-                    color: Colors.white.withValues(alpha: 0.9),
-                  ),
-                ),
-              ],
-            ),
+  Widget _buildCustomInput(BuildContext context) {
+    return meGroupCard(
+      context,
+      children: [
+        meMenuItem(
+          context,
+          icon: Icons.edit_outlined,
+          title: S.of(context)?.profileWriteStatus ?? 'Write Status',
+          onTap: _showCustomStatusDialog,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildCategory(BuildContext context, StatusCategory category) {
+    const columns = 5;
+    return meGroupCard(
+      context,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppDimensions.spacingS,
+            vertical: AppDimensions.spacingM,
+          ),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final itemWidth = constraints.maxWidth / columns;
+              return Wrap(
+                spacing: 0,
+                runSpacing: AppDimensions.spacingS,
+                children: category.items
+                    .map(
+                      (item) => SizedBox(
+                        width: itemWidth,
+                        child: _buildStatusItem(context, item),
+                      ),
+                    )
+                    .toList(),
+              );
+            },
           ),
         ),
-      ),
+      ],
     );
   }
 
-  Widget _buildCategory(StatusCategory category) {
-    return Container(
-      margin: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(AppDimensions.radiusL),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-            child: Text(
-              category.title,
-              style: TextStyle(
-                fontSize: 14,
-                color: Colors.white.withValues(alpha: 0.9),
-              ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(8, 0, 8, 16),
-            child: Wrap(
-              spacing: 0,
-              runSpacing: 8,
-              children: category.items
-                  .map((item) => _buildStatusItem(item))
-                  .toList(),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildStatusItem(StatusItem item) {
+  Widget _buildStatusItem(BuildContext context, StatusItem item) {
     final isSelected = widget.currentStatus == item.text;
+    final primary = AppColors.primaryOf(context);
+    final fill = AppColors.primaryFillOf(context);
 
-    // Transparent Material so the ink shows above the gradient.
     return Material(
-      type: MaterialType.transparency,
+      color: Colors.transparent,
       child: InkWell(
-        onTap: () {
-          Navigator.pop(context, item.text);
-        },
-        borderRadius: BorderRadius.circular(AppDimensions.radiusM),
-        child: Container(
-          width: (MediaQuery.of(context).size.width - 32 - 16) / 5,
+        onTap: () => Navigator.pop(context, item.text),
+        borderRadius: BorderRadius.circular(AppDimensions.radiusL),
+        child: Padding(
           padding: const EdgeInsets.symmetric(vertical: AppDimensions.spacingS),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: isSelected
-                    ? BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.3),
+              isSelected
+                  ? Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: fill,
                         borderRadius: BorderRadius.circular(
-                          AppDimensions.radiusM,
+                          AppDimensions.radiusL,
                         ),
-                      )
-                    : null,
-                child: Icon(item.icon, color: Colors.white, size: 28),
-              ),
+                      ),
+                      child: Icon(item.icon, color: Colors.white, size: 20),
+                    )
+                  : meIconBox(context, item.icon),
               const SizedBox(height: 6),
               Text(
                 item.text,
                 textAlign: TextAlign.center,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
                   height: 1.3,
-                  fontWeight: FontWeight.w500,
-                  color: Colors.white,
+                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                  color: isSelected ? primary : context.textPrimary,
                 ),
               ),
             ],
@@ -403,35 +320,46 @@ class _StatusPageState extends State<StatusPage> {
   }
 
   void _showCustomStatusDialog() {
+    final controller = TextEditingController();
     showDialog<void>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(S.of(context)?.profileWriteStatus ?? 'Write Status'),
-        content: TextField(
-          controller: _customController,
-          autofocus: true,
-          maxLength: 20,
-          decoration: InputDecoration(
-            hintText:
-                S.of(context)?.profileEnterYourStatus ?? 'Enter your status...',
-            border: InputBorder.none,
+      builder: (dialogContext) => DialogControllerScope(
+        controllers: [controller],
+        child: AlertDialog(
+          backgroundColor: dialogContext.surfaceColor,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppDimensions.dialogRadius),
           ),
+          title: Text(S.of(context)?.profileWriteStatus ?? 'Write Status'),
+          content: TextField(
+            controller: controller,
+            autofocus: true,
+            maxLength: 20,
+            decoration: InputDecoration(
+              hintText:
+                  S.of(context)?.profileEnterYourStatus ??
+                  'Enter your status...',
+              border: InputBorder.none,
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text(S.of(context)?.commonCancel ?? 'Cancel'),
+            ),
+            N42Button.primary(
+              expanded: false,
+              size: N42ButtonSize.small,
+              text: S.of(context)?.profileOk ?? 'OK',
+              onPressed: () {
+                final value = controller.text.trim();
+                if (value.isEmpty) return;
+                Navigator.pop(dialogContext);
+                Navigator.pop(context, value);
+              },
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(S.of(context)?.commonCancel ?? 'Cancel'),
-          ),
-          TextButton(
-            onPressed: () {
-              if (_customController.text.trim().isNotEmpty) {
-                Navigator.pop(ctx);
-                Navigator.pop(context, _customController.text.trim());
-              }
-            },
-            child: Text(S.of(context)?.profileOk ?? 'OK'),
-          ),
-        ],
       ),
     );
   }
