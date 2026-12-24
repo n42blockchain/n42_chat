@@ -18,6 +18,7 @@ class ChatFilterChip extends StatelessWidget {
     required this.label,
     required this.selected,
     this.onSelected,
+    this.emoji,
   });
 
   static const double minChipWidth = 72;
@@ -25,6 +26,9 @@ class ChatFilterChip extends StatelessWidget {
   final String label;
   final bool selected;
   final ValueChanged<bool>? onSelected;
+
+  /// 可选的前置表情图标（如贴纸分类）。
+  final String? emoji;
 
   @override
   Widget build(BuildContext context) {
@@ -61,6 +65,10 @@ class ChatFilterChip extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
+                    if (emoji != null) ...[
+                      Text(emoji!, style: const TextStyle(fontSize: 16)),
+                      const SizedBox(width: AppDimensions.spacingXS),
+                    ],
                     Text(
                       label,
                       textAlign: TextAlign.center,

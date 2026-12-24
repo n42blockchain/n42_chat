@@ -10,12 +10,14 @@ import '../../../core/di/injection.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/services/ai_sticker_service.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/chat_contrast.dart';
+import '../../../core/theme/app_dimensions.dart';
+import '../../../core/theme/app_icons.dart';
+import '../../../core/theme/chat_card_decoration.dart';
 import '../../../domain/entities/sticker_pack_entity.dart';
 import '../../../domain/repositories/sticker_repository.dart';
+import '../../widgets/common/common_widgets.dart';
 import 'ai_sticker_generate_page.dart';
 import 'custom_sticker_pack_page.dart';
-import '../../../core/theme/app_dimensions.dart';
 
 /// 贴纸商店页面
 class StickerStorePage extends StatefulWidget {
@@ -96,25 +98,45 @@ class _StickerStorePageState extends State<StickerStorePage>
     final s = S.of(context);
     final name = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(s?.ui3StickerNewPack ?? 'New sticker pack'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          decoration: InputDecoration(
-            hintText: s?.ui3StickerPackName ?? 'Pack name',
+      builder: (ctx) => DialogControllerScope(
+        controllers: [controller],
+        child: AlertDialog(
+          backgroundColor: ctx.surfaceColor,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppDimensions.dialogRadius),
           ),
+          title: Text(
+            s?.ui3StickerNewPack ?? 'New sticker pack',
+            style: TextStyle(color: ctx.textPrimary),
+          ),
+          content: TextField(
+            controller: controller,
+            autofocus: true,
+            decoration: InputDecoration(
+              hintText: s?.ui3StickerPackName ?? 'Pack name',
+              border: const OutlineInputBorder(),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(
+                s?.commonCancel ?? 'Cancel',
+                style: TextStyle(color: ctx.textSecondary),
+              ),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, controller.text.trim()),
+              child: Text(
+                s?.ui3StickerCreate ?? 'Create',
+                style: TextStyle(
+                  color: AppColors.primaryOnTintOf(ctx),
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(s?.commonCancel ?? 'Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, controller.text.trim()),
-            child: Text(s?.ui3StickerCreate ?? 'Create'),
-          ),
-        ],
       ),
     );
     if (name == null || name.isEmpty || !mounted) return;
@@ -175,28 +197,32 @@ class _StickerStorePageState extends State<StickerStorePage>
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(s?.ui3StickerRemovePackTitle ?? 'Remove Sticker Pack'),
+        backgroundColor: ctx.surfaceColor,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppDimensions.dialogRadius),
+        ),
+        title: Text(
+          s?.ui3StickerRemovePackTitle ?? 'Remove Sticker Pack',
+          style: TextStyle(color: ctx.textPrimary),
+        ),
         content: Text(
           s?.ui3StickerRemovePackConfirm(pack.name) ??
               'Remove "${pack.name}" from your stickers?',
+          style: TextStyle(color: ctx.textSecondary),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: Text(s?.commonCancel ?? 'Cancel'),
+            child: Text(
+              s?.commonCancel ?? 'Cancel',
+              style: TextStyle(color: ctx.textSecondary),
+            ),
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
             child: Text(
               s?.commonRemove ?? 'Remove',
-              style: TextStyle(
-                color: ChatContrast.onTint(
-                  AppColors.error,
-                  [Theme.of(ctx).colorScheme.surface],
-                  dark: Theme.of(ctx).brightness == Brightness.dark,
-                  alpha: 0,
-                ),
-              ),
+              style: TextStyle(color: AppColors.errorTextOf(ctx)),
             ),
           ),
         ],
@@ -228,6 +254,8 @@ class _StickerStorePageState extends State<StickerStorePage>
   Widget build(BuildContext context) {
     final isDark = context.isDarkMode;
 
+    final accent = AppColors.primaryOf(context);
+
     return Scaffold(
       backgroundColor: context.pageBackground,
       appBar: AppBar(
@@ -235,8 +263,26 @@ class _StickerStorePageState extends State<StickerStorePage>
           S.of(context)?.profileStickers ?? 'Stickers',
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: 17,
+            height: 1.3,
+            fontWeight: FontWeight.w600,
+            color: context.textPrimary,
+          ),
         ),
         backgroundColor: context.navBarColor,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        leading: IconButton(
+          icon: Icon(
+            AppIcons.back,
+            color: context.textPrimary,
+            size: AppDimensions.iconSizeSmall,
+          ),
+          constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+          tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+          onPressed: () => Navigator.of(context).pop(),
+        ),
         actions: [
           IconButton(
             key: const ValueKey('sticker_store_subscriptions'),
@@ -281,9 +327,17 @@ class _StickerStorePageState extends State<StickerStorePage>
         ],
         bottom: TabBar(
           controller: _tabController,
+          // V3 elevFlat：不画默认 1px 深色分割线。
+          dividerHeight: 0,
+          indicatorColor: accent,
+          indicatorWeight: 2,
           labelColor: AppColors.primaryOnTintOf(context),
           unselectedLabelColor: context.textSecondary,
-          indicatorColor: AppColors.primaryOf(context),
+          labelStyle: const TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w600,
+          ),
+          unselectedLabelStyle: const TextStyle(fontSize: 15),
           tabs: [
             Tab(text: S.of(context)?.ui3StickerStoreTab ?? 'Store'),
             Tab(text: S.of(context)?.ui3StickerMyStickersTab ?? 'My Stickers'),
@@ -291,7 +345,16 @@ class _StickerStorePageState extends State<StickerStorePage>
         ),
       ),
       body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
+          ? Center(
+              child: SizedBox(
+                width: 32,
+                height: 32,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  valueColor: AlwaysStoppedAnimation<Color>(accent),
+                ),
+              ),
+            )
           : TabBarView(
               controller: _tabController,
               children: [_buildStoreTab(isDark), _buildMyStickersTab(isDark)],
@@ -303,7 +366,7 @@ class _StickerStorePageState extends State<StickerStorePage>
     return Column(
       children: [
         // 分类标签
-        _buildCategoryTabs(isDark),
+        _buildCategoryTabs(),
 
         // 贴纸包列表
         Expanded(child: _buildStoreList(isDark)),
@@ -311,89 +374,43 @@ class _StickerStorePageState extends State<StickerStorePage>
     );
   }
 
-  Widget _buildCategoryTabs(bool isDark) {
+  Widget _buildCategoryTabs() {
     return Container(
-      height: 44,
-      color: context.surfaceColor,
-      child: ListView.builder(
+      height: AppDimensions.buttonHeight + AppDimensions.spacingM * 2,
+      color: context.pageBackground,
+      child: ListView.separated(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: AppDimensions.spacingS),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppDimensions.spacing,
+          vertical: AppDimensions.spacingM,
+        ),
         itemCount: _categories.length + 1,
+        separatorBuilder: (_, _) =>
+            const SizedBox(width: AppDimensions.spacingS),
         itemBuilder: (context, index) {
+          final String label;
+          final String emoji;
+          final bool selected;
+          final VoidCallback onTap;
           if (index == 0) {
-            return _buildCategoryChip(
-              S.of(context)?.commonAll ?? 'All',
-              '🌟',
-              _selectedCategory == null,
-              () => setState(() => _selectedCategory = null),
-              isDark,
-            );
+            label = S.of(context)?.commonAll ?? 'All';
+            emoji = '🌟';
+            selected = _selectedCategory == null;
+            onTap = () => setState(() => _selectedCategory = null);
+          } else {
+            final category = _categories[index - 1];
+            label = category.name;
+            emoji = category.icon ?? '📦';
+            selected = _selectedCategory == category.id;
+            onTap = () => setState(() => _selectedCategory = category.id);
           }
-
-          final category = _categories[index - 1];
-          return _buildCategoryChip(
-            category.name,
-            category.icon ?? '📦',
-            _selectedCategory == category.id,
-            () => setState(() => _selectedCategory = category.id),
-            isDark,
+          return ChatFilterChip(
+            label: label,
+            emoji: emoji,
+            selected: selected,
+            onSelected: (_) => onTap(),
           );
         },
-      ),
-    );
-  }
-
-  Widget _buildCategoryChip(
-    String label,
-    String icon,
-    bool isSelected,
-    VoidCallback onTap,
-    bool isDark,
-  ) {
-    // The 6pt vertical padding is inside the tap target so the whole 44pt bar
-    // height is hittable; transparent Material keeps the ripple visible.
-    return Material(
-      type: MaterialType.transparency,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(AppDimensions.radiusXL),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppDimensions.spacingXS,
-            vertical: 6,
-          ),
-          // Ink paints the chip fill on the Material so the ripple shows.
-          child: Ink(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppDimensions.spacingM,
-            ),
-            decoration: BoxDecoration(
-              color: isSelected
-                  ? AppColors.primaryOf(context).withValues(alpha: 0.18)
-                  : AppColors.inputBgOf(isDark),
-              borderRadius: BorderRadius.circular(AppDimensions.radiusXL),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(icon, style: const TextStyle(fontSize: 16)),
-                const SizedBox(width: AppDimensions.spacingXS),
-                Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 13,
-                    height: 1.3,
-                    color: isSelected
-                        ? AppColors.primaryOnTintOf(context)
-                        : context.textPrimary,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
       ),
     );
   }
@@ -419,29 +436,21 @@ class _StickerStorePageState extends State<StickerStorePage>
     }).toList();
 
     if (filteredPacks.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              Icons.emoji_emotions_outlined,
-              size: 64,
-              color: AppColors.textTertiaryOf(isDark),
-            ),
-            const SizedBox(height: AppDimensions.spacing),
-            Text(
-              S.of(context)?.ui3StickerNoneFound ?? 'No stickers found',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(height: 1.3, color: context.textSecondary),
-            ),
-          ],
-        ),
+      return N42EmptyState(
+        icon: Icons.emoji_emotions_outlined,
+        iconSize: 64,
+        iconColor: context.textTertiary,
+        title: S.of(context)?.ui3StickerNoneFound ?? 'No stickers found',
       );
     }
 
     return ListView.builder(
-      padding: const EdgeInsets.all(AppDimensions.spacingS),
+      padding: EdgeInsets.fromLTRB(
+        AppDimensions.spacing,
+        AppDimensions.spacingXS,
+        AppDimensions.spacing,
+        AppDimensions.spacing + MediaQuery.paddingOf(context).bottom,
+      ),
       itemCount: filteredPacks.length,
       itemBuilder: (context, index) {
         final pack = filteredPacks[index];
@@ -452,182 +461,183 @@ class _StickerStorePageState extends State<StickerStorePage>
   }
 
   Widget _buildPackCard(StickerPack pack, bool isInstalled, bool isDark) {
-    return Card(
-      margin: const EdgeInsets.symmetric(vertical: AppDimensions.spacingXS),
-      color: context.surfaceColor,
-      child: Padding(
-        padding: const EdgeInsets.all(AppDimensions.spacingM),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // 头部信息
-            Row(
-              children: [
-                // 贴纸包图标
-                Container(
-                  width: 48,
-                  height: 48,
-                  decoration: BoxDecoration(
-                    color: AppColors.placeholderOf(isDark),
-                    borderRadius: BorderRadius.circular(AppDimensions.radiusM),
-                  ),
-                  child: Center(
-                    child: pack.stickers.isNotEmpty
-                        ? Text(
-                            pack.stickers.first.emoji ?? '📦',
-                            style: const TextStyle(fontSize: 28),
-                          )
-                        : const Icon(Icons.emoji_emotions),
-                  ),
-                ),
-                const SizedBox(width: AppDimensions.spacingM),
+    final accent = AppColors.primaryOf(context);
 
-                // 名称和描述
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppDimensions.spacingXS),
+      child: Material(
+        type: MaterialType.transparency,
+        child: Ink(
+          decoration: chatCardDecoration(context),
+          child: Padding(
+            padding: const EdgeInsets.all(AppDimensions.spacing),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // 头部信息
+                Row(
+                  children: [
+                    // 贴纸包图标
+                    Container(
+                      width: 48,
+                      height: 48,
+                      decoration: BoxDecoration(
+                        color: accent.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(
+                          AppDimensions.radiusM,
+                        ),
+                      ),
+                      child: Center(
+                        child: pack.stickers.isNotEmpty
+                            ? Text(
+                                pack.stickers.first.emoji ?? '📦',
+                                style: const TextStyle(fontSize: 28),
+                              )
+                            : const Icon(Icons.emoji_emotions),
+                      ),
+                    ),
+                    const SizedBox(width: AppDimensions.spacingM),
+
+                    // 名称和描述
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Flexible(
-                            child: Text(
-                              pack.name,
+                          Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  pack.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                    height: 1.3,
+                                    color: AppColors.textPrimaryOf(isDark),
+                                  ),
+                                ),
+                              ),
+                              if (pack.isOfficial) ...[
+                                const SizedBox(width: AppDimensions.spacingXS),
+                                Icon(
+                                  Icons.verified,
+                                  size: 16,
+                                  color: AppColors.primaryOf(context),
+                                ),
+                              ],
+                            ],
+                          ),
+                          if (pack.author != null)
+                            Text(
+                              S.of(context)?.ui3StickerByAuthor(pack.author!) ??
+                                  'by ${pack.author}',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                fontWeight: FontWeight.w600,
+                                fontSize: 12,
                                 height: 1.3,
-                                color: AppColors.textPrimaryOf(isDark),
+                                color: context.textSecondary,
                               ),
                             ),
-                          ),
-                          if (pack.isOfficial) ...[
-                            const SizedBox(width: AppDimensions.spacingXS),
-                            Icon(
-                              Icons.verified,
-                              size: 16,
-                              color: AppColors.primaryOf(context),
-                            ),
-                          ],
                         ],
                       ),
-                      if (pack.author != null)
-                        Text(
-                          S.of(context)?.ui3StickerByAuthor(pack.author!) ??
-                              'by ${pack.author}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 12,
-                            height: 1.3,
-                            color: context.textSecondary,
+                    ),
+
+                    // 自定义包：管理（增删贴纸/改名/删包）
+                    if (pack.source == StickerPackSource.custom)
+                      _buildSecondaryButton(
+                        S.of(context)?.ui3StickerManage ?? 'Manage',
+                        () => _openCustomPack(pack.id),
+                      )
+                    // 安装/已安装按钮
+                    else if (isInstalled)
+                      _buildSecondaryButton(
+                        S.of(context)?.commonRemove ?? 'Remove',
+                        () => _uninstallPack(pack),
+                      )
+                    else
+                      N42Button.primary(
+                        text: S.of(context)?.commonAdd ?? 'Add',
+                        size: N42ButtonSize.small,
+                        expanded: false,
+                        isLoading: _installingIds.contains(pack.id),
+                        onPressed: () => _installPack(pack),
+                      ),
+                  ],
+                ),
+
+                const SizedBox(height: AppDimensions.spacingM),
+
+                // 贴纸预览
+                SizedBox(
+                  height: 56,
+                  child: ListView.builder(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: pack.previewStickers.length,
+                    itemBuilder: (context, index) {
+                      final sticker = pack.previewStickers[index];
+                      return Container(
+                        width: 48,
+                        height: 48,
+                        margin: const EdgeInsets.only(
+                          right: AppDimensions.spacingS,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.placeholderOf(isDark),
+                          borderRadius: BorderRadius.circular(
+                            AppDimensions.radiusM,
                           ),
                         ),
-                    ],
+                        child: StickerThumb(sticker: sticker),
+                      );
+                    },
                   ),
                 ),
 
-                // 自定义包：管理（增删贴纸/改名/删包）
-                if (pack.source == StickerPackSource.custom)
-                  OutlinedButton(
-                    onPressed: () => _openCustomPack(pack.id),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: context.textPrimary,
-                      side: BorderSide(color: context.dividerColor),
-                    ),
-                    child: Text(S.of(context)?.ui3StickerManage ?? 'Manage'),
-                  )
-                // 安装/已安装按钮
-                else if (isInstalled)
-                  OutlinedButton(
-                    onPressed: () => _uninstallPack(pack),
-                    style: OutlinedButton.styleFrom(
-                      // V3 Secondary：中性描边 + textSecondary 文字。
-                      foregroundColor: context.textSecondary,
-                      side: BorderSide(color: context.dividerColor),
-                    ),
-                    child: Text(S.of(context)?.commonRemove ?? 'Remove'),
-                  )
-                else
-                  ElevatedButton(
-                    onPressed: _installingIds.contains(pack.id)
-                        ? null
-                        : () => _installPack(pack),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primaryFillOf(context),
-                      foregroundColor: Colors.white,
-                    ),
-                    child: Text(S.of(context)?.commonAdd ?? 'Add'),
-                  ),
-              ],
-            ),
-
-            const SizedBox(height: AppDimensions.spacingM),
-
-            // 贴纸预览
-            SizedBox(
-              height: 56,
-              child: ListView.builder(
-                scrollDirection: Axis.horizontal,
-                itemCount: pack.previewStickers.length,
-                itemBuilder: (context, index) {
-                  final sticker = pack.previewStickers[index];
-                  return Container(
-                    width: 48,
-                    height: 48,
-                    margin: const EdgeInsets.only(
-                      right: AppDimensions.spacingS,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.placeholderOf(isDark),
-                      borderRadius: BorderRadius.circular(
-                        AppDimensions.radiusM,
+                // 统计信息
+                Row(
+                  children: [
+                    if (pack.downloadCount > 0) ...[
+                      Icon(
+                        Icons.download,
+                        size: 14,
+                        color: context.textSecondary,
                       ),
-                    ),
-                    child: StickerThumb(sticker: sticker),
-                  );
-                },
-              ),
-            ),
-
-            // 统计信息
-            Row(
-              children: [
-                if (pack.downloadCount > 0) ...[
-                  Icon(Icons.download, size: 14, color: context.textSecondary),
-                  const SizedBox(width: AppDimensions.spacingXS),
-                  Text(
-                    '${pack.downloadCount}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 12,
-                      height: 1.3,
+                      const SizedBox(width: AppDimensions.spacingXS),
+                      Text(
+                        '${pack.downloadCount}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12,
+                          height: 1.3,
+                          color: context.textSecondary,
+                        ),
+                      ),
+                      const SizedBox(width: AppDimensions.spacing),
+                    ],
+                    Icon(
+                      Icons.emoji_emotions_outlined,
+                      size: 14,
                       color: context.textSecondary,
                     ),
-                  ),
-                  const SizedBox(width: AppDimensions.spacing),
-                ],
-                Icon(
-                  Icons.emoji_emotions_outlined,
-                  size: 14,
-                  color: context.textSecondary,
-                ),
-                const SizedBox(width: AppDimensions.spacingXS),
-                Text(
-                  S.of(context)?.ui3StickerCount(pack.stickerCount) ??
-                      '${pack.stickerCount} stickers',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 12,
-                    height: 1.3,
-                    color: context.textSecondary,
-                  ),
+                    const SizedBox(width: AppDimensions.spacingXS),
+                    Text(
+                      S.of(context)?.ui3StickerCount(pack.stickerCount) ??
+                          '${pack.stickerCount} stickers',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        height: 1.3,
+                        color: context.textSecondary,
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -635,62 +645,49 @@ class _StickerStorePageState extends State<StickerStorePage>
 
   Widget _buildMyStickersTab(bool isDark) {
     if (_installedPacks.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              Icons.emoji_emotions_outlined,
-              size: 64,
-              color: AppColors.textTertiaryOf(isDark),
-            ),
-            const SizedBox(height: AppDimensions.spacing),
-            Text(
-              S.of(context)?.ui3StickerNoneInstalled ?? 'No stickers installed',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 16,
-                height: 1.3,
-                color: context.textSecondary,
-              ),
-            ),
-            const SizedBox(height: AppDimensions.spacingS),
-            Text(
-              S.of(context)?.ui3StickerGetFromStore ??
-                  'Get stickers from the store',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 13,
-                height: 1.3,
-                color: context.textSecondary,
-              ),
-            ),
-            const SizedBox(height: AppDimensions.spacingXL),
-            ElevatedButton.icon(
-              onPressed: () => _tabController.animateTo(0),
-              icon: const Icon(Icons.store),
-              label: Text(
-                S.of(context)?.ui3StickerBrowseStore ?? 'Browse Store',
-              ),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primaryFillOf(context),
-                foregroundColor: Colors.white,
-              ),
-            ),
-          ],
-        ),
+      return N42EmptyState(
+        icon: Icons.emoji_emotions_outlined,
+        iconSize: 64,
+        iconColor: context.textTertiary,
+        title:
+            S.of(context)?.ui3StickerNoneInstalled ?? 'No stickers installed',
+        description:
+            S.of(context)?.ui3StickerGetFromStore ??
+            'Get stickers from the store',
+        buttonText: S.of(context)?.ui3StickerBrowseStore ?? 'Browse Store',
+        onButtonPressed: () => _tabController.animateTo(0),
       );
     }
 
     return ListView.builder(
-      padding: const EdgeInsets.all(AppDimensions.spacingS),
+      padding: EdgeInsets.fromLTRB(
+        AppDimensions.spacing,
+        AppDimensions.spacingXS,
+        AppDimensions.spacing,
+        AppDimensions.spacing + MediaQuery.paddingOf(context).bottom,
+      ),
       itemCount: _installedPacks.length,
       itemBuilder: (context, index) {
         final pack = _installedPacks[index];
         return _buildPackCard(pack, true, isDark);
       },
+    );
+  }
+
+  /// V3 次级按钮：中性描边 + 主文字色，44pt 高、12pt 圆角。
+  Widget _buildSecondaryButton(String label, VoidCallback onPressed) {
+    return OutlinedButton(
+      onPressed: onPressed,
+      style: OutlinedButton.styleFrom(
+        foregroundColor: context.textPrimary,
+        side: BorderSide(color: context.dividerColor),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppDimensions.buttonRadius),
+        ),
+        minimumSize: const Size(44, AppDimensions.buttonHeight),
+        padding: const EdgeInsets.symmetric(horizontal: AppDimensions.spacingM),
+      ),
+      child: Text(label),
     );
   }
 }
