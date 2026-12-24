@@ -7150,9 +7150,6 @@ class SRu extends S {
   String get ui3AuthWalletUnavailable => 'Кошелёк недоступен';
 
   @override
-  String get ui3ProfileSubscriptions => 'Подписки';
-
-  @override
   String get ui3ProfileBuySellCrypto => 'Купить / продать криптовалюту';
 
   @override
@@ -7398,72 +7395,6 @@ class SRu extends S {
   @override
   String get ui3WalletManagedInMainApp =>
       'Кошелёк управляется в основном приложении';
-
-  @override
-  String ui3CreatorPlans(Object name) {
-    return '$name · Тарифы';
-  }
-
-  @override
-  String get ui3NewPlan => 'Новый тариф';
-
-  @override
-  String get ui3MySubscriptions => 'Мои подписки';
-
-  @override
-  String get ui3AvailablePlans => 'Доступные тарифы';
-
-  @override
-  String get ui3NoPlansYet =>
-      'Тарифов пока нет · нажмите «Новый тариф», чтобы создать';
-
-  @override
-  String ui3DaysLeft(Object days) {
-    return 'Осталось $days дн.';
-  }
-
-  @override
-  String get ui3SubscriptionCancelled => 'Отменена';
-
-  @override
-  String get ui3AutoRenewOn => 'Автопродление: вкл.';
-
-  @override
-  String get ui3AutoRenewOff => 'Автопродление: выкл.';
-
-  @override
-  String get ui3CancelSubscriptionTitle => 'Отменить подписку?';
-
-  @override
-  String ui3CancelSubscriptionConfirm(Object name) {
-    return 'Ваша подписка на $name будет действовать до окончания срока и не продлится.';
-  }
-
-  @override
-  String get ui3Subscribe => 'Подписаться';
-
-  @override
-  String ui3SubscribedTo(Object name) {
-    return 'Вы подписались на $name';
-  }
-
-  @override
-  String get ui3PlanPriceLabel => 'Цена (например, 9.9 USDT)';
-
-  @override
-  String get ui3PlanDescriptionLabel => 'Описание (необязательно)';
-
-  @override
-  String get ui3PlanBenefitsLabel => 'Преимущества (через запятую)';
-
-  @override
-  String get ui3PlanPeriod => 'Период:';
-
-  @override
-  String get ui3Monthly => 'Ежемесячно';
-
-  @override
-  String get ui3Yearly => 'Ежегодно';
 
   @override
   String get ui3SaveRemarkFailed => 'Не удалось сохранить заметку';

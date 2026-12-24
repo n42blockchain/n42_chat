@@ -7163,9 +7163,6 @@ class SPl extends S {
   String get ui3AuthWalletUnavailable => 'Portfel jest niedostępny';
 
   @override
-  String get ui3ProfileSubscriptions => 'Subskrypcje';
-
-  @override
   String get ui3ProfileBuySellCrypto => 'Kup / sprzedaj krypto';
 
   @override
@@ -7411,72 +7408,6 @@ class SPl extends S {
   @override
   String get ui3WalletManagedInMainApp =>
       'Portfel jest zarządzany w aplikacji głównej';
-
-  @override
-  String ui3CreatorPlans(Object name) {
-    return '$name · Plany';
-  }
-
-  @override
-  String get ui3NewPlan => 'Nowy plan';
-
-  @override
-  String get ui3MySubscriptions => 'Moje subskrypcje';
-
-  @override
-  String get ui3AvailablePlans => 'Dostępne plany';
-
-  @override
-  String get ui3NoPlansYet =>
-      'Brak planów · dotknij „Nowy plan”, aby go utworzyć';
-
-  @override
-  String ui3DaysLeft(Object days) {
-    return 'Pozostało $days dni';
-  }
-
-  @override
-  String get ui3SubscriptionCancelled => 'Anulowano';
-
-  @override
-  String get ui3AutoRenewOn => 'Automatyczne odnawianie: wł.';
-
-  @override
-  String get ui3AutoRenewOff => 'Automatyczne odnawianie: wył.';
-
-  @override
-  String get ui3CancelSubscriptionTitle => 'Anulować subskrypcję?';
-
-  @override
-  String ui3CancelSubscriptionConfirm(Object name) {
-    return 'Twoja subskrypcja $name pozostanie aktywna do wygaśnięcia i nie zostanie odnowiona.';
-  }
-
-  @override
-  String get ui3Subscribe => 'Subskrybuj';
-
-  @override
-  String ui3SubscribedTo(Object name) {
-    return 'Zasubskrybowano $name';
-  }
-
-  @override
-  String get ui3PlanPriceLabel => 'Cena (np. 9.9 USDT)';
-
-  @override
-  String get ui3PlanDescriptionLabel => 'Opis (opcjonalnie)';
-
-  @override
-  String get ui3PlanBenefitsLabel => 'Korzyści (oddzielone przecinkami)';
-
-  @override
-  String get ui3PlanPeriod => 'Okres:';
-
-  @override
-  String get ui3Monthly => 'Miesięcznie';
-
-  @override
-  String get ui3Yearly => 'Rocznie';
 
   @override
   String get ui3SaveRemarkFailed => 'Nie udało się zapisać notatki';

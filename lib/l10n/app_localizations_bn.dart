@@ -7107,9 +7107,6 @@ class SBn extends S {
   String get ui3AuthWalletUnavailable => 'ওয়ালেট উপলব্ধ নেই';
 
   @override
-  String get ui3ProfileSubscriptions => 'সাবস্ক্রিপশন';
-
-  @override
   String get ui3ProfileBuySellCrypto => 'ক্রিপ্টো কিনুন / বিক্রি করুন';
 
   @override
@@ -7353,72 +7350,6 @@ class SBn extends S {
 
   @override
   String get ui3WalletManagedInMainApp => 'ওয়ালেট মূল অ্যাপে পরিচালিত হয়';
-
-  @override
-  String ui3CreatorPlans(Object name) {
-    return '$name · প্ল্যান';
-  }
-
-  @override
-  String get ui3NewPlan => 'নতুন প্ল্যান';
-
-  @override
-  String get ui3MySubscriptions => 'আমার সাবস্ক্রিপশন';
-
-  @override
-  String get ui3AvailablePlans => 'উপলব্ধ প্ল্যান';
-
-  @override
-  String get ui3NoPlansYet =>
-      'এখনও কোনো প্ল্যান নেই · তৈরি করতে \"নতুন প্ল্যান\" ট্যাপ করুন';
-
-  @override
-  String ui3DaysLeft(Object days) {
-    return '$days দিন বাকি';
-  }
-
-  @override
-  String get ui3SubscriptionCancelled => 'বাতিল হয়েছে';
-
-  @override
-  String get ui3AutoRenewOn => 'স্বয়ংক্রিয় নবায়ন: চালু';
-
-  @override
-  String get ui3AutoRenewOff => 'স্বয়ংক্রিয় নবায়ন: বন্ধ';
-
-  @override
-  String get ui3CancelSubscriptionTitle => 'সাবস্ক্রিপশন বাতিল করবেন?';
-
-  @override
-  String ui3CancelSubscriptionConfirm(Object name) {
-    return '$name-এ আপনার সাবস্ক্রিপশন মেয়াদ শেষ না হওয়া পর্যন্ত সক্রিয় থাকবে এবং আর নবায়ন হবে না।';
-  }
-
-  @override
-  String get ui3Subscribe => 'সাবস্ক্রাইব করুন';
-
-  @override
-  String ui3SubscribedTo(Object name) {
-    return '$name-এ সাবস্ক্রাইব করা হয়েছে';
-  }
-
-  @override
-  String get ui3PlanPriceLabel => 'মূল্য (যেমন 9.9 USDT)';
-
-  @override
-  String get ui3PlanDescriptionLabel => 'বিবরণ (ঐচ্ছিক)';
-
-  @override
-  String get ui3PlanBenefitsLabel => 'সুবিধা (কমা দিয়ে আলাদা করুন)';
-
-  @override
-  String get ui3PlanPeriod => 'মেয়াদ:';
-
-  @override
-  String get ui3Monthly => 'মাসিক';
-
-  @override
-  String get ui3Yearly => 'বার্ষিক';
 
   @override
   String get ui3SaveRemarkFailed => 'নোট সংরক্ষণ করা যায়নি';

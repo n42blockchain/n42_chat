@@ -7115,9 +7115,6 @@ class STr extends S {
   String get ui3AuthWalletUnavailable => 'Cüzdan kullanılamıyor';
 
   @override
-  String get ui3ProfileSubscriptions => 'Abonelikler';
-
-  @override
   String get ui3ProfileBuySellCrypto => 'Kripto al / sat';
 
   @override
@@ -7361,72 +7358,6 @@ class STr extends S {
 
   @override
   String get ui3WalletManagedInMainApp => 'Cüzdan ana uygulamada yönetiliyor';
-
-  @override
-  String ui3CreatorPlans(Object name) {
-    return '$name · Planlar';
-  }
-
-  @override
-  String get ui3NewPlan => 'Yeni plan';
-
-  @override
-  String get ui3MySubscriptions => 'Aboneliklerim';
-
-  @override
-  String get ui3AvailablePlans => 'Mevcut planlar';
-
-  @override
-  String get ui3NoPlansYet =>
-      'Henüz plan yok · oluşturmak için “Yeni plan”a dokunun';
-
-  @override
-  String ui3DaysLeft(Object days) {
-    return '$days gün kaldı';
-  }
-
-  @override
-  String get ui3SubscriptionCancelled => 'İptal edildi';
-
-  @override
-  String get ui3AutoRenewOn => 'Otomatik yenileme: açık';
-
-  @override
-  String get ui3AutoRenewOff => 'Otomatik yenileme: kapalı';
-
-  @override
-  String get ui3CancelSubscriptionTitle => 'Abonelik iptal edilsin mi?';
-
-  @override
-  String ui3CancelSubscriptionConfirm(Object name) {
-    return '$name aboneliğiniz süresi dolana kadar etkin kalır ve yenilenmez.';
-  }
-
-  @override
-  String get ui3Subscribe => 'Abone ol';
-
-  @override
-  String ui3SubscribedTo(Object name) {
-    return '$name abonesi oldunuz';
-  }
-
-  @override
-  String get ui3PlanPriceLabel => 'Fiyat (ör. 9.9 USDT)';
-
-  @override
-  String get ui3PlanDescriptionLabel => 'Açıklama (isteğe bağlı)';
-
-  @override
-  String get ui3PlanBenefitsLabel => 'Avantajlar (virgülle ayırın)';
-
-  @override
-  String get ui3PlanPeriod => 'Dönem:';
-
-  @override
-  String get ui3Monthly => 'Aylık';
-
-  @override
-  String get ui3Yearly => 'Yıllık';
 
   @override
   String get ui3SaveRemarkFailed => 'Not kaydedilemedi';

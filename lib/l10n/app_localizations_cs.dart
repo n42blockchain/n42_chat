@@ -7130,9 +7130,6 @@ class SCs extends S {
   String get ui3AuthWalletUnavailable => 'Peněženka není k dispozici';
 
   @override
-  String get ui3ProfileSubscriptions => 'Předplatné';
-
-  @override
   String get ui3ProfileBuySellCrypto => 'Koupit / prodat kryptoměny';
 
   @override
@@ -7378,72 +7375,6 @@ class SCs extends S {
   @override
   String get ui3WalletManagedInMainApp =>
       'Peněženka se spravuje v hlavní aplikaci';
-
-  @override
-  String ui3CreatorPlans(Object name) {
-    return '$name · Tarify';
-  }
-
-  @override
-  String get ui3NewPlan => 'Nový tarif';
-
-  @override
-  String get ui3MySubscriptions => 'Moje předplatné';
-
-  @override
-  String get ui3AvailablePlans => 'Dostupné tarify';
-
-  @override
-  String get ui3NoPlansYet =>
-      'Zatím žádné tarify · klepnutím na „Nový tarif“ jeden vytvoříte';
-
-  @override
-  String ui3DaysLeft(Object days) {
-    return 'Zbývá $days d';
-  }
-
-  @override
-  String get ui3SubscriptionCancelled => 'Zrušeno';
-
-  @override
-  String get ui3AutoRenewOn => 'Automatické obnovení: zapnuto';
-
-  @override
-  String get ui3AutoRenewOff => 'Automatické obnovení: vypnuto';
-
-  @override
-  String get ui3CancelSubscriptionTitle => 'Zrušit předplatné?';
-
-  @override
-  String ui3CancelSubscriptionConfirm(Object name) {
-    return 'Vaše předplatné $name zůstane aktivní až do vypršení a nebude obnoveno.';
-  }
-
-  @override
-  String get ui3Subscribe => 'Předplatit';
-
-  @override
-  String ui3SubscribedTo(Object name) {
-    return 'Předplaceno: $name';
-  }
-
-  @override
-  String get ui3PlanPriceLabel => 'Cena (např. 9.9 USDT)';
-
-  @override
-  String get ui3PlanDescriptionLabel => 'Popis (volitelné)';
-
-  @override
-  String get ui3PlanBenefitsLabel => 'Výhody (oddělené čárkami)';
-
-  @override
-  String get ui3PlanPeriod => 'Období:';
-
-  @override
-  String get ui3Monthly => 'Měsíčně';
-
-  @override
-  String get ui3Yearly => 'Ročně';
 
   @override
   String get ui3SaveRemarkFailed => 'Poznámku se nepodařilo uložit';

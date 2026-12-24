@@ -7193,9 +7193,6 @@ class SFr extends S {
   String get ui3AuthWalletUnavailable => 'Le portefeuille n’est pas disponible';
 
   @override
-  String get ui3ProfileSubscriptions => 'Abonnements';
-
-  @override
   String get ui3ProfileBuySellCrypto => 'Acheter / vendre des cryptos';
 
   @override
@@ -7444,72 +7441,6 @@ class SFr extends S {
   @override
   String get ui3WalletManagedInMainApp =>
       'Le portefeuille est géré dans l’app principale';
-
-  @override
-  String ui3CreatorPlans(Object name) {
-    return '$name · Formules';
-  }
-
-  @override
-  String get ui3NewPlan => 'Nouvelle formule';
-
-  @override
-  String get ui3MySubscriptions => 'Mes abonnements';
-
-  @override
-  String get ui3AvailablePlans => 'Formules disponibles';
-
-  @override
-  String get ui3NoPlansYet =>
-      'Aucune formule · appuyez sur « Nouvelle formule » pour en créer une';
-
-  @override
-  String ui3DaysLeft(Object days) {
-    return '$days j restants';
-  }
-
-  @override
-  String get ui3SubscriptionCancelled => 'Annulé';
-
-  @override
-  String get ui3AutoRenewOn => 'Renouvellement auto : activé';
-
-  @override
-  String get ui3AutoRenewOff => 'Renouvellement auto : désactivé';
-
-  @override
-  String get ui3CancelSubscriptionTitle => 'Annuler l’abonnement ?';
-
-  @override
-  String ui3CancelSubscriptionConfirm(Object name) {
-    return 'Votre abonnement à $name reste actif jusqu\'à son expiration et ne sera pas renouvelé.';
-  }
-
-  @override
-  String get ui3Subscribe => 'S\'abonner';
-
-  @override
-  String ui3SubscribedTo(Object name) {
-    return 'Abonné à $name';
-  }
-
-  @override
-  String get ui3PlanPriceLabel => 'Prix (ex. 9.9 USDT)';
-
-  @override
-  String get ui3PlanDescriptionLabel => 'Description (facultatif)';
-
-  @override
-  String get ui3PlanBenefitsLabel => 'Avantages (séparés par des virgules)';
-
-  @override
-  String get ui3PlanPeriod => 'Période :';
-
-  @override
-  String get ui3Monthly => 'Mensuel';
-
-  @override
-  String get ui3Yearly => 'Annuel';
 
   @override
   String get ui3SaveRemarkFailed => 'Impossible d\'enregistrer la note';

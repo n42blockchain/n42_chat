@@ -7170,9 +7170,6 @@ class SDe extends S {
   String get ui3AuthWalletUnavailable => 'Wallet ist nicht verfügbar';
 
   @override
-  String get ui3ProfileSubscriptions => 'Abonnements';
-
-  @override
   String get ui3ProfileBuySellCrypto => 'Krypto kaufen / verkaufen';
 
   @override
@@ -7417,72 +7414,6 @@ class SDe extends S {
   @override
   String get ui3WalletManagedInMainApp =>
       'Wallet wird in der Haupt-App verwaltet';
-
-  @override
-  String ui3CreatorPlans(Object name) {
-    return '$name · Pläne';
-  }
-
-  @override
-  String get ui3NewPlan => 'Neuer Plan';
-
-  @override
-  String get ui3MySubscriptions => 'Meine Abonnements';
-
-  @override
-  String get ui3AvailablePlans => 'Verfügbare Pläne';
-
-  @override
-  String get ui3NoPlansYet =>
-      'Noch keine Pläne · tippe auf „Neuer Plan“, um einen zu erstellen';
-
-  @override
-  String ui3DaysLeft(Object days) {
-    return 'Noch $days T.';
-  }
-
-  @override
-  String get ui3SubscriptionCancelled => 'Gekündigt';
-
-  @override
-  String get ui3AutoRenewOn => 'Automatische Verlängerung: an';
-
-  @override
-  String get ui3AutoRenewOff => 'Automatische Verlängerung: aus';
-
-  @override
-  String get ui3CancelSubscriptionTitle => 'Abonnement kündigen?';
-
-  @override
-  String ui3CancelSubscriptionConfirm(Object name) {
-    return 'Dein Abo für $name bleibt bis zum Ablauf aktiv und wird nicht verlängert.';
-  }
-
-  @override
-  String get ui3Subscribe => 'Abonnieren';
-
-  @override
-  String ui3SubscribedTo(Object name) {
-    return '$name abonniert';
-  }
-
-  @override
-  String get ui3PlanPriceLabel => 'Preis (z. B. 9.9 USDT)';
-
-  @override
-  String get ui3PlanDescriptionLabel => 'Beschreibung (optional)';
-
-  @override
-  String get ui3PlanBenefitsLabel => 'Vorteile (durch Kommas getrennt)';
-
-  @override
-  String get ui3PlanPeriod => 'Zeitraum:';
-
-  @override
-  String get ui3Monthly => 'Monatlich';
-
-  @override
-  String get ui3Yearly => 'Jährlich';
 
   @override
   String get ui3SaveRemarkFailed => 'Notiz konnte nicht gespeichert werden';

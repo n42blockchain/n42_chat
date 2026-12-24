@@ -7118,9 +7118,6 @@ class SUr extends S {
   String get ui3AuthWalletUnavailable => 'والیٹ دستیاب نہیں ہے';
 
   @override
-  String get ui3ProfileSubscriptions => 'سبسکرپشنز';
-
-  @override
   String get ui3ProfileBuySellCrypto => 'کرپٹو خریدیں / بیچیں';
 
   @override
@@ -7361,72 +7358,6 @@ class SUr extends S {
 
   @override
   String get ui3WalletManagedInMainApp => 'والیٹ مرکزی ایپ میں منظم ہوتا ہے';
-
-  @override
-  String ui3CreatorPlans(Object name) {
-    return '$name · پلانز';
-  }
-
-  @override
-  String get ui3NewPlan => 'نیا پلان';
-
-  @override
-  String get ui3MySubscriptions => 'میری سبسکرپشنز';
-
-  @override
-  String get ui3AvailablePlans => 'دستیاب پلانز';
-
-  @override
-  String get ui3NoPlansYet =>
-      'ابھی کوئی پلان نہیں · بنانے کے لیے \"نیا پلان\" پر ٹیپ کریں';
-
-  @override
-  String ui3DaysLeft(Object days) {
-    return '$days دن باقی';
-  }
-
-  @override
-  String get ui3SubscriptionCancelled => 'منسوخ';
-
-  @override
-  String get ui3AutoRenewOn => 'خودکار تجدید: آن';
-
-  @override
-  String get ui3AutoRenewOff => 'خودکار تجدید: آف';
-
-  @override
-  String get ui3CancelSubscriptionTitle => 'سبسکرپشن منسوخ کریں؟';
-
-  @override
-  String ui3CancelSubscriptionConfirm(Object name) {
-    return '$name کی آپ کی رکنیت میعاد ختم ہونے تک فعال رہے گی اور تجدید نہیں ہوگی۔';
-  }
-
-  @override
-  String get ui3Subscribe => 'سبسکرائب کریں';
-
-  @override
-  String ui3SubscribedTo(Object name) {
-    return '$name کو سبسکرائب کر لیا';
-  }
-
-  @override
-  String get ui3PlanPriceLabel => 'قیمت (مثلاً 9.9 USDT)';
-
-  @override
-  String get ui3PlanDescriptionLabel => 'تفصیل (اختیاری)';
-
-  @override
-  String get ui3PlanBenefitsLabel => 'فوائد (کوما سے الگ کریں)';
-
-  @override
-  String get ui3PlanPeriod => 'مدت:';
-
-  @override
-  String get ui3Monthly => 'ماہانہ';
-
-  @override
-  String get ui3Yearly => 'سالانہ';
 
   @override
   String get ui3SaveRemarkFailed => 'نوٹ محفوظ نہیں ہو سکا';

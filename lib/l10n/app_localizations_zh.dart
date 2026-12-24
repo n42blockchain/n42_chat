@@ -6885,9 +6885,6 @@ class SZh extends S {
   String get ui3AuthWalletUnavailable => '钱包不可用';
 
   @override
-  String get ui3ProfileSubscriptions => '订阅';
-
-  @override
   String get ui3ProfileBuySellCrypto => '买卖加密货币';
 
   @override
@@ -7110,71 +7107,6 @@ class SZh extends S {
 
   @override
   String get ui3WalletManagedInMainApp => '钱包由主应用管理';
-
-  @override
-  String ui3CreatorPlans(Object name) {
-    return '$name · 订阅计划';
-  }
-
-  @override
-  String get ui3NewPlan => '新建计划';
-
-  @override
-  String get ui3MySubscriptions => '我的订阅';
-
-  @override
-  String get ui3AvailablePlans => '可用计划';
-
-  @override
-  String get ui3NoPlansYet => '暂无计划 · 点按“新建计划”创建';
-
-  @override
-  String ui3DaysLeft(Object days) {
-    return '剩余 $days 天';
-  }
-
-  @override
-  String get ui3SubscriptionCancelled => '已取消';
-
-  @override
-  String get ui3AutoRenewOn => '自动续订：开';
-
-  @override
-  String get ui3AutoRenewOff => '自动续订：关';
-
-  @override
-  String get ui3CancelSubscriptionTitle => '取消订阅？';
-
-  @override
-  String ui3CancelSubscriptionConfirm(Object name) {
-    return '你对 $name 的订阅将保持有效至到期，之后不再续订。';
-  }
-
-  @override
-  String get ui3Subscribe => '订阅';
-
-  @override
-  String ui3SubscribedTo(Object name) {
-    return '已订阅 $name';
-  }
-
-  @override
-  String get ui3PlanPriceLabel => '价格（例如 9.9 USDT）';
-
-  @override
-  String get ui3PlanDescriptionLabel => '描述（可选）';
-
-  @override
-  String get ui3PlanBenefitsLabel => '权益（用逗号分隔）';
-
-  @override
-  String get ui3PlanPeriod => '周期：';
-
-  @override
-  String get ui3Monthly => '按月';
-
-  @override
-  String get ui3Yearly => '按年';
 
   @override
   String get ui3SaveRemarkFailed => '备注保存失败';
@@ -14951,9 +14883,6 @@ class SZhTw extends SZh {
   String get ui3AuthWalletUnavailable => '錢包無法使用';
 
   @override
-  String get ui3ProfileSubscriptions => '訂閱';
-
-  @override
   String get ui3ProfileBuySellCrypto => '買賣加密貨幣';
 
   @override
@@ -15176,71 +15105,6 @@ class SZhTw extends SZh {
 
   @override
   String get ui3WalletManagedInMainApp => '錢包由主應用管理';
-
-  @override
-  String ui3CreatorPlans(Object name) {
-    return '$name · 訂閱方案';
-  }
-
-  @override
-  String get ui3NewPlan => '新增方案';
-
-  @override
-  String get ui3MySubscriptions => '我的訂閱';
-
-  @override
-  String get ui3AvailablePlans => '可用方案';
-
-  @override
-  String get ui3NoPlansYet => '尚無方案 · 點按「新增方案」建立';
-
-  @override
-  String ui3DaysLeft(Object days) {
-    return '剩餘 $days 天';
-  }
-
-  @override
-  String get ui3SubscriptionCancelled => '已取消';
-
-  @override
-  String get ui3AutoRenewOn => '自動續訂：開';
-
-  @override
-  String get ui3AutoRenewOff => '自動續訂：關';
-
-  @override
-  String get ui3CancelSubscriptionTitle => '取消訂閱？';
-
-  @override
-  String ui3CancelSubscriptionConfirm(Object name) {
-    return '你對 $name 的訂閱將維持有效至到期，之後不再續訂。';
-  }
-
-  @override
-  String get ui3Subscribe => '訂閱';
-
-  @override
-  String ui3SubscribedTo(Object name) {
-    return '已訂閱 $name';
-  }
-
-  @override
-  String get ui3PlanPriceLabel => '價格（例如 9.9 USDT）';
-
-  @override
-  String get ui3PlanDescriptionLabel => '描述（選填）';
-
-  @override
-  String get ui3PlanBenefitsLabel => '權益（以逗號分隔）';
-
-  @override
-  String get ui3PlanPeriod => '週期：';
-
-  @override
-  String get ui3Monthly => '按月';
-
-  @override
-  String get ui3Yearly => '按年';
 
   @override
   String get ui3SaveRemarkFailed => '備註儲存失敗';

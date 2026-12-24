@@ -6948,9 +6948,6 @@ class SJa extends S {
   String get ui3AuthWalletUnavailable => 'ウォレットは利用できません';
 
   @override
-  String get ui3ProfileSubscriptions => 'サブスクリプション';
-
-  @override
   String get ui3ProfileBuySellCrypto => '暗号資産の売買';
 
   @override
@@ -7180,71 +7177,6 @@ class SJa extends S {
 
   @override
   String get ui3WalletManagedInMainApp => 'ウォレットはメインアプリで管理されています';
-
-  @override
-  String ui3CreatorPlans(Object name) {
-    return '$name · プラン';
-  }
-
-  @override
-  String get ui3NewPlan => '新しいプラン';
-
-  @override
-  String get ui3MySubscriptions => 'マイサブスクリプション';
-
-  @override
-  String get ui3AvailablePlans => '利用可能なプラン';
-
-  @override
-  String get ui3NoPlansYet => 'プランはまだありません · 「新しいプラン」をタップして作成';
-
-  @override
-  String ui3DaysLeft(Object days) {
-    return '残り $days 日';
-  }
-
-  @override
-  String get ui3SubscriptionCancelled => 'キャンセル済み';
-
-  @override
-  String get ui3AutoRenewOn => '自動更新：オン';
-
-  @override
-  String get ui3AutoRenewOff => '自動更新：オフ';
-
-  @override
-  String get ui3CancelSubscriptionTitle => 'サブスクリプションをキャンセルしますか？';
-
-  @override
-  String ui3CancelSubscriptionConfirm(Object name) {
-    return '$name のサブスクリプションは期限まで有効で、更新されません。';
-  }
-
-  @override
-  String get ui3Subscribe => '登録する';
-
-  @override
-  String ui3SubscribedTo(Object name) {
-    return '$name に登録しました';
-  }
-
-  @override
-  String get ui3PlanPriceLabel => '価格（例：9.9 USDT）';
-
-  @override
-  String get ui3PlanDescriptionLabel => '説明（任意）';
-
-  @override
-  String get ui3PlanBenefitsLabel => '特典（カンマ区切り）';
-
-  @override
-  String get ui3PlanPeriod => '期間：';
-
-  @override
-  String get ui3Monthly => '月額';
-
-  @override
-  String get ui3Yearly => '年額';
 
   @override
   String get ui3SaveRemarkFailed => 'メモを保存できませんでした';

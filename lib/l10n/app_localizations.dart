@@ -12981,12 +12981,6 @@ abstract class S {
   /// **'Wallet is not available'**
   String get ui3AuthWalletUnavailable;
 
-  /// No description provided for @ui3ProfileSubscriptions.
-  ///
-  /// In en, this message translates to:
-  /// **'Subscriptions'**
-  String get ui3ProfileSubscriptions;
-
   /// No description provided for @ui3ProfileBuySellCrypto.
   ///
   /// In en, this message translates to:
@@ -13418,120 +13412,6 @@ abstract class S {
   /// In en, this message translates to:
   /// **'Wallet is managed in the main app'**
   String get ui3WalletManagedInMainApp;
-
-  /// No description provided for @ui3CreatorPlans.
-  ///
-  /// In en, this message translates to:
-  /// **'{name} · Plans'**
-  String ui3CreatorPlans(Object name);
-
-  /// No description provided for @ui3NewPlan.
-  ///
-  /// In en, this message translates to:
-  /// **'New plan'**
-  String get ui3NewPlan;
-
-  /// No description provided for @ui3MySubscriptions.
-  ///
-  /// In en, this message translates to:
-  /// **'My subscriptions'**
-  String get ui3MySubscriptions;
-
-  /// No description provided for @ui3AvailablePlans.
-  ///
-  /// In en, this message translates to:
-  /// **'Available plans'**
-  String get ui3AvailablePlans;
-
-  /// No description provided for @ui3NoPlansYet.
-  ///
-  /// In en, this message translates to:
-  /// **'No plans yet · tap “New plan” to create one'**
-  String get ui3NoPlansYet;
-
-  /// No description provided for @ui3DaysLeft.
-  ///
-  /// In en, this message translates to:
-  /// **'{days}d left'**
-  String ui3DaysLeft(Object days);
-
-  /// No description provided for @ui3SubscriptionCancelled.
-  ///
-  /// In en, this message translates to:
-  /// **'Cancelled'**
-  String get ui3SubscriptionCancelled;
-
-  /// No description provided for @ui3AutoRenewOn.
-  ///
-  /// In en, this message translates to:
-  /// **'Auto-renew: on'**
-  String get ui3AutoRenewOn;
-
-  /// No description provided for @ui3AutoRenewOff.
-  ///
-  /// In en, this message translates to:
-  /// **'Auto-renew: off'**
-  String get ui3AutoRenewOff;
-
-  /// No description provided for @ui3CancelSubscriptionTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Cancel subscription?'**
-  String get ui3CancelSubscriptionTitle;
-
-  /// No description provided for @ui3CancelSubscriptionConfirm.
-  ///
-  /// In en, this message translates to:
-  /// **'Your subscription to {name} stays active until it expires and will not renew.'**
-  String ui3CancelSubscriptionConfirm(Object name);
-
-  /// No description provided for @ui3Subscribe.
-  ///
-  /// In en, this message translates to:
-  /// **'Subscribe'**
-  String get ui3Subscribe;
-
-  /// No description provided for @ui3SubscribedTo.
-  ///
-  /// In en, this message translates to:
-  /// **'Subscribed to {name}'**
-  String ui3SubscribedTo(Object name);
-
-  /// No description provided for @ui3PlanPriceLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Price (e.g. 9.9 USDT)'**
-  String get ui3PlanPriceLabel;
-
-  /// No description provided for @ui3PlanDescriptionLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Description (optional)'**
-  String get ui3PlanDescriptionLabel;
-
-  /// No description provided for @ui3PlanBenefitsLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Benefits (comma separated)'**
-  String get ui3PlanBenefitsLabel;
-
-  /// No description provided for @ui3PlanPeriod.
-  ///
-  /// In en, this message translates to:
-  /// **'Period:'**
-  String get ui3PlanPeriod;
-
-  /// No description provided for @ui3Monthly.
-  ///
-  /// In en, this message translates to:
-  /// **'Monthly'**
-  String get ui3Monthly;
-
-  /// No description provided for @ui3Yearly.
-  ///
-  /// In en, this message translates to:
-  /// **'Yearly'**
-  String get ui3Yearly;
 
   /// No description provided for @ui3SaveRemarkFailed.
   ///

@@ -7151,9 +7151,6 @@ class SUk extends S {
   String get ui3AuthWalletUnavailable => 'Гаманець недоступний';
 
   @override
-  String get ui3ProfileSubscriptions => 'Підписки';
-
-  @override
   String get ui3ProfileBuySellCrypto => 'Купити / продати криптовалюту';
 
   @override
@@ -7400,72 +7397,6 @@ class SUk extends S {
   @override
   String get ui3WalletManagedInMainApp =>
       'Гаманець керується в основному застосунку';
-
-  @override
-  String ui3CreatorPlans(Object name) {
-    return '$name · Тарифи';
-  }
-
-  @override
-  String get ui3NewPlan => 'Новий тариф';
-
-  @override
-  String get ui3MySubscriptions => 'Мої підписки';
-
-  @override
-  String get ui3AvailablePlans => 'Доступні тарифи';
-
-  @override
-  String get ui3NoPlansYet =>
-      'Тарифів ще немає · натисніть «Новий тариф», щоб створити';
-
-  @override
-  String ui3DaysLeft(Object days) {
-    return 'Залишилося $days дн.';
-  }
-
-  @override
-  String get ui3SubscriptionCancelled => 'Скасовано';
-
-  @override
-  String get ui3AutoRenewOn => 'Автопродовження: увімк.';
-
-  @override
-  String get ui3AutoRenewOff => 'Автопродовження: вимк.';
-
-  @override
-  String get ui3CancelSubscriptionTitle => 'Скасувати підписку?';
-
-  @override
-  String ui3CancelSubscriptionConfirm(Object name) {
-    return 'Ваша підписка на $name діятиме до завершення терміну й не буде поновлена.';
-  }
-
-  @override
-  String get ui3Subscribe => 'Підписатися';
-
-  @override
-  String ui3SubscribedTo(Object name) {
-    return 'Ви підписалися на $name';
-  }
-
-  @override
-  String get ui3PlanPriceLabel => 'Ціна (напр., 9.9 USDT)';
-
-  @override
-  String get ui3PlanDescriptionLabel => 'Опис (необов\'язково)';
-
-  @override
-  String get ui3PlanBenefitsLabel => 'Переваги (через кому)';
-
-  @override
-  String get ui3PlanPeriod => 'Період:';
-
-  @override
-  String get ui3Monthly => 'Щомісяця';
-
-  @override
-  String get ui3Yearly => 'Щороку';
 
   @override
   String get ui3SaveRemarkFailed => 'Не вдалося зберегти примітку';

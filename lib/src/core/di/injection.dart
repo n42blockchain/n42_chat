@@ -15,7 +15,6 @@ import '../services/giphy_service.dart';
 import '../services/tenor_service.dart';
 import '../services/gif_service.dart';
 import '../services/reminder_service.dart';
-import '../services/subscription_service.dart';
 import '../services/fiat_ramp_service.dart';
 import '../services/live_caption_service.dart';
 import '../services/system_integration_service.dart';
@@ -709,11 +708,6 @@ Future<void> _registerDataSources() async {
     dispose: (svc) => svc.dispose(),
   );
   getIt<ReminderService>().start();
-
-  // 订阅服务（创作者计划 + 用户订阅记录，本地存储）
-  getIt.registerLazySingleton<SubscriptionService>(
-    () => SubscriptionService(getIt<PreferencesDataSource>()),
-  );
 
   // Matrix认证数据源
   getIt.registerLazySingleton<MatrixAuthDataSource>(

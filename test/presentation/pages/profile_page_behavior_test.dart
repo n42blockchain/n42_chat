@@ -51,6 +51,8 @@ void main() {
     expect(find.text('Services'), findsOneWidget);
     expect(find.text('Favorites'), findsOneWidget);
     expect(find.text('Moments'), findsOneWidget);
+    expect(find.text('Stickers'), findsOneWidget);
+    expect(find.text('Subscriptions'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
