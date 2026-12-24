@@ -6,9 +6,14 @@ import 'package:flutter/services.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_dimensions.dart';
+import '../../../core/theme/chat_card_decoration.dart';
 import '../../../core/theme/chat_colors.dart';
 import '../../../core/theme/chat_contrast.dart';
 import '../../../core/theme/app_icons.dart';
+import '../../widgets/common/chat_filter_chip.dart';
+import '../../widgets/common/n42_app_bar.dart';
+import '../../widgets/common/n42_button.dart';
 import '../../widgets/common/n42_tap_area.dart';
 
 class SendRedPacketPage extends StatefulWidget {
@@ -56,12 +61,6 @@ class _SendRedPacketPageState extends State<SendRedPacketPage> {
   String? _cachedAmountPattern;
 
   final List<String> _tokens = ['CNY', 'ETH', 'USDT', 'BTC'];
-
-  /// Accent fill that carries white labels at >= 4.5:1 (raw #E85D04 is
-  /// about 3.5:1 with white).
-  static final Color _accentFill = ChatContrast.fillForWhiteText(
-    const Color(0xFFE85D04),
-  );
 
   /// 可用的红包封面
   static const List<_RedPacketCover> _covers = [
@@ -303,27 +302,9 @@ class _SendRedPacketPageState extends State<SendRedPacketPage> {
     return Scaffold(
       backgroundColor: bgColor,
       resizeToAvoidBottomInset: false,
-      appBar: AppBar(
+      appBar: N42AppBar(
         backgroundColor: bgColor,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        leading: IconButton(
-          icon: Icon(AppIcons.back, color: textColor, size: 20),
-          tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-        title: Text(
-          S.of(context)?.commonSendRedPacket ?? 'Send Red Packet',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            color: textColor,
-            fontSize: 17,
-            height: 1.3,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        centerTitle: true,
+        title: S.of(context)?.commonSendRedPacket ?? 'Send Red Packet',
       ),
       body: SingleChildScrollView(
         padding: EdgeInsets.only(bottom: bottomInset > 0 ? bottomInset : 48),
@@ -346,11 +327,18 @@ class _SendRedPacketPageState extends State<SendRedPacketPage> {
                   // (接线复审第二轮 P1:此前做真实余额校验+真币种却从不上链,
                   //  误导用户以为发了真币)。
                   Container(
-                    margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                    padding: const EdgeInsets.all(12),
+                    margin: const EdgeInsets.fromLTRB(
+                      AppDimensions.spacing,
+                      0,
+                      AppDimensions.spacing,
+                      AppDimensions.spacingM,
+                    ),
+                    padding: const EdgeInsets.all(AppDimensions.spacingM),
                     decoration: BoxDecoration(
                       color: AppColors.warning.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(
+                        AppDimensions.radiusL,
+                      ),
                     ),
                     child: Builder(
                       builder: (context) {
@@ -363,13 +351,14 @@ class _SendRedPacketPageState extends State<SendRedPacketPage> {
                           alpha: 0.12,
                         );
                         return Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Icon(
                               Icons.info_outline,
-                              size: 18,
+                              size: AppDimensions.iconSizeXSmall,
                               color: warningText,
                             ),
-                            const SizedBox(width: 8),
+                            const SizedBox(width: AppDimensions.spacingS),
                             Expanded(
                               child: Text(
                                 S.of(context)?.ui3RedPacketDemoNotice ??
@@ -378,6 +367,7 @@ class _SendRedPacketPageState extends State<SendRedPacketPage> {
                                         'transferred.',
                                 style: TextStyle(
                                   fontSize: 12,
+                                  height: 1.4,
                                   color: warningText,
                                 ),
                               ),
@@ -395,22 +385,24 @@ class _SendRedPacketPageState extends State<SendRedPacketPage> {
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        // 代币选择
-                        // 44pt hit area around the unchanged token pill.
+                        // 代币选择：V3 无描边胶囊，主题色强调，44pt 触控区。
                         N42TapArea(
                           onTap: _showTokenPicker,
                           tooltip:
                               S.of(context)?.chatSelectCurrency ??
                               'Select currency',
-                          borderRadius: BorderRadius.circular(4),
+                          borderRadius: BorderRadius.circular(
+                            AppDimensions.radiusFull,
+                          ),
                           child: Ink(
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 4,
+                              horizontal: AppDimensions.spacingS,
                             ),
                             decoration: BoxDecoration(
-                              color: ChatColors.of(context).redPacketFieldBg,
-                              borderRadius: BorderRadius.circular(4),
+                              color: AppColors.disabledBgOf(context.isDarkMode),
+                              borderRadius: BorderRadius.circular(
+                                AppDimensions.radiusFull,
+                              ),
                             ),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
@@ -420,21 +412,22 @@ class _SendRedPacketPageState extends State<SendRedPacketPage> {
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
-                                    color: secondaryTextColor,
+                                    color: AppColors.primaryOf(context),
                                     fontSize: 14,
                                     height: 1.3,
+                                    fontWeight: FontWeight.w500,
                                   ),
                                 ),
                                 Icon(
                                   Icons.arrow_drop_down,
-                                  color: secondaryTextColor,
-                                  size: 18,
+                                  color: AppColors.primaryOf(context),
+                                  size: AppDimensions.iconSizeSmall,
                                 ),
                               ],
                             ),
                           ),
                         ),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: AppDimensions.spacingS),
                         SizedBox(
                           width: 140,
                           child: TextField(
@@ -446,7 +439,11 @@ class _SendRedPacketPageState extends State<SendRedPacketPage> {
                               FilteringTextInputFormatter.allow(_amountRegex),
                             ],
                             textAlign: TextAlign.right,
-                            style: TextStyle(color: textColor, fontSize: 16),
+                            style: TextStyle(
+                              color: textColor,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w500,
+                            ),
                             decoration: InputDecoration(
                               hintText: _decimalPlaces > 2
                                   ? '0.0'
@@ -457,9 +454,13 @@ class _SendRedPacketPageState extends State<SendRedPacketPage> {
                                   alpha: 0.5,
                                 ),
                               ),
+                              // 逐项覆盖主题 inputDecorationTheme 的边框，
+                              // 避免金额输入框出现多余内框。
+                              filled: false,
                               border: InputBorder.none,
-                              // isDense + zero padding 会让文字贴在框顶部，
-                              // 用对称的上下内边距让金额在框内垂直居中。
+                              enabledBorder: InputBorder.none,
+                              focusedBorder: InputBorder.none,
+                              disabledBorder: InputBorder.none,
                               contentPadding: const EdgeInsets.symmetric(
                                 vertical: 8,
                               ),
@@ -486,15 +487,18 @@ class _SendRedPacketPageState extends State<SendRedPacketPage> {
                         hintStyle: TextStyle(
                           color: secondaryTextColor.withValues(alpha: 0.5),
                         ),
+                        filled: false,
                         border: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
+                        disabledBorder: InputBorder.none,
                         counterText: '',
                         contentPadding: EdgeInsets.zero,
                         isDense: true,
-                        suffixIcon: IconButton(
-                          icon: Icon(
-                            Icons.emoji_emotions_outlined,
-                            color: secondaryTextColor,
-                          ),
+                        suffixIcon: N42IconButton(
+                          icon: Icons.emoji_emotions_outlined,
+                          size: AppDimensions.iconSizeSmall,
+                          color: AppColors.primaryOf(context),
                           tooltip:
                               S.of(context)?.chatSelectEmoji ?? 'Select Emoji',
                           onPressed: _showEmojiPicker,
@@ -551,14 +555,19 @@ class _SendRedPacketPageState extends State<SendRedPacketPage> {
                               end: Alignment.bottomCenter,
                               colors: _covers[_selectedCoverIndex].colors,
                             ),
-                            borderRadius: BorderRadius.circular(4),
+                            borderRadius: BorderRadius.circular(
+                              AppDimensions.radiusM,
+                            ),
                           ),
                           child: Center(
                             child: _buildRedPacketIcon(28, Colors.white70),
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        Icon(AppIcons.chevron, color: secondaryTextColor),
+                        const SizedBox(width: AppDimensions.spacingS),
+                        Icon(
+                          AppIcons.chevron,
+                          color: AppColors.primaryOf(context),
+                        ),
                       ],
                     ),
                   ),
@@ -574,20 +583,21 @@ class _SendRedPacketPageState extends State<SendRedPacketPage> {
                       trailing: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          _buildTypeChip(
-                            context,
-                            S.of(context)?.commonNormalRedPacket ?? 'Normal',
-                            !_isLucky,
-                            () {
+                          ChatFilterChip(
+                            label:
+                                S.of(context)?.commonNormalRedPacket ??
+                                'Normal',
+                            selected: !_isLucky,
+                            onSelected: (_) {
                               setState(() => _isLucky = false);
                             },
                           ),
-                          const SizedBox(width: 8),
-                          _buildTypeChip(
-                            context,
-                            S.of(context)?.commonLuckyRedPacket ?? 'Lucky',
-                            _isLucky,
-                            () {
+                          const SizedBox(width: AppDimensions.spacingS),
+                          ChatFilterChip(
+                            label:
+                                S.of(context)?.commonLuckyRedPacket ?? 'Lucky',
+                            selected: _isLucky,
+                            onSelected: (_) {
                               setState(() => _isLucky = true);
                             },
                           ),
@@ -611,7 +621,11 @@ class _SendRedPacketPageState extends State<SendRedPacketPage> {
                             textAlign: TextAlign.right,
                             style: TextStyle(color: textColor, fontSize: 16),
                             decoration: InputDecoration(
+                              filled: false,
                               border: InputBorder.none,
+                              enabledBorder: InputBorder.none,
+                              focusedBorder: InputBorder.none,
+                              disabledBorder: InputBorder.none,
                               contentPadding: EdgeInsets.zero,
                               isDense: true,
                               suffixText: S.of(context)?.commonPieces ?? 'pcs',
@@ -630,70 +644,54 @@ class _SendRedPacketPageState extends State<SendRedPacketPage> {
                   else
                     const Spacer(),
 
-                  const SizedBox(height: 24),
+                  const SizedBox(height: AppDimensions.spacingXL),
 
                   // 金额显示
                   Text(
                     '$_currencySymbol ${_amount.toStringAsFixed(2)}',
                     style: TextStyle(
                       color: textColor,
-                      fontSize: 48,
-                      fontWeight: FontWeight.w300,
+                      fontSize: 40,
+                      fontWeight: FontWeight.w500,
                     ),
                   ),
 
-                  const SizedBox(height: 24),
+                  const SizedBox(height: AppDimensions.spacingL),
 
-                  // 发送按钮
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 48),
-                    child: SizedBox(
-                      width: double.infinity,
-                      height: 48,
-                      child: ElevatedButton(
+                  // 发送按钮：V3 Primary 填充，跟随宿主主题色，底部留安全区
+                  SafeArea(
+                    top: false,
+                    left: false,
+                    right: false,
+                    minimum: const EdgeInsets.only(
+                      bottom: AppDimensions.spacingS,
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppDimensions.spacing,
+                      ),
+                      child: N42Button(
+                        text:
+                            S.of(context)?.commonPutMoneyInRedPacket ??
+                            'Put money in',
+                        size: N42ButtonSize.large,
+                        isLoading: _isSending,
                         onPressed: _amount > 0 && !_isSending
                             ? () {
                                 unawaited(_send());
                               }
                             : null,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: _accentFill,
-                          disabledBackgroundColor: ChatColors.of(context)
-                              .redPacketDisabledBg,
-                          foregroundColor: Colors.white,
-                          disabledForegroundColor: ChatColors.of(context)
-                              .redPacketDisabledFg,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          elevation: 0,
-                        ),
-                        child: _isSending
-                            ? const SizedBox(
-                                width: 20,
-                                height: 20,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: Colors.white,
-                                ),
-                              )
-                            : Text(
-                                S.of(context)?.commonPutMoneyInRedPacket ??
-                                    'Put money in',
-                                style: const TextStyle(
-                                  fontSize: 17,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
                       ),
                     ),
                   ),
 
-                  const SizedBox(height: 24),
+                  const SizedBox(height: AppDimensions.spacingM),
 
                   // 底部提示
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 32),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppDimensions.spacingXXL,
+                    ),
                     child: Text(
                       S.of(context)?.commonRedPacketRefundNotice ?? 'Unclaimed red packets will be refunded after 24 hours',
                       textAlign: TextAlign.center,
@@ -707,7 +705,7 @@ class _SendRedPacketPageState extends State<SendRedPacketPage> {
                     ),
                   ),
 
-                  const SizedBox(height: 24),
+                  const SizedBox(height: AppDimensions.spacing),
                 ],
               );
               return widget.isGroup ? form : IntrinsicHeight(child: form);
@@ -756,75 +754,54 @@ class _SendRedPacketPageState extends State<SendRedPacketPage> {
     Widget? child,
     VoidCallback? onTap,
   }) {
-    final surfaceColor = context.surfaceColor;
     final textColor = context.textPrimary;
 
-    // Material + InkWell so tappable rows show a pressed state.
+    // V3 elevCard：亮色无描边 + 阴影，暗色 1px 边框；透明 Material
+    // 让 InkWell 水波纹绘制在卡片之上。
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppDimensions.spacing,
+        vertical: AppDimensions.spacingXS,
+      ),
       child: Material(
-        color: surfaceColor,
-        borderRadius: BorderRadius.circular(10),
+        type: MaterialType.transparency,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(10),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            child:
-                child ??
-                Row(
-                  children: [
-                    if (label != null)
-                      Flexible(
-                        child: Text(
-                          label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: textColor,
-                            fontSize: 16,
-                            height: 1.3,
-                          ),
-                        ),
-                      ),
-                    const SizedBox(width: 8),
-                    ?trailing,
-                  ],
+          borderRadius: BorderRadius.circular(AppDimensions.cardRadius),
+          child: Ink(
+            decoration: chatCardDecoration(context),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                minHeight: AppDimensions.buttonHeight,
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppDimensions.spacing,
+                  vertical: 14,
                 ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildTypeChip(
-    BuildContext context,
-    String label,
-    bool selected,
-    VoidCallback onTap,
-  ) {
-    final secondaryTextColor = context.textSecondary;
-
-    // 44pt hit area around the unchanged chip; Ink keeps the ripple visible.
-    return N42TapArea(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(4),
-      child: Ink(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        decoration: BoxDecoration(
-          color: selected
-              ? _accentFill
-              : ChatColors.of(context).redPacketFieldBg,
-          borderRadius: BorderRadius.circular(4),
-        ),
-        child: Text(
-          label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            color: selected ? Colors.white : secondaryTextColor,
-            fontSize: 13,
-            height: 1.3,
+                child:
+                    child ??
+                    Row(
+                      children: [
+                        if (label != null)
+                          Flexible(
+                            child: Text(
+                              label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: textColor,
+                                fontSize: 16,
+                                height: 1.3,
+                              ),
+                            ),
+                          ),
+                        const SizedBox(width: AppDimensions.spacingS),
+                        ?trailing,
+                      ],
+                    ),
+              ),
+            ),
           ),
         ),
       ),
@@ -838,21 +815,27 @@ class _SendRedPacketPageState extends State<SendRedPacketPage> {
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: surfaceColor,
+      showDragHandle: false,
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * 0.72,
+      ),
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AppDimensions.dialogRadius),
+        ),
       ),
       builder: (ctx) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Padding(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(AppDimensions.spacing),
               child: Text(
                 S.of(ctx)?.chatSelectCurrency ?? 'Select currency',
                 style: TextStyle(
                   color: textColor,
                   fontSize: 16,
-                  fontWeight: FontWeight.w500,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
             ),
@@ -860,7 +843,7 @@ class _SendRedPacketPageState extends State<SendRedPacketPage> {
               (token) => ListTile(
                 title: Text(token, style: TextStyle(color: textColor)),
                 trailing: _selectedToken == token
-                    ? const Icon(Icons.check, color: Color(0xFFE85D04))
+                    ? Icon(Icons.check, color: AppColors.primaryOf(ctx))
                     : null,
                 onTap: () {
                   setState(() {
@@ -872,7 +855,7 @@ class _SendRedPacketPageState extends State<SendRedPacketPage> {
                 },
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppDimensions.spacing),
           ],
         ),
       ),
@@ -887,8 +870,14 @@ class _SendRedPacketPageState extends State<SendRedPacketPage> {
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: surfaceColor,
+      showDragHandle: false,
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * 0.72,
+      ),
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AppDimensions.dialogRadius),
+        ),
       ),
       builder: (ctx) => SafeArea(
         child: SizedBox(
@@ -896,7 +885,7 @@ class _SendRedPacketPageState extends State<SendRedPacketPage> {
           child: Column(
             children: [
               Padding(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(AppDimensions.spacing),
                 child: Row(
                   children: [
                     Expanded(
@@ -905,7 +894,7 @@ class _SendRedPacketPageState extends State<SendRedPacketPage> {
                         style: TextStyle(
                           color: textColor,
                           fontSize: 16,
-                          fontWeight: FontWeight.w500,
+                          fontWeight: FontWeight.w600,
                         ),
                         textAlign: TextAlign.center,
                       ),
@@ -915,7 +904,9 @@ class _SendRedPacketPageState extends State<SendRedPacketPage> {
               ),
               Expanded(
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppDimensions.spacing,
+                  ),
                   // Cells of >= 44pt (spacing moved inside each cell so the
                   // whole cell is tappable): 7 columns at 375pt, 6 at 320pt.
                   child: GridView.builder(
@@ -983,13 +974,19 @@ class _SendRedPacketPageState extends State<SendRedPacketPage> {
       context: context,
       backgroundColor: surfaceColor,
       isScrollControlled: true,
+      showDragHandle: false,
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * 0.72,
+      ),
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AppDimensions.dialogRadius),
+        ),
       ),
       builder: (ctx) => SafeArea(
         child: Container(
           height: MediaQuery.of(ctx).size.height * 0.6,
-          padding: const EdgeInsets.only(top: 16),
+          padding: const EdgeInsets.only(top: AppDimensions.spacing),
           child: Column(
             children: [
               // 标题
@@ -998,120 +995,122 @@ class _SendRedPacketPageState extends State<SendRedPacketPage> {
                 style: TextStyle(
                   color: textColor,
                   fontSize: 16,
-                  fontWeight: FontWeight.w500,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
-              const SizedBox(height: 16),
-              // 封面网格
+              const SizedBox(height: AppDimensions.spacing),
+              // 封面网格：限制最大宽度并收紧宽高比，宽屏下首行封面依然完整可见
               Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: GridView.builder(
-                    gridDelegate:
-                        const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 3,
-                          mainAxisSpacing: 16,
-                          crossAxisSpacing: 16,
-                          childAspectRatio: 0.65,
-                        ),
-                    itemCount: _covers.length,
-                    itemBuilder: (context, index) {
-                      final cover = _covers[index];
-                      final isSelected = _selectedCoverIndex == index;
-                      return GestureDetector(
-                        onTap: () {
-                          setState(() {
-                            _selectedCoverIndex = index;
-                          });
-                          Navigator.pop(ctx);
-                        },
-                        child: Column(
-                          children: [
-                            Expanded(
-                              child: Container(
-                                decoration: BoxDecoration(
-                                  gradient: LinearGradient(
-                                    begin: Alignment.topCenter,
-                                    end: Alignment.bottomCenter,
-                                    colors: cover.colors,
-                                  ),
-                                  borderRadius: BorderRadius.circular(8),
-                                  border: isSelected
-                                      ? Border.all(
-                                          color: const Color(0xFFE85D04),
-                                          width: 3,
-                                        )
-                                      : null,
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: Colors.black.withValues(
-                                        alpha: 0.1,
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 480),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppDimensions.spacing,
+                      ),
+                      child: GridView.builder(
+                        gridDelegate:
+                            const SliverGridDelegateWithFixedCrossAxisCount(
+                              crossAxisCount: 3,
+                              mainAxisSpacing: AppDimensions.spacing,
+                              crossAxisSpacing: AppDimensions.spacing,
+                              childAspectRatio: 0.8,
+                            ),
+                        itemCount: _covers.length,
+                        itemBuilder: (context, index) {
+                          final cover = _covers[index];
+                          final isSelected = _selectedCoverIndex == index;
+                          final accent = AppColors.primaryFillOf(ctx);
+                          return GestureDetector(
+                            onTap: () {
+                              setState(() {
+                                _selectedCoverIndex = index;
+                              });
+                              Navigator.pop(ctx);
+                            },
+                            child: Column(
+                              children: [
+                                Expanded(
+                                  child: Container(
+                                    decoration: BoxDecoration(
+                                      gradient: LinearGradient(
+                                        begin: Alignment.topCenter,
+                                        end: Alignment.bottomCenter,
+                                        colors: cover.colors,
                                       ),
-                                      blurRadius: 8,
-                                      offset: const Offset(0, 4),
-                                    ),
-                                  ],
-                                ),
-                                child: Stack(
-                                  children: [
-                                    // 红包图标
-                                    Center(
-                                      child: _buildRedPacketIcon(
-                                        36,
-                                        Colors.white70,
+                                      borderRadius: BorderRadius.circular(
+                                        AppDimensions.radiusL,
                                       ),
-                                    ),
-                                    // 选中标记
-                                    if (isSelected)
-                                      Positioned(
-                                        top: 8,
-                                        right: 8,
-                                        child: Container(
-                                          width: 24,
-                                          height: 24,
-                                          decoration: const BoxDecoration(
-                                            color: Color(0xFFE85D04),
-                                            shape: BoxShape.circle,
+                                      border: isSelected
+                                          ? Border.all(color: accent, width: 3)
+                                          : null,
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: Colors.black.withValues(
+                                            alpha: 0.1,
                                           ),
-                                          child: const Icon(
-                                            Icons.check,
-                                            color: Colors.white,
-                                            size: 16,
+                                          blurRadius: 8,
+                                          offset: const Offset(0, 4),
+                                        ),
+                                      ],
+                                    ),
+                                    child: Stack(
+                                      children: [
+                                        // 红包图标
+                                        Center(
+                                          child: _buildRedPacketIcon(
+                                            36,
+                                            Colors.white70,
                                           ),
                                         ),
-                                      ),
-                                  ],
+                                        // 选中标记
+                                        if (isSelected)
+                                          Positioned(
+                                            top: AppDimensions.spacingS,
+                                            right: AppDimensions.spacingS,
+                                            child: Container(
+                                              width: 24,
+                                              height: 24,
+                                              decoration: BoxDecoration(
+                                                color: accent,
+                                                shape: BoxShape.circle,
+                                              ),
+                                              child: const Icon(
+                                                Icons.check,
+                                                color: Colors.white,
+                                                size: 16,
+                                              ),
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                  ),
                                 ),
-                              ),
+                                const SizedBox(height: AppDimensions.spacingS),
+                                Text(
+                                  _coverName(context, cover),
+                                  style: TextStyle(
+                                    color: isSelected
+                                        ? AppColors.primaryOf(ctx)
+                                        : secondaryTextColor,
+                                    fontSize: 12,
+                                    fontWeight: isSelected
+                                        ? FontWeight.w600
+                                        : FontWeight.normal,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ],
                             ),
-                            const SizedBox(height: 8),
-                            Text(
-                              _coverName(context, cover),
-                              style: TextStyle(
-                                color: isSelected
-                                    ? ChatContrast.onTint(
-                                        const Color(0xFFE85D04),
-                                        [surfaceColor],
-                                        dark: context.isDarkMode,
-                                        alpha: 0,
-                                      )
-                                    : secondaryTextColor,
-                                fontSize: 12,
-                                fontWeight: isSelected
-                                    ? FontWeight.w600
-                                    : FontWeight.normal,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ],
-                        ),
-                      );
-                    },
+                          );
+                        },
+                      ),
+                    ),
                   ),
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: AppDimensions.spacing),
             ],
           ),
         ),

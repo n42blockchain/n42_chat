@@ -10,7 +10,9 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_dimensions.dart';
 import '../../../core/theme/app_icons.dart';
+import '../../../core/theme/chat_card_decoration.dart';
 import '../../../core/theme/chat_contrast.dart';
 import '../../../integration/wallet_bridge.dart';
 import '../../blocs/transfer/transfer_bloc.dart';
@@ -342,8 +344,12 @@ class _TransferPageState extends State<TransferPage> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const CircularProgressIndicator(),
-            const SizedBox(height: 16),
+            CircularProgressIndicator(
+              valueColor: AlwaysStoppedAnimation<Color>(
+                AppColors.primaryOf(context),
+              ),
+            ),
+            const SizedBox(height: AppDimensions.spacing),
             Builder(
               builder: (ctx) => Text(
                 state.processingMessage != null
@@ -377,62 +383,61 @@ class _TransferPageState extends State<TransferPage> {
     }
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(AppDimensions.spacing),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // 收款地址
           _buildSectionTitle(
             S.of(context)?.transferReceiverAddressLabel ?? 'Receiver Address',
-            isDark,
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppDimensions.spacingS),
           _buildAddressInput(isDark),
 
           // 收款人信息
           if (_recipientInfo != null || widget.recipientName != null)
             _buildRecipientInfo(isDark),
 
-          const SizedBox(height: 24),
+          const SizedBox(height: AppDimensions.spacingXL),
 
           // 代币选择
           _buildSectionTitle(
             S.of(context)?.transferSelectTokenLabel ?? 'Select Token',
-            isDark,
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppDimensions.spacingS),
           _buildTokenSelector(tokens, balances, isDark),
 
-          const SizedBox(height: 24),
+          const SizedBox(height: AppDimensions.spacingXL),
 
           // 转账金额
           _buildSectionTitle(
             S.of(context)?.transferAmountLabel ?? 'Transfer Amount',
-            isDark,
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppDimensions.spacingS),
           _buildAmountInput(balances, isDark),
 
-          const SizedBox(height: 24),
+          const SizedBox(height: AppDimensions.spacingXL),
 
           // 备注
           _buildSectionTitle(
             S.of(context)?.transferMemoLabel ?? 'Memo (Optional)',
-            isDark,
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppDimensions.spacingS),
           _buildMemoInput(isDark),
 
-          const SizedBox(height: 32),
+          const SizedBox(height: AppDimensions.spacingXXL),
 
-          // 转账按钮
-          _buildSubmitButton(isDark),
+          // 转账按钮（底部留安全区，避免被系统手势条遮挡）
+          SafeArea(
+            minimum: const EdgeInsets.only(bottom: AppDimensions.spacingS),
+            child: _buildSubmitButton(isDark),
+          ),
         ],
       ),
     );
   }
 
-  Widget _buildSectionTitle(String title, bool isDark) {
+  Widget _buildSectionTitle(String title) {
     return Text(
       title,
       maxLines: 1,
@@ -448,111 +453,138 @@ class _TransferPageState extends State<TransferPage> {
 
   Widget _buildAddressInput(bool isDark) {
     return Container(
-      decoration: BoxDecoration(
-        color: context.surfaceColor,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: _isAddressValid
-              ? AppColors.success
-              : (_addressController.text.isNotEmpty
-                    ? AppColors.error
-                    : context.dividerColor),
-        ),
-      ),
-      child: Row(
+      decoration: chatCardDecoration(context),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: TextField(
-              controller: _addressController,
-              readOnly: _isPaymentRequestMode,
-              decoration: InputDecoration(
-                errorText: _scanError,
-                hintText:
-                    S.of(context)?.transferEnterOrPasteAddress ??
-                    'Enter or paste wallet address',
-                // 主题里的 inputDecorationTheme 指定了 enabledBorder，
-                // 只设置 border: none 时内层边框仍会画出来，需要逐项覆盖。
-                filled: false,
-                border: InputBorder.none,
-                enabledBorder: InputBorder.none,
-                focusedBorder: InputBorder.none,
-                disabledBorder: InputBorder.none,
-                errorBorder: InputBorder.none,
-                focusedErrorBorder: InputBorder.none,
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 14,
-                ),
-                hintStyle: TextStyle(color: context.textSecondary),
-              ),
-              style: TextStyle(fontSize: 14, color: context.textPrimary),
-              onChanged: (value) {
-                _scannedPayment = null;
-                _validateAddress(value.trim());
-              },
-            ),
-          ),
-          if (!_isPaymentRequestMode) ...[
-            IconButton(
-              icon: const Icon(Icons.content_paste_rounded, size: 20),
-              tooltip: MaterialLocalizations.of(context).pasteButtonLabel,
-              onPressed: () async {
-                final data = await Clipboard.getData(Clipboard.kTextPlain);
-                if (!mounted) return;
-                if (data?.text != null) {
-                  _addressController.text = data!.text!;
-                  _validateAddress(data.text!.trim());
-                }
-              },
-            ),
-            IconButton(
-              icon: const Icon(Icons.qr_code_scanner_rounded, size: 20),
-              tooltip: S.of(context)?.commonScan ?? 'Scan',
-              onPressed: () async {
-                final raw = await Navigator.of(context).push<String>(
-                  MaterialPageRoute<String>(
-                    builder: (_) => const ScanQRPage(returnRawValue: true),
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _addressController,
+                  readOnly: _isPaymentRequestMode,
+                  decoration: InputDecoration(
+                    hintText:
+                        S.of(context)?.transferEnterOrPasteAddress ??
+                        'Enter or paste wallet address',
+                    // 主题里的 inputDecorationTheme 指定了 enabledBorder，
+                    // 只设置 border: none 时内层边框仍会画出来，需要逐项覆盖。
+                    filled: false,
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    disabledBorder: InputBorder.none,
+                    errorBorder: InputBorder.none,
+                    focusedErrorBorder: InputBorder.none,
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: AppDimensions.spacing,
+                      vertical: 14,
+                    ),
+                    hintStyle: TextStyle(color: context.textSecondary),
                   ),
-                );
-                if (!mounted || raw == null || raw.isEmpty) return;
-                final payment =
-                    PaymentRequestUri.tryParseExact(raw) ??
-                    PaymentRequestUri.tryParse(raw);
-                final tokens = context.read<TransferBloc>().state.tokens;
-                final choices = payment == null
-                    ? <TokenInfo>[]
-                    : (payment.hasExactIdentity
-                          ? (resolvePaymentAsset(payment, tokens).asset == null
-                                ? <TokenInfo>[]
-                                : [resolvePaymentAsset(payment, tokens).asset!])
-                          : resolvePaymentAsset(payment, tokens).candidates);
-                if ((payment != null && choices.isEmpty) ||
-                    (payment == null && Uri.tryParse(raw)?.hasScheme == true)) {
-                  setState(() {
-                    _scanError =
-                        S.of(context)?.transferAssetUnavailable ??
-                        'Payment asset is unavailable';
-                  });
-                  return;
-                }
-                final address = payment?.receiverAddress ?? raw.trim();
-                setState(() {
-                  _scanError = null;
-                  _isAddressValid = false;
-                  _recipientInfo = null;
-                  _scannedPayment = payment;
-                  _selectedToken = choices.length == 1 ? choices.single : null;
-                });
-                _addressController.text = address;
-                _validateAddress(address);
-                // Scanning only fills fields; payment still requires confirmation.
-                if (payment != null) {
-                  _amountController.text = payment.amount;
-                  _memoController.text = payment.memo ?? '';
-                }
-              },
+                  style: TextStyle(fontSize: 14, color: context.textPrimary),
+                  onChanged: (value) {
+                    _scannedPayment = null;
+                    _validateAddress(value.trim());
+                  },
+                ),
+              ),
+              if (!_isPaymentRequestMode) ...[
+                N42IconButton(
+                  icon: Icons.content_paste_rounded,
+                  size: AppDimensions.iconSizeSmall,
+                  color: AppColors.primaryOf(context),
+                  tooltip: MaterialLocalizations.of(context).pasteButtonLabel,
+                  onPressed: () async {
+                    final data = await Clipboard.getData(Clipboard.kTextPlain);
+                    if (!mounted) return;
+                    if (data?.text != null) {
+                      _addressController.text = data!.text!;
+                      _validateAddress(data.text!.trim());
+                    }
+                  },
+                ),
+                N42IconButton(
+                  icon: Icons.qr_code_scanner_rounded,
+                  size: AppDimensions.iconSizeSmall,
+                  color: AppColors.primaryOf(context),
+                  tooltip: S.of(context)?.commonScan ?? 'Scan',
+                  onPressed: () async {
+                    final raw = await Navigator.of(context).push<String>(
+                      MaterialPageRoute<String>(
+                        builder: (_) => const ScanQRPage(returnRawValue: true),
+                      ),
+                    );
+                    if (!mounted || raw == null || raw.isEmpty) return;
+                    final payment =
+                        PaymentRequestUri.tryParseExact(raw) ??
+                        PaymentRequestUri.tryParse(raw);
+                    final tokens = context.read<TransferBloc>().state.tokens;
+                    final choices = payment == null
+                        ? <TokenInfo>[]
+                        : (payment.hasExactIdentity
+                              ? (resolvePaymentAsset(payment, tokens).asset ==
+                                        null
+                                    ? <TokenInfo>[]
+                                    : [
+                                        resolvePaymentAsset(
+                                          payment,
+                                          tokens,
+                                        ).asset!,
+                                      ])
+                              : resolvePaymentAsset(
+                                  payment,
+                                  tokens,
+                                ).candidates);
+                    if ((payment != null && choices.isEmpty) ||
+                        (payment == null &&
+                            Uri.tryParse(raw)?.hasScheme == true)) {
+                      setState(() {
+                        _scanError =
+                            S.of(context)?.transferAssetUnavailable ??
+                            'Payment asset is unavailable';
+                      });
+                      return;
+                    }
+                    final address = payment?.receiverAddress ?? raw.trim();
+                    setState(() {
+                      _scanError = null;
+                      _isAddressValid = false;
+                      _recipientInfo = null;
+                      _scannedPayment = payment;
+                      _selectedToken = choices.length == 1
+                          ? choices.single
+                          : null;
+                    });
+                    _addressController.text = address;
+                    _validateAddress(address);
+                    // Scanning only fills fields; payment still requires confirmation.
+                    if (payment != null) {
+                      _amountController.text = payment.amount;
+                      _memoController.text = payment.memo ?? '';
+                    }
+                  },
+                ),
+              ],
+            ],
+          ),
+          if (_scanError != null && _scanError!.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppDimensions.spacing,
+                0,
+                AppDimensions.spacing,
+                AppDimensions.spacingS,
+              ),
+              child: Text(
+                _scanError!,
+                style: TextStyle(
+                  fontSize: 12,
+                  color: AppColors.errorTextOf(context),
+                ),
+              ),
             ),
-          ],
         ],
       ),
     );
@@ -616,158 +648,187 @@ class _TransferPageState extends State<TransferPage> {
   ) {
     final visibleTokens = _choices(tokens);
 
+    if (visibleTokens.isEmpty) {
+      return Container(
+        decoration: chatCardDecoration(context),
+        padding: const EdgeInsets.all(AppDimensions.spacing),
+        child: N42EmptyState(
+          icon: Icons.account_balance_wallet_outlined,
+          iconSize: 40,
+          iconColor: AppColors.primaryOf(context),
+          title:
+              S.of(context)?.transferAssetUnavailable ??
+              'Payment asset is unavailable',
+        ),
+      );
+    }
+
     return Container(
-      decoration: BoxDecoration(
-        color: context.surfaceColor,
-        borderRadius: BorderRadius.circular(12),
-      ),
+      decoration: chatCardDecoration(context),
       constraints: const BoxConstraints(maxHeight: 240),
       // Transparent Material above the card color so row ripples are visible.
       child: Material(
         type: MaterialType.transparency,
+        borderRadius: BorderRadius.circular(AppDimensions.cardRadius),
+        clipBehavior: Clip.antiAlias,
         child: SingleChildScrollView(
           child: Column(
-            children: visibleTokens.map((token) {
+            children: visibleTokens.asMap().entries.map((entry) {
+              final index = entry.key;
+              final token = entry.value;
+              final isLast = index == visibleTokens.length - 1;
               final isSelected = identical(_selectedToken, token);
               final balance = _hasAssetIdentity(token)
                   ? '--'
                   : (balances[token.symbol] ?? '0');
 
-              return InkWell(
-                onTap: _hasExactRequest
-                    ? null
-                    : () {
-                        setState(() {
-                          _selectedToken = token;
-                        });
-                      },
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 12,
-                  ),
-                  decoration: BoxDecoration(
-                    color: isSelected
-                        ? AppColors.primaryOf(context).withValues(alpha: 0.1)
-                        : Colors.transparent,
-                    border: Border(
-                      bottom: BorderSide(
-                        color: context.dividerColor,
-                        width: 0.5,
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  InkWell(
+                    onTap: _hasExactRequest
+                        ? null
+                        : () {
+                            setState(() {
+                              _selectedToken = token;
+                            });
+                          },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppDimensions.spacing,
+                        vertical: AppDimensions.spacingM,
                       ),
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      // 代币图标
-                      Container(
-                        width: 40,
-                        height: 40,
-                        decoration: BoxDecoration(
-                          color: context.pageBackground,
-                          shape: BoxShape.circle,
-                        ),
-                        child: Center(
-                          child: Text(
-                            token.symbol.substring(
-                              0,
-                              token.symbol.length.clamp(0, 2),
+                      decoration: BoxDecoration(
+                        color: isSelected
+                            ? AppColors.primaryOf(context)
+                                  .withValues(alpha: 0.1)
+                            : Colors.transparent,
+                      ),
+                      child: Row(
+                        children: [
+                          // 代币图标
+                          Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              color: context.pageBackground,
+                              shape: BoxShape.circle,
                             ),
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold,
-                              color: AppColors.primaryOnTintOf(context),
+                            child: Center(
+                              child: Text(
+                                token.symbol.substring(
+                                  0,
+                                  token.symbol.length.clamp(0, 2),
+                                ),
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.bold,
+                                  color: AppColors.primaryOnTintOf(context),
+                                ),
+                              ),
                             ),
                           ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      // 代币信息
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              token.symbol,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 16,
-                                height: 1.3,
-                                fontWeight: FontWeight.w500,
-                                color: context.textPrimary,
-                              ),
+                          const SizedBox(width: 12),
+                          // 代币信息
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  token.symbol,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 16,
+                                    height: 1.3,
+                                    fontWeight: FontWeight.w500,
+                                    color: context.textPrimary,
+                                  ),
+                                ),
+                                Text(
+                                  token.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    height: 1.3,
+                                    color: context.textSecondary,
+                                  ),
+                                ),
+                                if (_hasAssetIdentity(token))
+                                  Text(
+                                    '${token.chain ?? '?'} / ${token.network ?? '?'} · ${token.assetType ?? '?'}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: context.textSecondary,
+                                    ),
+                                  ),
+                                if (token.assetId != null)
+                                  Text(
+                                    token.assetId!,
+                                    softWrap: true,
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: context.textSecondary,
+                                    ),
+                                  ),
+                              ],
                             ),
-                            Text(
-                              token.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 12,
-                                height: 1.3,
-                                color: context.textSecondary,
-                              ),
-                            ),
-                            if (_hasAssetIdentity(token))
+                          ),
+                          // 余额
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
                               Text(
-                                '${token.chain ?? '?'} / ${token.network ?? '?'} · ${token.assetType ?? '?'}',
+                                balance,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  height: 1.3,
+                                  fontWeight: FontWeight.w500,
+                                  color: context.textPrimary,
+                                ),
+                              ),
+                              Text(
+                                S.of(context)?.transferAvailable ?? 'Available',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   fontSize: 11,
+                                  height: 1.3,
                                   color: context.textSecondary,
                                 ),
                               ),
-                            if (token.assetId != null)
-                              Text(
-                                token.assetId!,
-                                softWrap: true,
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  color: context.textSecondary,
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                      // 余额
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Text(
-                            balance,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 14,
-                              height: 1.3,
-                              fontWeight: FontWeight.w500,
-                              color: context.textPrimary,
-                            ),
+                            ],
                           ),
-                          Text(
-                            S.of(context)?.transferAvailable ?? 'Available',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 11,
-                              height: 1.3,
-                              color: context.textSecondary,
+                          const SizedBox(width: 8),
+                          // 选中标记
+                          if (isSelected)
+                            Icon(
+                              Icons.check_circle,
+                              color: AppColors.primaryOf(context),
+                              size: 20,
                             ),
-                          ),
                         ],
                       ),
-                      const SizedBox(width: 8),
-                      // 选中标记
-                      if (isSelected)
-                        Icon(
-                          Icons.check_circle,
-                          color: AppColors.primaryOf(context),
-                          size: 20,
-                        ),
-                    ],
+                    ),
                   ),
-                ),
+                  if (!isLast)
+                    Padding(
+                      padding: const EdgeInsets.only(
+                        left: 68,
+                        right: AppDimensions.spacing,
+                      ),
+                      child: Divider(
+                        height: AppDimensions.dividerThickness,
+                        thickness: AppDimensions.dividerThickness,
+                        color: context.dividerThin,
+                      ),
+                    ),
+                ],
               );
             }).toList(),
           ),
@@ -784,11 +845,8 @@ class _TransferPageState extends State<TransferPage> {
         : '0';
 
     return Container(
-      decoration: BoxDecoration(
-        color: context.surfaceColor,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      padding: const EdgeInsets.all(16),
+      decoration: chatCardDecoration(context),
+      padding: const EdgeInsets.all(AppDimensions.spacing),
       child: Column(
         children: [
           Row(
@@ -805,7 +863,11 @@ class _TransferPageState extends State<TransferPage> {
                   ),
                   decoration: InputDecoration(
                     hintText: S.of(context)?.transferAmountHintZero ?? '0.00',
+                    filled: false,
                     border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    disabledBorder: InputBorder.none,
                     hintStyle: TextStyle(
                       fontSize: 32,
                       color: context.textSecondary,
@@ -831,7 +893,7 @@ class _TransferPageState extends State<TransferPage> {
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppDimensions.spacingS),
           Row(
             children: [
               Expanded(
@@ -850,11 +912,17 @@ class _TransferPageState extends State<TransferPage> {
               if (!_isPaymentRequestMode &&
                   (_selectedToken == null ||
                       !_hasAssetIdentity(_selectedToken!))) ...[
-                const SizedBox(width: 8),
                 TextButton(
                   onPressed: () {
                     _amountController.text = balance;
                   },
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppColors.primaryOf(context),
+                    minimumSize: const Size(44, AppDimensions.buttonHeight),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppDimensions.spacingS,
+                    ),
+                  ),
                   child: Text(S.of(context)?.commonAll ?? 'All'),
                 ),
               ],
@@ -867,17 +935,18 @@ class _TransferPageState extends State<TransferPage> {
 
   Widget _buildMemoInput(bool isDark) {
     return Container(
-      decoration: BoxDecoration(
-        color: context.surfaceColor,
-        borderRadius: BorderRadius.circular(12),
-      ),
+      decoration: chatCardDecoration(context),
       child: TextField(
         controller: _memoController,
         readOnly: _isPaymentRequestMode,
         decoration: InputDecoration(
           hintText: S.of(context)?.transferAddMemoHint ?? 'Add memo',
+          filled: false,
           border: InputBorder.none,
-          contentPadding: const EdgeInsets.all(16),
+          enabledBorder: InputBorder.none,
+          focusedBorder: InputBorder.none,
+          disabledBorder: InputBorder.none,
+          contentPadding: const EdgeInsets.all(AppDimensions.spacing),
           hintStyle: TextStyle(color: context.textSecondary),
         ),
         style: TextStyle(fontSize: 14, color: context.textPrimary),
