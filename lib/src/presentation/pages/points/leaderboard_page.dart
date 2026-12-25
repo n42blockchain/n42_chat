@@ -49,6 +49,7 @@ class _LeaderboardPageState extends State<LeaderboardPage> {
     return Scaffold(
       backgroundColor: context.pageBackground,
       appBar: AppBar(
+        scrolledUnderElevation: 0,
         title: const Text('Leaderboard'),
         backgroundColor: context.navBarColor,
         elevation: 0.5,

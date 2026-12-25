@@ -1098,6 +1098,10 @@ class _MomentCommentDialogState extends State<_MomentCommentDialog> {
         }
       },
       child: AlertDialog(
+        backgroundColor: context.surfaceColor,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppDimensions.dialogRadius),
+        ),
         title: Text(s?.momentComment ?? 'Comment'),
         content: TextField(
           controller: _controller,
@@ -1183,6 +1187,10 @@ class _MomentDeleteDialogState extends State<_MomentDeleteDialog> {
         }
       },
       child: AlertDialog(
+        backgroundColor: context.surfaceColor,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppDimensions.dialogRadius),
+        ),
         title: Text(s?.momentDeleteMoment ?? 'Delete Moment'),
         content: Text(
           s?.momentDeleteConfirm ??
@@ -1267,6 +1275,7 @@ class _MomentImageGalleryPageState extends State<_MomentImageGalleryPage> {
       backgroundColor: Colors.black,
       extendBodyBehindAppBar: true,
       appBar: AppBar(
+        scrolledUnderElevation: 0,
         backgroundColor: Colors.transparent,
         iconTheme: const IconThemeData(color: Colors.white),
         elevation: 0,

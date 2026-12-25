@@ -1,6 +1,9 @@
 import 'dart:io';
+
 import 'package:flutter/services.dart';
+
 import 'chat_ux_regression_test.dart' as review;
+
 import 'package:n42_chat/src/presentation/widgets/common/chat_navigation_bar.dart';
 import 'package:n42_chat/src/domain/entities/group_entity.dart';
 import 'package:matrix/matrix.dart' as matrix;
@@ -44,8 +47,7 @@ void main() {
     if (Platform.environment['N42_UX_SCREENSHOTS'] == null) return;
     for (final entry in {
       'UXReview': '/System/Library/Fonts/Supplemental/Arial.ttf',
-      'MaterialIcons':
-          '/opt/homebrew/share/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
+      'MaterialIcons': '/opt/homebrew/share/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
     }.entries) {
       final loader = FontLoader(entry.key);
       loader.addFont(
@@ -84,9 +86,8 @@ void main() {
     when(() => groups.close()).thenAnswer((_) async {});
     getIt.registerSingleton<GroupBloc>(groups);
     getIt.registerSingleton<IContactRepository>(repository);
-    when(
-      () => repository.startDirectChat(any()),
-    ).thenAnswer((_) async => '!direct:hs');
+    when(() => repository.startDirectChat(any()))
+        .thenAnswer((_) async => '!direct:hs');
     when(() => calls.isInitialized).thenReturn(true);
     when(
       () => calls.startVideoCall(
@@ -110,9 +111,8 @@ void main() {
     localizationsDelegates: S.localizationsDelegates,
     supportedLocales: S.supportedLocales,
     builder: (context, child) => MediaQuery(
-      data: MediaQuery.of(
-        context,
-      ).copyWith(textScaler: TextScaler.linear(scale)),
+      data: MediaQuery.of(context)
+          .copyWith(textScaler: TextScaler.linear(scale)),
       child: child!,
     ),
     home: BlocProvider<ContactBloc>.value(value: contacts, child: page),
@@ -331,6 +331,10 @@ void main() {
   testWidgets('tapping a contact opens their profile without creating a chat', (
     tester,
   ) async {
+    tester.view.physicalSize = const Size(1080, 1920);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(app(const ContactListPage()));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
@@ -395,9 +399,8 @@ void main() {
         ],
       ),
     );
-    when(
-      () => repository.acceptFriendRequest('!pending:hs'),
-    ).thenThrow(StateError('offline'));
+    when(() => repository.acceptFriendRequest('!pending:hs'))
+        .thenThrow(StateError('offline'));
     await tester.pumpWidget(app(const ContactListPage()));
     await tester.pumpAndSettle();
     await tester.tap(find.text('New Friends'));

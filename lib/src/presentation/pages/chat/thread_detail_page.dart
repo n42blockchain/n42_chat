@@ -10,7 +10,10 @@ import '../../../domain/repositories/message_repository.dart';
 import '../../blocs/thread/thread_bloc.dart';
 import '../../blocs/thread/thread_event.dart';
 import '../../blocs/thread/thread_state.dart';
+import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_dimensions.dart';
+import '../../../core/theme/chat_colors.dart';
+import '../../widgets/common/common_widgets.dart';
 
 /// 线程详情页
 ///
@@ -78,14 +81,7 @@ class _ThreadDetailViewState extends State<_ThreadDetailView> {
     final theme = Theme.of(context);
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(s?.threadTitle ?? 'Thread'),
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_rounded),
-          tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-      ),
+      appBar: N42AppBar(title: s?.threadTitle ?? 'Thread'),
       body: BlocBuilder<ThreadBloc, ThreadState>(
         builder: (context, state) {
           if (state.isLoading && state.replies.isEmpty) {
@@ -224,11 +220,7 @@ class _ThreadDetailViewState extends State<_ThreadDetailView> {
       padding: const EdgeInsets.all(AppDimensions.spacing),
       decoration: BoxDecoration(
         color: theme.colorScheme.surface,
-        border: Border(
-          bottom: BorderSide(
-            color: theme.colorScheme.onSurface.withValues(alpha: 0.08),
-          ),
-        ),
+        border: Border(bottom: BorderSide(color: context.dividerThin)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -356,11 +348,7 @@ class _ThreadDetailViewState extends State<_ThreadDetailView> {
     return Container(
       decoration: BoxDecoration(
         color: theme.colorScheme.surface,
-        border: Border(
-          top: BorderSide(
-            color: theme.colorScheme.onSurface.withValues(alpha: 0.12),
-          ),
-        ),
+        border: Border(top: BorderSide(color: context.dividerThin)),
       ),
       padding: EdgeInsets.only(
         left: AppDimensions.spacingM,
@@ -380,7 +368,7 @@ class _ThreadDetailViewState extends State<_ThreadDetailView> {
                   borderSide: BorderSide.none,
                 ),
                 filled: true,
-                fillColor: theme.colorScheme.onSurface.withValues(alpha: 0.06),
+                fillColor: ChatColors.of(context).recessedFill,
                 contentPadding: const EdgeInsets.symmetric(
                   horizontal: AppDimensions.spacing,
                   vertical: 10,

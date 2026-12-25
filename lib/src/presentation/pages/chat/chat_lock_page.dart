@@ -8,6 +8,9 @@ import '../../../core/extensions/context_extension.dart';
 import '../../../core/services/chat_lock_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_dimensions.dart';
+import '../../../core/theme/chat_colors.dart';
+import '../../widgets/common/common_widgets.dart';
+import '../../widgets/common/me_style_widgets.dart';
 
 /// 聊天锁验证页面
 ///
@@ -100,9 +103,8 @@ class _ChatLockPageState extends State<ChatLockPage> {
 
     return Scaffold(
       backgroundColor: context.pageBackground,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
+      appBar: N42AppBar(
+        showBackButton: false,
         leading: IconButton(
           icon: Icon(Icons.close, color: context.textPrimary),
           tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
@@ -185,23 +187,28 @@ class _ChatLockPageState extends State<ChatLockPage> {
                 if (_showPinInput) ...[
                   SizedBox(
                     width: 200,
-                    child: TextField(
-                      controller: _pinController,
-                      keyboardType: TextInputType.number,
-                      textAlign: TextAlign.center,
-                      obscureText: true,
-                      maxLength: 6,
-                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                      decoration: InputDecoration(
-                        hintText: l10n?.chatLockPinTitle ?? 'Enter PIN',
-                        counterText: '',
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(
-                            AppDimensions.radiusL,
+                    child: meGroupCard(
+                      context,
+                      children: [
+                        TextField(
+                          controller: _pinController,
+                          keyboardType: TextInputType.number,
+                          textAlign: TextAlign.center,
+                          obscureText: true,
+                          maxLength: 6,
+                          inputFormatters: [
+                            FilteringTextInputFormatter.digitsOnly,
+                          ],
+                          decoration: InputDecoration(
+                            hintText: l10n?.chatLockPinTitle ?? 'Enter PIN',
+                            counterText: '',
+                            filled: true,
+                            fillColor: ChatColors.of(context).recessedFill,
+                            border: InputBorder.none,
                           ),
+                          onSubmitted: (_) => _verifyPin(),
                         ),
-                      ),
-                      onSubmitted: (_) => _verifyPin(),
+                      ],
                     ),
                   ),
                   const SizedBox(height: AppDimensions.spacing),

@@ -5,10 +5,15 @@ import '../../../core/di/injection.dart';
 import '../../../domain/repositories/group_repository.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/extensions/context_extension.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_dimensions.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../data/datasources/matrix/matrix_client_manager.dart';
 import '../../../n42_chat.dart';
 import '../../widgets/common/common_widgets.dart';
+import '../../widgets/common/me_style_widgets.dart';
+import '../../widgets/common/n42_button.dart';
+import '../../widgets/common/n42_empty_state.dart';
 
 enum ChannelCategory { all, tech, defi, nft, social }
 
@@ -185,26 +190,33 @@ class _ChannelDiscoverPageState extends State<ChannelDiscoverPage> {
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.all(12),
-            child: TextField(
-              controller: _searchController,
-              textInputAction: TextInputAction.search,
-              onSubmitted: (_) => _loadChannels(),
-              decoration: InputDecoration(
-                hintText: l10n?.channelDiscoverSearch ?? 'Search channels...',
-                prefixIcon: const Icon(AppIcons.search, size: 20),
-                suffixIcon: IconButton(
-                  tooltip: l10n?.commonSearch ?? 'Search',
-                  onPressed: _loadChannels,
-                  icon: const Icon(Icons.arrow_forward),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppDimensions.spacing,
+              vertical: AppDimensions.spacingS,
+            ),
+            child: meGroupCard(
+              context,
+              children: [
+                TextField(
+                  controller: _searchController,
+                  textInputAction: TextInputAction.search,
+                  onSubmitted: (_) => _loadChannels(),
+                  decoration: InputDecoration(
+                    hintText:
+                        l10n?.channelDiscoverSearch ?? 'Search channels...',
+                    prefixIcon: const Icon(AppIcons.search, size: 20),
+                    suffixIcon: IconButton(
+                      tooltip: l10n?.commonSearch ?? 'Search',
+                      onPressed: _loadChannels,
+                      icon: Icon(
+                        Icons.arrow_forward,
+                        color: AppColors.primaryOf(context),
+                      ),
+                    ),
+                    border: InputBorder.none,
+                  ),
                 ),
-                filled: true,
-                fillColor: context.surfaceColor,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  borderSide: BorderSide.none,
-                ),
-              ),
+              ],
             ),
           ),
           _buildCategoryTabs(context),
@@ -273,56 +285,70 @@ class _ChannelDiscoverPageState extends State<ChannelDiscoverPage> {
 
     return RefreshIndicator(
       onRefresh: _loadChannels,
-      child: ListView.separated(
+      child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        itemCount: channels.length,
-        separatorBuilder: (_, _) =>
-            Divider(height: 1, indent: 76, color: context.dividerColor),
-        itemBuilder: (context, index) {
-          final channel = channels[index];
-          final joining = _joining.contains(channel.roomId);
-          return ListTile(
-            leading: N42Avatar(
-              name: channel.name,
-              imageUrl: channel.avatarUrl,
-              size: 48,
-              borderRadius: 12,
-            ),
-            title: Text(
-              channel.name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontWeight: FontWeight.w600),
-            ),
-            subtitle: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (channel.description.isNotEmpty)
-                  Text(
-                    channel.description,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppDimensions.spacing,
+          vertical: AppDimensions.spacingS,
+        ),
+        children: [
+          meGroupCard(
+            context,
+            children: List.generate(channels.length, (index) {
+              final channel = channels[index];
+              final joining = _joining.contains(channel.roomId);
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (index > 0) meDivider(context),
+                  ListTile(
+                    leading: N42Avatar(
+                      name: channel.name,
+                      imageUrl: channel.avatarUrl,
+                      size: 48,
+                      borderRadius: 12,
+                    ),
+                    title: Text(
+                      channel.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        color: context.textPrimary,
+                      ),
+                    ),
+                    subtitle: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (channel.description.isNotEmpty)
+                          Text(
+                            channel.description,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        Text(
+                          '${_formatCount(channel.subscriberCount)} '
+                          '${l10n?.channelSubscribers ?? 'subscribers'}',
+                          style: TextStyle(
+                            color: context.textSecondary,
+                            fontSize: 11,
+                          ),
+                        ),
+                      ],
+                    ),
+                    trailing: N42Button.primary(
+                      expanded: false,
+                      size: N42ButtonSize.small,
+                      text: l10n?.channelJoin ?? 'Join',
+                      isLoading: joining,
+                      onPressed: joining ? null : () => _joinChannel(channel),
+                    ),
                   ),
-                Text(
-                  '${_formatCount(channel.subscriberCount)} '
-                  '${l10n?.channelSubscribers ?? 'subscribers'}',
-                  style: TextStyle(color: context.textSecondary, fontSize: 11),
-                ),
-              ],
-            ),
-            trailing: OutlinedButton(
-              onPressed: joining ? null : () => _joinChannel(channel),
-              child: joining
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : Text(l10n?.channelJoin ?? 'Join'),
-            ),
-          );
-        },
+                ],
+              );
+            }),
+          ),
+        ],
       ),
     );
   }
@@ -346,21 +372,11 @@ class _DirectoryMessage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 56, color: context.textSecondary),
-          const SizedBox(height: 12),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 32),
-            child: Text(message, textAlign: TextAlign.center),
-          ),
-          const SizedBox(height: 14),
-          OutlinedButton(
-            onPressed: onRetry,
-            child: Text(S.of(context)?.commonRetry ?? 'Retry'),
-          ),
-        ],
+      child: N42EmptyState(
+        icon: icon,
+        title: message,
+        buttonText: S.of(context)?.commonRetry ?? 'Retry',
+        onButtonPressed: onRetry,
       ),
     );
   }

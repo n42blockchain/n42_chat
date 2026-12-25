@@ -13,6 +13,8 @@ import '../../blocs/governance/governance_state.dart';
 import '../../widgets/governance/vote_progress_bar.dart';
 import '../../../core/theme/app_dimensions.dart';
 
+import '../../../core/theme/chat_card_decoration.dart';
+
 /// Page displaying detailed information about a single governance proposal.
 ///
 /// Shows:
@@ -58,6 +60,7 @@ class _ProposalDetailPageState extends State<ProposalDetailPage> {
     return Scaffold(
       backgroundColor: context.pageBackground,
       appBar: AppBar(
+        scrolledUnderElevation: 0,
         title: const Text('Proposal'),
         backgroundColor: context.navBarColor,
         elevation: 0.5,
@@ -160,10 +163,7 @@ class _ProposalDetailPageState extends State<ProposalDetailPage> {
   Widget _buildHeader(ProposalEntity proposal) {
     return Container(
       padding: const EdgeInsets.all(AppDimensions.spacing),
-      decoration: BoxDecoration(
-        color: context.surfaceColor,
-        borderRadius: BorderRadius.circular(AppDimensions.radiusL),
-      ),
+      decoration: chatCardDecoration(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -250,11 +250,9 @@ class _ProposalDetailPageState extends State<ProposalDetailPage> {
     }
 
     // Text-safe shade of the state color on its 15% tint.
-    final labelColor = ChatContrast.onTint(
-      badgeColor,
-      [context.surfaceColor],
-      dark: context.isDarkMode,
-    );
+    final labelColor = ChatContrast.onTint(badgeColor, [
+      context.surfaceColor,
+    ], dark: context.isDarkMode);
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -312,10 +310,7 @@ class _ProposalDetailPageState extends State<ProposalDetailPage> {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(AppDimensions.spacing),
-      decoration: BoxDecoration(
-        color: context.surfaceColor,
-        borderRadius: BorderRadius.circular(AppDimensions.radiusL),
-      ),
+      decoration: chatCardDecoration(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -351,10 +346,7 @@ class _ProposalDetailPageState extends State<ProposalDetailPage> {
 
     return Container(
       padding: const EdgeInsets.all(AppDimensions.spacing),
-      decoration: BoxDecoration(
-        color: context.surfaceColor,
-        borderRadius: BorderRadius.circular(AppDimensions.radiusL),
-      ),
+      decoration: chatCardDecoration(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -411,10 +403,7 @@ class _ProposalDetailPageState extends State<ProposalDetailPage> {
 
     return Container(
       padding: const EdgeInsets.all(AppDimensions.spacing),
-      decoration: BoxDecoration(
-        color: context.surfaceColor,
-        borderRadius: BorderRadius.circular(AppDimensions.radiusL),
-      ),
+      decoration: chatCardDecoration(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -518,6 +507,10 @@ class _ProposalDetailPageState extends State<ProposalDetailPage> {
     showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
+        backgroundColor: ctx.surfaceColor,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppDimensions.dialogRadius),
+        ),
         title: const Text('Confirm Vote'),
         content: Text(
           'Vote for "${proposal.choices[choice - 1]}"?\n\n'
@@ -556,10 +549,7 @@ class _ProposalDetailPageState extends State<ProposalDetailPage> {
 
     return Container(
       padding: const EdgeInsets.all(AppDimensions.spacing),
-      decoration: BoxDecoration(
-        color: context.surfaceColor,
-        borderRadius: BorderRadius.circular(AppDimensions.radiusL),
-      ),
+      decoration: chatCardDecoration(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

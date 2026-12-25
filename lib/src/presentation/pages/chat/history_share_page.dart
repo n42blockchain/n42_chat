@@ -1,5 +1,10 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/extensions/context_extension.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_dimensions.dart';
+import '../../widgets/common/common_widgets.dart';
+
 import '../../../../l10n/app_localizations.dart';
 import '../../../domain/entities/message_entity.dart';
 import '../../../domain/entities/conversation_entity.dart';
@@ -72,6 +77,10 @@ class _HistorySharePageState extends State<HistorySharePage> {
     final yes = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
+        backgroundColor: context.surfaceColor,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppDimensions.dialogRadius),
+        ),
         // Keeps both number fields and the actions reachable with the
         // keyboard open.
         scrollable: true,
@@ -98,6 +107,9 @@ class _HistorySharePageState extends State<HistorySharePage> {
             child: Text(l.commonCancel),
           ),
           FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.primaryFillOf(context),
+            ),
             onPressed: () => Navigator.pop(ctx, true),
             child: Text(l.commonConfirm),
           ),
@@ -152,7 +164,7 @@ class _HistorySharePageState extends State<HistorySharePage> {
     return PopScope(
       canPop: !_busy,
       child: Scaffold(
-        appBar: AppBar(title: Text(l.chatHistoryShare)),
+        appBar: N42AppBar(title: l.chatHistoryShare),
         body: ListView(
           padding: const EdgeInsets.all(16),
           children: [
@@ -258,6 +270,9 @@ class _HistorySharePageState extends State<HistorySharePage> {
                         }),
                 ),
               FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.primaryFillOf(context),
+                ),
                 onPressed: _busy || _target == null || _selected.isEmpty
                     ? null
                     : _preview,
@@ -275,6 +290,9 @@ class _HistorySharePageState extends State<HistorySharePage> {
                 ),
               Text(l.chatHistoryConfirmDetail),
               FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.primaryFillOf(context),
+                ),
                 onPressed: _busy || _status == HistoryShareStatus.completed
                     ? null
                     : _send,

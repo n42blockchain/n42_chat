@@ -16,11 +16,13 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/services/remark_service.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/app_icons.dart';
+import '../../../core/theme/chat_colors.dart';
 import '../../../domain/entities/contact_entity.dart';
 import '../../blocs/contact/contact_bloc.dart';
 import '../../blocs/contact/contact_event.dart';
 import '../../blocs/contact/contact_state.dart';
+import '../../widgets/common/common_widgets.dart';
+import '../../widgets/common/me_style_widgets.dart';
 import '../../widgets/common/n42_avatar.dart';
 import '../../widgets/common/n42_tap_area.dart';
 import '../moment/moment_list_page.dart';
@@ -124,25 +126,52 @@ class _ContactDetailPageState extends State<ContactDetailPage> {
     try {
       final video = await showModalBottomSheet<bool>(
         context: context,
-        builder: (ctx) => SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ListTile(
-                leading: const Icon(Icons.call),
-                title: Text(S.of(ctx)?.commonVoiceCall ?? 'Voice Call'),
-                onTap: () => Navigator.pop(ctx, false),
-              ),
-              ListTile(
-                leading: const Icon(Icons.videocam),
-                title: Text(S.of(ctx)?.chatVideoCall ?? 'Video Call'),
-                onTap: () => Navigator.pop(ctx, true),
-              ),
-              ListTile(
-                title: Text(S.of(ctx)?.commonCancel ?? 'Cancel'),
-                onTap: () => Navigator.pop(ctx),
-              ),
-            ],
+        backgroundColor: Colors.transparent,
+        showDragHandle: false,
+        builder: (ctx) => Material(
+          color: ctx.surfaceColor,
+          clipBehavior: Clip.antiAlias,
+          borderRadius: const BorderRadius.vertical(
+            top: Radius.circular(AppDimensions.dialogRadius),
+          ),
+          child: SafeArea(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Center(
+                  child: Container(
+                    margin: const EdgeInsets.only(top: 8, bottom: 4),
+                    width: 36,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: ctx.dividerThin,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+                ListTile(
+                  leading: Icon(Icons.call, color: AppColors.primaryOf(ctx)),
+                  title: Text(S.of(ctx)?.commonVoiceCall ?? 'Voice Call'),
+                  onTap: () => Navigator.pop(ctx, false),
+                ),
+                Divider(height: 1, indent: 56, color: ctx.dividerThin),
+                ListTile(
+                  leading: Icon(
+                    Icons.videocam,
+                    color: AppColors.primaryOf(ctx),
+                  ),
+                  title: Text(S.of(ctx)?.chatVideoCall ?? 'Video Call'),
+                  onTap: () => Navigator.pop(ctx, true),
+                ),
+                const SizedBox(height: 8),
+                Divider(height: 1, color: ctx.dividerThin),
+                ListTile(
+                  title: Text(S.of(ctx)?.commonCancel ?? 'Cancel'),
+                  onTap: () => Navigator.pop(ctx),
+                ),
+                const SizedBox(height: 8),
+              ],
+            ),
           ),
         ),
       );
@@ -325,175 +354,173 @@ class _ContactDetailPageState extends State<ContactDetailPage> {
   @override
   Widget build(BuildContext context) {
     final bgColor = context.pageBackground;
-    final cardColor = context.surfaceColor;
     final textColor = context.textPrimary;
     final secondaryTextColor = context.textSecondary;
-    final dividerColor = context.dividerThin;
+    final primaryColor = AppColors.primaryOf(context);
 
     // 检查 ContactBloc 是否可用
     final hasContactBloc = _maybeContactBloc() != null;
 
     final Widget scaffold = Scaffold(
       backgroundColor: bgColor,
-      appBar: AppBar(
-        backgroundColor: bgColor,
-        elevation: 0,
-        leading: IconButton(
-          icon: Icon(AppIcons.back, color: textColor, size: 20),
-          tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-          onPressed: () => Navigator.of(context).pop(),
-        ),
+      appBar: N42AppBar(
+        title: _effectiveDisplayName,
         actions: [
           IconButton(
-            icon: Icon(Icons.more_horiz, color: AppColors.primaryOf(context)),
+            icon: Icon(Icons.more_horiz, color: primaryColor),
             tooltip: S.of(context)?.commonMore ?? 'More',
             onPressed: () => _openSettings(),
           ),
         ],
       ),
-      body: SingleChildScrollView(
-        child: Column(
-          children: [
-            const SizedBox(height: 20),
-
-            // 用户信息卡片
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // 头像
-                  N42Avatar(
-                    imageUrl: widget.avatarUrl,
-                    name: _effectiveDisplayName,
-                    size: 64,
-                    borderRadius: 8,
-                  ),
-                  const SizedBox(width: 16),
-
-                  // 名称和ID
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          _effectiveDisplayName,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 22,
-                            height: 1.3,
-                            fontWeight: FontWeight.w600,
-                            color: textColor,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          S.of(context)?.contactN42Id(_n42Id) ??
-                              'N42 ID: $_n42Id',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 14,
-                            height: 1.3,
-                            color: secondaryTextColor,
-                          ),
-                        ),
-                      ],
+      body: ListView(
+        padding: mePagePadding,
+        children: [
+          // 个人资料卡片（Me 模板）
+          meGroupCard(
+            context,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppDimensions.spacing,
+                  AppDimensions.spacingL,
+                  AppDimensions.spacing,
+                  AppDimensions.spacingL,
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    N42Avatar(
+                      imageUrl: widget.avatarUrl,
+                      name: _effectiveDisplayName,
+                      size: 64,
+                      borderRadius: AppDimensions.cardRadius,
                     ),
-                  ),
-
-                  // 星标
-                  if (_isStarred)
-                    const Icon(Icons.star, color: Color(0xFFFFD700), size: 24),
-                ],
-              ),
-            ),
-
-            const SizedBox(height: 32),
-
-            // 朋友资料
-            _buildMenuSection(
-              cardColor: cardColor,
-              dividerColor: dividerColor,
-              children: [
-                _buildMenuItem(
-                  title: S.of(context)?.contactFriendInfo ?? 'Friend Info',
-                  subtitle: S.of(context)?.contactFriendInfoDesc ?? 'Add friend\'s remark, phone, tags, notes, photos and set permissions.',
-                  textColor: textColor,
-                  secondaryTextColor: secondaryTextColor,
-                  onTap: () => _openFriendInfo(),
-                ),
-                FriendDetailsSummary(
-                  userId: widget.userId,
-                  revision: _detailsRevision,
-                  onEdit: _openFriendInfo,
-                ),
-              ],
-            ),
-
-            const SizedBox(height: 8),
-
-            // 朋友圈
-            _buildMenuSection(
-              cardColor: cardColor,
-              dividerColor: dividerColor,
-              children: [
-                _buildMenuItem(
-                  title: S.of(context)?.commonMoments ?? 'Moments',
-                  textColor: textColor,
-                  secondaryTextColor: secondaryTextColor,
-                  onTap: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => MomentListPage(
-                          userId: widget.userId,
-                          userName: _effectiveDisplayName,
-                          userAvatarUrl: widget.avatarUrl,
-                        ),
+                    const SizedBox(width: AppDimensions.spacing),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            _effectiveDisplayName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 20,
+                              height: 1.3,
+                              fontWeight: FontWeight.w600,
+                              color: textColor,
+                            ),
+                          ),
+                          const SizedBox(height: AppDimensions.spacingXS),
+                          Text(
+                            S.of(context)?.contactN42Id(_n42Id) ??
+                                'N42 ID: $_n42Id',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 14,
+                              height: 1.3,
+                              color: secondaryTextColor,
+                            ),
+                          ),
+                        ],
                       ),
-                    );
-                  },
+                    ),
+                    if (_isStarred)
+                      Icon(Icons.star, color: primaryColor, size: 22),
+                  ],
                 ),
-              ],
-            ),
-
-            const SizedBox(height: 8),
-
-            // 视频号
-            _buildMenuSection(
-              cardColor: cardColor,
-              dividerColor: dividerColor,
-              children: [_buildVideoSection(textColor, secondaryTextColor)],
-            ),
-
-            const SizedBox(height: 32),
-
-            // 根据是否是好友显示不同按钮
-            if (_isFriend) ...[
-              // 好友：显示发消息和音视频通话按钮
-              _buildActionButton(
-                icon: Icons.chat_bubble_outline,
-                label: S.of(context)?.commonSendMessage ?? 'Message',
-                onTap: widget.onSendMessage ?? _openConversation,
               ),
-
-              const SizedBox(height: 12),
-
-              _buildActionButton(
-                icon: Icons.phone_outlined,
-                label:
-                    S.of(context)?.contactAudioVideoCall ?? 'Audio/Video Call',
-                onTap: widget.onVideoCall ?? _showCallOptions,
-              ),
-            ] else ...[
-              // 非好友：显示添加好友按钮
-              _buildAddFriendButton(),
             ],
+          ),
 
-            const SizedBox(height: 32),
+          const SizedBox(height: AppDimensions.spacingM),
+
+          // 朋友资料与摘要
+          meGroupCard(
+            context,
+            children: [
+              meMenuItem(
+                context,
+                icon: Icons.badge_outlined,
+                title: S.of(context)?.contactFriendInfo ?? 'Friend Info',
+                subtitle: S.of(context)?.contactFriendInfoDesc ?? 'Add friend\'s remark, phone, tags, notes, photos and set permissions.',
+                onTap: _openFriendInfo,
+              ),
+              meDivider(context),
+              FriendDetailsSummary(
+                userId: widget.userId,
+                revision: _detailsRevision,
+                onEdit: _openFriendInfo,
+              ),
+            ],
+          ),
+
+          const SizedBox(height: AppDimensions.spacingM),
+
+          // 朋友圈
+          meGroupCard(
+            context,
+            children: [
+              meMenuItem(
+                context,
+                icon: Icons.photo_library_outlined,
+                title: S.of(context)?.commonMoments ?? 'Moments',
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => MomentListPage(
+                        userId: widget.userId,
+                        userName: _effectiveDisplayName,
+                        userAvatarUrl: widget.avatarUrl,
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ],
+          ),
+
+          const SizedBox(height: AppDimensions.spacingM),
+
+          // 视频号
+          meGroupCard(
+            context,
+            children: [
+              meMenuItem(
+                context,
+                icon: Icons.play_circle_outlined,
+                title: S.of(context)?.contactVideoChannel ?? 'Video Channel',
+                subtitle: _effectiveDisplayName,
+                onTap: () => Navigator.of(context).push<void>(
+                  MaterialPageRoute(
+                    builder: (_) => VideoFeedPage(userId: widget.userId),
+                  ),
+                ),
+              ),
+            ],
+          ),
+
+          const SizedBox(height: AppDimensions.spacingL),
+
+          // 根据是否是好友显示不同按钮
+          if (_isFriend) ...[
+            N42Button.primary(
+              icon: Icons.chat_bubble_outline,
+              text: S.of(context)?.commonSendMessage ?? 'Message',
+              onPressed: widget.onSendMessage ?? _openConversation,
+            ),
+            const SizedBox(height: AppDimensions.spacingM),
+            N42Button.secondary(
+              icon: Icons.phone_outlined,
+              text: S.of(context)?.contactAudioVideoCall ?? 'Audio/Video Call',
+              onPressed: widget.onVideoCall ?? _showCallOptions,
+            ),
+          ] else ...[
+            _buildAddFriendButton(),
           ],
-        ),
+        ],
       ),
     );
 
@@ -522,140 +549,6 @@ class _ContactDetailPageState extends State<ContactDetailPage> {
     return scaffold;
   }
 
-  Widget _buildMenuSection({
-    required Color cardColor,
-    required Color dividerColor,
-    required List<Widget> children,
-  }) {
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 0),
-      decoration: BoxDecoration(
-        color: cardColor,
-        border: Border(
-          top: BorderSide(color: dividerColor, width: 0.5),
-          bottom: BorderSide(color: dividerColor, width: 0.5),
-        ),
-      ),
-      // Ink needs a Material at the card color; on the decorated
-      // Container it would paint underneath and stay invisible.
-      child: Material(
-        color: cardColor,
-        child: Column(children: children),
-      ),
-    );
-  }
-
-  Widget _buildMenuItem({
-    required String title,
-    String? subtitle,
-    required Color textColor,
-    required Color secondaryTextColor,
-    required VoidCallback onTap,
-  }) {
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 16,
-                      height: 1.3,
-                      color: textColor,
-                    ),
-                  ),
-                  if (subtitle != null) ...[
-                    const SizedBox(height: 4),
-                    Text(
-                      subtitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 13,
-                        height: 1.3,
-                        color: secondaryTextColor,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            Icon(AppIcons.chevron, color: secondaryTextColor, size: 20),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildVideoSection(Color textColor, Color secondaryTextColor) {
-    return Material(
-      color: Colors.transparent,
-      child: ListTile(
-        title: Text(
-          S.of(context)?.contactVideoChannel ?? 'Video Channel',
-          style: TextStyle(color: textColor),
-        ),
-        subtitle: Text(
-          _effectiveDisplayName,
-          style: TextStyle(color: secondaryTextColor),
-        ),
-        trailing: Icon(AppIcons.chevron, color: secondaryTextColor, size: 20),
-        onTap: () => Navigator.of(context).push<void>(
-          MaterialPageRoute(
-            builder: (_) => VideoFeedPage(userId: widget.userId),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildActionButton({
-    required IconData icon,
-    required String label,
-    required VoidCallback onTap,
-  }) {
-    final borderColor = context.dividerThin;
-    final iconColor = context.textSecondary;
-    final textColor = context.textPrimary;
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: InkWell(
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          decoration: BoxDecoration(
-            border: Border(
-              top: BorderSide(color: borderColor, width: 0.5),
-              bottom: BorderSide(color: borderColor, width: 0.5),
-            ),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(icon, color: iconColor, size: 20),
-              const SizedBox(width: 8),
-              Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 16, height: 1.3, color: textColor),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
   /// 构建添加好友按钮
   Widget _buildAddFriendButton() {
     final l10n = S.of(context)!;
@@ -673,6 +566,10 @@ class _ContactDetailPageState extends State<ContactDetailPage> {
         children: [
           FilledButton.icon(
             key: const ValueKey('contact_relationship_action'),
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.primaryFillOf(context),
+              foregroundColor: Colors.white,
+            ),
             onPressed:
                 _isAddingFriend || _loadingRelationship || waiting || blocked
                 ? null
@@ -739,6 +636,10 @@ class _ContactDetailPageState extends State<ContactDetailPage> {
       final confirmed = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
+          backgroundColor: ctx.surfaceColor,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppDimensions.dialogRadius),
+          ),
           title: Text(l10n.contactAddToContacts),
           content: Text(
             '${widget.displayName}\n${widget.userId}\n\n${l10n.contactRequestHint}',
@@ -749,6 +650,9 @@ class _ContactDetailPageState extends State<ContactDetailPage> {
               child: Text(l10n.commonCancel),
             ),
             FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.primaryFillOf(ctx),
+              ),
               onPressed: () => Navigator.pop(ctx, true),
               child: Text(l10n.commonSend),
             ),
@@ -983,6 +887,12 @@ class _FriendInfoPageState extends State<FriendInfoPage> {
               onTap: () => showDialog<void>(
                 context: context,
                 builder: (ctx) => Dialog(
+                  backgroundColor: ctx.surfaceColor,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(
+                      AppDimensions.dialogRadius,
+                    ),
+                  ),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -1075,179 +985,133 @@ class _FriendInfoPageState extends State<FriendInfoPage> {
 
   @override
   Widget build(BuildContext context) {
-    final bgColor = context.pageBackground;
-    final cardColor = context.surfaceColor;
-    final textColor = context.textPrimary;
-    final secondaryTextColor = context.textSecondary;
-    final labelColor = context.textSupporting;
-    final dividerColor = context.dividerThin;
-
-    // 检查 ContactBloc 是否可用
     final hasContactBloc = _maybeContactBloc() != null;
 
     final Widget scaffold = Scaffold(
-      backgroundColor: bgColor,
-      appBar: AppBar(
-        backgroundColor: bgColor,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        leading: IconButton(
-          icon: Icon(AppIcons.back, color: textColor, size: 20),
-          tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-        title: Text(
-          S.of(context)?.contactFriendInfo ?? 'Friend Info',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontSize: 17,
-            height: 1.3,
-            fontWeight: FontWeight.w600,
-            color: textColor,
-          ),
-        ),
-        centerTitle: true,
+      backgroundColor: context.pageBackground,
+      appBar: N42AppBar(
+        title: S.of(context)?.contactFriendInfo ?? 'Friend Info',
       ),
-      body: SingleChildScrollView(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // 备注分组
-            _buildSectionLabel(
-              S.of(context)?.contactRemark ?? 'Remark',
-              labelColor,
-            ),
-            _buildMenuSection(
-              cardColor: cardColor,
-              dividerColor: dividerColor,
-              children: [
-                _buildMenuItem(
-                  title: S.of(context)?.contactRemarkName ?? 'Remark Name',
-                  value: _currentRemark ?? widget.displayName,
-                  textColor: textColor,
-                  secondaryTextColor: secondaryTextColor,
-                  onTap: () => _openEditRemark(),
-                ),
-                _buildDivider(dividerColor),
-                _buildMenuItem(
-                  title: S.of(context)?.contactPhone ?? 'Phone',
-                  value: _details['phone'] as String?,
-                  textColor: textColor,
-                  secondaryTextColor: secondaryTextColor,
-                  onTap: () => _editText(
-                    'phone',
-                    S.of(context)?.contactPhone ?? 'Phone',
-                    phone: true,
-                  ),
-                ),
-                _buildDivider(dividerColor),
-                _buildMenuItem(
-                  title: S.of(context)?.contactTags ?? 'Tags',
-                  value: List<String>.from(
-                    _details['tags'] as List? ?? const [],
-                  ).join(', '),
-                  textColor: textColor,
-                  secondaryTextColor: secondaryTextColor,
-                  onTap: () => _openTagsManagement(),
-                ),
-                _buildDivider(dividerColor),
-                _buildMenuItem(
-                  title: S.of(context)?.contactNotes ?? 'Notes',
-                  value: _details['notes'] as String?,
-                  textColor: textColor,
-                  secondaryTextColor: secondaryTextColor,
-                  onTap: () => _editText(
-                    'notes',
-                    S.of(context)?.contactNotes ?? 'Notes',
-                  ),
-                ),
-                _buildDivider(dividerColor),
-                _buildMenuItem(
-                  title: S.of(context)?.contactPhotos ?? 'Photos',
-                  value:
-                      S.of(context)?.contactPhotoCount(_photos.length) ??
-                      '${_photos.length} photos',
-                  textColor: textColor,
-                  secondaryTextColor: secondaryTextColor,
-                  onTap: () => _showPhotosDialog(),
-                ),
-              ],
-            ),
-
-            if (_detailsStore != null && _photos.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [for (final name in _photos) _photoThumbnail(name)],
+      body: ListView(
+        padding: mePagePadding,
+        children: [
+          meSectionTitle(context, S.of(context)?.contactRemark ?? 'Remark'),
+          meGroupCard(
+            context,
+            children: [
+              _infoItem(
+                icon: Icons.edit_outlined,
+                title: S.of(context)?.contactRemarkName ?? 'Remark Name',
+                value: _currentRemark ?? widget.displayName,
+                onTap: _openEditRemark,
+              ),
+              meDivider(context),
+              _infoItem(
+                icon: Icons.phone_outlined,
+                title: S.of(context)?.contactPhone ?? 'Phone',
+                value: _details['phone'] as String?,
+                onTap: () => _editText(
+                  'phone',
+                  S.of(context)?.contactPhone ?? 'Phone',
+                  phone: true,
                 ),
               ),
-            // 权限分组
-            _buildSectionLabel(
-              S.of(context)?.contactPermissions ?? 'Permissions',
-              labelColor,
-            ),
-            _buildMenuSection(
-              cardColor: cardColor,
-              dividerColor: dividerColor,
-              children: [
-                _buildMenuItem(
-                  title: S.of(context)?.contactPermissions ?? 'Permissions',
-                  value:
-                      S.of(context)?.contactChatMomentsEtc ??
-                      'Chat, Moments, Sports, etc.',
-                  textColor: textColor,
-                  secondaryTextColor: secondaryTextColor,
-                  onTap: () => _openPermissions(),
-                ),
-              ],
+              meDivider(context),
+              _infoItem(
+                icon: Icons.label_outline,
+                title: S.of(context)?.contactTags ?? 'Tags',
+                value: List<String>.from(_details['tags'] as List? ?? const [])
+                    .join(', '),
+                onTap: _openTagsManagement,
+              ),
+              meDivider(context),
+              _infoItem(
+                icon: Icons.notes,
+                title: S.of(context)?.contactNotes ?? 'Notes',
+                value: _details['notes'] as String?,
+                onTap: () =>
+                    _editText('notes', S.of(context)?.contactNotes ?? 'Notes'),
+              ),
+              meDivider(context),
+              _infoItem(
+                icon: Icons.photo_library_outlined,
+                title: S.of(context)?.contactPhotos ?? 'Photos',
+                value:
+                    S.of(context)?.contactPhotoCount(_photos.length) ??
+                    '${_photos.length} photos',
+                onTap: _showPhotosDialog,
+              ),
+            ],
+          ),
+
+          if (_detailsStore != null && _photos.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppDimensions.spacing,
+                AppDimensions.spacingM,
+                AppDimensions.spacing,
+                0,
+              ),
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [for (final name in _photos) _photoThumbnail(name)],
+              ),
             ),
 
-            // 更多信息分组
-            _buildSectionLabel(
-              S.of(context)?.contactMoreInfo ?? 'More Info',
-              labelColor,
-            ),
-            _buildMenuSection(
-              cardColor: cardColor,
-              dividerColor: dividerColor,
-              children: [
-                _buildMenuItem(
-                  title:
-                      S.of(context)?.contactCommonGroups ?? 'Groups in common',
-                  value: S.of(context)?.contactGroupCountLabel(0) ?? '0 groups',
-                  textColor: textColor,
-                  secondaryTextColor: secondaryTextColor,
-                  onTap: () => _openCommonGroups(),
-                ),
-                _buildDivider(dividerColor),
-                _buildMenuItem(
-                  title: S.of(context)?.contactSource ?? 'Source',
-                  value:
-                      S.of(context)?.contactAddedViaSearch ??
-                      'Added via search',
-                  textColor: textColor,
-                  secondaryTextColor: secondaryTextColor,
-                  onTap: () {},
-                  showArrow: false,
-                ),
-                _buildDivider(dividerColor),
-                _buildMenuItem(
-                  title: S.of(context)?.contactAddTime ?? 'Add time',
-                  value: S.of(context)?.commonUnknownMember ?? 'Unknown',
-                  textColor: textColor,
-                  secondaryTextColor: secondaryTextColor,
-                  onTap: () {},
-                  showArrow: false,
-                ),
-              ],
-            ),
+          const SizedBox(height: AppDimensions.spacingM),
+          meSectionTitle(
+            context,
+            S.of(context)?.contactPermissions ?? 'Permissions',
+          ),
+          meGroupCard(
+            context,
+            children: [
+              _infoItem(
+                icon: Icons.admin_panel_settings_outlined,
+                title: S.of(context)?.contactPermissions ?? 'Permissions',
+                value:
+                    S.of(context)?.contactChatMomentsEtc ??
+                    'Chat, Moments, Sports, etc.',
+                onTap: _openPermissions,
+              ),
+            ],
+          ),
 
-            const SizedBox(height: 32),
-          ],
-        ),
+          const SizedBox(height: AppDimensions.spacingM),
+          meSectionTitle(
+            context,
+            S.of(context)?.contactMoreInfo ?? 'More Info',
+          ),
+          meGroupCard(
+            context,
+            children: [
+              _infoItem(
+                icon: Icons.groups_outlined,
+                title: S.of(context)?.contactCommonGroups ?? 'Groups in common',
+                value: S.of(context)?.contactGroupCountLabel(0) ?? '0 groups',
+                onTap: _openCommonGroups,
+              ),
+              meDivider(context),
+              _infoItem(
+                icon: Icons.source,
+                title: S.of(context)?.contactSource ?? 'Source',
+                value:
+                    S.of(context)?.contactAddedViaSearch ?? 'Added via search',
+                onTap: () {},
+                showChevron: false,
+              ),
+              meDivider(context),
+              _infoItem(
+                icon: Icons.schedule_outlined,
+                title: S.of(context)?.contactAddTime ?? 'Add time',
+                value: S.of(context)?.commonUnknownMember ?? 'Unknown',
+                onTap: () {},
+                showChevron: false,
+              ),
+            ],
+          ),
+        ],
       ),
     );
 
@@ -1274,95 +1138,35 @@ class _FriendInfoPageState extends State<FriendInfoPage> {
     return scaffold;
   }
 
-  Widget _buildSectionLabel(String label, Color color) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
-      child: Text(
-        label,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(fontSize: 13, height: 1.3, color: color),
-      ),
-    );
-  }
-
-  Widget _buildMenuSection({
-    required Color cardColor,
-    required Color dividerColor,
-    required List<Widget> children,
-  }) {
-    return Container(
-      decoration: BoxDecoration(
-        color: cardColor,
-        border: Border(
-          top: BorderSide(color: dividerColor, width: 0.5),
-          bottom: BorderSide(color: dividerColor, width: 0.5),
-        ),
-      ),
-      // Ink needs a Material at the card color; on the decorated
-      // Container it would paint underneath and stay invisible.
-      child: Material(
-        color: cardColor,
-        child: Column(children: children),
-      ),
-    );
-  }
-
-  Widget _buildMenuItem({
+  Widget _infoItem({
+    required IconData icon,
     required String title,
     String? value,
-    required Color textColor,
-    required Color secondaryTextColor,
     required VoidCallback onTap,
-    bool showArrow = true,
+    bool showChevron = true,
   }) {
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        child: Row(
-          children: [
-            // 左侧标题
-            Text(
-              title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 16, height: 1.3, color: textColor),
-            ),
-            // 中间弹性空间
-            Expanded(
-              child: value != null
-                  ? Padding(
-                      padding: const EdgeInsets.only(left: 16),
-                      child: Text(
-                        value,
-                        textAlign: TextAlign.right,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 15,
-                          height: 1.3,
-                          color: secondaryTextColor,
-                        ),
-                      ),
-                    )
-                  : const SizedBox.shrink(),
-            ),
-            // 右侧箭头
-            if (showArrow) ...[
-              const SizedBox(width: 4),
-              Icon(AppIcons.chevron, color: secondaryTextColor, size: 20),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildDivider(Color color) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 16),
-      child: Divider(height: 0.5, thickness: 0.5, color: color),
+    return meMenuItem(
+      context,
+      icon: icon,
+      title: title,
+      trailing: value != null && value.isNotEmpty
+          ? ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 140),
+              child: Text(
+                value,
+                textAlign: TextAlign.right,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 14,
+                  height: 1.3,
+                  color: context.textSecondary,
+                ),
+              ),
+            )
+          : null,
+      showChevron: showChevron,
+      onTap: showChevron ? onTap : null,
     );
   }
 
@@ -1536,13 +1340,12 @@ class _EditRemarkPageState extends State<EditRemarkPage> {
     final cardColor = AppColors.inputBgOf(isDark);
     final textColor = context.textPrimary;
     final hintColor = context.textSupporting;
-    final labelColor = context.textSecondary;
 
     final scaffold = Scaffold(
       backgroundColor: bgColor,
-      appBar: AppBar(
-        backgroundColor: bgColor,
-        elevation: 0,
+      appBar: N42AppBar(
+        title: S.of(context)?.contactEditRemark ?? 'Edit Remark',
+        centerTitle: true,
         leadingWidth: 70,
         leading: Center(
           child: N42TapArea(
@@ -1556,15 +1359,6 @@ class _EditRemarkPageState extends State<EditRemarkPage> {
             ),
           ),
         ),
-        title: Text(
-          S.of(context)?.contactEditRemark ?? 'Edit Remark',
-          style: TextStyle(
-            fontSize: 17,
-            fontWeight: FontWeight.w600,
-            color: textColor,
-          ),
-        ),
-        centerTitle: true,
         actions: [
           Padding(
             padding: const EdgeInsets.only(right: 12),
@@ -1577,7 +1371,7 @@ class _EditRemarkPageState extends State<EditRemarkPage> {
                 ),
                 decoration: BoxDecoration(
                   color: AppColors.primaryFillOf(context),
-                  borderRadius: BorderRadius.circular(4),
+                  borderRadius: BorderRadius.circular(AppDimensions.radiusM),
                 ),
                 child: _isSaving
                     ? const SizedBox(
@@ -1600,42 +1394,34 @@ class _EditRemarkPageState extends State<EditRemarkPage> {
           ),
         ],
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const SizedBox(height: 16),
-
-            // 备注名
-            Text(
-              S.of(context)?.contactRemarkName ?? 'Remark Name',
-              style: TextStyle(fontSize: 13, color: labelColor),
-            ),
-            const SizedBox(height: 8),
-            Container(
-              decoration: BoxDecoration(
-                color: cardColor,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: TextField(
+      body: ListView(
+        padding: mePagePadding,
+        children: [
+          meSectionTitle(
+            context,
+            S.of(context)?.contactRemarkName ?? 'Remark Name',
+          ),
+          meGroupCard(
+            context,
+            children: [
+              TextField(
                 controller: _remarkController,
                 style: TextStyle(fontSize: 16, color: textColor),
                 decoration: InputDecoration(
                   hintText: widget.displayName,
                   hintStyle: TextStyle(color: hintColor),
+                  filled: true,
+                  fillColor: cardColor,
                   border: InputBorder.none,
                   contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 14,
+                    horizontal: AppDimensions.spacing,
+                    vertical: AppDimensions.spacingM,
                   ),
                 ),
               ),
-            ),
-
-            const SizedBox(height: 24),
-          ],
-        ),
+            ],
+          ),
+        ],
       ),
     );
 
@@ -1703,6 +1489,10 @@ class _FriendTextDialogState extends State<_FriendTextDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
+    backgroundColor: context.surfaceColor,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(AppDimensions.dialogRadius),
+    ),
     title: Text(widget.title),
     content: TextField(
       controller: _controller,
@@ -1710,15 +1500,25 @@ class _FriendTextDialogState extends State<_FriendTextDialog> {
           ? TextInputType.phone
           : TextInputType.multiline,
       maxLines: widget.phone ? 1 : 4,
+      decoration: InputDecoration(
+        filled: true,
+        fillColor: ChatColors.of(context).recessedFill,
+        border: InputBorder.none,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: AppDimensions.spacing,
+          vertical: AppDimensions.spacingM,
+        ),
+      ),
     ),
     actions: [
       TextButton(
         onPressed: () => Navigator.pop(context),
         child: Text(S.of(context)?.commonCancel ?? 'Cancel'),
       ),
-      TextButton(
+      N42Button.primary(
+        expanded: false,
         onPressed: () => Navigator.pop(context, _controller.text.trim()),
-        child: Text(S.of(context)?.commonSave ?? 'Save'),
+        text: S.of(context)?.commonSave ?? 'Save',
       ),
     ],
   );

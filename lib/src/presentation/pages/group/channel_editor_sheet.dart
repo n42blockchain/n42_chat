@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/chat_colors.dart';
 import '../../../core/theme/app_dimensions.dart';
 
 class ChannelEditorDraft {
@@ -86,10 +87,11 @@ class _ChannelEditorSheetState extends State<_ChannelEditorSheet> {
       padding: EdgeInsets.only(
         bottom: MediaQuery.of(context).viewInsets.bottom,
       ),
-      child: Container(
-        decoration: BoxDecoration(
-          color: context.surfaceColor,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+      child: Material(
+        color: context.surfaceColor,
+        clipBehavior: Clip.antiAlias,
+        borderRadius: const BorderRadius.vertical(
+          top: Radius.circular(AppDimensions.dialogRadius),
         ),
         child: SafeArea(
           top: false,
@@ -113,9 +115,8 @@ class _ChannelEditorSheetState extends State<_ChannelEditorSheet> {
                     ),
                     IconButton(
                       icon: const Icon(Icons.close, size: 20),
-                      tooltip: MaterialLocalizations.of(
-                        context,
-                      ).closeButtonTooltip,
+                      tooltip: MaterialLocalizations.of(context)
+                          .closeButtonTooltip,
                       onPressed: () => Navigator.pop(context),
                     ),
                   ],
@@ -126,8 +127,13 @@ class _ChannelEditorSheetState extends State<_ChannelEditorSheet> {
                   autofocus: true,
                   decoration: InputDecoration(
                     labelText: l10n?.groupChannelName ?? 'Channel Name',
-                    border: const OutlineInputBorder(),
-                    prefixIcon: const Icon(Icons.tag),
+                    filled: true,
+                    fillColor: ChatColors.of(context).recessedFill,
+                    border: InputBorder.none,
+                    prefixIcon: Icon(
+                      Icons.tag,
+                      color: AppColors.primaryOf(context),
+                    ),
                   ),
                 ),
                 const SizedBox(height: AppDimensions.spacingM),
@@ -140,8 +146,13 @@ class _ChannelEditorSheetState extends State<_ChannelEditorSheet> {
                     hintText:
                         l10n?.ui3ChannelCategoryHint ??
                         'Announcements / Product / Support',
-                    border: const OutlineInputBorder(),
-                    prefixIcon: const Icon(Icons.folder_outlined),
+                    filled: true,
+                    fillColor: ChatColors.of(context).recessedFill,
+                    border: InputBorder.none,
+                    prefixIcon: Icon(
+                      Icons.folder_outlined,
+                      color: AppColors.primaryOf(context),
+                    ),
                   ),
                 ),
                 const SizedBox(height: AppDimensions.spacingM),
@@ -151,7 +162,9 @@ class _ChannelEditorSheetState extends State<_ChannelEditorSheet> {
                     labelText:
                         l10n?.ui3DescriptionOptional ??
                         'Description (optional)',
-                    border: const OutlineInputBorder(),
+                    filled: true,
+                    fillColor: ChatColors.of(context).recessedFill,
+                    border: InputBorder.none,
                   ),
                 ),
                 const SizedBox(height: AppDimensions.spacingL),
@@ -162,7 +175,9 @@ class _ChannelEditorSheetState extends State<_ChannelEditorSheet> {
                       backgroundColor: AppColors.primaryFillOf(context),
                       padding: const EdgeInsets.symmetric(vertical: 14),
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
+                        borderRadius: BorderRadius.circular(
+                          AppDimensions.radiusL,
+                        ),
                       ),
                     ),
                     onPressed: _submit,

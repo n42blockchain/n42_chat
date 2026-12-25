@@ -16,6 +16,7 @@ import '../../../core/theme/app_icons.dart';
 import '../../../data/datasources/matrix/matrix_client_manager.dart';
 import '../../../integration/wallet_bridge.dart';
 import '../../widgets/common/common_widgets.dart';
+import '../../widgets/common/me_style_widgets.dart';
 import 'phone_contacts_page.dart';
 import '../../../core/theme/app_dimensions.dart';
 
@@ -387,154 +388,132 @@ class _AddFriendPageState extends State<AddFriendPage> {
       body: Column(
         children: [
           // ── Search bar
-          Container(
-            color: context.surfaceColor,
-            padding: const EdgeInsets.all(AppDimensions.spacing),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppDimensions.spacing,
+              AppDimensions.spacingM,
+              AppDimensions.spacing,
+              AppDimensions.spacingM,
+            ),
+            child: meGroupCard(
+              context,
               children: [
-                Text(
-                  S.of(context)?.web3SearchHint ??
-                      '@matrix:id  •  0x wallet address  •  name.eth',
-                  style: TextStyle(fontSize: 13, color: context.textSecondary),
-                ),
-                const SizedBox(height: AppDimensions.spacingM),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Container(
-                        constraints: const BoxConstraints(minHeight: 44),
-                        child: TextField(
-                          controller: _searchController,
-                          focusNode: _focusNode,
-                          decoration: InputDecoration(
-                            hintText:
-                                S.of(context)?.web3SearchPlaceholder ??
-                                'Search by ID, wallet, or ENS...',
-                            hintStyle: TextStyle(
-                              fontSize: 14,
-                              color: context.textSecondary,
-                            ),
-                            prefixIcon: Icon(
-                              AppIcons.search,
-                              size: 20,
-                              color: context.textTertiary,
-                            ),
-                            // V3 AppTextField：中性描边 + 聚焦品牌描边，8pt 圆角。
-                            filled: true,
-                            fillColor: ChatColors.of(context).recessedFill,
-                            enabledBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(
-                                AppDimensions.radiusM,
-                              ),
-                              borderSide: BorderSide(
-                                color: AppColors.dividerOf(isDark),
-                              ),
-                            ),
-                            focusedBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(
-                                AppDimensions.radiusM,
-                              ),
-                              borderSide: BorderSide(
-                                color: AppColors.primaryOf(context),
-                              ),
-                            ),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(
-                                AppDimensions.radiusM,
-                              ),
-                              borderSide: BorderSide(
-                                color: AppColors.dividerOf(isDark),
-                              ),
-                            ),
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: AppDimensions.spacing,
-                              vertical: AppDimensions.spacingM,
-                            ),
-                          ),
-                          style: TextStyle(
-                            fontSize: 14,
-                            height: 1.3,
-                            color: context.textPrimary,
-                          ),
-                          cursorColor: AppColors.primaryOf(context),
-                          onSubmitted: (_) => _searchUser(),
+                Padding(
+                  padding: const EdgeInsets.all(AppDimensions.spacing),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        S.of(context)?.web3SearchHint ??
+                            '@matrix:id  •  0x wallet address  •  name.eth',
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: context.textSecondary,
                         ),
                       ),
-                    ),
-                    const SizedBox(width: AppDimensions.spacingM),
-                    ElevatedButton(
-                      onPressed: _isLoading ? null : _searchUser,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.primaryFillOf(context),
-                        foregroundColor: Colors.white,
-                        minimumSize: const Size(72, 44),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(
-                            AppDimensions.radiusM,
-                          ),
-                        ),
-                      ),
-                      child: _isLoading
-                          ? const SizedBox(
-                              width: AppDimensions.spacingL,
-                              height: 20,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.white,
+                      const SizedBox(height: AppDimensions.spacingM),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Container(
+                              constraints: const BoxConstraints(minHeight: 44),
+                              child: TextField(
+                                controller: _searchController,
+                                focusNode: _focusNode,
+                                decoration: InputDecoration(
+                                  hintText:
+                                      S.of(context)?.web3SearchPlaceholder ??
+                                      'Search by ID, wallet, or ENS...',
+                                  hintStyle: TextStyle(
+                                    fontSize: 14,
+                                    color: context.textSecondary,
+                                  ),
+                                  prefixIcon: Icon(
+                                    AppIcons.search,
+                                    size: 20,
+                                    color: context.textTertiary,
+                                  ),
+                                  filled: true,
+                                  fillColor: ChatColors.of(context)
+                                      .recessedFill,
+                                  border: InputBorder.none,
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: AppDimensions.spacing,
+                                    vertical: AppDimensions.spacingM,
+                                  ),
+                                ),
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  height: 1.3,
+                                  color: context.textPrimary,
+                                ),
+                                cursorColor: AppColors.primaryOf(context),
+                                onSubmitted: (_) => _searchUser(),
                               ),
-                            )
-                          : Text(S.of(context)?.commonSearch ?? 'Search'),
-                    ),
-                  ],
+                            ),
+                          ),
+                          const SizedBox(width: AppDimensions.spacingM),
+                          ElevatedButton(
+                            onPressed: _isLoading ? null : _searchUser,
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppColors.primaryFillOf(context),
+                              foregroundColor: Colors.white,
+                              minimumSize: const Size(72, 44),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(
+                                  AppDimensions.radiusM,
+                                ),
+                              ),
+                            ),
+                            child: _isLoading
+                                ? const SizedBox(
+                                    width: AppDimensions.spacingL,
+                                    height: 20,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                : Text(S.of(context)?.commonSearch ?? 'Search'),
+                          ),
+                        ],
+                      ),
+                      if (_searchController.text.isNotEmpty) ...[
+                        const SizedBox(height: AppDimensions.spacingS),
+                        _InputTypeChip(
+                          query: _searchController.text,
+                          isDark: isDark,
+                        ),
+                      ],
+                    ],
+                  ),
                 ),
-
-                // Input type hint chip
-                if (_searchController.text.isNotEmpty) ...[
-                  const SizedBox(height: AppDimensions.spacingS),
-                  _InputTypeChip(query: _searchController.text, isDark: isDark),
-                ],
               ],
             ),
           ),
 
           // ── Phone contacts entry
-          Container(
-            color: context.surfaceColor,
-            margin: const EdgeInsets.only(top: AppDimensions.spacingS),
-            child: Material(
-              color: Colors.transparent,
-              child: ListTile(
-                leading: Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: AppColors.primaryOf(context).withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(AppDimensions.radiusM),
-                  ),
-                  child: Icon(
-                    Icons.contacts,
-                    color: AppColors.primaryOf(context),
-                    size: 22,
-                  ),
-                ),
-                title: Text(
-                  S.of(context)?.ui3FromContacts ?? 'From Contacts',
-                  style: TextStyle(
-                    color: context.textPrimary,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-                subtitle: Text(
-                  S.of(context)?.ui3FindFriendsFromContacts ??
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppDimensions.spacing,
+            ),
+            child: meGroupCard(
+              context,
+              children: [
+                meMenuItem(
+                  context,
+                  icon: Icons.contacts,
+                  title: S.of(context)?.ui3FromContacts ?? 'From Contacts',
+                  subtitle:
+                      S.of(context)?.ui3FindFriendsFromContacts ??
                       'Find friends from your phone contacts',
-                  style: TextStyle(fontSize: 13, color: context.textSecondary),
+                  onTap: _openPhoneContacts,
                 ),
-                trailing: Icon(AppIcons.chevron, color: context.textSecondary),
-                onTap: _openPhoneContacts,
-              ),
+              ],
             ),
           ),
+
+          const SizedBox(height: AppDimensions.spacingM),
 
           // ── Error
           if (_errorMessage != null)
@@ -608,12 +587,19 @@ class _AddFriendPageState extends State<AddFriendPage> {
       );
     }
 
-    return ListView.builder(
-      itemCount: _searchResults.length,
-      itemBuilder: (context, index) {
-        final user = _searchResults[index];
-        return _buildUserTile(user, isDark);
-      },
+    return ListView(
+      padding: mePagePadding,
+      children: [
+        meGroupCard(
+          context,
+          children: [
+            for (var i = 0; i < _searchResults.length; i++) ...[
+              if (i > 0) meDivider(context, endIndent: 0),
+              _buildUserTile(_searchResults[i], isDark),
+            ],
+          ],
+        ),
+      ],
     );
   }
 
@@ -622,35 +608,38 @@ class _AddFriendPageState extends State<AddFriendPage> {
     final userId = user['userId'] as String;
     final avatarUrl = user['avatarUrl'] as String?;
 
-    return ListTile(
-      leading: N42Avatar(
-        imageUrl: avatarUrl,
-        name: displayName.isNotEmpty ? displayName : userId,
-        size: 48,
-      ),
-      title: Text(
-        displayName.isNotEmpty
-            ? displayName
-            : userId.split(':').first.replaceFirst('@', ''),
-        style: TextStyle(
-          fontWeight: FontWeight.w500,
-          color: context.textPrimary,
+    return Material(
+      color: Colors.transparent,
+      child: ListTile(
+        leading: N42Avatar(
+          imageUrl: avatarUrl,
+          name: displayName.isNotEmpty ? displayName : userId,
+          size: 48,
         ),
-      ),
-      subtitle: Text(
-        userId,
-        style: TextStyle(fontSize: 13, color: context.textSecondary),
-      ),
-      trailing: OutlinedButton(
-        onPressed: () => _openUserProfile(userId),
-        style: OutlinedButton.styleFrom(
-          foregroundColor: context.textPrimary,
-          side: BorderSide(color: context.dividerColor),
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppDimensions.spacing,
+        title: Text(
+          displayName.isNotEmpty
+              ? displayName
+              : userId.split(':').first.replaceFirst('@', ''),
+          style: TextStyle(
+            fontWeight: FontWeight.w500,
+            color: context.textPrimary,
           ),
         ),
-        child: Text(S.of(context)?.addressViewProfile ?? 'Profile'),
+        subtitle: Text(
+          userId,
+          style: TextStyle(fontSize: 13, color: context.textSecondary),
+        ),
+        trailing: OutlinedButton(
+          onPressed: () => _openUserProfile(userId),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: AppColors.primaryOf(context),
+            side: BorderSide(color: context.dividerThin),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppDimensions.spacing,
+            ),
+          ),
+          child: Text(S.of(context)?.addressViewProfile ?? 'Profile'),
+        ),
       ),
     );
   }
@@ -660,6 +649,10 @@ class _AddFriendPageState extends State<AddFriendPage> {
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
+        backgroundColor: ctx.surfaceColor,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppDimensions.dialogRadius),
+        ),
         title: Text(l10n?.web3NoN42AccountTitle ?? 'No N42 Account'),
         content: Text(
           l10n?.web3NoN42AccountDesc ?? 'This wallet address has no N42 account yet. You can share your N42 invite link with them to get started.',
@@ -692,27 +685,23 @@ class _InputTypeChip extends StatelessWidget {
     final type = _detectInputType(query);
 
     String label;
-    Color color;
     IconData icon;
 
     switch (type) {
       case _InputType.walletAddress:
         label = S.of(context)?.web3WalletAddress ?? 'Wallet Address';
-        color = Colors.orange;
         icon = Icons.account_balance_wallet_outlined;
       case _InputType.ensName:
         label = S.of(context)?.ui3EnsOrDomain ?? 'ENS / Domain';
-        color = const Color(0xFF5298FF);
         icon = Icons.verified_outlined;
       case _InputType.matrixId:
         label = 'Matrix ID';
-        color = AppColors.primaryOf(context);
         icon = Icons.person_outline;
       case _InputType.username:
         label = S.of(context)?.authUsername ?? 'Username';
-        color = Colors.teal;
         icon = Icons.alternate_email;
     }
+    final color = AppColors.primaryOf(context);
     // Readable shade of the type color on its 10% tint (4.5:1).
     final labelColor = ChatContrast.onTint(
       color,
@@ -823,7 +812,7 @@ class _SearchMethodRow extends StatelessWidget {
         const SizedBox(height: AppDimensions.spacingS),
         _MethodCard(
           icon: Icons.account_balance_wallet_outlined,
-          color: Colors.orange,
+          color: AppColors.primaryOf(context),
           title: l10n?.web3WalletAddress ?? 'Wallet Address',
           desc: '0x71C7...6b6e',
           isDark: isDark,
@@ -831,7 +820,7 @@ class _SearchMethodRow extends StatelessWidget {
         const SizedBox(height: AppDimensions.spacingS),
         _MethodCard(
           icon: Icons.verified_outlined,
-          color: const Color(0xFF5298FF),
+          color: AppColors.primaryOf(context),
           title: l10n?.ui3EnsOrDomain ?? 'ENS / Domain',
           desc: 'vitalik.eth • alice.lens',
           isDark: isDark,

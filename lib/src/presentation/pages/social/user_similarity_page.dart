@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+
 import '../../../../l10n/app_localizations.dart';
 
 import '../../../core/extensions/context_extension.dart';
@@ -14,6 +15,8 @@ import '../../blocs/social/social_graph_bloc.dart';
 import '../../blocs/social/social_graph_event.dart';
 import '../../blocs/social/social_graph_state.dart';
 import '../../../core/theme/app_dimensions.dart';
+
+import '../../../core/theme/chat_card_decoration.dart';
 
 /// Detail page showing the similarity breakdown between two on-chain addresses.
 ///
@@ -79,6 +82,7 @@ class _UserSimilarityPageState extends State<UserSimilarityPage>
     return Scaffold(
       backgroundColor: context.pageBackground,
       appBar: AppBar(
+        scrolledUnderElevation: 0,
         title: Text(S.of(context)?.ui3Similarity ?? 'Similarity'),
         backgroundColor: context.navBarColor,
         foregroundColor: context.textPrimary,
@@ -307,10 +311,7 @@ class _UserSimilarityPageState extends State<UserSimilarityPage>
   Widget _buildBreakdownSection(SocialSimilarityModel similarity, bool isDark) {
     return Container(
       padding: const EdgeInsets.all(AppDimensions.spacing),
-      decoration: BoxDecoration(
-        color: context.surfaceColor,
-        borderRadius: BorderRadius.circular(14),
-      ),
+      decoration: chatCardDecoration(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -432,10 +433,7 @@ class _UserSimilarityPageState extends State<UserSimilarityPage>
   Widget _buildCommonItemsSection(SocialSimilarityModel similarity) {
     return Container(
       padding: const EdgeInsets.all(AppDimensions.spacing),
-      decoration: BoxDecoration(
-        color: context.surfaceColor,
-        borderRadius: BorderRadius.circular(14),
-      ),
+      decoration: chatCardDecoration(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

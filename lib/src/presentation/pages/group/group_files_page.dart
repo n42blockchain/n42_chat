@@ -148,6 +148,7 @@ class _GroupFilesPageState extends State<GroupFilesPage>
     return Scaffold(
       backgroundColor: bgColor,
       appBar: AppBar(
+        scrolledUnderElevation: 0,
         backgroundColor: context.navBarColor,
         elevation: 0,
         title: Text(
@@ -312,7 +313,7 @@ class _GroupFilesPageState extends State<GroupFilesPage>
         Navigator.of(context).push(
           MaterialPageRoute<void>(
             builder: (_) => Scaffold(
-              appBar: AppBar(title: Text(file.name)),
+              appBar: N42AppBar(title: file.name),
               body: Center(
                 child: file.isImage
                     ? InteractiveViewer(child: Image.network(file.httpUrl!))

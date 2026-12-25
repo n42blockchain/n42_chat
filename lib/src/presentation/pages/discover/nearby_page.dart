@@ -6,10 +6,13 @@ import '../../../core/di/injection.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/utils/friendly_display_name.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_dimensions.dart';
 import '../../../domain/entities/moment_entity.dart';
 import '../../../domain/repositories/moment_repository.dart';
 import '../../../n42_chat.dart';
 import '../../widgets/common/common_widgets.dart';
+import '../../widgets/common/me_style_widgets.dart';
+import '../../widgets/common/n42_empty_state.dart';
 
 /// A coarse coordinate used by Nearby. Keeping the location loader injectable
 /// makes the privacy and sorting behaviour testable without a platform plugin.
@@ -204,6 +207,9 @@ class _NearbyPageState extends State<NearbyPage> {
               width: double.infinity,
               child: FilledButton.icon(
                 key: const ValueKey('nearby-enable'),
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.primaryFillOf(context),
+                ),
                 onPressed: _enableAndLoad,
                 icon: const Icon(Icons.location_on_outlined),
                 label: Text(
@@ -242,57 +248,70 @@ class _NearbyPageState extends State<NearbyPage> {
 
     return RefreshIndicator(
       onRefresh: _enableAndLoad,
-      child: ListView.separated(
+      child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        itemCount: _people.length + 1,
-        separatorBuilder: (_, index) => index == 0
-            ? const SizedBox.shrink()
-            : Divider(height: 1, indent: 80, color: context.dividerColor),
-        itemBuilder: (context, index) {
-          if (index == 0) {
-            return Container(
-              color: AppColors.primaryOf(context).withValues(alpha: 0.08),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              child: Text(
-                S.of(context)?.ui3NearbyDistanceNote ??
-                    'Approximate distance · public location posts only',
-                style: TextStyle(color: context.textSupporting, fontSize: 12),
-              ),
-            );
-          }
-          final person = _people[index - 1];
-          final friendlyName = FriendlyDisplayName.resolve(
-            displayName: person.moment.userName,
-            userId: person.moment.userId,
-          );
-          return ListTile(
-            key: ValueKey('nearby-${person.moment.userId}'),
-            leading: N42Avatar(
-              name: friendlyName,
-              imageUrl: person.moment.userAvatarUrl,
-              size: 48,
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppDimensions.spacing,
+          vertical: AppDimensions.spacingS,
+        ),
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppDimensions.spacingS),
+            child: Text(
+              S.of(context)?.ui3NearbyDistanceNote ??
+                  'Approximate distance · public location posts only',
+              style: TextStyle(color: context.textSecondary, fontSize: 12),
             ),
-            title: Text(
-              friendlyName,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            subtitle: Text(
-              person.moment.content?.trim().isNotEmpty == true
-                  ? person.moment.content!.trim()
-                  : S.of(context)?.ui3PublicLocationPost ??
-                        'Public location post',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            trailing: Text(
-              _formatDistance(person.distanceMeters),
-              style: TextStyle(color: context.textSecondary, fontSize: 13),
-            ),
-            onTap: () =>
-                N42Chat.openUserProfile(person.moment.userId, context: context),
-          );
-        },
+          ),
+          meGroupCard(
+            context,
+            children: List.generate(_people.length, (index) {
+              final person = _people[index];
+              final friendlyName = FriendlyDisplayName.resolve(
+                displayName: person.moment.userName,
+                userId: person.moment.userId,
+              );
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (index > 0) meDivider(context),
+                  ListTile(
+                    key: ValueKey('nearby-${person.moment.userId}'),
+                    leading: N42Avatar(
+                      name: friendlyName,
+                      imageUrl: person.moment.userAvatarUrl,
+                      size: 48,
+                    ),
+                    title: Text(
+                      friendlyName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    subtitle: Text(
+                      person.moment.content?.trim().isNotEmpty == true
+                          ? person.moment.content!.trim()
+                          : S.of(context)?.ui3PublicLocationPost ??
+                                'Public location post',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    trailing: Text(
+                      _formatDistance(person.distanceMeters),
+                      style: TextStyle(
+                        color: context.textSecondary,
+                        fontSize: 13,
+                      ),
+                    ),
+                    onTap: () => N42Chat.openUserProfile(
+                      person.moment.userId,
+                      context: context,
+                    ),
+                  ),
+                ],
+              );
+            }),
+          ),
+        ],
       ),
     );
   }
@@ -330,33 +349,12 @@ class _NearbyMessage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 56, color: context.textSecondary),
-            const SizedBox(height: 16),
-            Text(
-              title,
-              style: TextStyle(
-                color: context.textPrimary,
-                fontSize: 18,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              message,
-              textAlign: TextAlign.center,
-              style: TextStyle(color: context.textSecondary, height: 1.4),
-            ),
-            if (onAction != null) ...[
-              const SizedBox(height: 20),
-              OutlinedButton(onPressed: onAction, child: Text(actionLabel!)),
-            ],
-          ],
-        ),
+      child: N42EmptyState(
+        icon: icon,
+        title: title,
+        description: message,
+        buttonText: actionLabel,
+        onButtonPressed: onAction,
       ),
     );
   }

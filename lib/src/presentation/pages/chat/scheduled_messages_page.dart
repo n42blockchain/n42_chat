@@ -26,6 +26,8 @@ import '../../blocs/chat/chat_bloc.dart';
 import '../../blocs/chat/chat_event.dart';
 import '../../blocs/chat/scheduled_message_origin.dart';
 import '../../../core/theme/app_dimensions.dart';
+import '../../../core/theme/chat_card_decoration.dart';
+import '../../widgets/common/common_widgets.dart';
 
 class ScheduledMessagesPage extends StatefulWidget {
   final String roomId;
@@ -166,6 +168,10 @@ class _ScheduledMessagesPageState extends State<ScheduledMessagesPage> {
       final route = DialogRoute<bool>(
         context: context,
         builder: (context) => AlertDialog(
+          backgroundColor: context.surfaceColor,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppDimensions.dialogRadius),
+          ),
           scrollable: true,
           title: Text(
             S.of(context)?.scheduledRecoveryReset ?? 'Reset damaged queue',
@@ -226,6 +232,10 @@ class _ScheduledMessagesPageState extends State<ScheduledMessagesPage> {
     final route = DialogRoute<String>(
       context: context,
       builder: (context) => AlertDialog(
+        backgroundColor: context.surfaceColor,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppDimensions.dialogRadius),
+        ),
         scrollable: true,
         title: Text(
           S.of(context)?.scheduledRecoveryCopy ?? 'Save recovery copy',
@@ -300,8 +310,8 @@ class _ScheduledMessagesPageState extends State<ScheduledMessagesPage> {
       context: context,
       builder: (context) => Dialog.fullscreen(
         child: Scaffold(
-          appBar: AppBar(
-            title: Text(S.of(context)?.chatDetails ?? 'Details'),
+          appBar: N42AppBar(
+            title: S.of(context)?.chatDetails ?? 'Details',
             leading: IconButton(
               icon: const Icon(Icons.close),
               tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
@@ -393,6 +403,10 @@ class _ScheduledMessagesPageState extends State<ScheduledMessagesPage> {
     final route = DialogRoute<bool>(
       context: context,
       builder: (context) => AlertDialog(
+        backgroundColor: context.surfaceColor,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppDimensions.dialogRadius),
+        ),
         scrollable: true,
         title: Text(S.of(context)?.commonEdit ?? 'Edit'),
         content: Text(
@@ -459,6 +473,10 @@ class _ScheduledMessagesPageState extends State<ScheduledMessagesPage> {
     final route = DialogRoute<bool>(
       context: context,
       builder: (context) => AlertDialog(
+        backgroundColor: context.surfaceColor,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppDimensions.dialogRadius),
+        ),
         scrollable: true,
         title: Text(
           export
@@ -588,6 +606,10 @@ class _ScheduledMessagesPageState extends State<ScheduledMessagesPage> {
       final route = DialogRoute<bool>(
         context: context,
         builder: (context) => AlertDialog(
+          backgroundColor: context.surfaceColor,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppDimensions.dialogRadius),
+          ),
           scrollable: true,
           title: Text(
             (S.of(context)?.scheduledRecoveryImport ?? 'Import recovery copy'),
@@ -679,12 +701,9 @@ class _ScheduledMessagesPageState extends State<ScheduledMessagesPage> {
         context: context,
         builder: (context) => Dialog.fullscreen(
           child: Scaffold(
-            appBar: AppBar(
-              title: Text(
-                S.of(context)?.scheduledRecoveryCopies ?? 'Recovery copies',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
+            appBar: N42AppBar(
+              title:
+                  S.of(context)?.scheduledRecoveryCopies ?? 'Recovery copies',
               leading: IconButton(
                 icon: const Icon(Icons.close),
                 tooltip: MaterialLocalizations.of(context).closeButtonLabel,
@@ -899,21 +918,8 @@ class _ScheduledMessagesPageState extends State<ScheduledMessagesPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: context.pageBackground,
-      appBar: AppBar(
-        backgroundColor: context.navBarColor,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        title: Text(
-          S.of(context)?.scheduledMessagesTitle ?? 'Scheduled messages',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            color: context.textPrimary,
-            fontSize: 17,
-            fontWeight: FontWeight.w600,
-            height: 1.3,
-          ),
-        ),
+      appBar: N42AppBar(
+        title: S.of(context)?.scheduledMessagesTitle ?? 'Scheduled messages',
         actions: [
           IconButton(
             key: const ValueKey('scheduled-recovery-import'),
@@ -1063,21 +1069,21 @@ class _ScheduledMessagesPageState extends State<ScheduledMessagesPage> {
                   messageId: draft.messageId,
                 ) !=
                 null);
-    final cardColor = context.surfaceColor;
     final secondaryColor = context.textSecondary;
 
     return Container(
       padding: const EdgeInsets.all(AppDimensions.spacing),
-      decoration: BoxDecoration(
-        color: cardColor,
-        borderRadius: BorderRadius.circular(AppDimensions.radiusXL),
-      ),
+      decoration: chatCardDecoration(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(_iconForDraft(draft), size: 18, color: AppColors.info),
+              Icon(
+                _iconForDraft(draft),
+                size: 18,
+                color: AppColors.primaryOf(context),
+              ),
               const SizedBox(width: AppDimensions.spacingS),
               Expanded(
                 child: Text(

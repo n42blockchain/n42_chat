@@ -86,6 +86,7 @@ class _ProposalsListPageState extends State<ProposalsListPage> {
     return Scaffold(
       backgroundColor: context.pageBackground,
       appBar: AppBar(
+        scrolledUnderElevation: 0,
         title: const Text('Governance'),
         backgroundColor: context.navBarColor,
         elevation: 0.5,
@@ -523,11 +524,9 @@ class _ProposalCard extends StatelessWidget {
           height: 1.3,
           fontWeight: FontWeight.w600,
           // Text-safe shade of the state color on its 15% tint.
-          color: ChatContrast.onTint(
-            badgeColor,
-            [context.surfaceColor],
-            dark: isDark,
-          ),
+          color: ChatContrast.onTint(badgeColor, [
+            context.surfaceColor,
+          ], dark: isDark),
         ),
       ),
     );

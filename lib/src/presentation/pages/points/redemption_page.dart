@@ -11,6 +11,8 @@ import '../../blocs/points/points_event.dart';
 import '../../blocs/points/points_state.dart';
 import '../../../core/theme/app_dimensions.dart';
 
+import '../../../core/theme/chat_card_decoration.dart';
+
 /// Redemption store page where users spend points on items.
 ///
 /// Features:
@@ -49,6 +51,7 @@ class _RedemptionPageState extends State<RedemptionPage> {
     return Scaffold(
       backgroundColor: context.pageBackground,
       appBar: AppBar(
+        scrolledUnderElevation: 0,
         title: const Text('Redeem Points'),
         backgroundColor: context.navBarColor,
         elevation: 0.5,
@@ -154,10 +157,7 @@ class _RedemptionPageState extends State<RedemptionPage> {
     return Container(
       margin: const EdgeInsets.all(AppDimensions.spacing),
       padding: const EdgeInsets.all(AppDimensions.spacing),
-      decoration: BoxDecoration(
-        color: context.surfaceColor,
-        borderRadius: BorderRadius.circular(AppDimensions.radiusL),
-      ),
+      decoration: chatCardDecoration(context),
       child: Row(
         children: [
           const Icon(Icons.stars_outlined, color: AppColors.warning, size: 28),

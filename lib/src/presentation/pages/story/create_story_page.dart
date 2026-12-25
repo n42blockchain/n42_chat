@@ -14,6 +14,7 @@ import '../../blocs/story/story_bloc.dart';
 import '../../blocs/story/story_event.dart';
 import '../../blocs/story/story_state.dart';
 import '../media/social_image_preparation.dart';
+import '../../widgets/common/n42_button.dart';
 import '../../widgets/common/n42_tap_area.dart';
 import '../../widgets/story/story_music_picker.dart';
 
@@ -120,6 +121,7 @@ class _CreateStoryPageState extends State<CreateStoryPage> {
       child: Scaffold(
         backgroundColor: context.pageBackground,
         appBar: AppBar(
+          scrolledUnderElevation: 0,
           backgroundColor: _mode == StoryMode.text
               ? _currentBackgroundColor
               : context.surfaceColor,
@@ -153,19 +155,12 @@ class _CreateStoryPageState extends State<CreateStoryPage> {
                   );
                 }
 
-                return TextButton(
-                  onPressed: _canPost ? _postStory : null,
-                  child: Text(
-                    s?.commonSend ?? 'Post',
-                    style: TextStyle(
-                      color: _canPost
-                          ? (_mode == StoryMode.text
-                                ? _currentTextColor
-                                : AppColors.primaryOnTintOf(context))
-                          : context.textTertiary,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
+                return N42Button.primary(
+                  expanded: false,
+                  size: N42ButtonSize.small,
+                  text: s?.commonSend ?? 'Post',
+                  disabled: !_canPost,
+                  onPressed: _postStory,
                 );
               },
             ),
@@ -367,8 +362,8 @@ class _CreateStoryPageState extends State<CreateStoryPage> {
               color: context.surfaceColor,
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.05),
-                  blurRadius: 10,
+                  color: Colors.black.withValues(alpha: 0.08),
+                  blurRadius: 8,
                   offset: const Offset(0, -2),
                 ),
               ],
@@ -379,21 +374,9 @@ class _CreateStoryPageState extends State<CreateStoryPage> {
               maxLength: 100,
               decoration: InputDecoration(
                 hintText: s?.storySendMessageHint ?? 'Add a caption...',
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide(color: context.dividerColor),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide(color: context.dividerColor),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide(
-                    color: AppColors.primaryOf(context),
-                    width: 2,
-                  ),
-                ),
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
                 filled: true,
                 fillColor: ChatColors.of(context).recessedFill,
                 counterStyle: TextStyle(color: context.textSecondary),
@@ -409,7 +392,7 @@ class _CreateStoryPageState extends State<CreateStoryPage> {
 
     final pickerShape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(16),
-      side: BorderSide(color: context.dividerColor, width: 2),
+      side: BorderSide(color: context.dividerThin, width: 2),
     );
     // Fill on the Material so the pressed ripple is visible.
     return Padding(
@@ -577,9 +560,7 @@ class _CreateStoryPageState extends State<CreateStoryPage> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(
+        ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
               S.of(context)?.commonSelectImageFailed(e) ??

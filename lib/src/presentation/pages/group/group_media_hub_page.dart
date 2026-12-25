@@ -61,6 +61,7 @@ class _GroupMediaHubPageState extends State<GroupMediaHubPage>
     return Scaffold(
       backgroundColor: bgColor,
       appBar: AppBar(
+        scrolledUnderElevation: 0,
         backgroundColor: context.navBarColor,
         elevation: 0,
         title: Text(

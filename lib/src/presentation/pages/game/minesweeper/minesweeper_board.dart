@@ -66,9 +66,7 @@ class MinesweeperBoard extends StatelessWidget {
                 )
               : Border.all(color: Colors.grey[400]!, width: 0.5),
         ),
-        child: Center(
-          child: _cellContent(state, number, r, c, cellSize),
-        ),
+        child: Center(child: _cellContent(state, number, r, c, cellSize)),
       ),
     );
   }
@@ -83,7 +81,13 @@ class MinesweeperBoard extends StatelessWidget {
     return Colors.grey[200]!;
   }
 
-  Widget? _cellContent(CellState state, int number, int r, int c, double cellSize) {
+  Widget? _cellContent(
+    CellState state,
+    int number,
+    int r,
+    int c,
+    double cellSize,
+  ) {
     final fontSize = cellSize * 0.5;
 
     if (state == CellState.flagged) {
@@ -111,15 +115,24 @@ class MinesweeperBoard extends StatelessWidget {
   Color _numberColor(int n) {
     switch (n) {
       // Darker shades keep the bold digits >= 3:1 on the grey[200] cell.
-      case 1: return Colors.blue.shade800;
-      case 2: return Colors.green.shade800;
-      case 3: return Colors.red.shade800;
-      case 4: return Colors.purple;
-      case 5: return Colors.brown;
-      case 6: return Colors.teal.shade800;
-      case 7: return Colors.black;
-      case 8: return Colors.grey.shade700;
-      default: return Colors.black;
+      case 1:
+        return Colors.blue.shade800;
+      case 2:
+        return Colors.green.shade800;
+      case 3:
+        return Colors.red.shade800;
+      case 4:
+        return Colors.purple;
+      case 5:
+        return Colors.brown;
+      case 6:
+        return Colors.teal.shade800;
+      case 7:
+        return Colors.black;
+      case 8:
+        return Colors.grey.shade700;
+      default:
+        return Colors.black;
     }
   }
 }

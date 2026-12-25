@@ -3,8 +3,9 @@ import 'package:flutter/material.dart';
 import '../../../../../l10n/app_localizations.dart';
 import '../../../../core/extensions/context_extension.dart';
 import '../services/game_score_service.dart';
+import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_dimensions.dart';
-import '../../../../core/theme/chat_contrast.dart';
+import '../../../widgets/common/n42_button.dart';
 
 class GameOverDialog extends StatefulWidget {
   final String gameId;
@@ -59,10 +60,18 @@ class _GameOverDialogState extends State<GameOverDialog> {
         final highScore = snapshot.data;
 
         return AlertDialog(
+          backgroundColor: context.surfaceColor,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppDimensions.dialogRadius),
+          ),
           title: Text(
             l10n?.gameOver ?? 'Game Over',
             textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+            style: TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.bold,
+              color: context.textPrimary,
+            ),
           ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -89,19 +98,13 @@ class _GameOverDialogState extends State<GameOverDialog> {
                     vertical: AppDimensions.spacingXS,
                   ),
                   decoration: BoxDecoration(
-                    color: Colors.amber.withValues(alpha: 0.2),
+                    color: AppColors.primaryOf(context).withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(AppDimensions.radiusL),
                   ),
                   child: Text(
                     '🏆 ${l10n?.gameNewRecord ?? 'New Record!'}',
                     style: TextStyle(
-                      // Amber shade that reaches 4.5:1 on its 20% tint.
-                      color: ChatContrast.onTint(
-                        Colors.amber,
-                        [context.surfaceColor],
-                        dark: context.isDarkMode,
-                        alpha: 0.2,
-                      ),
+                      color: AppColors.primaryOnTintOf(context),
                       fontWeight: FontWeight.bold,
                     ),
                   ),
@@ -123,12 +126,14 @@ class _GameOverDialogState extends State<GameOverDialog> {
                 },
                 child: Text(l10n?.gameLeaderboard ?? 'Leaderboard'),
               ),
-            ElevatedButton(
+            N42Button.primary(
+              expanded: false,
+              size: N42ButtonSize.small,
+              text: l10n?.gamePlayAgain ?? 'Play Again',
               onPressed: () {
                 Navigator.pop(context);
                 widget.onPlayAgain();
               },
-              child: Text(l10n?.gamePlayAgain ?? 'Play Again'),
             ),
           ],
         );

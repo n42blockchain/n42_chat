@@ -274,7 +274,8 @@ class MessageItem extends StatelessWidget {
                       vertical: 1,
                     ),
                     decoration: BoxDecoration(
-                      color: AppColors.primaryOf(context).withValues(alpha: 0.15),
+                      color: AppColors.primaryOf(context)
+                          .withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(4),
                     ),
                     child: Text(
@@ -354,7 +355,11 @@ class MessageItem extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.schedule, size: 12, color: AppColors.primaryOf(context)),
+                Icon(
+                  Icons.schedule,
+                  size: 12,
+                  color: AppColors.primaryOf(context),
+                ),
                 const SizedBox(width: 4),
                 Flexible(
                   child: Text(
@@ -558,7 +563,11 @@ class MessageItem extends StatelessWidget {
               message.replyToContent ?? '',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: AppFontSize.footnote, height: 1.35, color: textColor),
+              style: TextStyle(
+                fontSize: AppFontSize.footnote,
+                height: 1.35,
+                color: textColor,
+              ),
             ),
           ],
         ),
@@ -585,8 +594,12 @@ class MessageItem extends StatelessWidget {
     );
 
     final textWithActions = Column(
-      crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min,
-      children: [richText, DeviceActionSuggestions(key: ObjectKey(message), message: message)],
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        richText,
+        DeviceActionSuggestions(key: ObjectKey(message), message: message),
+      ],
     );
     final suggestedTime = localCalendarSuggestion(message);
     final textWidget = suggestedTime == null
@@ -1110,7 +1123,10 @@ class MessageItem extends StatelessWidget {
                       gradient: LinearGradient(
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
-                        colors: [AppColors.videoPlaceholderTop, AppColors.videoPlaceholderBottom],
+                        colors: [
+                          AppColors.videoPlaceholderTop,
+                          AppColors.videoPlaceholderBottom,
+                        ],
                       ),
                     ),
                     child: Icon(
@@ -1199,7 +1215,10 @@ class MessageItem extends StatelessWidget {
               gradient: LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: [AppColors.mediaUnavailableTop, AppColors.mediaUnavailableBottom],
+                colors: [
+                  AppColors.mediaUnavailableTop,
+                  AppColors.mediaUnavailableBottom,
+                ],
               ),
             ),
             child: Center(
@@ -1279,7 +1298,10 @@ class MessageItem extends StatelessWidget {
                   gradient: LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
-                    colors: [AppColors.videoPlaceholderTop, AppColors.videoPlaceholderBottom],
+                    colors: [
+                      AppColors.videoPlaceholderTop,
+                      AppColors.videoPlaceholderBottom,
+                    ],
                   ),
                 ),
                 child: Column(
@@ -1391,7 +1413,11 @@ class MessageItem extends StatelessWidget {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(Icons.timer, size: 12, color: AppColors.onMedia),
+                      const Icon(
+                        Icons.timer,
+                        size: 12,
+                        color: AppColors.onMedia,
+                      ),
                       const SizedBox(width: 3),
                       Text(
                         s?.chatViewOnce ?? 'View Once',
@@ -1568,7 +1594,8 @@ class MessageItem extends StatelessWidget {
                     width: 36,
                     height: 36,
                     decoration: BoxDecoration(
-                      color: AppColors.primaryOf(context).withValues(alpha: 0.1),
+                      color: AppColors.primaryOf(context)
+                          .withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Icon(
@@ -1653,7 +1680,10 @@ class MessageItem extends StatelessWidget {
           children: [
             Row(
               children: [
-                const Text('💝', style: TextStyle(fontSize: AppFontSize.title3)),
+                const Text(
+                  '💝',
+                  style: TextStyle(fontSize: AppFontSize.title3),
+                ),
                 const SizedBox(width: 8),
                 Text(
                   '${A11yL10n.of(context).tip} · $amount $token',
@@ -1671,7 +1701,10 @@ class MessageItem extends StatelessWidget {
                 note,
                 maxLines: 3,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: AppColors.onMedia, fontSize: AppFontSize.footnote),
+                style: const TextStyle(
+                  color: AppColors.onMedia,
+                  fontSize: AppFontSize.footnote,
+                ),
               ),
             ],
             const SizedBox(height: 4),
@@ -1910,7 +1943,11 @@ class MessageItem extends StatelessWidget {
                 text,
                 maxLines: maxLines,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: AppFontSize.footnote, height: 1.3, color: subColor),
+                style: TextStyle(
+                  fontSize: AppFontSize.footnote,
+                  height: 1.3,
+                  color: subColor,
+                ),
               ),
             ),
           ],
@@ -2187,7 +2224,8 @@ class MessageItem extends StatelessWidget {
                           AppColors.error.withValues(alpha: 0.12),
                         _ =>
                           isSelected
-                              ? AppColors.primaryOf(context).withValues(alpha: 0.1)
+                              ? AppColors.primaryOf(context)
+                                    .withValues(alpha: 0.1)
                               : AppColors.inputBgOf(isDark),
                       },
                       borderRadius: BorderRadius.circular(8),
@@ -2196,7 +2234,9 @@ class MessageItem extends StatelessWidget {
                           QuizOptionState.correct => AppColors.success,
                           QuizOptionState.wrongPicked => AppColors.error,
                           _ =>
-                            isSelected ? AppColors.primaryOf(context) : Colors.transparent,
+                            isSelected
+                                ? AppColors.primaryOf(context)
+                                : Colors.transparent,
                         },
                         width: 1.5,
                       ),
@@ -2250,7 +2290,9 @@ class MessageItem extends StatelessWidget {
                               value: percentage / 100,
                               backgroundColor: ChatColors.of(context).pollTrack,
                               valueColor: AlwaysStoppedAnimation<Color>(
-                                isSelected ? AppColors.primaryOf(context) : context.textSecondary,
+                                isSelected
+                                    ? AppColors.primaryOf(context)
+                                    : context.textSecondary,
                               ),
                               minHeight: 4,
                             ),
@@ -2450,7 +2492,11 @@ class MessageItem extends StatelessWidget {
               callText,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: AppFontSize.subheadline, height: 1.3, color: textColor),
+              style: TextStyle(
+                fontSize: AppFontSize.subheadline,
+                height: 1.3,
+                color: textColor,
+              ),
             ),
           ),
           // 未接来电显示回拨按钮
@@ -2590,7 +2636,9 @@ class MessageItem extends StatelessWidget {
     // brand tint (about 5:1).
     final linkColor = message.isFromMe
         ? textColor
-        : (context.isDarkMode ? AppColors.primaryLight : AppColors.primaryOf(context));
+        : (context.isDarkMode
+              ? AppColors.primaryLight
+              : AppColors.primaryOf(context));
     if (matches.isEmpty) {
       if (hasCustomEmoji) {
         return CustomEmojiText(text: text, style: style);

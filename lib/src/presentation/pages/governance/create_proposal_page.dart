@@ -13,6 +13,8 @@ import '../../blocs/governance/governance_state.dart';
 import '../../../core/theme/app_dimensions.dart';
 import '../../../../l10n/app_localizations.dart';
 
+import '../../../core/theme/chat_card_decoration.dart';
+
 /// Page for creating a new governance proposal.
 ///
 /// Provides a form with:
@@ -167,6 +169,10 @@ class _CreateProposalPageState extends State<CreateProposalPage> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
+        backgroundColor: ctx.surfaceColor,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppDimensions.dialogRadius),
+        ),
         title: const Text('Create Proposal'),
         content: Text(
           'Create proposal "${_titleController.text.trim()}" '
@@ -209,6 +215,7 @@ class _CreateProposalPageState extends State<CreateProposalPage> {
     return Scaffold(
       backgroundColor: context.pageBackground,
       appBar: AppBar(
+        scrolledUnderElevation: 0,
         title: const Text('Create Proposal'),
         backgroundColor: context.navBarColor,
         elevation: 0.5,
@@ -285,10 +292,7 @@ class _CreateProposalPageState extends State<CreateProposalPage> {
   Widget _buildTitleField(BuildContext context) {
     return Container(
       padding: const EdgeInsets.all(AppDimensions.spacing),
-      decoration: BoxDecoration(
-        color: context.surfaceColor,
-        borderRadius: BorderRadius.circular(AppDimensions.radiusL),
-      ),
+      decoration: chatCardDecoration(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -341,10 +345,7 @@ class _CreateProposalPageState extends State<CreateProposalPage> {
   Widget _buildBodyField(BuildContext context) {
     return Container(
       padding: const EdgeInsets.all(AppDimensions.spacing),
-      decoration: BoxDecoration(
-        color: context.surfaceColor,
-        borderRadius: BorderRadius.circular(AppDimensions.radiusL),
-      ),
+      decoration: chatCardDecoration(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -396,10 +397,7 @@ class _CreateProposalPageState extends State<CreateProposalPage> {
   Widget _buildChoicesSection(BuildContext context) {
     return Container(
       padding: const EdgeInsets.all(AppDimensions.spacing),
-      decoration: BoxDecoration(
-        color: context.surfaceColor,
-        borderRadius: BorderRadius.circular(AppDimensions.radiusL),
-      ),
+      decoration: chatCardDecoration(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -477,13 +475,12 @@ class _CreateProposalPageState extends State<CreateProposalPage> {
                         isDense: true,
                       ),
                       maxLength: 32,
-                      buildCounter:
-                          (
-                            _, {
-                            required currentLength,
-                            required isFocused,
-                            maxLength,
-                          }) => null,
+                      buildCounter: (
+                        _, {
+                        required currentLength,
+                        required isFocused,
+                        maxLength,
+                      }) => null,
                     ),
                   ),
                   // Remove button
@@ -531,10 +528,7 @@ class _CreateProposalPageState extends State<CreateProposalPage> {
   Widget _buildDateTimeSection(BuildContext context) {
     return Container(
       padding: const EdgeInsets.all(AppDimensions.spacing),
-      decoration: BoxDecoration(
-        color: context.surfaceColor,
-        borderRadius: BorderRadius.circular(AppDimensions.radiusL),
-      ),
+      decoration: chatCardDecoration(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -555,7 +549,7 @@ class _CreateProposalPageState extends State<CreateProposalPage> {
             dateTime: _startTime,
             onTap: _pickStartTime,
           ),
-          Divider(height: 1, color: context.dividerColor),
+          Divider(height: 1, color: context.dividerThin),
           _DateTimeTile(label: 'End', dateTime: _endTime, onTap: _pickEndTime),
           const SizedBox(height: AppDimensions.spacingS),
           Text(

@@ -12,7 +12,6 @@ import '../../../core/extensions/context_extension.dart';
 import '../../../core/services/chat_lock_service.dart';
 import '../../../core/services/remark_service.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/app_dimensions.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../data/datasources/matrix/matrix_client_manager.dart';
@@ -34,6 +33,7 @@ import '../../blocs/story/story_event.dart';
 import '../../blocs/story/story_state.dart';
 import '../../blocs/transfer/transfer_bloc.dart';
 import '../../widgets/common/common_widgets.dart';
+import '../../widgets/common/me_style_widgets.dart';
 import '../../widgets/common/sync_progress_overlay.dart';
 import '../../widgets/settings/recovery_key_reminder_dialog.dart';
 import '../../widgets/story/story_bar.dart';
@@ -498,97 +498,79 @@ class _ConversationListPageState extends State<ConversationListPage> {
   }
 
   PreferredSizeWidget _buildAppBar(bool isDark) {
-    return PreferredSize(
-      preferredSize: const Size.fromHeight(56),
-      child: AppBar(
-        backgroundColor: context.navBarColor,
-        elevation: 0,
-        centerTitle: true,
-        leading: IconButton(
-          icon: Icon(AppIcons.back, color: context.textPrimary, size: 20),
-          tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-        title: Text(
-          S.of(context)?.commonMessages ?? 'Messages',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: AppTextStyles.headlineSmall.copyWith(
-            color: context.textPrimary,
-          ),
-        ),
-        actions: [
-          // 链上通知铃铛（带未读 Badge）。未注册(未配 pushProtocol)时隐藏。
-          if (getIt.isRegistered<OnChainNotificationBloc>())
-            BlocBuilder<OnChainNotificationBloc, OnChainNotificationState>(
-              builder: (context, notifState) {
-                final unread = notifState.unreadCount;
-                return Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    IconButton(
-                      icon: Icon(
-                        Icons.notifications_outlined,
-                        color: AppColors.primaryOf(context),
-                      ),
-                      tooltip:
-                          S.of(context)?.onChainNotificationsTitle ??
-                          'Notifications',
-                      onPressed: () {
-                        final bloc = context.read<OnChainNotificationBloc>();
-                        Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) =>
-                                BlocProvider<OnChainNotificationBloc>.value(
-                                  value: bloc,
-                                  child: const OnChainNotificationsPage(),
-                                ),
-                          ),
-                        );
-                      },
+    return N42AppBar(
+      title: S.of(context)?.commonMessages ?? 'Messages',
+      actions: [
+        // 链上通知铃铛（带未读 Badge）。未注册(未配 pushProtocol)时隐藏。
+        if (getIt.isRegistered<OnChainNotificationBloc>())
+          BlocBuilder<OnChainNotificationBloc, OnChainNotificationState>(
+            builder: (context, notifState) {
+              final unread = notifState.unreadCount;
+              return Stack(
+                alignment: Alignment.center,
+                children: [
+                  IconButton(
+                    icon: Icon(
+                      Icons.notifications_outlined,
+                      color: AppColors.primaryOf(context),
                     ),
-                    if (unread > 0)
-                      Positioned(
-                        top: 8,
-                        right: 8,
-                        child: Container(
-                          padding: const EdgeInsets.all(2),
-                          constraints: const BoxConstraints(
-                            minWidth: 16,
-                            minHeight: 16,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppColors.errorFill,
-                            shape: BoxShape.circle,
-                          ),
-                          child: Text(
-                            unread > 99 ? '99+' : '$unread',
-                            maxLines: 1,
-                            overflow: TextOverflow.clip,
-                            textAlign: TextAlign.center,
-                            style: AppTextStyles.captionSmall.copyWith(
-                              color: Colors.white,
-                              fontSize: 10,
-                              fontWeight: FontWeight.w600,
-                              height: 1.0,
-                            ),
+                    tooltip:
+                        S.of(context)?.onChainNotificationsTitle ??
+                        'Notifications',
+                    onPressed: () {
+                      final bloc = context.read<OnChainNotificationBloc>();
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) =>
+                              BlocProvider<OnChainNotificationBloc>.value(
+                                value: bloc,
+                                child: const OnChainNotificationsPage(),
+                              ),
+                        ),
+                      );
+                    },
+                  ),
+                  if (unread > 0)
+                    Positioned(
+                      top: 8,
+                      right: 8,
+                      child: Container(
+                        padding: const EdgeInsets.all(2),
+                        constraints: const BoxConstraints(
+                          minWidth: 16,
+                          minHeight: 16,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.errorFill,
+                          shape: BoxShape.circle,
+                        ),
+                        child: Text(
+                          unread > 99 ? '99+' : '$unread',
+                          maxLines: 1,
+                          overflow: TextOverflow.clip,
+                          textAlign: TextAlign.center,
+                          style: AppTextStyles.captionSmall.copyWith(
+                            color: Colors.white,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w600,
+                            height: 1.0,
                           ),
                         ),
                       ),
-                  ],
-                );
-              },
-            ),
-          IconButton(
-            icon: Icon(
-              Icons.add_circle_outline,
-              color: AppColors.primaryOf(context),
-            ),
-            tooltip: S.of(context)?.commonAdd ?? 'New chat',
-            onPressed: widget.onAddPressed ?? _showAddMenu,
+                    ),
+                ],
+              );
+            },
           ),
-        ],
-      ),
+        IconButton(
+          icon: Icon(
+            Icons.add_circle_outline,
+            color: AppColors.primaryOf(context),
+          ),
+          tooltip: S.of(context)?.commonAdd ?? 'New chat',
+          onPressed: widget.onAddPressed ?? _showAddMenu,
+        ),
+      ],
     );
   }
 
@@ -619,15 +601,13 @@ class _ConversationListPageState extends State<ConversationListPage> {
 
   Widget _buildConversationList(ConversationState state, bool isDark) {
     final visible = state.displayConversations.where(_filter.matches).toList();
-    final ordered = [
-      ...visible.where((item) => item.isPinned),
-      ...visible.where((item) => !item.isPinned),
-    ];
+    final pinned = visible.where((item) => item.isPinned).toList();
+    final others = visible.where((item) => !item.isPinned).toList();
     return CustomScrollView(
       key: ValueKey(_filter),
       physics: const AlwaysScrollableScrollPhysics(),
       slivers: [
-        if (ordered.isEmpty)
+        if (visible.isEmpty)
           SliverFillRemaining(
             hasScrollBody: false,
             child: N42EmptyState.noData(
@@ -637,42 +617,81 @@ class _ConversationListPageState extends State<ConversationListPage> {
                   setState(() => _filter = ConversationFilter.all),
             ),
           )
-        else
-          SliverList.builder(
-            itemCount: ordered.length,
-            itemBuilder: (context, index) {
-              final conversation = ordered[index];
-              return ConversationTile(
-                key: ValueKey(conversation.id),
-                conversation: conversation,
-                isSelected: widget.selectedConversationId == conversation.id,
-                isLocked: _lockedChatIds.contains(conversation.id),
-                onTap: () => _onConversationTap(conversation),
-                onLongPress: () =>
-                    _onConversationLongPress(context, conversation),
-              );
-            },
+        else ...[
+          const SliverToBoxAdapter(
+            child: SizedBox(height: AppDimensions.spacingS),
           ),
-        const SliverToBoxAdapter(
-          child: SizedBox(height: AppDimensions.spacingXXL),
-        ),
+          if (pinned.isNotEmpty) ...[
+            SliverToBoxAdapter(
+              child: meSectionTitle(
+                context,
+                S.of(context)?.storageFilePinned ?? 'Pinned',
+              ),
+            ),
+            SliverToBoxAdapter(child: _buildConversationGroupCard(pinned)),
+          ],
+          if (others.isNotEmpty)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: EdgeInsets.only(
+                  top: pinned.isNotEmpty ? AppDimensions.spacingM : 0,
+                ),
+                child: _buildConversationGroupCard(others),
+              ),
+            ),
+          const SliverToBoxAdapter(
+            child: SizedBox(height: AppDimensions.spacingXXL),
+          ),
+        ],
       ],
+    );
+  }
+
+  Widget _buildConversationGroupCard(List<ConversationEntity> items) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppDimensions.spacing),
+      child: meGroupCard(
+        context,
+        children: [
+          for (var i = 0; i < items.length; i++) ...[
+            if (i > 0)
+              meDivider(
+                context,
+                indent:
+                    AppDimensions.spacing +
+                    AppDimensions.avatarSizeConversation +
+                    AppDimensions.spacingM,
+                endIndent: 0,
+              ),
+            ConversationTile(
+              key: ValueKey(items[i].id),
+              conversation: items[i],
+              isSelected: widget.selectedConversationId == items[i].id,
+              isLocked: _lockedChatIds.contains(items[i].id),
+              transparentBackground: true,
+              showDivider: false,
+              onTap: () => _onConversationTap(items[i]),
+              onLongPress: () => _onConversationLongPress(context, items[i]),
+            ),
+          ],
+        ],
+      ),
     );
   }
 
   void _showAddMenu() {
     showModalBottomSheet<void>(
       context: context,
+      showDragHandle: false,
       backgroundColor: Colors.transparent,
       constraints: MediaQuery.of(context).size.width >= 600
           ? const BoxConstraints(maxWidth: 400)
           : null,
-      builder: (ctx) => Container(
-        decoration: BoxDecoration(
-          color: context.surfaceColor,
-          borderRadius: const BorderRadius.vertical(
-            top: Radius.circular(AppDimensions.dialogRadius),
-          ),
+      builder: (ctx) => Material(
+        color: ctx.surfaceColor,
+        clipBehavior: Clip.antiAlias,
+        borderRadius: const BorderRadius.vertical(
+          top: Radius.circular(AppDimensions.dialogRadius),
         ),
         child: SafeArea(
           child: Column(
@@ -685,44 +704,38 @@ class _ConversationListPageState extends State<ConversationListPage> {
                 width: 40,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: context.textTertiary,
+                  color: ctx.textTertiary,
                   borderRadius: BorderRadius.circular(AppDimensions.radiusXS),
                 ),
               ),
               _buildAddMenuItem(
                 ctx,
                 icon: Icons.group_add,
-                iconColor: AppColors.primaryOf(context),
-                title:
-                    S.of(context)?.conversationStartGroup ?? 'Start Group Chat',
+                title: S.of(ctx)?.conversationStartGroup ?? 'Start Group Chat',
                 onTap: () => _navigateToCreateGroup(ctx),
               ),
               _buildAddMenuItem(
                 ctx,
                 icon: Icons.person_add,
-                iconColor: AppColors.link,
-                title: S.of(context)?.commonAddFriend ?? 'Add Friend',
+                title: S.of(ctx)?.commonAddFriend ?? 'Add Friend',
                 onTap: () => _navigateToAddFriend(ctx),
               ),
               _buildAddMenuItem(
                 ctx,
                 icon: Icons.account_balance_wallet_outlined,
-                iconColor: AppColors.warning,
-                title: S.of(context)?.sendToAddress ?? 'Send to Address',
+                title: S.of(ctx)?.sendToAddress ?? 'Send to Address',
                 onTap: () => _navigateToAddFriend(ctx),
               ),
               _buildAddMenuItem(
                 ctx,
                 icon: Icons.qr_code_scanner,
-                iconColor: AppColors.info,
-                title: S.of(context)?.commonScan ?? 'Scan',
+                title: S.of(ctx)?.commonScan ?? 'Scan',
                 onTap: () => _navigateToScan(ctx),
               ),
               _buildAddMenuItem(
                 ctx,
                 icon: Icons.payment,
-                iconColor: AppColors.success,
-                title: S.of(context)?.commonPayment ?? 'Payment',
+                title: S.of(ctx)?.commonPayment ?? 'Payment',
                 onTap: () => _navigateToPayment(ctx),
               ),
               const SizedBox(height: AppDimensions.spacingS),
@@ -736,28 +749,10 @@ class _ConversationListPageState extends State<ConversationListPage> {
   Widget _buildAddMenuItem(
     BuildContext ctx, {
     required IconData icon,
-    required Color iconColor,
     required String title,
     required VoidCallback onTap,
   }) {
-    return ListTile(
-      leading: Container(
-        width: 40,
-        height: 40,
-        decoration: BoxDecoration(
-          color: iconColor,
-          borderRadius: BorderRadius.circular(AppDimensions.radiusM),
-        ),
-        child: Icon(icon, color: Colors.white, size: 22),
-      ),
-      title: Text(
-        title,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: AppTextStyles.bodyLarge.copyWith(color: context.textPrimary),
-      ),
-      onTap: onTap,
-    );
+    return meMenuItem(ctx, icon: icon, title: title, onTap: onTap);
   }
 
   void _navigateToCreateGroup(BuildContext sheetContext) {
@@ -839,15 +834,16 @@ class _ConversationListPageState extends State<ConversationListPage> {
   ) {
     showModalBottomSheet<void>(
       context: context,
+      showDragHandle: false,
       backgroundColor: Colors.transparent,
       constraints: MediaQuery.of(context).size.width >= 600
           ? const BoxConstraints(maxWidth: 400)
           : null,
       builder: (ctx) => Material(
-        color: context.surfaceColor,
+        color: ctx.surfaceColor,
         clipBehavior: Clip.antiAlias,
         borderRadius: const BorderRadius.vertical(
-          top: Radius.circular(AppDimensions.radiusXL),
+          top: Radius.circular(AppDimensions.dialogRadius),
         ),
         child: SafeArea(
           child: ListView(
@@ -860,7 +856,7 @@ class _ConversationListPageState extends State<ConversationListPage> {
                 width: 40,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: context.textTertiary,
+                  color: ctx.textTertiary,
                   borderRadius: BorderRadius.circular(AppDimensions.radiusXS),
                 ),
               ),
@@ -964,17 +960,12 @@ class _ConversationListPageState extends State<ConversationListPage> {
     bool isDestructive = false,
     required VoidCallback onTap,
   }) {
-    final textColor = isDestructive ? AppColors.error : context.textPrimary;
-    final iconColor = isDestructive ? AppColors.error : context.textSecondary;
-
-    return ListTile(
-      leading: Icon(icon, color: iconColor),
-      title: Text(
-        title,
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
-        style: AppTextStyles.bodyLarge.copyWith(color: textColor),
-      ),
+    return meMenuItem(
+      ctx,
+      icon: icon,
+      iconColor: isDestructive ? AppColors.errorTextOf(ctx) : null,
+      title: title,
+      showChevron: false,
       onTap: onTap,
     );
   }
@@ -983,20 +974,21 @@ class _ConversationListPageState extends State<ConversationListPage> {
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
+        backgroundColor: ctx.surfaceColor,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppDimensions.dialogRadius),
+        ),
         title: Text(
-          S.of(context)?.conversationDeleteConversation ??
-              'Delete Conversation',
+          S.of(ctx)?.conversationDeleteConversation ?? 'Delete Conversation',
         ),
         content: Text(
-          S
-                  .of(context)
-                  ?.conversationDeleteConversationConfirm(conversation.name) ??
+          S.of(ctx)?.conversationDeleteConversationConfirm(conversation.name) ??
               'Are you sure you want to delete the conversation with "${conversation.name}"?',
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: Text(S.of(context)?.commonCancel ?? 'Cancel'),
+            child: Text(S.of(ctx)?.commonCancel ?? 'Cancel'),
           ),
           TextButton(
             onPressed: () {
@@ -1006,9 +998,9 @@ class _ConversationListPageState extends State<ConversationListPage> {
               );
             },
             style: TextButton.styleFrom(
-              foregroundColor: AppColors.errorTextOf(context),
+              foregroundColor: AppColors.errorTextOf(ctx),
             ),
-            child: Text(S.of(context)?.commonDelete ?? 'Delete'),
+            child: Text(S.of(ctx)?.commonDelete ?? 'Delete'),
           ),
         ],
       ),

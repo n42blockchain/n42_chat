@@ -126,7 +126,10 @@ class _MomentDetailPageState extends State<MomentDetailPage> {
         final moment = _getLatestMoment(context);
         if (moment == null) {
           return Scaffold(
-            appBar: AppBar(title: Text(s?.momentMoment ?? 'Moment')),
+            appBar: AppBar(
+              scrolledUnderElevation: 0,
+              title: Text(s?.momentMoment ?? 'Moment'),
+            ),
             body: Center(child: Text(s?.commonLoadFailed ?? 'Failed to load')),
           );
         }
@@ -134,6 +137,7 @@ class _MomentDetailPageState extends State<MomentDetailPage> {
         return Scaffold(
           backgroundColor: context.pageBackground,
           appBar: AppBar(
+            scrolledUnderElevation: 0,
             title: Text(s?.momentMoment ?? 'Moment'),
             backgroundColor: context.navBarColor,
             actions: [
@@ -595,7 +599,7 @@ class _MomentDetailPageState extends State<MomentDetailPage> {
       ),
       decoration: BoxDecoration(
         color: context.surfaceColor,
-        border: Border(top: BorderSide(color: context.dividerColor)),
+        border: Border(top: BorderSide(color: context.dividerThin)),
       ),
       child: Row(
         children: [

@@ -139,23 +139,7 @@ class _LiveLocationViewState extends State<_LiveLocationView> {
 
     return Scaffold(
       backgroundColor: context.pageBackground,
-      appBar: AppBar(
-        backgroundColor: context.navBarColor,
-        elevation: 0,
-        title: Text(
-          S.of(context)?.liveLocation ?? 'Live Location',
-          style: TextStyle(
-            color: context.textPrimary,
-            fontSize: 17,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        leading: IconButton(
-          tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-          icon: Icon(Icons.arrow_back_rounded, color: context.textPrimary),
-          onPressed: () => Navigator.pop(context),
-        ),
-      ),
+      appBar: N42AppBar(title: S.of(context)?.liveLocation ?? 'Live Location'),
       body: Column(
         children: [
           // 地图区域

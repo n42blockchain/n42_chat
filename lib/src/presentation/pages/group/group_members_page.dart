@@ -225,13 +225,22 @@ class _GroupMembersPageState extends State<GroupMembersPage> {
 
     showModalBottomSheet<void>(
       context: context,
+      backgroundColor: context.surfaceColor,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AppDimensions.dialogRadius),
+        ),
+      ),
       builder: (context) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             // 查看资料
             ListTile(
-              leading: const Icon(Icons.person_outline),
+              leading: Icon(
+                Icons.person_outline,
+                color: AppColors.primaryOf(context),
+              ),
               title: Text(
                 S.of(this.context)?.groupViewProfile ?? 'View Profile',
               ),
@@ -243,7 +252,10 @@ class _GroupMembersPageState extends State<GroupMembersPage> {
 
             // 发送消息
             ListTile(
-              leading: const Icon(Icons.chat_bubble_outline),
+              leading: Icon(
+                Icons.chat_bubble_outline,
+                color: AppColors.primaryOf(context),
+              ),
               title: Text(
                 S.of(this.context)?.commonSendMessage ?? 'Send Message',
               ),
@@ -340,6 +352,10 @@ class _GroupMembersPageState extends State<GroupMembersPage> {
     showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        backgroundColor: context.surfaceColor,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppDimensions.dialogRadius),
+        ),
         title: Text(S.of(context)?.groupRemoveMember ?? 'Remove Member'),
         content: Text(
           S.of(context)?.groupConfirmRemoveMember(member.displayName) ??

@@ -18,7 +18,8 @@ import '../../../core/services/storage_cleanup_service.dart';
 import '../../../core/services/storage_manager_service.dart';
 import '../../../core/services/storage_monitor_service.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/app_icons.dart';
+import '../../../core/theme/app_dimensions.dart';
+import '../../../core/theme/chat_colors.dart';
 import '../../../core/theme/chat_contrast.dart';
 import '../../../data/datasources/local/preferences_datasource.dart';
 import '../../../data/datasources/matrix/matrix_client_manager.dart';
@@ -31,6 +32,7 @@ import '../../blocs/contact/contact_bloc.dart';
 import '../../blocs/contact/contact_state.dart';
 import '../../blocs/storage/storage_management_bloc.dart';
 import '../../widgets/common/common_widgets.dart';
+import '../../widgets/common/me_style_widgets.dart';
 import '../../widgets/common/n42_avatar.dart';
 import '../../widgets/common/n42_tap_area.dart';
 import '../contact/contact_detail_page.dart';
@@ -317,6 +319,10 @@ class _ChatDetailPageState extends State<ChatDetailPage> {
           controllers: [pinController, confirmController],
           child: StatefulBuilder(
             builder: (ctx, setDialogState) => AlertDialog(
+              backgroundColor: context.surfaceColor,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppDimensions.dialogRadius),
+              ),
               title: Text(l10n?.chatLockPinSetTitle ?? 'Set PIN'),
               content: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -329,7 +335,9 @@ class _ChatDetailPageState extends State<ChatDetailPage> {
                     decoration: InputDecoration(
                       hintText: l10n?.chatLockPinTitle ?? 'Enter PIN',
                       counterText: '',
-                      border: const OutlineInputBorder(),
+                      filled: true,
+                      fillColor: ChatColors.of(context).recessedFill,
+                      border: InputBorder.none,
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -341,7 +349,9 @@ class _ChatDetailPageState extends State<ChatDetailPage> {
                     decoration: InputDecoration(
                       hintText: l10n?.chatLockPinConfirmTitle ?? 'Confirm PIN',
                       counterText: '',
-                      border: const OutlineInputBorder(),
+                      filled: true,
+                      fillColor: ChatColors.of(context).recessedFill,
+                      border: InputBorder.none,
                       errorText: error,
                     ),
                   ),
@@ -390,6 +400,10 @@ class _ChatDetailPageState extends State<ChatDetailPage> {
           controllers: [pinController],
           child: StatefulBuilder(
             builder: (ctx, setDialogState) => AlertDialog(
+              backgroundColor: context.surfaceColor,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppDimensions.dialogRadius),
+              ),
               title: Text(l10n?.chatLockPinTitle ?? 'Enter PIN'),
               content: TextField(
                 controller: pinController,
@@ -398,7 +412,9 @@ class _ChatDetailPageState extends State<ChatDetailPage> {
                 maxLength: 6,
                 decoration: InputDecoration(
                   counterText: '',
-                  border: const OutlineInputBorder(),
+                  filled: true,
+                  fillColor: ChatColors.of(context).recessedFill,
+                  border: InputBorder.none,
                   errorText: error,
                 ),
                 onSubmitted: (_) async {
@@ -522,75 +538,88 @@ class _ChatDetailPageState extends State<ChatDetailPage> {
   }
 
   Future<void> _showNotificationModeSheet() async {
-    final textColor = context.textPrimary;
-    final secondaryTextColor = context.textSecondary;
-
     final selected = await showModalBottomSheet<ConversationNotificationMode>(
       context: context,
-      backgroundColor: context.surfaceColor,
-      builder: (ctx) => SafeArea(
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ListTile(
-                title: Text(
-                  S.of(context)?.chatNotifyAll ?? 'All Messages',
-                  style: TextStyle(color: textColor),
+      showDragHandle: false,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Material(
+        color: ctx.surfaceColor,
+        clipBehavior: Clip.antiAlias,
+        borderRadius: const BorderRadius.vertical(
+          top: Radius.circular(AppDimensions.dialogRadius),
+        ),
+        child: SafeArea(
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  margin: const EdgeInsets.symmetric(
+                    vertical: AppDimensions.spacingM,
+                  ),
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: ctx.textTertiary,
+                    borderRadius: BorderRadius.circular(AppDimensions.radiusXS),
+                  ),
                 ),
-                subtitle: Text(
-                  S.of(context)?.chatNotifyAllDescription ??
+                meMenuItem(
+                  ctx,
+                  icon: Icons.notifications_active_outlined,
+                  title: S.of(ctx)?.chatNotifyAll ?? 'All Messages',
+                  subtitle:
+                      S.of(ctx)?.chatNotifyAllDescription ??
                       'Notify for every new message in this chat',
-                  style: TextStyle(color: secondaryTextColor),
+                  trailing:
+                      _notificationMode ==
+                          ConversationNotificationMode.allMessages
+                      ? Icon(Icons.check, color: AppColors.primaryOf(ctx))
+                      : null,
+                  showChevron: false,
+                  onTap: () => Navigator.pop(
+                    ctx,
+                    ConversationNotificationMode.allMessages,
+                  ),
                 ),
-                trailing:
-                    _notificationMode ==
-                        ConversationNotificationMode.allMessages
-                    ? Icon(Icons.check, color: AppColors.primaryOf(context))
-                    : null,
-                onTap: () => Navigator.pop(
+                meDivider(ctx, endIndent: 0),
+                meMenuItem(
                   ctx,
-                  ConversationNotificationMode.allMessages,
-                ),
-              ),
-              ListTile(
-                title: Text(
-                  S.of(context)?.chatNotifyMentions ?? 'Mentions Only',
-                  style: TextStyle(color: textColor),
-                ),
-                subtitle: Text(
-                  S.of(context)?.chatNotifyMentionsDescription ??
+                  icon: Icons.alternate_email,
+                  title: S.of(ctx)?.chatNotifyMentions ?? 'Mentions Only',
+                  subtitle:
+                      S.of(ctx)?.chatNotifyMentionsDescription ??
                       'Only notify when you are mentioned or @room is used',
-                  style: TextStyle(color: secondaryTextColor),
+                  trailing:
+                      _notificationMode ==
+                          ConversationNotificationMode.mentionsOnly
+                      ? Icon(Icons.check, color: AppColors.primaryOf(ctx))
+                      : null,
+                  showChevron: false,
+                  onTap: () => Navigator.pop(
+                    ctx,
+                    ConversationNotificationMode.mentionsOnly,
+                  ),
                 ),
-                trailing:
-                    _notificationMode ==
-                        ConversationNotificationMode.mentionsOnly
-                    ? Icon(Icons.check, color: AppColors.primaryOf(context))
-                    : null,
-                onTap: () => Navigator.pop(
+                meDivider(ctx, endIndent: 0),
+                meMenuItem(
                   ctx,
-                  ConversationNotificationMode.mentionsOnly,
-                ),
-              ),
-              ListTile(
-                title: Text(
-                  S.of(context)?.commonMute ?? 'Mute',
-                  style: TextStyle(color: textColor),
-                ),
-                subtitle: Text(
-                  S.of(context)?.chatNotifyMutedDescription ??
+                  icon: Icons.notifications_off_outlined,
+                  title: S.of(ctx)?.commonMute ?? 'Mute',
+                  subtitle:
+                      S.of(ctx)?.chatNotifyMutedDescription ??
                       'Disable notifications for this chat on all devices',
-                  style: TextStyle(color: secondaryTextColor),
+                  trailing:
+                      _notificationMode == ConversationNotificationMode.muted
+                      ? Icon(Icons.check, color: AppColors.primaryOf(ctx))
+                      : null,
+                  showChevron: false,
+                  onTap: () =>
+                      Navigator.pop(ctx, ConversationNotificationMode.muted),
                 ),
-                trailing:
-                    _notificationMode == ConversationNotificationMode.muted
-                    ? Icon(Icons.check, color: AppColors.primaryOf(context))
-                    : null,
-                onTap: () =>
-                    Navigator.pop(ctx, ConversationNotificationMode.muted),
-              ),
-            ],
+                const SizedBox(height: AppDimensions.spacingS),
+              ],
+            ),
           ),
         ),
       ),
@@ -667,6 +696,9 @@ class _ChatDetailPageState extends State<ChatDetailPage> {
         controllers: [controller],
         child: AlertDialog(
           backgroundColor: context.surfaceColor,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppDimensions.dialogRadius),
+          ),
           title: Text(
             S.of(context)?.chatGroupName ?? 'Group Name',
             style: TextStyle(color: context.textPrimary),
@@ -756,97 +788,84 @@ class _ChatDetailPageState extends State<ChatDetailPage> {
 
     final Widget scaffold = Scaffold(
       backgroundColor: bgColor,
-      appBar: AppBar(
-        backgroundColor: bgColor,
-        elevation: 0,
-        leading: IconButton(
-          icon: Icon(AppIcons.back, color: textColor, size: 20),
-          tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-        title: Text(
-          S.of(context)?.chatDetails ?? 'Chat Details',
-          style: TextStyle(
-            fontSize: 17,
-            fontWeight: FontWeight.w600,
-            color: textColor,
-          ),
-        ),
-        centerTitle: true,
-      ),
+      appBar: N42AppBar(title: S.of(context)?.chatDetails ?? 'Chat Details'),
       body: SingleChildScrollView(
+        padding: mePagePadding,
         child: Column(
           children: [
-            const SizedBox(height: 8),
-
-            // 成员头像区域
-            Container(
-              color: cardColor,
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Wrap(
-                    spacing: 16,
-                    runSpacing: 16,
+            // 成员头像区域（Me 模板分组卡片）
+            meGroupCard(
+              context,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.all(AppDimensions.spacing),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // 对方头像（私聊）或群成员头像（群聊）
-                      if (!isGroup)
-                        _buildMemberItem(
-                          avatarUrl: widget.conversation.avatarUrl,
-                          name: _getDisplayName(),
-                          onTap: () => _openContactDetail(),
-                        )
-                      else ...[
-                        // 群聊显示多个成员头像
-                        ..._buildGroupMembers(),
-                      ],
-                      // 添加成员按钮
-                      _buildAddButton(
-                        icon: Icons.add,
-                        label: S.of(context)?.chatAddMembers ?? 'Add Members',
-                        onTap: () => _addMemberToGroup(),
-                      ),
-                      // 移除成员按钮（仅群主/管理员显示）
-                      if (isGroup && widget.canKickMembers)
-                        _buildAddButton(
-                          icon: Icons.remove,
-                          label:
-                              S.of(context)?.groupRemoveMember ??
-                              'Remove from Group',
-                          onTap: () => _removeMemberFromGroup(),
-                        ),
-                    ],
-                  ),
-                  if (isGroup) ...[
-                    // 16pt gap minus the extra hit-area padding (44pt target).
-                    const SizedBox(height: 3),
-                    N42TapArea(
-                      onTap: () => _openGroupMemberList(),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
+                      Wrap(
+                        spacing: 16,
+                        runSpacing: 16,
                         children: [
-                          Text(
-                            '${S.of(context)?.chatViewAllGroupMembers ?? "View All Members"} ',
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: secondaryTextColor,
+                          // 对方头像（私聊）或群成员头像（群聊）
+                          if (!isGroup)
+                            _buildMemberItem(
+                              avatarUrl: widget.conversation.avatarUrl,
+                              name: _getDisplayName(),
+                              onTap: () => _openContactDetail(),
+                            )
+                          else ...[
+                            // 群聊显示多个成员头像
+                            ..._buildGroupMembers(),
+                          ],
+                          // 添加成员按钮
+                          _buildAddButton(
+                            icon: Icons.add,
+                            label:
+                                S.of(context)?.chatAddMembers ?? 'Add Members',
+                            onTap: () => _addMemberToGroup(),
+                          ),
+                          // 移除成员按钮（仅群主/管理员显示）
+                          if (isGroup && widget.canKickMembers)
+                            _buildAddButton(
+                              icon: Icons.remove,
+                              label:
+                                  S.of(context)?.groupRemoveMember ??
+                                  'Remove from Group',
+                              onTap: () => _removeMemberFromGroup(),
                             ),
-                          ),
-                          Icon(
-                            Icons.keyboard_arrow_down,
-                            size: 16,
-                            color: secondaryTextColor,
-                          ),
                         ],
                       ),
-                    ),
-                  ],
-                ],
-              ),
+                      if (isGroup) ...[
+                        // 16pt gap minus the extra hit-area padding (44pt target).
+                        const SizedBox(height: 3),
+                        N42TapArea(
+                          onTap: () => _openGroupMemberList(),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Text(
+                                '${S.of(context)?.chatViewAllGroupMembers ?? "View All Members"} ',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: secondaryTextColor,
+                                ),
+                              ),
+                              Icon(
+                                Icons.keyboard_arrow_down,
+                                size: 16,
+                                color: secondaryTextColor,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
             ),
 
-            const SizedBox(height: 8),
+            const SizedBox(height: AppDimensions.spacingM),
 
             // 设置选项
             _buildMenuSection(
@@ -959,7 +978,7 @@ class _ChatDetailPageState extends State<ChatDetailPage> {
               ],
             ),
 
-            const SizedBox(height: 8),
+            const SizedBox(height: AppDimensions.spacingM),
 
             // 消息免打扰、置顶等开关
             _buildMenuSection(
@@ -1014,7 +1033,7 @@ class _ChatDetailPageState extends State<ChatDetailPage> {
               ],
             ),
 
-            const SizedBox(height: 8),
+            const SizedBox(height: AppDimensions.spacingM),
 
             // 设置背景
             _buildMenuSection(
@@ -1040,7 +1059,7 @@ class _ChatDetailPageState extends State<ChatDetailPage> {
               ],
             ),
 
-            const SizedBox(height: 8),
+            const SizedBox(height: AppDimensions.spacingM),
 
             // 清空聊天记录
             _buildMenuSection(
@@ -1058,7 +1077,7 @@ class _ChatDetailPageState extends State<ChatDetailPage> {
               ],
             ),
 
-            const SizedBox(height: 8),
+            const SizedBox(height: AppDimensions.spacingM),
 
             // 投诉
             _buildMenuSection(
@@ -1074,7 +1093,7 @@ class _ChatDetailPageState extends State<ChatDetailPage> {
               ],
             ),
 
-            const SizedBox(height: 32),
+            const SizedBox(height: AppDimensions.spacingS),
           ],
         ),
       ),
@@ -1112,17 +1131,14 @@ class _ChatDetailPageState extends State<ChatDetailPage> {
               imageUrl: avatarUrl,
               name: name,
               size: 50,
-              borderRadius: 6,
+              borderRadius: AppDimensions.radiusL,
             ),
             const SizedBox(height: 4),
             Text(
               name,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 12,
-                color: AppColors.textSecondaryOf(context.isDarkMode),
-              ),
+              style: TextStyle(fontSize: 12, color: context.textSecondary),
             ),
           ],
         ),
@@ -1246,11 +1262,10 @@ class _ChatDetailPageState extends State<ChatDetailPage> {
     required String label,
     required VoidCallback onTap,
   }) {
-    final isDark = context.isDarkMode;
     return N42TapArea(
       onTap: onTap,
       semanticLabel: label,
-      borderRadius: BorderRadius.circular(6),
+      borderRadius: BorderRadius.circular(AppDimensions.radiusL),
       child: SizedBox(
         width: 60,
         child: Column(
@@ -1259,17 +1274,11 @@ class _ChatDetailPageState extends State<ChatDetailPage> {
               width: 50,
               height: 50,
               decoration: BoxDecoration(
-                border: Border.all(
-                  color: AppColors.textTertiaryOf(isDark),
-                  width: 1,
-                ),
-                borderRadius: BorderRadius.circular(6),
+                color: ChatColors.of(context)
+                    .brandTintSoft(AppColors.primaryOf(context)),
+                borderRadius: BorderRadius.circular(AppDimensions.radiusL),
               ),
-              child: Icon(
-                icon,
-                color: AppColors.textSecondaryOf(isDark),
-                size: 24,
-              ),
+              child: Icon(icon, color: AppColors.primaryOf(context), size: 24),
             ),
             const SizedBox(height: 4),
             const Text(''),
@@ -1279,20 +1288,71 @@ class _ChatDetailPageState extends State<ChatDetailPage> {
     );
   }
 
+  /// 按菜单标题匹配 Me 风格主色图标，避免全宽无图标旧式列表。
+  IconData _menuIcon(String title) {
+    final t = title.toLowerCase();
+    if (t.contains('group name') || t.contains('群名称')) {
+      return Icons.group_outlined;
+    }
+    if (t.contains('announcement') || t.contains('公告')) {
+      return Icons.campaign_outlined;
+    }
+    if (t.contains('management') || t.contains('管理')) {
+      return Icons.admin_panel_settings_outlined;
+    }
+    if (t.contains('nickname') || t.contains('昵称')) {
+      return Icons.badge_outlined;
+    }
+    if (t.contains('search') || t.contains('搜索')) return Icons.search;
+    if (t.contains('files') || t.contains('文件')) {
+      return Icons.folder_outlined;
+    }
+    if (t.contains('auto-download') || t.contains('自动下载')) {
+      return Icons.download_outlined;
+    }
+    if (t.contains('storage') || t.contains('存储')) {
+      return Icons.storage_outlined;
+    }
+    if (t.contains('export') || t.contains('导出')) {
+      return Icons.file_download_outlined;
+    }
+    if (t.contains('scheduled') || t.contains('定时')) {
+      return Icons.schedule_outlined;
+    }
+    if (t.contains('backup') || t.contains('备份')) {
+      return Icons.backup_outlined;
+    }
+    if (t.contains('encryption') || t.contains('加密')) {
+      return Icons.key_outlined;
+    }
+    if (t.contains('notification') || t.contains('通知')) {
+      return Icons.notifications_outlined;
+    }
+    if (t.contains('pin') || t.contains('置顶')) return Icons.push_pin_outlined;
+    if (t.contains('reminder') || t.contains('提醒')) {
+      return Icons.priority_high;
+    }
+    if (t.contains('lock') || t.contains('锁定')) return Icons.lock_outlined;
+    if (t.contains('background') || t.contains('背景')) {
+      return Icons.wallpaper_outlined;
+    }
+    if (t.contains('clear') || t.contains('清空')) {
+      return Icons.delete_outline;
+    }
+    if (t.contains('report') || t.contains('举报')) {
+      return Icons.report_outlined;
+    }
+    return Icons.tune_outlined;
+  }
+
   Widget _buildMenuSection({
     required Color cardColor,
     required Color dividerColor,
     required List<Widget> children,
   }) {
-    return Container(
-      decoration: BoxDecoration(
-        color: cardColor,
-        border: Border(
-          top: BorderSide(color: dividerColor, width: 0.5),
-          bottom: BorderSide(color: dividerColor, width: 0.5),
-        ),
-      ),
-      child: Column(children: children),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppDimensions.spacing),
+      child: meGroupCard(context, children: children),
     );
   }
 
@@ -1303,38 +1363,23 @@ class _ChatDetailPageState extends State<ChatDetailPage> {
     required Color secondaryTextColor,
     required VoidCallback onTap,
   }) {
-    // Transparent Material so the ink shows above the opaque section card.
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-          child: Row(
-            children: [
-              Expanded(
-                flex: 2,
-                child: Text(
-                  title,
-                  style: TextStyle(fontSize: 16, color: textColor),
-                ),
+    return meMenuItem(
+      context,
+      icon: _menuIcon(title),
+      title: title,
+      trailing: value != null && value.isNotEmpty
+          ? ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 140),
+              child: Text(
+                value,
+                textAlign: TextAlign.right,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 14, color: secondaryTextColor),
               ),
-              if (value != null)
-                Expanded(
-                  flex: 3,
-                  child: Text(
-                    value,
-                    style: TextStyle(fontSize: 15, color: secondaryTextColor),
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.right,
-                  ),
-                ),
-              const SizedBox(width: 4),
-              Icon(AppIcons.chevron, color: secondaryTextColor, size: 20),
-            ],
-          ),
-        ),
-      ),
+            )
+          : null,
+      onTap: onTap,
     );
   }
 
@@ -1344,47 +1389,22 @@ class _ChatDetailPageState extends State<ChatDetailPage> {
     required Color textColor,
     required ValueChanged<bool> onChanged,
   }) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: () {
-          debugLog(
-            'ChatDetailPage: Switch row tapped for $title, current value: $value',
-          );
-          onChanged(!value);
-        },
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  title,
-                  style: TextStyle(fontSize: 16, color: textColor),
-                ),
-              ),
-              Switch.adaptive(
-                value: value,
-                onChanged: (newValue) {
-                  debugLog(
-                    'ChatDetailPage: Switch widget toggled for $title to $newValue',
-                  );
-                  onChanged(newValue);
-                },
-                activeTrackColor: AppColors.primaryOf(context),
-              ),
-            ],
-          ),
-        ),
-      ),
+    return meSwitchMenuItem(
+      context,
+      icon: _menuIcon(title),
+      title: title,
+      value: value,
+      onChanged: (newValue) {
+        debugLog(
+          'ChatDetailPage: Switch widget toggled for $title to $newValue',
+        );
+        onChanged(newValue);
+      },
     );
   }
 
   Widget _buildDivider(Color color) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 16),
-      child: Divider(height: 0.5, thickness: 0.5, color: color),
-    );
+    return meDivider(context);
   }
 
   /// 显示群公告对话框
@@ -1413,6 +1433,9 @@ class _ChatDetailPageState extends State<ChatDetailPage> {
       themes: InheritedTheme.capture(from: context, to: navigator.context),
       builder: (ctx) => AlertDialog(
         backgroundColor: context.surfaceColor,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppDimensions.dialogRadius),
+        ),
         title: Text(
           S.of(context)?.commonGroupAnnouncement ?? 'Group Announcement',
           style: TextStyle(color: context.textPrimary),
@@ -1427,7 +1450,9 @@ class _ChatDetailPageState extends State<ChatDetailPage> {
                       S.of(context)?.chatGroupAnnouncementHint ??
                       'Enter group announcement',
                   hintStyle: TextStyle(color: context.textSecondary),
-                  border: const OutlineInputBorder(),
+                  filled: true,
+                  fillColor: ChatColors.of(context).recessedFill,
+                  border: InputBorder.none,
                 ),
               )
             : Text(
@@ -1516,6 +1541,9 @@ class _ChatDetailPageState extends State<ChatDetailPage> {
         controllers: [controller],
         child: AlertDialog(
           backgroundColor: context.surfaceColor,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppDimensions.dialogRadius),
+          ),
           title: Text(
             S.of(context)?.chatEditNickname ?? 'Edit Nickname',
             style: TextStyle(color: context.textPrimary),
@@ -1585,10 +1613,13 @@ class _ChatDetailPageState extends State<ChatDetailPage> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
+          backgroundColor: context.surfaceColor,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppDimensions.dialogRadius),
+          ),
           // Keeps the reason list and the text field reachable with the
           // keyboard open.
           scrollable: true,
-          backgroundColor: context.surfaceColor,
           title: Text(
             S.of(context)?.reportTitle ?? 'Report',
             style: TextStyle(color: context.textPrimary),
@@ -1616,7 +1647,7 @@ class _ChatDetailPageState extends State<ChatDetailPage> {
                     dense: true,
                   ),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: AppDimensions.spacingM),
                 TextField(
                   controller: descController,
                   maxLines: 2,
@@ -1626,7 +1657,9 @@ class _ChatDetailPageState extends State<ChatDetailPage> {
                         S.of(context)?.reportDescription ??
                         'Additional description (optional)',
                     hintStyle: TextStyle(color: context.textSecondary),
-                    border: const OutlineInputBorder(),
+                    filled: true,
+                    fillColor: ChatColors.of(context).recessedFill,
+                    border: InputBorder.none,
                   ),
                 ),
               ],
@@ -1833,6 +1866,10 @@ class _ChatDetailPageState extends State<ChatDetailPage> {
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
+        backgroundColor: context.surfaceColor,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppDimensions.dialogRadius),
+        ),
         title: Text(
           S.of(context)?.chatClearChatHistoryTitle ?? 'Clear Chat History',
         ),
@@ -1975,7 +2012,6 @@ class _GroupMemberListPageState extends State<_GroupMemberListPage> {
   Widget build(BuildContext context) {
     final isDark = context.isDarkMode;
     final bgColor = context.pageBackground;
-    final cardColor = context.surfaceColor;
     final textColor = context.textPrimary;
     final secondaryTextColor = context.textSecondary;
     // Role labels on their 20% tints over the page (4.5:1).
@@ -1994,51 +2030,47 @@ class _GroupMemberListPageState extends State<_GroupMemberListPage> {
 
     return Scaffold(
       backgroundColor: bgColor,
-      appBar: AppBar(
-        backgroundColor: bgColor,
-        elevation: 0,
-        leading: IconButton(
-          icon: Icon(AppIcons.back, color: textColor, size: 20),
-          tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-        title: Text(
-          S.of(context)?.commonGroupMembers(_members.length) ??
-              'Members (${_members.length})',
-          style: TextStyle(
-            fontSize: 17,
-            fontWeight: FontWeight.w600,
-            color: textColor,
-          ),
-        ),
-        centerTitle: true,
+      appBar: N42AppBar(
+        title:
+            S.of(context)?.commonGroupMembers(_members.length) ??
+            'Members (${_members.length})',
       ),
       body: Column(
         children: [
           // 搜索框
-          Container(
-            color: cardColor,
-            padding: const EdgeInsets.all(12),
-            child: TextField(
-              controller: _searchController,
-              onChanged: _filterMembers,
-              style: TextStyle(color: textColor),
-              decoration: InputDecoration(
-                hintText:
-                    S.of(context)?.chatSearchMemberHint ?? 'Search members',
-                hintStyle: TextStyle(color: secondaryTextColor),
-                prefixIcon: Icon(Icons.search, color: secondaryTextColor),
-                filled: true,
-                fillColor: AppColors.inputBgOf(isDark),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(8),
-                  borderSide: BorderSide.none,
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppDimensions.spacing,
+              AppDimensions.spacingS,
+              AppDimensions.spacing,
+              AppDimensions.spacingS,
+            ),
+            child: meGroupCard(
+              context,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.all(AppDimensions.spacingS),
+                  child: TextField(
+                    controller: _searchController,
+                    onChanged: _filterMembers,
+                    style: TextStyle(color: textColor),
+                    decoration: InputDecoration(
+                      hintText:
+                          S.of(context)?.chatSearchMemberHint ??
+                          'Search members',
+                      hintStyle: TextStyle(color: secondaryTextColor),
+                      prefixIcon: Icon(Icons.search, color: secondaryTextColor),
+                      filled: true,
+                      fillColor: ChatColors.of(context).recessedFill,
+                      border: InputBorder.none,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 12,
+                      ),
+                    ),
+                  ),
                 ),
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 12,
-                ),
-              ),
+              ],
             ),
           ),
           // 成员列表

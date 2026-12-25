@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../../core/di/injection.dart';
 import '../../../data/datasources/matrix/matrix_client_manager.dart';
 import '../../../data/datasources/matrix/contact_privacy_service.dart';
@@ -6,7 +7,9 @@ import '../../../data/datasources/matrix/contact_privacy_service.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_dimensions.dart';
 import '../../widgets/common/common_widgets.dart';
+import '../../widgets/common/me_style_widgets.dart';
 import '../../../core/utils/debug_log.dart';
 
 /// 联系人权限设置页面
@@ -113,10 +116,7 @@ class _ContactPermissionsPageState extends State<ContactPermissionsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final cardColor = context.surfaceColor;
-    final textColor = context.textPrimary;
-    final subtitleColor = context.textSecondary;
-    final dividerColor = context.dividerColor;
+    final enabled = !_isLoading && !_isSaving;
 
     return Scaffold(
       backgroundColor: context.pageBackground,
@@ -124,121 +124,76 @@ class _ContactPermissionsPageState extends State<ContactPermissionsPage> {
         title: S.of(context)?.contactFriendPermissions ?? 'Friend Permissions',
       ),
       body: ListView(
+        padding: mePagePadding,
         children: [
-          if (_saveFailed)
+          if (_saveFailed) ...[
             MaterialBanner(
               content: Text(S.of(context)?.commonSaveFailed ?? 'Save failed'),
               actions: [
                 TextButton(
-                  onPressed: _isSaving ? null : () => _updatePermissions(() {}),
+                  onPressed: enabled ? () => _updatePermissions(() {}) : null,
                   child: Text(S.of(context)?.commonRetry ?? 'Retry'),
                 ),
               ],
             ),
-          const SizedBox(height: 8),
-          Container(
-            color: cardColor,
-            child: Column(
-              children: [
-                _buildToggleItem(
-                  title:
-                      S.of(context)?.contactSetChatOnly ?? 'Set as chat-only',
-                  subtitle:
-                      S.of(context)?.contactChatOnlyDesc ??
-                      'Only allow chatting, hide other content',
-                  value: _chatOnly,
-                  onChanged: (v) => _updatePermissions(() => _chatOnly = v),
-                  textColor: textColor,
-                  subtitleColor: subtitleColor,
-                ),
-                Padding(
-                  padding: const EdgeInsets.only(left: 16),
-                  child: Divider(height: 1, color: dividerColor),
-                ),
-                _buildToggleItem(
-                  title:
-                      S.of(context)?.contactHideMyMoments ?? 'Hide my Moments',
-                  subtitle:
-                      S.of(context)?.contactHideMyMomentsDesc ??
-                      'This friend cannot see my Moments',
-                  value: _hideMyMoments,
-                  onChanged: (v) =>
-                      _updatePermissions(() => _hideMyMoments = v),
-                  textColor: textColor,
-                  subtitleColor: subtitleColor,
-                ),
-                Padding(
-                  padding: const EdgeInsets.only(left: 16),
-                  child: Divider(height: 1, color: dividerColor),
-                ),
-                _buildToggleItem(
-                  title:
-                      S.of(context)?.contactHideTheirMoments ??
-                      'Hide their Moments',
-                  subtitle:
-                      S.of(context)?.contactHideTheirMomentsDesc ??
-                      "Don't see this friend's Moments",
-                  value: _hideTheirMoments,
-                  onChanged: (v) =>
-                      _updatePermissions(() => _hideTheirMoments = v),
-                  textColor: textColor,
-                  subtitleColor: subtitleColor,
-                ),
-                Padding(
-                  padding: const EdgeInsets.only(left: 16),
-                  child: Divider(height: 1, color: dividerColor),
-                ),
-                _buildToggleItem(
-                  title: S.of(context)?.contactHideMyStatus ?? 'Hide my status',
-                  subtitle:
-                      S.of(context)?.contactHideMyStatusDesc ??
-                      'This friend cannot see my status',
-                  value: _hideMyStatus,
-                  onChanged: (v) => _updatePermissions(() => _hideMyStatus = v),
-                  textColor: textColor,
-                  subtitleColor: subtitleColor,
-                ),
-              ],
-            ),
+            const SizedBox(height: AppDimensions.spacingM),
+          ],
+          meGroupCard(
+            context,
+            children: [
+              meSwitchMenuItem(
+                context,
+                icon: Icons.chat_bubble_outline,
+                title: S.of(context)?.contactSetChatOnly ?? 'Set as chat-only',
+                subtitle:
+                    S.of(context)?.contactChatOnlyDesc ??
+                    'Only allow chatting, hide other content',
+                value: _chatOnly,
+                enabled: enabled,
+                onChanged: (v) => _updatePermissions(() => _chatOnly = v),
+              ),
+              meDivider(context),
+              meSwitchMenuItem(
+                context,
+                icon: Icons.visibility_off_outlined,
+                title: S.of(context)?.contactHideMyMoments ?? 'Hide my Moments',
+                subtitle:
+                    S.of(context)?.contactHideMyMomentsDesc ??
+                    'This friend cannot see my Moments',
+                value: _hideMyMoments,
+                enabled: enabled,
+                onChanged: (v) => _updatePermissions(() => _hideMyMoments = v),
+              ),
+              meDivider(context),
+              meSwitchMenuItem(
+                context,
+                icon: Icons.photo_library_outlined,
+                title:
+                    S.of(context)?.contactHideTheirMoments ??
+                    'Hide their Moments',
+                subtitle:
+                    S.of(context)?.contactHideTheirMomentsDesc ??
+                    "Don't see this friend's Moments",
+                value: _hideTheirMoments,
+                enabled: enabled,
+                onChanged: (v) =>
+                    _updatePermissions(() => _hideTheirMoments = v),
+              ),
+              meDivider(context),
+              meSwitchMenuItem(
+                context,
+                icon: Icons.info_outline,
+                title: S.of(context)?.contactHideMyStatus ?? 'Hide my status',
+                subtitle:
+                    S.of(context)?.contactHideMyStatusDesc ??
+                    'This friend cannot see my status',
+                value: _hideMyStatus,
+                enabled: enabled,
+                onChanged: (v) => _updatePermissions(() => _hideMyStatus = v),
+              ),
+            ],
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _buildToggleItem({
-    required String title,
-    required String subtitle,
-    required bool value,
-    required ValueChanged<bool> onChanged,
-    required Color textColor,
-    required Color subtitleColor,
-  }) {
-    return MergeSemantics(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(title, style: TextStyle(fontSize: 16, color: textColor)),
-                  const SizedBox(height: 4),
-                  Text(
-                    subtitle,
-                    style: TextStyle(fontSize: 13, color: subtitleColor),
-                  ),
-                ],
-              ),
-            ),
-            Switch(
-              value: value,
-              onChanged: _isLoading || _isSaving ? null : onChanged,
-              activeThumbColor: AppColors.primaryOf(context),
-            ),
-          ],
-        ),
       ),
     );
   }

@@ -8,6 +8,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../data/datasources/matrix/matrix_client_manager.dart';
 import '../../../domain/repositories/contact_repository.dart';
 import '../../widgets/common/common_widgets.dart';
+import '../../widgets/common/me_style_widgets.dart';
 import '../../../core/theme/app_dimensions.dart';
 
 /// 手机通讯录匹配页面
@@ -190,131 +191,72 @@ class _PhoneContactsPageState extends State<PhoneContactsPage> {
   }
 
   Widget _buildError(bool isDark) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(AppDimensions.spacingXXL),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.error_outline, size: 64, color: AppColors.error),
-            const SizedBox(height: AppDimensions.spacing),
-            Text(
-              _errorMessage ??
-                  S.of(context)?.qrcodeUnknownError ??
-                  'Unknown error',
-              textAlign: TextAlign.center,
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(height: 1.4, color: context.textSecondary),
-            ),
-            const SizedBox(height: AppDimensions.spacingXL),
-            TextButton(
-              onPressed: _loadContacts,
-              child: Text(S.of(context)?.commonRetry ?? 'Retry'),
-            ),
-          ],
-        ),
-      ),
+    return N42EmptyState.error(
+      title: S.of(context)?.commonLoadFailed ?? 'Load failed',
+      description: _errorMessage,
+      buttonText: S.of(context)?.commonRetry ?? 'Retry',
+      onButtonPressed: _loadContacts,
     );
   }
 
   Widget _buildNoMatches(bool isDark) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(AppDimensions.spacingXXL),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.person_search,
-              size: 72,
-              color: AppColors.textTertiaryOf(isDark),
-            ),
-            const SizedBox(height: AppDimensions.spacingXL),
-            Text(
-              S.of(context)?.ui3NoContactMatches ?? 'No Matches Found',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 18,
-                height: 1.3,
-                fontWeight: FontWeight.w600,
-                color: context.textPrimary,
-              ),
-            ),
-            const SizedBox(height: AppDimensions.spacingM),
-            Text(
-              S.of(context)?.ui3NoContactMatchesMessage ?? 'None of your contacts are using this app yet. Invite them to join!',
-              textAlign: TextAlign.center,
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 14,
-                height: 1.4,
-                color: context.textSecondary,
-              ),
-            ),
-            const SizedBox(height: AppDimensions.spacing),
-            Text(
-              S.of(context)?.ui3ScannedContacts(_allPhoneContacts.length) ??
-                  'Scanned ${_allPhoneContacts.length} contacts',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 13,
-                height: 1.3,
-                color: context.textSecondary,
-              ),
-            ),
-          ],
-        ),
-      ),
+    return N42EmptyState(
+      icon: Icons.person_search,
+      title: S.of(context)?.ui3NoContactMatches ?? 'No Matches Found',
+      description:
+          '${S.of(context)?.ui3NoContactMatchesMessage ?? 'None of your contacts are using this app yet. Invite them to join!'} '
+          '${S.of(context)?.ui3ScannedContacts(_allPhoneContacts.length) ?? 'Scanned ${_allPhoneContacts.length} contacts'}',
     );
   }
 
   Widget _buildMatchedList() {
-    return Column(
+    return ListView(
+      padding: mePagePadding,
       children: [
-        // 统计信息
-        Container(
-          padding: const EdgeInsets.all(AppDimensions.spacing),
-          color: context.surfaceColor,
-          child: Row(
-            children: [
-              Icon(
-                Icons.check_circle,
-                color: AppColors.primaryOf(context),
-                size: 20,
-              ),
-              const SizedBox(width: AppDimensions.spacingS),
-              Flexible(
-                child: Text(
-                  S
-                          .of(context)
-                          ?.ui3FoundContactMatches(_matchedContacts.length) ??
-                      'Found ${_matchedContacts.length} matches from your contacts',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 14,
-                    height: 1.3,
-                    color: context.textSecondary,
+        meGroupCard(
+          context,
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(AppDimensions.spacing),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.check_circle,
+                    color: AppColors.primaryOf(context),
+                    size: 20,
                   ),
-                ),
+                  const SizedBox(width: AppDimensions.spacingS),
+                  Flexible(
+                    child: Text(
+                      S
+                              .of(context)
+                              ?.ui3FoundContactMatches(
+                                _matchedContacts.length,
+                              ) ??
+                          'Found ${_matchedContacts.length} matches from your contacts',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 14,
+                        height: 1.3,
+                        color: context.textSecondary,
+                      ),
+                    ),
+                  ),
+                ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
-
-        // 匹配列表
-        Expanded(
-          child: ListView.builder(
-            itemCount: _matchedContacts.length,
-            itemBuilder: (context, index) {
-              final match = _matchedContacts[index];
-              return _buildMatchTile(match);
-            },
-          ),
+        const SizedBox(height: AppDimensions.spacingM),
+        meGroupCard(
+          context,
+          children: [
+            for (var i = 0; i < _matchedContacts.length; i++) ...[
+              if (i > 0) meDivider(context, endIndent: 0),
+              _buildMatchTile(_matchedContacts[i]),
+            ],
+          ],
         ),
       ],
     );
@@ -324,78 +266,85 @@ class _PhoneContactsPageState extends State<PhoneContactsPage> {
     final phoneContact = match.phoneContact;
     final displayName = match.matrixDisplayName ?? phoneContact.displayName;
 
-    return ListTile(
-      leading: Stack(
-        children: [
-          N42Avatar(
-            imageUrl: match.matrixAvatarUrl,
-            name: displayName,
-            size: 48,
-          ),
-          // 手机通讯录标识
-          Positioned(
-            right: 0,
-            bottom: 0,
-            child: Container(
-              padding: const EdgeInsets.all(2),
-              decoration: BoxDecoration(
-                color: AppColors.primaryOf(context),
-                shape: BoxShape.circle,
-                border: Border.all(color: context.surfaceColor, width: 2),
+    return Material(
+      color: Colors.transparent,
+      child: ListTile(
+        leading: Stack(
+          children: [
+            N42Avatar(
+              imageUrl: match.matrixAvatarUrl,
+              name: displayName,
+              size: 48,
+            ),
+            // 手机通讯录标识
+            Positioned(
+              right: 0,
+              bottom: 0,
+              child: Container(
+                padding: const EdgeInsets.all(2),
+                decoration: BoxDecoration(
+                  color: AppColors.primaryOf(context),
+                  shape: BoxShape.circle,
+                  border: Border.all(color: context.surfaceColor, width: 2),
+                ),
+                child: const Icon(
+                  Icons.contacts,
+                  size: 12,
+                  color: Colors.white,
+                ),
               ),
-              child: const Icon(Icons.contacts, size: 12, color: Colors.white),
             ),
-          ),
-        ],
-      ),
-      title: Text(
-        displayName,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(
-          fontWeight: FontWeight.w500,
-          height: 1.3,
-          color: context.textPrimary,
+          ],
         ),
-      ),
-      subtitle: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            match.matrixUserId,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 12,
-              height: 1.3,
-              color: context.textSecondary,
-            ),
+        title: Text(
+          displayName,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontWeight: FontWeight.w500,
+            height: 1.3,
+            color: context.textPrimary,
           ),
-          if (phoneContact.displayName != displayName)
+        ),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
             Text(
-              S.of(context)?.ui3InContactsAs(phoneContact.displayName) ??
-                  'In Contacts: ${phoneContact.displayName}',
+              match.matrixUserId,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                fontSize: 11,
+                fontSize: 12,
                 height: 1.3,
                 color: context.textSecondary,
               ),
             ),
-        ],
-      ),
-      isThreeLine: phoneContact.displayName != displayName,
-      trailing: OutlinedButton(
-        onPressed: () => _startDirectChat(match.matrixUserId),
-        style: OutlinedButton.styleFrom(
-          foregroundColor: context.textPrimary,
-          side: BorderSide(color: context.dividerColor),
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppDimensions.spacing,
-          ),
+            if (phoneContact.displayName != displayName)
+              Text(
+                S.of(context)?.ui3InContactsAs(phoneContact.displayName) ??
+                    'In Contacts: ${phoneContact.displayName}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11,
+                  height: 1.3,
+                  color: context.textSecondary,
+                ),
+              ),
+          ],
         ),
-        child: Text(S.of(context)?.commonChat ?? 'Chat'),
+        isThreeLine: phoneContact.displayName != displayName,
+        trailing: OutlinedButton(
+          onPressed: () => _startDirectChat(match.matrixUserId),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: AppColors.primaryOf(context),
+            side: BorderSide(color: context.dividerThin),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppDimensions.spacing,
+            ),
+          ),
+          child: Text(S.of(context)?.commonChat ?? 'Chat'),
+        ),
       ),
     );
   }

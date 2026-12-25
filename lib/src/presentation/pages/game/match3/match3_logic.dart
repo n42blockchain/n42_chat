@@ -29,7 +29,10 @@ class Match3Logic {
   }
 
   void _generateBoard() {
-    board = List.generate(rows, (_) => List.generate(cols, (_) => _random.nextInt(gemTypes)));
+    board = List.generate(
+      rows,
+      (_) => List.generate(cols, (_) => _random.nextInt(gemTypes)),
+    );
     // Remove initial matches with iteration limit to prevent infinite loop
     var matches = _findMatches();
     int iterations = 0;
@@ -93,7 +96,9 @@ class Match3Logic {
       if (matches.isEmpty) break;
 
       for (final match in matches) {
-        final baseScore = match.length == 3 ? 30 : (match.length == 4 ? 60 : 100);
+        final baseScore = match.length == 3
+            ? 30
+            : (match.length == 4 ? 60 : 100);
         // Chain bonus: first match at 1x, subsequent chains at 1.5x
         final multiplier = chainCount == 0 ? 1.0 : 1.5 * chainCount;
         score += (baseScore * multiplier).round();

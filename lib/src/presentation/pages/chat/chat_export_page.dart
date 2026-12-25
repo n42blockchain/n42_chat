@@ -5,6 +5,7 @@ import '../../../core/di/injection.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/services/chat_export_service.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/chat_card_decoration.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/chat_contrast.dart';
 import '../../../domain/entities/message_entity.dart';
@@ -260,7 +261,7 @@ class _ChatExportPageState extends State<ChatExportPage> {
                     value: ExportFormat.html,
                     isDark: isDark,
                   ),
-                  Divider(height: 1, indent: 56, color: context.dividerColor),
+                  Divider(height: 1, indent: 56, color: context.dividerThin),
                   _buildRadioTile(
                     title: 'JSON',
                     subtitle:
@@ -269,12 +270,10 @@ class _ChatExportPageState extends State<ChatExportPage> {
                     value: ExportFormat.json,
                     isDark: isDark,
                   ),
-                  Divider(height: 1, indent: 56, color: context.dividerColor),
+                  Divider(height: 1, indent: 56, color: context.dividerThin),
                   _buildRadioTile(
                     title: 'TXT',
-                    subtitle:
-                        S.of(context)?.ui3ExportTxtDesc ??
-                        'Plain-text transcript for notes, backup, or compliance review',
+                    subtitle: S.of(context)?.ui3ExportTxtDesc ?? 'Plain-text transcript for notes, backup, or compliance review',
                     value: ExportFormat.txt,
                     isDark: isDark,
                   ),
@@ -325,7 +324,7 @@ class _ChatExportPageState extends State<ChatExportPage> {
                       Divider(
                         height: 1,
                         indent: 56,
-                        color: context.dividerColor,
+                        color: context.dividerThin,
                       ),
                   ],
                 ],
@@ -364,13 +363,14 @@ class _ChatExportPageState extends State<ChatExportPage> {
               horizontal: AppDimensions.spacing,
             ),
             padding: const EdgeInsets.all(AppDimensions.spacing),
-            decoration: BoxDecoration(
-              color: AppColors.info.withValues(alpha: 0.08),
-              borderRadius: BorderRadius.circular(AppDimensions.radiusL),
-            ),
+            decoration: chatCardDecoration(context),
             child: Row(
               children: [
-                Icon(Icons.info_outline, size: 20, color: infoText),
+                Icon(
+                  Icons.info_outline,
+                  size: 20,
+                  color: AppColors.primaryOf(context),
+                ),
                 const SizedBox(width: AppDimensions.spacingM),
                 Expanded(
                   child: Text(
@@ -485,7 +485,7 @@ class _ChatExportPageState extends State<ChatExportPage> {
           ),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(AppDimensions.radiusL),
-            border: Border.all(color: context.dividerColor),
+            border: Border.all(color: context.dividerThin),
           ),
           child: Row(
             children: [

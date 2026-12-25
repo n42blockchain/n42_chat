@@ -16,6 +16,8 @@ import '../../widgets/social/social_graph_visualization.dart';
 import 'user_similarity_page.dart';
 import '../../../core/theme/app_dimensions.dart';
 
+import '../../../core/theme/chat_card_decoration.dart';
+
 /// Full-screen page showing the on-chain social graph.
 ///
 /// Layout (top to bottom):
@@ -60,6 +62,7 @@ class _SocialGraphPageState extends State<SocialGraphPage> {
     return Scaffold(
       backgroundColor: context.pageBackground,
       appBar: AppBar(
+        scrolledUnderElevation: 0,
         title: Text(S.of(context)?.ui3SocialGraph ?? 'Social Graph'),
         backgroundColor: context.navBarColor,
         foregroundColor: context.textPrimary,
@@ -347,7 +350,7 @@ class _SocialGraphPageState extends State<SocialGraphPage> {
   }
 
   Widget _buildStatDivider() {
-    return Container(width: 1, height: 28, color: context.dividerColor);
+    return Container(width: 1, height: 28, color: context.dividerThin);
   }
 
   Widget _buildGraphSection(SocialGraphState state) {
@@ -357,10 +360,7 @@ class _SocialGraphPageState extends State<SocialGraphPage> {
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: AppDimensions.spacing),
       height: 260,
-      decoration: BoxDecoration(
-        color: context.surfaceColor,
-        borderRadius: BorderRadius.circular(14),
-      ),
+      decoration: chatCardDecoration(context),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(14),
         child: SocialGraphVisualization(

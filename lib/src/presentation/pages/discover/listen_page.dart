@@ -519,7 +519,7 @@ class _ListenPageState extends State<ListenPage> {
         decoration: BoxDecoration(
           border: Border(
             top: BorderSide(
-              color: context.dividerColor.withAlpha(80),
+              color: context.dividerThin,
               width: AppDimensions.dividerThickness,
             ),
           ),
@@ -542,7 +542,7 @@ class _ListenPageState extends State<ListenPage> {
                 value: value,
                 max: max,
                 activeColor: AppColors.primaryOf(context),
-                inactiveColor: context.dividerColor,
+                inactiveColor: context.dividerThin,
                 thumbColor: AppColors.primaryFillOf(context),
                 onChanged: _duration == Duration.zero
                     ? null

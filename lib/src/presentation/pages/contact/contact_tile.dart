@@ -16,6 +16,9 @@ class ContactTile extends StatelessWidget {
   final bool showOnlineStatus;
   final Widget? trailing;
 
+  /// 置于 meGroupCard 内时使用透明 Material，避免双层背景遮挡圆角与墨迹。
+  final bool transparentBackground;
+
   const ContactTile({
     super.key,
     required this.contact,
@@ -23,12 +26,13 @@ class ContactTile extends StatelessWidget {
     this.onLongPress,
     this.showOnlineStatus = true,
     this.trailing,
+    this.transparentBackground = false,
   });
 
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: context.surfaceColor,
+      color: transparentBackground ? Colors.transparent : context.surfaceColor,
       child: InkWell(
         onTap: onTap,
         onLongPress: onLongPress,

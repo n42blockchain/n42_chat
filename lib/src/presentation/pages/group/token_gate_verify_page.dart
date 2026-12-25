@@ -10,6 +10,7 @@ import '../../blocs/group/group_bloc.dart';
 import '../../blocs/group/group_event.dart';
 import '../../blocs/group/group_state.dart';
 import '../../../core/theme/app_dimensions.dart';
+import '../../widgets/common/common_widgets.dart';
 
 /// 代币门控验证页面
 ///
@@ -42,9 +43,7 @@ class _TokenGateVerifyPageState extends State<TokenGateVerifyPage> {
     final isDark = context.isDarkMode;
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(s?.tokenGateVerifyTitle ?? 'Token Verification'),
-      ),
+      appBar: N42AppBar(title: s?.tokenGateVerifyTitle ?? 'Token Verification'),
       body: BlocConsumer<GroupBloc, GroupState>(
         listener: (context, state) {
           if (state.status == GroupStatus.tokenGateVerified &&

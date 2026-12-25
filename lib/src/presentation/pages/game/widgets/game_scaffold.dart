@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../../../../../l10n/app_localizations.dart';
+import '../../../../core/extensions/context_extension.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_dimensions.dart';
-import '../../../../core/theme/chat_contrast.dart';
+import '../../../widgets/common/n42_app_bar.dart';
+import '../../../widgets/common/n42_button.dart';
 
 class GameScaffold extends StatelessWidget {
   final String title;
@@ -28,22 +30,18 @@ class GameScaffold extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = S.of(context);
-    final theme = Theme.of(context);
-    // Orange shade that reaches 4.5:1 on its 15% tint over the app bar.
-    final scoreColor = ChatContrast.onTint(Colors.orange, [
-      theme.appBarTheme.backgroundColor ?? theme.colorScheme.surface,
-    ], dark: theme.brightness == Brightness.dark);
-
     final accent = AppColors.primaryOf(context);
+    final scoreColor = AppColors.primaryOnTintOf(context);
 
     return Scaffold(
-      appBar: AppBar(
+      backgroundColor: context.pageBackground,
+      appBar: N42AppBar(
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_rounded),
           tooltip: l10n?.a11yBack ?? 'Back',
           onPressed: () => _confirmExit(context, l10n),
         ),
-        title: Row(
+        titleWidget: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(title),
@@ -54,7 +52,7 @@ class GameScaffold extends StatelessWidget {
                 vertical: 2,
               ),
               decoration: BoxDecoration(
-                color: Colors.orange.withValues(alpha: 0.15),
+                color: accent.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(AppDimensions.radiusM),
               ),
               child: Text(
@@ -140,18 +138,24 @@ class GameScaffold extends StatelessWidget {
     showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
+        backgroundColor: ctx.surfaceColor,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppDimensions.dialogRadius),
+        ),
         title: Text(l10n?.gameConfirmExit ?? 'Quit this game?'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
             child: Text(l10n?.commonCancel ?? 'Cancel'),
           ),
-          TextButton(
+          N42Button.primary(
+            expanded: false,
+            size: N42ButtonSize.small,
+            text: l10n?.commonConfirm ?? 'OK',
             onPressed: () {
               Navigator.pop(ctx, true);
               Navigator.pop(context);
             },
-            child: Text(l10n?.commonConfirm ?? 'OK'),
           ),
         ],
       ),

@@ -59,7 +59,9 @@ class MinesweeperLogic {
     }
 
     final availableCells = rows * cols - safeZone.length;
-    final minesToPlace = totalMines > availableCells ? availableCells : totalMines;
+    final minesToPlace = totalMines > availableCells
+        ? availableCells
+        : totalMines;
 
     int placed = 0;
     int attempts = 0;
@@ -86,7 +88,11 @@ class MinesweeperLogic {
           for (int dc = -1; dc <= 1; dc++) {
             final nr = r + dr;
             final nc = c + dc;
-            if (nr >= 0 && nr < rows && nc >= 0 && nc < cols && _mines[nr][nc]) {
+            if (nr >= 0 &&
+                nr < rows &&
+                nc >= 0 &&
+                nc < cols &&
+                _mines[nr][nc]) {
               count++;
             }
           }

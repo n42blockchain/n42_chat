@@ -142,9 +142,8 @@ class _ImageTextPageState extends State<ImageTextPage> {
       }
       if (mounted)
         setState(
-          () => _error = ImageTextL10n.of(
-            context,
-          ).aiFailure(error is AiServiceException ? error.statusCode : null),
+          () => _error = ImageTextL10n.of(context)
+              .aiFailure(error is AiServiceException ? error.statusCode : null),
         );
     }
   }
@@ -210,6 +209,7 @@ class _ImageTextPageState extends State<ImageTextPage> {
       child: Scaffold(
         backgroundColor: const Color(0xFF111111),
         appBar: AppBar(
+          scrolledUnderElevation: 0,
           backgroundColor: const Color(0xFF111111),
           foregroundColor: Colors.white,
           title: Text(

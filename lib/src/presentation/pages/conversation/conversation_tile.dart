@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/theme/app_dimensions.dart';
 import '../../../core/theme/app_text_styles.dart';
@@ -31,6 +32,12 @@ class ConversationTile extends StatelessWidget {
   /// 是否已锁定（显示锁图标）
   final bool isLocked;
 
+  /// 置于 meGroupCard 内时使用透明背景，由外层卡片承载 V3 圆角与阴影。
+  final bool transparentBackground;
+
+  /// 是否绘制自带底部分隔线；置于卡片内时由 meDivider 统一绘制。
+  final bool showDivider;
+
   const ConversationTile({
     super.key,
     required this.conversation,
@@ -38,6 +45,8 @@ class ConversationTile extends StatelessWidget {
     this.onLongPress,
     this.isSelected = false,
     this.isLocked = false,
+    this.transparentBackground = false,
+    this.showDivider = true,
   });
 
   /// 获取显示名称（私聊时优先使用备注名）
@@ -83,7 +92,11 @@ class ConversationTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = context.isDarkMode;
     final Color bgColor;
-    if (isSelected) {
+    if (transparentBackground) {
+      bgColor = isSelected
+          ? AppColors.primaryOf(context).withValues(alpha: .10)
+          : Colors.transparent;
+    } else if (isSelected) {
       bgColor = Color.alphaBlend(
         Theme.of(context).colorScheme.primary.withValues(alpha: .12),
         context.surfaceColor,
@@ -125,7 +138,7 @@ class ConversationTile extends StatelessWidget {
                     child: Row(
                       children: [
                         // 头像（带未读红点）
-                        _buildAvatar(isDark),
+                        _buildAvatar(context, isDark),
                         const SizedBox(width: AppDimensions.spacingM),
 
                         // 内容
@@ -139,16 +152,17 @@ class ConversationTile extends StatelessWidget {
           ),
         ),
         // 分割线（左边距与头像对齐）
-        Container(
-          margin: const EdgeInsets.only(left: 80),
-          height: 0.5,
-          color: context.dividerColor,
-        ),
+        if (showDivider)
+          Container(
+            margin: const EdgeInsets.only(left: 80),
+            height: 0.5,
+            color: context.dividerThin,
+          ),
       ],
     );
   }
 
-  Widget _buildAvatar(bool isDark) {
+  Widget _buildAvatar(BuildContext context, bool isDark) {
     Widget avatarWidget;
 
     // 三人及以上群聊：使用九宫格头像
@@ -191,7 +205,7 @@ class ConversationTile extends StatelessWidget {
         avatarWidget,
         // 未读红点
         if (hasUnread)
-          Positioned(top: -4, right: -4, child: _buildUnreadBadge()),
+          Positioned(top: -4, right: -4, child: _buildUnreadBadge(context)),
         // 桥接平台 badge
         if (hasBridge)
           Positioned(
@@ -203,7 +217,7 @@ class ConversationTile extends StatelessWidget {
     );
   }
 
-  Widget _buildUnreadBadge() {
+  Widget _buildUnreadBadge(BuildContext context) {
     // 免打扰时显示灰色小圆点（无边框）
     if (conversation.isMuted) {
       return Container(
@@ -229,7 +243,7 @@ class ConversationTile extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.errorFill,
         borderRadius: BorderRadius.circular(4),
-        border: Border.all(color: Colors.white, width: 1.5),
+        border: Border.all(color: context.surfaceColor, width: 1.5),
       ),
       child: Center(
         child: Text(

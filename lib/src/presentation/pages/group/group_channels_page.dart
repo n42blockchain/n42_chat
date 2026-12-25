@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_dimensions.dart';
 import '../../../domain/entities/channel_entity.dart';
 import '../../blocs/group/group_bloc.dart';
 import '../../blocs/group/group_event.dart';
@@ -63,11 +64,7 @@ class _GroupChannelsPageState extends State<GroupChannelsPage> {
                   ),
                   itemBuilder: (context, index) {
                     final channel = state.channels[index];
-                    return _buildChannelTile(
-                      context,
-                      channel,
-                      canManage,
-                    );
+                    return _buildChannelTile(context, channel, canManage);
                   },
                 ),
         );
@@ -100,9 +97,7 @@ class _GroupChannelsPageState extends State<GroupChannelsPage> {
               ].join(' • '),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: context.textSecondary,
-              ),
+              style: TextStyle(color: context.textSecondary),
             )
           : null,
       trailing: channel.unreadCount > 0
@@ -149,12 +144,21 @@ class _GroupChannelsPageState extends State<GroupChannelsPage> {
     final l10n = S.of(context);
     showModalBottomSheet<void>(
       context: context,
+      backgroundColor: context.surfaceColor,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AppDimensions.dialogRadius),
+        ),
+      ),
       builder: (sheetCtx) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              leading: const Icon(Icons.edit_outlined),
+              leading: Icon(
+                Icons.edit_outlined,
+                color: AppColors.primaryOf(context),
+              ),
               title: Text(l10n?.commonEdit ?? 'Edit'),
               onTap: () {
                 Navigator.pop(sheetCtx);
@@ -210,6 +214,10 @@ class _GroupChannelsPageState extends State<GroupChannelsPage> {
     showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        backgroundColor: context.surfaceColor,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppDimensions.dialogRadius),
+        ),
         title: Text(l10n?.groupChannelDelete ?? 'Delete Channel'),
         content: Text(
           l10n?.groupChannelDeleteConfirm ??

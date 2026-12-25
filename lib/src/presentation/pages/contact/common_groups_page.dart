@@ -3,11 +3,11 @@ import 'package:matrix/matrix.dart' as matrix;
 
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/extensions/context_extension.dart';
-import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../data/datasources/matrix/matrix_client_manager.dart';
 import '../../../domain/entities/group_entity.dart';
 import '../../widgets/common/common_widgets.dart';
+import '../../widgets/common/me_style_widgets.dart';
 import '../../../core/theme/app_dimensions.dart';
 
 /// 共同群组页面
@@ -107,93 +107,69 @@ class _CommonGroupsPageState extends State<CommonGroupsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final bgColor = context.pageBackground;
-    final cardColor = context.surfaceColor;
-    final textColor = context.textPrimary;
-    final secondaryTextColor = context.textSecondary;
-
     return Scaffold(
-      backgroundColor: bgColor,
-      appBar: AppBar(
-        backgroundColor: context.navBarColor,
-        elevation: 0,
-        title: Text(
-          S.of(context)?.contactCommonGroups ?? 'Groups in common',
-          style: TextStyle(
-            color: textColor,
-            fontSize: 17,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        leading: IconButton(
-          icon: Icon(Icons.arrow_back_rounded, color: textColor),
-          tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-          onPressed: () => Navigator.pop(context),
-        ),
+      backgroundColor: context.pageBackground,
+      appBar: N42AppBar(
+        title: S.of(context)?.contactCommonGroups ?? 'Groups in common',
       ),
-      body: _buildBody(cardColor, textColor, secondaryTextColor),
+      body: _buildBody(),
     );
   }
 
-  Widget _buildBody(
-    Color cardColor,
-    Color textColor,
-    Color secondaryTextColor,
-  ) {
+  Widget _buildBody() {
     if (_isLoading) {
-      return Center(
-        child: N42Loading(
-          message: S.of(context)?.commonLoading ?? 'Loading...',
-        ),
-      );
+      return N42Loading(message: S.of(context)?.commonLoading ?? 'Loading...');
     }
 
     if (_error != null) {
-      return Center(
-        child: N42EmptyState.error(
-          title: S.of(context)?.commonLoadFailed ?? 'Load failed',
-          description: _error,
-          buttonText: S.of(context)?.commonRetry ?? 'Retry',
-          onButtonPressed: _loadCommonGroups,
-        ),
+      return N42EmptyState.error(
+        title: S.of(context)?.commonLoadFailed ?? 'Load failed',
+        description: _error,
+        buttonText: S.of(context)?.commonRetry ?? 'Retry',
+        onButtonPressed: _loadCommonGroups,
       );
     }
 
     if (_groups == null || _groups!.isEmpty) {
-      return Center(
-        child: N42EmptyState.noData(
-          title: S.of(context)?.contactNoCommonGroups ?? 'No common groups',
-          description:
-              S.of(context)?.contactNoCommonGroupsDescription ??
-              'You don\'t have any groups in common',
-        ),
+      return N42EmptyState.noData(
+        title: S.of(context)?.contactNoCommonGroups ?? 'No common groups',
+        description:
+            S.of(context)?.contactNoCommonGroupsDescription ??
+            'You don\'t have any groups in common',
       );
     }
 
-    return ListView.builder(
-      itemCount: _groups!.length,
-      itemBuilder: (context, index) {
-        final group = _groups![index];
-        return _buildGroupTile(group, cardColor, textColor, secondaryTextColor);
-      },
+    return ListView(
+      padding: mePagePadding,
+      children: [
+        meGroupCard(
+          context,
+          children: [
+            for (var i = 0; i < _groups!.length; i++) ...[
+              if (i > 0) meDivider(context, endIndent: 0),
+              _buildGroupTile(_groups![i]),
+            ],
+          ],
+        ),
+      ],
     );
   }
 
-  Widget _buildGroupTile(
-    GroupEntity group,
-    Color cardColor,
-    Color textColor,
-    Color secondaryTextColor,
-  ) {
-    return Container(
-      color: cardColor,
+  Widget _buildGroupTile(GroupEntity group) {
+    return Material(
+      color: Colors.transparent,
       child: ListTile(
-        leading: _buildGroupAvatar(group),
+        leading: N42Avatar(
+          imageUrl: group.avatarUrl,
+          name: group.name,
+          size: 48,
+          borderRadius: AppDimensions.radiusM,
+        ),
         title: Text(
           group.name,
           style: TextStyle(
-            color: textColor,
-            fontSize: 16,
+            color: context.textPrimary,
+            fontSize: 17,
             fontWeight: FontWeight.w500,
           ),
           maxLines: 1,
@@ -202,9 +178,13 @@ class _CommonGroupsPageState extends State<CommonGroupsPage> {
         subtitle: Text(
           S.of(context)?.commonMemberCount(group.memberCount) ??
               '${group.memberCount} members',
-          style: TextStyle(color: secondaryTextColor, fontSize: 13),
+          style: TextStyle(color: context.textSecondary, fontSize: 13),
         ),
-        trailing: Icon(AppIcons.chevron, color: secondaryTextColor, size: 20),
+        trailing: Icon(
+          AppIcons.chevron,
+          color: context.textSecondary,
+          size: 20,
+        ),
         onTap: () {
           if (widget.onGroupTap != null) {
             widget.onGroupTap!(group);
@@ -212,44 +192,6 @@ class _CommonGroupsPageState extends State<CommonGroupsPage> {
             Navigator.pop(context, group);
           }
         },
-      ),
-    );
-  }
-
-  Widget _buildGroupAvatar(GroupEntity group) {
-    if (group.avatarUrl != null && group.avatarUrl!.isNotEmpty) {
-      return ClipRRect(
-        borderRadius: BorderRadius.circular(AppDimensions.radiusM),
-        child: Image.network(
-          group.avatarUrl!,
-          width: 48,
-          height: 48,
-          fit: BoxFit.cover,
-          errorBuilder: (_, _, _) => _buildDefaultAvatar(group.name),
-        ),
-      );
-    }
-    return _buildDefaultAvatar(group.name);
-  }
-
-  Widget _buildDefaultAvatar(String name) {
-    final initial = name.isNotEmpty ? name[0].toUpperCase() : '?';
-    return Container(
-      width: 48,
-      height: 48,
-      decoration: BoxDecoration(
-        color: AppColorPalettes.getAvatarColor(name),
-        borderRadius: BorderRadius.circular(AppDimensions.radiusM),
-      ),
-      child: Center(
-        child: Text(
-          initial,
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 20,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
       ),
     );
   }

@@ -11,7 +11,6 @@ import '../../blocs/conversation/conversation_bloc.dart';
 import '../../widgets/common/n42_avatar.dart';
 import '../../../core/utils/debug_log.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/chat_colors.dart';
 import '../../../core/theme/app_dimensions.dart';
 
 /// 转发朋友圈动态到聊天的底部弹窗
@@ -90,6 +89,10 @@ class _MomentForwardSheetState extends State<MomentForwardSheet> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
+        backgroundColor: ctx.surfaceColor,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppDimensions.dialogRadius),
+        ),
         title: Text(s?.momentForwardTo ?? 'Forward to'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -126,10 +129,7 @@ class _MomentForwardSheetState extends State<MomentForwardSheet> {
                 _buildForwardText(),
                 maxLines: 3,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 13,
-                  color: context.textSupporting,
-                ),
+                style: TextStyle(fontSize: 13, color: context.textSupporting),
               ),
             ),
             const SizedBox(height: AppDimensions.spacingM),
@@ -138,7 +138,7 @@ class _MomentForwardSheetState extends State<MomentForwardSheet> {
               controller: commentController,
               decoration: InputDecoration(
                 hintText: s?.momentAddComment ?? 'Add a comment...',
-                border: const OutlineInputBorder(),
+                border: InputBorder.none,
                 isDense: true,
               ),
               maxLines: 2,
@@ -210,20 +210,11 @@ class _MomentForwardSheetState extends State<MomentForwardSheet> {
         // Surface color on the Material so list-row ink stays visible.
         return Material(
           color: context.surfaceColor,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+          borderRadius: const BorderRadius.vertical(
+            top: Radius.circular(AppDimensions.dialogRadius),
+          ),
           child: Column(
             children: [
-              // 顶部拖拽指示器
-              Container(
-                margin: const EdgeInsets.only(top: AppDimensions.spacingS),
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: ChatColors.of(context).dragHandle,
-                  borderRadius: BorderRadius.circular(AppDimensions.radiusXS),
-                ),
-              ),
-
               // 标题
               Padding(
                 padding: const EdgeInsets.all(AppDimensions.spacing),

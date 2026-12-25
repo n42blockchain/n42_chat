@@ -463,8 +463,7 @@ extension _ChatPageEventHandlersMethods on _ChatPageState {
                   ),
                 ] else ...[
                   Text(
-                    S.of(context)?.ui3TransferMissingChainDetails ??
-                        'This transfer does not include exact chain and asset details.',
+                    S.of(context)?.ui3TransferMissingChainDetails ?? 'This transfer does not include exact chain and asset details.',
                   ),
                 ],
                 if (receiptResult != null) ...[
@@ -1096,7 +1095,10 @@ extension _ChatPageEventHandlersMethods on _ChatPageState {
     final settingsRoomId = widget.conversation.id;
     final settingsSessionIsCurrent = settingsBloc.captureCurrentSession();
     final recoveryOrigin = _scheduledOrigin;
-    bool canClearHistory() => mounted && settingsSessionIsCurrent() && !settingsBloc.isClosed &&
+    bool canClearHistory() =>
+        mounted &&
+        settingsSessionIsCurrent() &&
+        !settingsBloc.isClosed &&
         settingsBloc.state.roomId == settingsRoomId &&
         recoveryOrigin?.isCurrent == true;
     final recoveryOwner = _currentUserId;
@@ -1146,9 +1148,13 @@ extension _ChatPageEventHandlersMethods on _ChatPageState {
             onClearHistoryAsync: () async {
               if (!canClearHistory()) return false;
               final completion = Completer<bool>();
-              settingsBloc.add(ClearChatHistory(
-                roomId: settingsRoomId, isCurrent: canClearHistory, completion: completion,
-              ));
+              settingsBloc.add(
+                ClearChatHistory(
+                  roomId: settingsRoomId,
+                  isCurrent: canClearHistory,
+                  completion: completion,
+                ),
+              );
               return completion.future;
             },
           );
@@ -1162,18 +1168,31 @@ extension _ChatPageEventHandlersMethods on _ChatPageState {
     );
 
     await _loadBackground();
-    if (!mounted || !settingsSessionIsCurrent() || settingsBloc.isClosed ||
+    if (!mounted ||
+        !settingsSessionIsCurrent() ||
+        settingsBloc.isClosed ||
         widget.conversation.id != settingsRoomId) {
       return;
     }
 
     if (result is RecoveredComposerText) {
-      if (recoveryOrigin?.isCurrent != true || recoveryOwner == null ||
-          _currentUserId != recoveryOwner || result.ownerUserId != recoveryOwner ||
-          result.roomId != widget.conversation.id || result.text.trim().isEmpty ||
-          _draftRevision != openingRevision || _inputController.value != openingInput) { return; }
-      final text = openingInput.text.isEmpty ? result.text : '${openingInput.text}\n${result.text}';
-      _inputController.value = TextEditingValue(text: text, selection: TextSelection.collapsed(offset: text.length));
+      if (recoveryOrigin?.isCurrent != true ||
+          recoveryOwner == null ||
+          _currentUserId != recoveryOwner ||
+          result.ownerUserId != recoveryOwner ||
+          result.roomId != widget.conversation.id ||
+          result.text.trim().isEmpty ||
+          _draftRevision != openingRevision ||
+          _inputController.value != openingInput) {
+        return;
+      }
+      final text = openingInput.text.isEmpty
+          ? result.text
+          : '${openingInput.text}\n${result.text}';
+      _inputController.value = TextEditingValue(
+        text: text,
+        selection: TextSelection.collapsed(offset: text.length),
+      );
       _saveDraft();
       return;
     }
@@ -1196,8 +1215,12 @@ extension _ChatPageEventHandlersMethods on _ChatPageState {
     final bloc = context.read<ChatBloc>();
     final sessionIsCurrent = bloc.captureCurrentSession();
     final roomId = widget.conversation.id;
-    bool current() => mounted && !bloc.isClosed && sessionIsCurrent() &&
-        widget.conversation.id == roomId && bloc.state.roomId == roomId;
+    bool current() =>
+        mounted &&
+        !bloc.isClosed &&
+        sessionIsCurrent() &&
+        widget.conversation.id == roomId &&
+        bloc.state.roomId == roomId;
     if (!mounted || !current()) return;
     // 获取联系人列表
     List<ContactEntity> contacts = [];
@@ -1217,7 +1240,8 @@ extension _ChatPageEventHandlersMethods on _ChatPageState {
       final existing = members.map((m) => m.userId).toSet();
       contacts = contacts.where((c) => !existing.contains(c.userId)).toList();
     } catch (_) {
-      if (mounted && current()) context.showErrorSnackBar(S.of(context)!.commonLoadFailed);
+      if (mounted && current())
+        context.showErrorSnackBar(S.of(context)!.commonLoadFailed);
       return;
     }
     if (!mounted || !current()) return;
@@ -1280,8 +1304,12 @@ extension _ChatPageEventHandlersMethods on _ChatPageState {
     final bloc = context.read<ChatBloc>();
     final sessionIsCurrent = bloc.captureCurrentSession();
     final roomId = widget.conversation.id;
-    bool current() => mounted && !bloc.isClosed && sessionIsCurrent() &&
-        widget.conversation.id == roomId && bloc.state.roomId == roomId;
+    bool current() =>
+        mounted &&
+        !bloc.isClosed &&
+        sessionIsCurrent() &&
+        widget.conversation.id == roomId &&
+        bloc.state.roomId == roomId;
     if (!mounted || !current()) return;
     try {
       final groupRepository = getIt<IGroupRepository>();
@@ -1315,13 +1343,18 @@ extension _ChatPageEventHandlersMethods on _ChatPageState {
     final sessionIsCurrent = bloc.captureCurrentSession();
     final roomId = widget.conversation.id;
     final revision = ++_groupMemberCountRevision;
-    bool current() => mounted && !bloc.isClosed && sessionIsCurrent() &&
-        widget.conversation.id == roomId && bloc.state.roomId == roomId &&
+    bool current() =>
+        mounted &&
+        !bloc.isClosed &&
+        sessionIsCurrent() &&
+        widget.conversation.id == roomId &&
+        bloc.state.roomId == roomId &&
         revision == _groupMemberCountRevision;
     if (!current()) return;
     try {
       final group = await getIt<IGroupRepository>().getGroup(roomId);
-      if (current() && group?.roomId == roomId &&
+      if (current() &&
+          group?.roomId == roomId &&
           group!.memberCount != _groupMemberCountOverride) {
         setState(() => _groupMemberCountOverride = group.memberCount);
       }

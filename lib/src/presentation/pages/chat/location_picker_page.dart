@@ -11,8 +11,10 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/chat_colors.dart';
 import '../../../core/utils/debug_log.dart';
 import '../../../core/services/moment_location_resolver.dart';
+import '../../widgets/common/common_widgets.dart';
 
 /// 位置选择页面（微信风格）
 class ChatLocationPickerPage extends StatefulWidget {
@@ -284,27 +286,15 @@ class _ChatLocationPickerPageState extends State<ChatLocationPickerPage> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = context.isDarkMode;
-
     return Scaffold(
       backgroundColor: context.pageBackground,
-      appBar: AppBar(
-        backgroundColor: context.navBarColor,
-        elevation: 0,
+      appBar: N42AppBar(
+        title: S.of(context)?.chatLocationTitle ?? 'Location',
         leading: IconButton(
           tooltip: S.of(context)?.commonClose ?? 'Close',
           icon: Icon(Icons.close, color: context.textPrimary),
           onPressed: () => Navigator.pop(context),
         ),
-        title: Text(
-          S.of(context)?.chatLocationTitle ?? 'Location',
-          style: TextStyle(
-            color: context.textPrimary,
-            fontSize: 18,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        centerTitle: true,
         actions: [
           TextButton(
             onPressed: _currentPosition != null && !_isLoading
@@ -354,6 +344,10 @@ class _ChatLocationPickerPageState extends State<ChatLocationPickerPage> {
                   const SizedBox(height: 24),
                   ElevatedButton(
                     onPressed: _getCurrentLocation,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.primaryFillOf(context),
+                      foregroundColor: Colors.white,
+                    ),
                     child: Text(S.of(context)?.commonRetry ?? 'Retry'),
                   ),
                 ],
@@ -428,13 +422,13 @@ class _ChatLocationPickerPageState extends State<ChatLocationPickerPage> {
                       hintText:
                           S.of(context)?.chatSearchLocation ??
                           'Search location',
-                      prefixIcon: const Icon(Icons.search),
-                      filled: true,
-                      fillColor: AppColors.inputBgOf(isDark),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: BorderSide.none,
+                      prefixIcon: Icon(
+                        Icons.search,
+                        color: AppColors.primaryOf(context),
                       ),
+                      filled: true,
+                      fillColor: ChatColors.of(context).recessedFill,
+                      border: InputBorder.none,
                       contentPadding: const EdgeInsets.symmetric(
                         horizontal: 16,
                         vertical: 12,
@@ -687,7 +681,7 @@ class _ChatLocationDetailPageState extends State<ChatLocationDetailPage> {
                         height: 4,
                         margin: const EdgeInsets.only(bottom: 16),
                         decoration: BoxDecoration(
-                          color: context.dividerColor,
+                          color: context.dividerThin,
                           borderRadius: BorderRadius.circular(2),
                         ),
                       ),

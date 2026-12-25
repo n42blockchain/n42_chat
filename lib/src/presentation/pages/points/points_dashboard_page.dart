@@ -16,6 +16,8 @@ import 'points_admin_page.dart';
 import 'redemption_page.dart';
 import '../../../core/theme/app_dimensions.dart';
 
+import '../../../core/theme/chat_card_decoration.dart';
+
 /// Dashboard page for the SocialFi points economy.
 ///
 /// Displays:
@@ -60,6 +62,7 @@ class _PointsDashboardPageState extends State<PointsDashboardPage> {
     return Scaffold(
       backgroundColor: context.pageBackground,
       appBar: AppBar(
+        scrolledUnderElevation: 0,
         title: Text(S.of(context)?.groupPoints ?? 'Points'),
         backgroundColor: context.navBarColor,
         elevation: 0.5,
@@ -265,10 +268,7 @@ class _PointsDashboardPageState extends State<PointsDashboardPage> {
     if (config != null && !config.isEnabled) {
       return Container(
         padding: const EdgeInsets.all(AppDimensions.spacing),
-        decoration: BoxDecoration(
-          color: context.surfaceColor,
-          borderRadius: BorderRadius.circular(AppDimensions.radiusL),
-        ),
+        decoration: chatCardDecoration(context),
         child: Row(
           children: [
             const Icon(Icons.pause_circle_outline, color: AppColors.warning),
@@ -569,19 +569,7 @@ class _StatCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.all(AppDimensions.spacing),
-      decoration: BoxDecoration(
-        color: context.surfaceColor,
-        borderRadius: BorderRadius.circular(AppDimensions.radiusL),
-        boxShadow: isDark
-            ? null
-            : [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.04),
-                  blurRadius: 8,
-                  offset: const Offset(0, 2),
-                ),
-              ],
-      ),
+      decoration: chatCardDecoration(context),
       child: Row(
         children: [
           Icon(icon, size: 28, color: AppColors.primaryOf(context)),
@@ -636,7 +624,7 @@ class _ActionButton extends StatelessWidget {
       color: context.surfaceColor,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppDimensions.radiusL),
-        side: BorderSide(color: context.dividerColor),
+        side: BorderSide(color: context.dividerThin),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -685,10 +673,7 @@ class _TransactionTile extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(bottom: AppDimensions.spacingS),
       padding: const EdgeInsets.all(AppDimensions.spacingM),
-      decoration: BoxDecoration(
-        color: context.surfaceColor,
-        borderRadius: BorderRadius.circular(10),
-      ),
+      decoration: chatCardDecoration(context),
       child: Row(
         children: [
           Container(

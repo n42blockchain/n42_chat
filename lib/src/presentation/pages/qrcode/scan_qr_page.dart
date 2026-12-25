@@ -417,6 +417,9 @@ class _ScanQRPageState extends State<ScanQRPage> with WidgetsBindingObserver {
                             const SizedBox(width: 12),
                             Expanded(
                               child: ElevatedButton(
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: AppColors.primaryFillOf(ctx),
+                                ),
                                 onPressed: () {
                                   final amount = payment.hasAmount
                                       ? payment.amount.trim()
@@ -674,6 +677,7 @@ class _ScanQRPageState extends State<ScanQRPage> with WidgetsBindingObserver {
     return Scaffold(
       backgroundColor: Colors.black,
       appBar: AppBar(
+        scrolledUnderElevation: 0,
         backgroundColor: Colors.black,
         elevation: 0,
         leading: IconButton(

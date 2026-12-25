@@ -704,11 +704,9 @@ extension _ChatPageMessageListMethods on _ChatPageState {
                       l10n?.commonEdit ?? 'Edit',
                       style: TextStyle(
                         fontSize: 12,
-                        color: ChatContrast.onTint(
-                          AppColors.warning,
-                          [context.surfaceColor],
-                          dark: context.isDarkMode,
-                        ),
+                        color: ChatContrast.onTint(AppColors.warning, [
+                          context.surfaceColor,
+                        ], dark: context.isDarkMode),
                         fontWeight: FontWeight.w500,
                       ),
                     ),

@@ -116,6 +116,7 @@ class _VisibilitySelectionPageState extends State<VisibilitySelectionPage> {
     return Scaffold(
       backgroundColor: bgColor,
       appBar: AppBar(
+        scrolledUnderElevation: 0,
         backgroundColor: context.navBarColor,
         title: Text(
           widget.title ?? (s?.momentSelectFriends ?? 'Select Friends'),
@@ -247,7 +248,7 @@ class _VisibilitySelectionPageState extends State<VisibilitySelectionPage> {
             ),
             decoration: BoxDecoration(
               color: cardColor,
-              border: Border(top: BorderSide(color: context.dividerColor)),
+              border: Border(top: BorderSide(color: context.dividerThin)),
             ),
             child: Row(
               children: [

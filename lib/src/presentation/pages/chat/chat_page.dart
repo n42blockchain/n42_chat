@@ -10,6 +10,7 @@ import 'package:share_plus/share_plus.dart';
 import '../../../core/services/attachment_size_policy.dart';
 
 import 'dart:async';
+
 import 'package:uuid/uuid.dart';
 
 import '../../../data/datasources/matrix/message/encrypted_send_guard.dart';
@@ -226,7 +227,8 @@ class _ChatPageContent extends StatefulWidget {
   State<_ChatPageContent> createState() => _ChatPageState();
 }
 
-class _ChatPageState extends State<_ChatPageContent> with WidgetsBindingObserver {
+class _ChatPageState extends State<_ChatPageContent>
+    with WidgetsBindingObserver {
   final ScrollController _scrollController = ScrollController();
   final TextEditingController _inputController = TextEditingController();
   final FocusNode _inputFocusNode = FocusNode();
@@ -354,6 +356,7 @@ class _ChatPageState extends State<_ChatPageContent> with WidgetsBindingObserver
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state != AppLifecycleState.resumed) _saveDraft();
   }
+
   String? _pendingInitialTargetMessageId;
 
   /// initState 缓存的 ChatBloc，供 dispose 阶段安全使用（那时 context 已
@@ -571,18 +574,31 @@ class _ChatPageState extends State<_ChatPageContent> with WidgetsBindingObserver
     final openingRevision = _draftRevision;
     try {
       final storage = getIt<PreferencesDataSource>();
-      final draft = await storage.getAccountDraft(room, ownerUserId: owner,
-        isCurrent: () => mounted && origin!.isCurrent && _currentUserId == owner);
-      if (!mounted || origin?.isCurrent != true || _currentUserId != owner || widget.conversation.id != room) return;
+      final draft = await storage.getAccountDraft(
+        room,
+        ownerUserId: owner,
+        isCurrent: () =>
+            mounted && origin!.isCurrent && _currentUserId == owner,
+      );
+      if (!mounted ||
+          origin?.isCurrent != true ||
+          _currentUserId != owner ||
+          widget.conversation.id != room)
+        return;
       _draftLoaded = true;
-      if (_draftRevision != openingRevision || _inputController.value != openingValue ||
-          openingValue.text.isNotEmpty || draft == null || draft.isEmpty) {
+      if (_draftRevision != openingRevision ||
+          _inputController.value != openingValue ||
+          openingValue.text.isNotEmpty ||
+          draft == null ||
+          draft.isEmpty) {
         return;
       }
       _restoringDraft = true;
       try {
-        _inputController.value = TextEditingValue(text: draft,
-          selection: TextSelection.collapsed(offset: draft.length));
+        _inputController.value = TextEditingValue(
+          text: draft,
+          selection: TextSelection.collapsed(offset: draft.length),
+        );
       } finally {
         _restoringDraft = false;
       }
@@ -636,11 +652,18 @@ class _ChatPageState extends State<_ChatPageContent> with WidgetsBindingObserver
     final owner = _currentUserId;
     if (origin?.isCurrent != true || owner == null || owner.isEmpty) return;
     final storage = getIt<PreferencesDataSource>();
-    unawaited(storage.saveAccountDraft(widget.conversation.id, _inputController.text,
-      ownerUserId: owner, isCurrent: () => origin!.isCurrent && _currentUserId == owner,
-    ).catchError((Object _) {
-      debugLog('ChatPage: Unable to save account draft');
-    }));
+    unawaited(
+      storage
+          .saveAccountDraft(
+            widget.conversation.id,
+            _inputController.text,
+            ownerUserId: owner,
+            isCurrent: () => origin!.isCurrent && _currentUserId == owner,
+          )
+          .catchError((Object _) {
+            debugLog('ChatPage: Unable to save account draft');
+          }),
+    );
   }
 
   /// 构建聊天背景装饰
@@ -755,7 +778,8 @@ class _ChatPageState extends State<_ChatPageContent> with WidgetsBindingObserver
 
     // 斜杠命令拦截（编辑模式下不拦截）
     final chatBloc = context.read<ChatBloc>();
-    if (chatBloc.isClosed || chatBloc.state.isSendingText ||
+    if (chatBloc.isClosed ||
+        chatBloc.state.isSendingText ||
         _pendingEncryptedDraft != null) {
       return;
     }
@@ -783,20 +807,25 @@ class _ChatPageState extends State<_ChatPageContent> with WidgetsBindingObserver
       final origin = _scheduledOrigin;
       final mentions = _composerMentions;
       final completion = Completer<TextSendPreflight>();
-      unawaited(completion.future.then((result) {
-        if (result == TextSendPreflight.admitted || !mounted ||
-            origin?.isCurrent != true || _pendingEncryptedDraft != text) {
-          return;
-        }
-        _pendingEncryptedDraft = null;
-        _pendingEncryptedDraftStarted = false;
-        if (result == TextSendPreflight.rejected && _inputController.text.isEmpty &&
-            _draftRevision == clearedDraftRevision) {
-          _inputController.text = text;
-          setState(() => _composerMentions = mentions);
-          _saveDraft();
-        }
-      }));
+      unawaited(
+        completion.future.then((result) {
+          if (result == TextSendPreflight.admitted ||
+              !mounted ||
+              origin?.isCurrent != true ||
+              _pendingEncryptedDraft != text) {
+            return;
+          }
+          _pendingEncryptedDraft = null;
+          _pendingEncryptedDraftStarted = false;
+          if (result == TextSendPreflight.rejected &&
+              _inputController.text.isEmpty &&
+              _draftRevision == clearedDraftRevision) {
+            _inputController.text = text;
+            setState(() => _composerMentions = mentions);
+            _saveDraft();
+          }
+        }),
+      );
       chatBloc.add(
         SendTextMessage(
           text,
@@ -1262,6 +1291,10 @@ class _ChatPageState extends State<_ChatPageContent> with WidgetsBindingObserver
           final shouldOpen = await showDialog<bool>(
             context: context,
             builder: (ctx) => AlertDialog(
+              backgroundColor: context.surfaceColor,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppDimensions.dialogRadius),
+              ),
               title: Text(
                 S.of(context)?.chatLocationServiceNotEnabled ??
                     'Location service is not enabled',

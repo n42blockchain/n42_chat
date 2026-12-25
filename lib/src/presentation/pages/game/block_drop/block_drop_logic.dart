@@ -14,16 +14,19 @@ class Piece {
   });
 
   Piece copy() => Piece(
-        shape: shape.map((r) => List<int>.from(r)).toList(),
-        colorIndex: colorIndex,
-        row: row,
-        col: col,
-      );
+    shape: shape.map((r) => List<int>.from(r)).toList(),
+    colorIndex: colorIndex,
+    row: row,
+    col: col,
+  );
 
   List<List<int>> get rotated {
     final rows = shape.length;
     final cols = shape[0].length;
-    return List.generate(cols, (c) => List.generate(rows, (r) => shape[rows - 1 - r][c]));
+    return List.generate(
+      cols,
+      (c) => List.generate(rows, (r) => shape[rows - 1 - r][c]),
+    );
   }
 }
 
@@ -45,19 +48,41 @@ class BlockDropLogic {
   // Standard 7 pieces: I, O, T, S, Z, L, J
   static final List<List<List<int>>> _shapes = [
     // I - cyan (1)
-    [[1, 1, 1, 1]],
+    [
+      [1, 1, 1, 1],
+    ],
     // O - yellow (2)
-    [[1, 1], [1, 1]],
+    [
+      [1, 1],
+      [1, 1],
+    ],
     // T - purple (3)
-    [[0, 1, 0], [1, 1, 1]],
+    [
+      [0, 1, 0],
+      [1, 1, 1],
+    ],
     // S - green (4)
-    [[0, 1, 1], [1, 1, 0]],
+    [
+      [0, 1, 1],
+      [1, 1, 0],
+    ],
     // Z - red (5)
-    [[1, 1, 0], [0, 1, 1]],
+    [
+      [1, 1, 0],
+      [0, 1, 1],
+    ],
     // L - orange (6)
-    [[1, 0], [1, 0], [1, 1]],
+    [
+      [1, 0],
+      [1, 0],
+      [1, 1],
+    ],
     // J - blue (7)
-    [[0, 1], [0, 1], [1, 1]],
+    [
+      [0, 1],
+      [0, 1],
+      [1, 1],
+    ],
   ];
 
   BlockDropLogic() {
@@ -102,7 +127,8 @@ class BlockDropLogic {
         if (piece.shape[r][c] == 0) continue;
         final br = piece.row + r;
         final bc = piece.col + c;
-        if (br < 0 || br >= boardRows || bc < 0 || bc >= boardCols) return false;
+        if (br < 0 || br >= boardRows || bc < 0 || bc >= boardCols)
+          return false;
         if (board[br][bc] != 0) return false;
       }
     }
@@ -204,10 +230,14 @@ class BlockDropLogic {
     }
     if (cleared > 0) {
       switch (cleared) {
-        case 1: score += 100;
-        case 2: score += 300;
-        case 3: score += 500;
-        default: score += 800;
+        case 1:
+          score += 100;
+        case 2:
+          score += 300;
+        case 3:
+          score += 500;
+        default:
+          score += 800;
       }
       totalLines += cleared;
       level = totalLines ~/ 10 + 1;
@@ -238,7 +268,11 @@ class BlockDropLogic {
         if (piece.shape[r][c] == 0) continue;
         final br = gr + r;
         final bc = piece.col + c;
-        if (br >= 0 && br < boardRows && bc >= 0 && bc < boardCols && rendered[br][bc] == 0) {
+        if (br >= 0 &&
+            br < boardRows &&
+            bc >= 0 &&
+            bc < boardCols &&
+            rendered[br][bc] == 0) {
           rendered[br][bc] = -(piece.colorIndex); // Negative = ghost
         }
       }

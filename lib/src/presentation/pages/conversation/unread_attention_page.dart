@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
 
 import '../../../../l10n/app_localizations.dart';
+import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_dimensions.dart';
 import '../../../domain/entities/conversation_entity.dart';
 import '../../../domain/repositories/chat_catch_up_repository.dart';
+import '../../widgets/common/common_widgets.dart';
+import '../../widgets/common/me_style_widgets.dart';
 
 class UnreadAttentionPage extends StatefulWidget {
   final IChatCatchUpRepository repository;
@@ -63,8 +67,9 @@ class _UnreadAttentionPageState extends State<UnreadAttentionPage> {
           (!r.complete || r.mentions.isNotEmpty || r.replies.isNotEmpty);
     }).toList();
     return Scaffold(
-      appBar: AppBar(
-        title: Text(l.chatUnreadAttention),
+      backgroundColor: context.pageBackground,
+      appBar: N42AppBar(
+        title: l.chatUnreadAttention,
         actions: [
           IconButton(
             onPressed: _loading ? null : _scan,
@@ -77,29 +82,45 @@ class _UnreadAttentionPageState extends State<UnreadAttentionPage> {
         children: [
           if (_loading) const LinearProgressIndicator(),
           Padding(
-            padding: const EdgeInsets.all(16),
-            child: Text(l.chatUnreadScope),
+            padding: const EdgeInsets.fromLTRB(
+              AppDimensions.spacing,
+              AppDimensions.spacingM,
+              AppDimensions.spacing,
+              AppDimensions.spacingS,
+            ),
+            child: Text(
+              l.chatUnreadScope,
+              style: TextStyle(fontSize: 13, color: context.textSecondary),
+            ),
           ),
           if (!_loading && visible.isEmpty)
-            Expanded(child: Center(child: Text(l.chatNoMessages))),
+            Expanded(child: N42EmptyState.noData(title: l.chatNoMessages)),
           if (visible.isNotEmpty)
             Expanded(
-              child: ListView.builder(
-                itemCount: visible.length,
-                itemBuilder: (_, index) {
-                  final room = visible[index], r = _results[visible[index].id]!;
-                  return ListTile(
-                    title: Text(room.name),
-                    subtitle: Text(
-                      '${l.chatCatchUpMentions}: ${r.mentions.length} · ${l.chatCatchUpReplies}: ${r.replies.length}'
-                      '${r.complete ? '' : '\n${l.chatScanIncomplete}'}',
-                    ),
-                    onTap: () {
-                      Navigator.pop(context);
-                      widget.onOpen(room);
-                    },
-                  );
-                },
+              child: ListView(
+                padding: mePagePadding.copyWith(top: 0),
+                children: [
+                  meGroupCard(
+                    context,
+                    children: [
+                      for (var i = 0; i < visible.length; i++) ...[
+                        if (i > 0) meDivider(context, endIndent: 0),
+                        meMenuItem(
+                          context,
+                          icon: Icons.chat_bubble_outline,
+                          title: visible[i].name,
+                          subtitle:
+                              '${l.chatCatchUpMentions}: ${_results[visible[i].id]!.mentions.length} · ${l.chatCatchUpReplies}: ${_results[visible[i].id]!.replies.length}'
+                              '${_results[visible[i].id]!.complete ? '' : '\n${l.chatScanIncomplete}'}',
+                          onTap: () {
+                            Navigator.pop(context);
+                            widget.onOpen(visible[i]);
+                          },
+                        ),
+                      ],
+                    ],
+                  ),
+                ],
               ),
             ),
         ],

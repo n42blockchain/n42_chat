@@ -209,6 +209,7 @@ class _WhiteboardPageState extends State<WhiteboardPage> {
     return Scaffold(
       backgroundColor: Colors.black,
       appBar: AppBar(
+        scrolledUnderElevation: 0,
         backgroundColor: Colors.black,
         foregroundColor: Colors.white,
         title: Text(

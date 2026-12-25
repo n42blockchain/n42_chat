@@ -1,6 +1,8 @@
 import 'dart:async';
+
 import '../../../core/di/injection.dart';
 import '../../../domain/repositories/story_repository.dart';
+
 import 'dart:io';
 
 import 'package:audioplayers/audioplayers.dart';
@@ -22,6 +24,8 @@ import '../../widgets/story/story_progress_bar.dart';
 import 'story_viewers_page.dart';
 import '../../../core/utils/debug_log.dart';
 import '../../../core/theme/app_dimensions.dart';
+
+import '../../../core/extensions/context_extension.dart';
 
 /// Story 查看器页面
 ///
@@ -304,7 +308,7 @@ class _StoryViewerPageState extends State<StoryViewerPage> {
   Widget build(BuildContext context) {
     if (_accessRevoked)
       return Scaffold(
-        appBar: AppBar(),
+        appBar: AppBar(scrolledUnderElevation: 0),
         body: Center(
           child: Text(S.of(context)?.commonLoadFailed ?? 'Failed to load'),
         ),
@@ -1079,6 +1083,10 @@ class _StoryContentState extends State<_StoryContent> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
+        backgroundColor: ctx.surfaceColor,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppDimensions.dialogRadius),
+        ),
         title: Text(l10n?.commonDelete ?? 'Delete'),
         content: Text(l10n?.ui3StoryDeleteConfirm ?? 'Delete this story?'),
         actions: [

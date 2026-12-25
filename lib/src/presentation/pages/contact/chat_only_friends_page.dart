@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../../data/datasources/matrix/matrix_client_manager.dart';
 import '../../../data/datasources/matrix/contact_privacy_service.dart';
 
@@ -8,9 +9,12 @@ import '../../../core/extensions/context_extension.dart';
 import '../../../domain/entities/contact_entity.dart';
 import '../../../domain/repositories/contact_repository.dart';
 import '../../widgets/common/common_widgets.dart';
+import '../../widgets/common/me_style_widgets.dart';
 import 'contact_tile.dart';
 import 'contact_detail_page.dart';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
+
 import '../../blocs/contact/contact_bloc.dart';
 import '../../../core/utils/debug_log.dart';
 
@@ -66,57 +70,47 @@ class _ChatOnlyFriendsPageState extends State<ChatOnlyFriendsPage> {
         title: S.of(context)?.contactChatOnlyFriends ?? 'Chat-only Friends',
       ),
       body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
+          ? const N42Loading()
           : _chatOnlyFriends.isEmpty
-          ? Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    Icons.person_outline,
-                    size: 64,
-                    color: context.textTertiary,
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    S.of(context)?.contactNoChatOnlyFriends ??
-                        'No chat-only friends',
-                    style: TextStyle(
-                      fontSize: 16,
-                      color: context.textSecondary,
-                    ),
-                  ),
-                ],
-              ),
+          ? N42EmptyState(
+              icon: Icons.person_outline,
+              title:
+                  S.of(context)?.contactNoChatOnlyFriends ??
+                  'No chat-only friends',
             )
-          : ListView.separated(
-              itemCount: _chatOnlyFriends.length,
-              separatorBuilder: (_, _) => Padding(
-                padding: const EdgeInsets.only(left: 72),
-                child: Divider(height: 1, color: context.dividerColor),
-              ),
-              itemBuilder: (context, index) {
-                final contact = _chatOnlyFriends[index];
-                return ContactTile(
-                  contact: contact,
-                  onTap: () async {
-                    final bloc = context.read<ContactBloc>();
-                    await Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => BlocProvider.value(
-                          value: bloc,
-                          child: ContactDetailPage(
-                            userId: contact.userId,
-                            displayName: contact.effectiveDisplayName,
-                            avatarUrl: contact.avatarUrl,
-                          ),
-                        ),
+          : ListView(
+              padding: mePagePadding,
+              children: [
+                meGroupCard(
+                  context,
+                  children: [
+                    for (var i = 0; i < _chatOnlyFriends.length; i++) ...[
+                      if (i > 0) meDivider(context, endIndent: 0),
+                      ContactTile(
+                        contact: _chatOnlyFriends[i],
+                        transparentBackground: true,
+                        onTap: () async {
+                          final bloc = context.read<ContactBloc>();
+                          await Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => BlocProvider.value(
+                                value: bloc,
+                                child: ContactDetailPage(
+                                  userId: _chatOnlyFriends[i].userId,
+                                  displayName:
+                                      _chatOnlyFriends[i].effectiveDisplayName,
+                                  avatarUrl: _chatOnlyFriends[i].avatarUrl,
+                                ),
+                              ),
+                            ),
+                          );
+                          if (mounted) await _loadChatOnlyFriends();
+                        },
                       ),
-                    );
-                    if (mounted) await _loadChatOnlyFriends();
-                  },
-                );
-              },
+                    ],
+                  ],
+                ),
+              ],
             ),
     );
   }

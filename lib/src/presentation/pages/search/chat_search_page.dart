@@ -264,9 +264,9 @@ class _ChatSearchPageState extends State<ChatSearchPage> {
               if (results.filter != null) ...[
                 const SizedBox(height: AppDimensions.spacingXS),
                 Text(
-                  S.of(context)?.ui3FiltersActive(
-                        results.filter!.activeCount,
-                      ) ??
+                  S
+                          .of(context)
+                          ?.ui3FiltersActive(results.filter!.activeCount) ??
                       'Filters active: ${results.filter!.activeCount}',
                   style: TextStyle(fontSize: 12, color: context.textSecondary),
                 ),
@@ -278,7 +278,7 @@ class _ChatSearchPageState extends State<ChatSearchPage> {
           child: ListView.separated(
             itemCount: results.messages.length + (results.hasMore ? 1 : 0),
             separatorBuilder: (_, _) =>
-                Divider(height: 1, indent: 72, color: context.dividerColor),
+                Divider(height: 1, indent: 72, color: context.dividerThin),
             itemBuilder: (context, index) {
               if (index >= results.messages.length) {
                 return ListTile(

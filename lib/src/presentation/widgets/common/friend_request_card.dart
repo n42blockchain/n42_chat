@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/extensions/context_extension.dart';
+import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_dimensions.dart';
+import '../../../core/theme/chat_card_decoration.dart';
 import '../../../domain/repositories/contact_repository.dart';
 import 'n42_avatar.dart';
 
@@ -34,68 +37,75 @@ class FriendRequestCard extends StatelessWidget {
         ),
       ),
     );
-    return Card(
+    return Container(
       key: ValueKey('friend_request_${request.id}'),
-      elevation: 0,
-      color: context.surfaceColor,
-      margin: const EdgeInsets.symmetric(
-        horizontal: AppDimensions.spacing,
-        vertical: AppDimensions.spacingXS,
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(AppDimensions.spacing),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: N42Avatar(
-                name: request.userName,
-                imageUrl: request.userAvatarUrl,
+      decoration: chatCardDecoration(context),
+      clipBehavior: Clip.antiAlias,
+      margin: const EdgeInsets.only(bottom: AppDimensions.spacingM),
+      child: Material(
+        color: Colors.transparent,
+        child: Padding(
+          padding: const EdgeInsets.all(AppDimensions.spacing),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: N42Avatar(
+                  name: request.userName,
+                  imageUrl: request.userAvatarUrl,
+                ),
+                title: Text(
+                  request.userName,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                subtitle: Text(
+                  request.userId,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                onTap: busy ? null : onProfile,
               ),
-              title: Text(
-                request.userName,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
-              subtitle: Text(
-                request.userId,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
-              onTap: busy ? null : onProfile,
-            ),
-            if (request.isOutgoing) ...[
-              Text(
-                l10n.contactRequestPending,
-                style: Theme.of(context).textTheme.titleSmall,
-              ),
-              Text(
-                l10n.contactRequestHint,
-                style: Theme.of(
-                  context,
-                ).textTheme.bodyMedium?.copyWith(color: context.textSecondary),
-              ),
-            ] else if (busy)
-              const LinearProgressIndicator()
-            else
-              Wrap(
-                spacing: AppDimensions.spacingS,
-                runSpacing: AppDimensions.spacingS,
-                children: [
-                  FilledButton(
-                    style: actionStyle,
-                    onPressed: onAccept,
-                    child: Text(l10n.commonAccept),
-                  ),
-                  OutlinedButton(
-                    style: actionStyle,
-                    onPressed: onReject,
-                    child: Text(l10n.commonReject),
-                  ),
-                ],
-              ),
-          ],
+              if (request.isOutgoing) ...[
+                Text(
+                  l10n.contactRequestPending,
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+                Text(
+                  l10n.contactRequestHint,
+                  style: Theme.of(context).textTheme.bodyMedium
+                      ?.copyWith(color: context.textSecondary),
+                ),
+              ] else if (busy)
+                const LinearProgressIndicator()
+              else
+                Wrap(
+                  spacing: AppDimensions.spacingS,
+                  runSpacing: AppDimensions.spacingS,
+                  children: [
+                    FilledButton(
+                      style: actionStyle.copyWith(
+                        backgroundColor: WidgetStatePropertyAll(
+                          AppColors.primaryFillOf(context),
+                        ),
+                      ),
+                      onPressed: onAccept,
+                      child: Text(l10n.commonAccept),
+                    ),
+                    OutlinedButton(
+                      style: actionStyle.copyWith(
+                        side: WidgetStatePropertyAll(
+                          BorderSide(color: context.dividerThin),
+                        ),
+                      ),
+                      onPressed: onReject,
+                      child: Text(l10n.commonReject),
+                    ),
+                  ],
+                ),
+            ],
+          ),
         ),
       ),
     );

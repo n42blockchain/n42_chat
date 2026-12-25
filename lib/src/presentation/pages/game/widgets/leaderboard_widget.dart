@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../../../../l10n/app_localizations.dart';
 import '../../../../core/extensions/context_extension.dart';
+import '../../../../core/theme/app_colors.dart';
+import '../../../widgets/common/me_style_widgets.dart';
 import '../models/game_score.dart';
 import '../services/game_score_service.dart';
 import '../../../../core/theme/app_dimensions.dart';
@@ -39,48 +41,57 @@ class LeaderboardWidget extends StatelessWidget {
           );
         }
 
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.all(AppDimensions.spacing),
-              child: Text(
-                l10n?.gameLeaderboard ?? 'Leaderboard',
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-            ...List.generate(scores.length, (i) {
-              final s = scores[i];
-              final isHighlight =
-                  currentScore != null && s.score == currentScore;
+        return Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppDimensions.spacing,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              meSectionTitle(context, l10n?.gameLeaderboard ?? 'Leaderboard'),
+              meGroupCard(
+                context,
+                children: List.generate(scores.length, (i) {
+                  final s = scores[i];
+                  final isHighlight =
+                      currentScore != null && s.score == currentScore;
 
-              return Container(
-                color: isHighlight ? Colors.amber.withValues(alpha: 0.1) : null,
-                child: ListTile(
-                  leading: _buildRankIcon(i),
-                  title: Text(
-                    '${s.score}',
-                    style: TextStyle(
-                      fontWeight: isHighlight
-                          ? FontWeight.bold
-                          : FontWeight.normal,
-                      fontSize: 16,
-                    ),
-                  ),
-                  trailing: Text(
-                    _formatDate(s.playedAt),
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: context.textSecondary,
-                    ),
-                  ),
-                ),
-              );
-            }),
-          ],
+                  return Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (i > 0) meDivider(context),
+                      Container(
+                        color: isHighlight
+                            ? AppColors.primaryOf(context)
+                                  .withValues(alpha: 0.12)
+                            : null,
+                        child: ListTile(
+                          leading: _buildRankIcon(i),
+                          title: Text(
+                            '${s.score}',
+                            style: TextStyle(
+                              fontWeight: isHighlight
+                                  ? FontWeight.bold
+                                  : FontWeight.normal,
+                              fontSize: 16,
+                              color: context.textPrimary,
+                            ),
+                          ),
+                          trailing: Text(
+                            _formatDate(s.playedAt),
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: context.textSecondary,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
+                }),
+              ),
+            ],
+          ),
         );
       },
     );

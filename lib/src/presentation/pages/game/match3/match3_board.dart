@@ -78,7 +78,12 @@ class Match3Board extends StatelessWidget {
               ? Border.all(color: Colors.white, width: 2.5)
               : null,
           boxShadow: isSelected
-              ? [BoxShadow(color: Colors.white.withValues(alpha: 0.5), blurRadius: 6)]
+              ? [
+                  BoxShadow(
+                    color: Colors.white.withValues(alpha: 0.5),
+                    blurRadius: 6,
+                  ),
+                ]
               : null,
         ),
         child: Center(
@@ -97,25 +102,39 @@ class Match3Board extends StatelessWidget {
 
   Color _gemColor(int gem) {
     switch (gem) {
-      case 0: return Colors.red[400]!;
-      case 1: return Colors.blue[400]!;
-      case 2: return Colors.green[400]!;
-      case 3: return Colors.amber[400]!;
-      case 4: return Colors.purple[400]!;
-      case 5: return Colors.orange[400]!;
-      default: return Colors.grey[300]!;
+      case 0:
+        return Colors.red[400]!;
+      case 1:
+        return Colors.blue[400]!;
+      case 2:
+        return Colors.green[400]!;
+      case 3:
+        return Colors.amber[400]!;
+      case 4:
+        return Colors.purple[400]!;
+      case 5:
+        return Colors.orange[400]!;
+      default:
+        return Colors.grey[300]!;
     }
   }
 
   String _gemEmoji(int gem) {
     switch (gem) {
-      case 0: return '❤️';
-      case 1: return '💎';
-      case 2: return '🟢';
-      case 3: return '⭐';
-      case 4: return '🔮';
-      case 5: return '🔶';
-      default: return '?';
+      case 0:
+        return '❤️';
+      case 1:
+        return '💎';
+      case 2:
+        return '🟢';
+      case 3:
+        return '⭐';
+      case 4:
+        return '🔮';
+      case 5:
+        return '🔶';
+      default:
+        return '?';
     }
   }
 }

@@ -9,6 +9,8 @@ import '../../blocs/chat_folder/chat_folder_bloc.dart';
 import '../../blocs/chat_folder/chat_folder_event.dart';
 import '../../blocs/chat_folder/chat_folder_state.dart';
 import '../../widgets/common/common_widgets.dart';
+import '../../widgets/common/me_style_widgets.dart';
+import '../../../core/theme/chat_colors.dart';
 import '../../../core/theme/app_dimensions.dart';
 
 /// 聊天文件夹管理页面
@@ -40,65 +42,54 @@ class ChatFolderManagementPage extends StatelessWidget {
       body: BlocBuilder<ChatFolderBloc, ChatFolderState>(
         builder: (context, state) {
           return ListView(
+            padding: mePagePadding,
             children: [
-              // 系统文件夹
-              _buildSectionHeader(
+              meSectionTitle(
                 context,
                 l10n?.chatFolderSystem ?? 'System Folders',
               ),
-              ...state.systemFolders.map(
-                (folder) => _buildFolderTile(context, folder, isSystem: true),
+              meGroupCard(
+                context,
+                children: [
+                  for (var i = 0; i < state.systemFolders.length; i++) ...[
+                    if (i > 0) meDivider(context, endIndent: 0),
+                    _buildFolderTile(
+                      context,
+                      state.systemFolders[i],
+                      isSystem: true,
+                    ),
+                  ],
+                ],
               ),
 
-              const SizedBox(height: AppDimensions.spacing),
+              const SizedBox(height: AppDimensions.spacingM),
 
-              // 自定义文件夹
-              _buildSectionHeader(
+              meSectionTitle(
                 context,
                 l10n?.chatFolderCustom ?? 'Custom Folders',
               ),
               if (state.customFolders.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.all(AppDimensions.spacingXXL),
-                  child: Center(
-                    child: Column(
-                      children: [
-                        Icon(
-                          Icons.folder_outlined,
-                          size: 48,
-                          color: context.dividerColor,
-                        ),
-                        const SizedBox(height: AppDimensions.spacingS),
-                        Text(
-                          l10n?.chatFolderEmpty ?? 'No custom folders yet',
-                          style: TextStyle(color: context.textSecondary),
-                        ),
-                      ],
-                    ),
-                  ),
+                N42EmptyState(
+                  icon: Icons.folder_outlined,
+                  title: l10n?.chatFolderEmpty ?? 'No custom folders yet',
                 )
               else
-                ...state.customFolders.map(
-                  (folder) =>
-                      _buildFolderTile(context, folder, isSystem: false),
+                meGroupCard(
+                  context,
+                  children: [
+                    for (var i = 0; i < state.customFolders.length; i++) ...[
+                      if (i > 0) meDivider(context, endIndent: 0),
+                      _buildFolderTile(
+                        context,
+                        state.customFolders[i],
+                        isSystem: false,
+                      ),
+                    ],
+                  ],
                 ),
             ],
           );
         },
-      ),
-    );
-  }
-
-  Widget _buildSectionHeader(BuildContext context, String title) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-      child: Text(
-        title,
-        style: TextStyle(
-          fontSize: 13,
-          fontWeight: FontWeight.w500,
-          color: context.textSecondary,
-        ),
       ),
     );
   }
@@ -108,27 +99,31 @@ class ChatFolderManagementPage extends StatelessWidget {
     ChatFolderEntity folder, {
     required bool isSystem,
   }) {
-    return Container(
-      margin: const EdgeInsets.symmetric(
-        horizontal: AppDimensions.spacing,
-        vertical: 2,
-      ),
-      decoration: BoxDecoration(
-        color: context.surfaceColor,
-        borderRadius: BorderRadius.circular(10),
-      ),
+    return Material(
+      color: Colors.transparent,
       child: ListTile(
-        leading: Text(
-          folder.icon ?? '📁',
-          style: const TextStyle(fontSize: 20),
+        leading: Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            color: ChatColors.of(context)
+                .brandTintSoft(AppColors.primaryOf(context)),
+            borderRadius: BorderRadius.circular(AppDimensions.radiusL),
+          ),
+          child: Center(
+            child: Text(
+              folder.icon ?? '📁',
+              style: const TextStyle(fontSize: 20),
+            ),
+          ),
         ),
         title: Text(
           folder.name,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
-            fontSize: 15,
-            height: 1.3,
+            fontSize: 17,
+            height: 22 / 17,
             color: context.textPrimary,
           ),
         ),
@@ -153,16 +148,16 @@ class ChatFolderManagementPage extends StatelessWidget {
                     icon: Icon(
                       Icons.edit_outlined,
                       size: 18,
-                      color: context.textSecondary,
+                      color: AppColors.primaryOf(context),
                     ),
                     tooltip: S.of(context)?.chatFolderEdit ?? 'Edit Folder',
                     onPressed: () => _showEditDialog(context, folder),
                   ),
                   IconButton(
-                    icon: const Icon(
+                    icon: Icon(
                       Icons.delete_outline,
                       size: 18,
-                      color: AppColors.error,
+                      color: AppColors.errorTextOf(context),
                     ),
                     tooltip: S.of(context)?.commonDelete ?? 'Delete',
                     onPressed: () => _confirmDelete(context, folder),
@@ -203,6 +198,10 @@ class ChatFolderManagementPage extends StatelessWidget {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setState) => AlertDialog(
+          backgroundColor: context.surfaceColor,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppDimensions.dialogRadius),
+          ),
           // Keeps the name field and the icon row reachable with the
           // keyboard open.
           scrollable: true,
@@ -214,7 +213,9 @@ class ChatFolderManagementPage extends StatelessWidget {
                 controller: nameController,
                 decoration: InputDecoration(
                   hintText: l10n?.chatFolderNameHint ?? 'Folder name',
-                  border: const OutlineInputBorder(),
+                  filled: true,
+                  fillColor: ChatColors.of(context).recessedFill,
+                  border: InputBorder.none,
                 ),
                 autofocus: true,
               ),
@@ -264,7 +265,7 @@ class ChatFolderManagementPage extends StatelessWidget {
               onPressed: () => Navigator.pop(dialogContext),
               child: Text(l10n?.commonCancel ?? 'Cancel'),
             ),
-            TextButton(
+            FilledButton(
               onPressed: () {
                 final name = nameController.text.trim();
                 if (name.isNotEmpty) {
@@ -274,6 +275,9 @@ class ChatFolderManagementPage extends StatelessWidget {
                   Navigator.pop(dialogContext);
                 }
               },
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.primaryFillOf(context),
+              ),
               child: Text(l10n?.ui3Create ?? 'Create'),
             ),
           ],
@@ -289,12 +293,18 @@ class ChatFolderManagementPage extends StatelessWidget {
     showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        backgroundColor: context.surfaceColor,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppDimensions.dialogRadius),
+        ),
         title: Text(l10n?.chatFolderEdit ?? 'Edit Folder'),
         content: TextField(
           controller: nameController,
           decoration: InputDecoration(
             hintText: l10n?.chatFolderNameHint ?? 'Folder name',
-            border: const OutlineInputBorder(),
+            filled: true,
+            fillColor: ChatColors.of(context).recessedFill,
+            border: InputBorder.none,
           ),
           autofocus: true,
         ),
@@ -303,7 +313,7 @@ class ChatFolderManagementPage extends StatelessWidget {
             onPressed: () => Navigator.pop(dialogContext),
             child: Text(l10n?.commonCancel ?? 'Cancel'),
           ),
-          TextButton(
+          FilledButton(
             onPressed: () {
               final name = nameController.text.trim();
               if (name.isNotEmpty) {
@@ -313,6 +323,9 @@ class ChatFolderManagementPage extends StatelessWidget {
                 Navigator.pop(dialogContext);
               }
             },
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.primaryFillOf(context),
+            ),
             child: Text(l10n?.commonSave ?? 'Save'),
           ),
         ],
@@ -325,6 +338,10 @@ class ChatFolderManagementPage extends StatelessWidget {
     showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        backgroundColor: context.surfaceColor,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppDimensions.dialogRadius),
+        ),
         title: Text(l10n?.commonDelete ?? 'Delete'),
         content: Text(
           l10n?.ui3DeleteFolderConfirm(folder.name) ??

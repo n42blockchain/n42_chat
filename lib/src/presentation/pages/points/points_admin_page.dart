@@ -13,6 +13,8 @@ import '../../blocs/points/points_event.dart';
 import '../../blocs/points/points_state.dart';
 import '../../../core/theme/app_dimensions.dart';
 
+import '../../../core/theme/chat_card_decoration.dart';
+
 /// Admin configuration page for the points system.
 ///
 /// Allows room administrators to:
@@ -106,6 +108,7 @@ class _PointsAdminPageState extends State<PointsAdminPage> {
     return Scaffold(
       backgroundColor: context.pageBackground,
       appBar: AppBar(
+        scrolledUnderElevation: 0,
         title: const Text('Points Settings'),
         backgroundColor: context.navBarColor,
         elevation: 0.5,
@@ -294,10 +297,7 @@ class _PointsAdminPageState extends State<PointsAdminPage> {
   }) {
     return Container(
       padding: const EdgeInsets.all(AppDimensions.spacing),
-      decoration: BoxDecoration(
-        color: context.surfaceColor,
-        borderRadius: BorderRadius.circular(AppDimensions.radiusL),
-      ),
+      decoration: chatCardDecoration(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -504,7 +504,7 @@ class _PointsAdminPageState extends State<PointsAdminPage> {
                       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                       decoration: const InputDecoration(
                         labelText: 'Points per action',
-                        border: OutlineInputBorder(),
+                        border: InputBorder.none,
                       ),
                     ),
                     const SizedBox(height: AppDimensions.spacingM),
@@ -514,7 +514,7 @@ class _PointsAdminPageState extends State<PointsAdminPage> {
                       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                       decoration: const InputDecoration(
                         labelText: 'Daily limit (optional)',
-                        border: OutlineInputBorder(),
+                        border: InputBorder.none,
                       ),
                     ),
                     const SizedBox(height: AppDimensions.spacingM),
@@ -524,7 +524,7 @@ class _PointsAdminPageState extends State<PointsAdminPage> {
                       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                       decoration: const InputDecoration(
                         labelText: 'Cooldown (seconds, optional)',
-                        border: OutlineInputBorder(),
+                        border: InputBorder.none,
                       ),
                     ),
                   ],

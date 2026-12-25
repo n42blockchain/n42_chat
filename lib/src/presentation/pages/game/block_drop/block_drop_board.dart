@@ -4,14 +4,22 @@ import 'block_drop_logic.dart';
 
 Color pieceColor(int index) {
   switch (index) {
-    case 1: return Colors.cyan;     // I
-    case 2: return Colors.yellow;   // O
-    case 3: return Colors.purple;   // T
-    case 4: return Colors.green;    // S
-    case 5: return Colors.red;      // Z
-    case 6: return Colors.orange;   // L
-    case 7: return Colors.blue;     // J
-    default: return Colors.white;
+    case 1:
+      return Colors.cyan; // I
+    case 2:
+      return Colors.yellow; // O
+    case 3:
+      return Colors.purple; // T
+    case 4:
+      return Colors.green; // S
+    case 5:
+      return Colors.red; // Z
+    case 6:
+      return Colors.orange; // L
+    case 7:
+      return Colors.blue; // J
+    default:
+      return Colors.white;
   }
 }
 
@@ -144,9 +152,7 @@ class NextPieceWidget extends StatelessWidget {
     return SizedBox(
       width: cols * 16.0,
       height: rows * 16.0,
-      child: CustomPaint(
-        painter: _MiniPiecePainter(shape, piece!.colorIndex),
-      ),
+      child: CustomPaint(painter: _MiniPiecePainter(shape, piece!.colorIndex)),
     );
   }
 }

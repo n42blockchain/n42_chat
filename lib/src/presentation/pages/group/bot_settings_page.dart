@@ -200,8 +200,7 @@ class _BotSettingsPageState extends State<BotSettingsPage> {
                           l10n?.ui3WebhookEnable ?? 'Enable webhook automation',
                         ),
                         subtitle: Text(
-                          l10n?.ui3WebhookEnableDesc ??
-                              'Post member-join and welcome events to your integration endpoint.',
+                          l10n?.ui3WebhookEnableDesc ?? 'Post member-join and welcome events to your integration endpoint.',
                         ),
                         value: _webhookEnabled,
                         onChanged: (v) => setState(() => _webhookEnabled = v),

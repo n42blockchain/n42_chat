@@ -195,6 +195,10 @@ extension _ChatPageMoreFeaturesMethods on _ChatPageState {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
+        backgroundColor: context.surfaceColor,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppDimensions.dialogRadius),
+        ),
         title: Text(
           S.of(context)?.chatShareRealTimeLocation ??
               'Share Real-time Location',
@@ -396,6 +400,10 @@ extension _ChatPageMoreFeaturesMethods on _ChatPageState {
         return DialogControllerScope(
           controllers: [controller],
           child: AlertDialog(
+            backgroundColor: context.surfaceColor,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppDimensions.dialogRadius),
+            ),
             title: Text(S.of(context)!.transferEnterValidAddress),
             content: Form(
               key: formKey,
@@ -457,6 +465,9 @@ extension _ChatPageMoreFeaturesMethods on _ChatPageState {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: context.surfaceColor,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppDimensions.dialogRadius),
+        ),
         // Keeps all three fields and the actions reachable above the keyboard.
         scrollable: true,
         title: Text(S.of(context)?.ui3SendTip ?? 'Send a tip'),
@@ -577,6 +588,9 @@ extension _ChatPageMoreFeaturesMethods on _ChatPageState {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: context.surfaceColor,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppDimensions.dialogRadius),
+        ),
         // Keeps all three fields and the actions reachable above the keyboard.
         scrollable: true,
         title: Text(S.of(context)?.ui3GiftNftTitle ?? 'Gift an NFT'),
@@ -1330,6 +1344,10 @@ extension _ChatPageMoreFeaturesMethods on _ChatPageState {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
+        backgroundColor: context.surfaceColor,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppDimensions.dialogRadius),
+        ),
         title: Text(S.of(context)?.chatEndPollTitle ?? 'End Poll'),
         content: Text(
           S.of(context)?.chatEndPollConfirmMessage ?? 'Are you sure you want to end this poll? Voting will be closed after ending.',

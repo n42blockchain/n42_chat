@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../l10n/app_localizations.dart';
+import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/chat_colors.dart';
 import '../../../domain/entities/token_gate_entity.dart';
 import '../../blocs/bloc_message_keys.dart';
 import '../../blocs/group/group_bloc.dart';
@@ -10,6 +12,7 @@ import '../../blocs/group/group_event.dart';
 import '../../blocs/group/group_state.dart';
 import '../../helpers/bloc_message_helper.dart';
 import '../../../core/theme/app_dimensions.dart';
+import '../../widgets/common/common_widgets.dart';
 
 /// 代币门控设置页面
 class TokenGateSettingsPage extends StatefulWidget {
@@ -55,6 +58,12 @@ class _TokenGateSettingsPageState extends State<TokenGateSettingsPage> {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      backgroundColor: context.surfaceColor,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AppDimensions.dialogRadius),
+        ),
+      ),
       builder: (context) => _AddRuleSheet(
         onAdd: (rule) {
           setState(() => _rules.add(rule));
@@ -112,8 +121,8 @@ class _TokenGateSettingsPageState extends State<TokenGateSettingsPage> {
         }
       },
       child: Scaffold(
-        appBar: AppBar(
-          title: Text(s?.tokenGateTitle ?? 'Token Gate'),
+        appBar: N42AppBar(
+          title: s?.tokenGateTitle ?? 'Token Gate',
           actions: [
             TextButton(
               onPressed: _isSaving ? null : _save,
@@ -221,7 +230,9 @@ class _TokenGateSettingsPageState extends State<TokenGateSettingsPage> {
                   hintText:
                       s?.tokenGateDenialMessageHint ??
                       'Message shown when verification fails',
-                  border: const OutlineInputBorder(),
+                  filled: true,
+                  fillColor: ChatColors.of(context).recessedFill,
+                  border: InputBorder.none,
                 ),
                 maxLines: 3,
               ),
@@ -393,7 +404,9 @@ class _AddRuleSheetState extends State<_AddRuleSheet> {
               initialValue: _tokenStandard,
               decoration: InputDecoration(
                 labelText: s?.tokenGateTokenStandard ?? 'Token Standard',
-                border: const OutlineInputBorder(),
+                filled: true,
+                fillColor: ChatColors.of(context).recessedFill,
+                border: InputBorder.none,
               ),
               items: TokenStandard.values.map((s) {
                 return DropdownMenuItem(
@@ -418,7 +431,9 @@ class _AddRuleSheetState extends State<_AddRuleSheet> {
               initialValue: _chainId,
               decoration: InputDecoration(
                 labelText: s?.tokenGateChain ?? 'Chain',
-                border: const OutlineInputBorder(),
+                filled: true,
+                fillColor: ChatColors.of(context).recessedFill,
+                border: InputBorder.none,
               ),
               items: const [
                 DropdownMenuItem(value: 1, child: Text('Ethereum')),
@@ -438,7 +453,9 @@ class _AddRuleSheetState extends State<_AddRuleSheet> {
                 decoration: InputDecoration(
                   labelText: s?.tokenGateContractAddress ?? 'Contract Address',
                   hintText: '0x...',
-                  border: const OutlineInputBorder(),
+                  filled: true,
+                  fillColor: ChatColors.of(context).recessedFill,
+                  border: InputBorder.none,
                 ),
               ),
             const SizedBox(height: AppDimensions.spacingM),
@@ -449,7 +466,9 @@ class _AddRuleSheetState extends State<_AddRuleSheet> {
               decoration: InputDecoration(
                 labelText: s?.tokenGateSymbol ?? 'Symbol (optional)',
                 hintText: 'e.g. USDT, BAYC',
-                border: const OutlineInputBorder(),
+                filled: true,
+                fillColor: ChatColors.of(context).recessedFill,
+                border: InputBorder.none,
               ),
             ),
             const SizedBox(height: AppDimensions.spacingM),
@@ -459,7 +478,9 @@ class _AddRuleSheetState extends State<_AddRuleSheet> {
               controller: _minBalanceController,
               decoration: InputDecoration(
                 labelText: s?.tokenGateMinBalance ?? 'Minimum Balance',
-                border: const OutlineInputBorder(),
+                filled: true,
+                fillColor: ChatColors.of(context).recessedFill,
+                border: InputBorder.none,
               ),
               keyboardType: TextInputType.number,
             ),
@@ -471,7 +492,9 @@ class _AddRuleSheetState extends State<_AddRuleSheet> {
                 controller: _tokenIdController,
                 decoration: InputDecoration(
                   labelText: s?.tokenGateTokenId ?? 'Token ID',
-                  border: const OutlineInputBorder(),
+                  filled: true,
+                  fillColor: ChatColors.of(context).recessedFill,
+                  border: InputBorder.none,
                 ),
                 keyboardType: TextInputType.number,
               ),
@@ -481,6 +504,9 @@ class _AddRuleSheetState extends State<_AddRuleSheet> {
             // Submit
             FilledButton(
               onPressed: _submit,
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.primaryFillOf(context),
+              ),
               child: Text(s?.commonConfirm ?? 'Confirm'),
             ),
             const SizedBox(height: AppDimensions.spacingS),

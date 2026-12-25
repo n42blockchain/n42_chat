@@ -171,6 +171,7 @@ class _GroupAlbumViewState extends State<_GroupAlbumView>
     return Scaffold(
       backgroundColor: bgColor,
       appBar: AppBar(
+        scrolledUnderElevation: 0,
         backgroundColor: context.navBarColor,
         elevation: 0,
         title: Text(

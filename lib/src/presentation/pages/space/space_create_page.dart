@@ -262,7 +262,7 @@ InputDecoration _v3InputDecoration(
   required String hint,
 }) {
   final radius = BorderRadius.circular(AppDimensions.radiusM);
-  final side = BorderSide(color: context.dividerColor);
+  final side = BorderSide(color: context.dividerThin);
   final focusedSide = BorderSide(color: AppColors.primaryOf(context));
   return InputDecoration(
     labelText: label,
