@@ -24,6 +24,7 @@ import 'package:n42_chat/src/presentation/pages/chat/chat_folder_management_page
 import 'package:n42_chat/src/presentation/pages/conversation/conversation_list_page.dart';
 import 'package:n42_chat/src/presentation/pages/conversation/conversation_tile.dart';
 import 'package:n42_chat/src/presentation/pages/conversation/unread_attention_page.dart';
+import 'package:n42_chat/src/presentation/widgets/common/n42_search_bar.dart';
 
 class _MockConversationBloc
     extends MockBloc<ConversationEvent, ConversationState>
@@ -143,6 +144,7 @@ void main() {
         expect(find.text('Messages'), findsOneWidget);
         expect(find.text('Design team'), findsOneWidget);
         expect(find.text('Alice'), findsOneWidget);
+        expect(find.byType(N42SearchBar), findsNothing);
         _expectV3Cards(_v3Cards(tester, dark: dark), dark: dark);
 
         final tiles = tester.widgetList<ConversationTile>(
@@ -162,9 +164,46 @@ void main() {
           ),
         );
         expect((addButton.icon as Icon).color, AppColors.primaryOf(ctx));
+        final searchButton = tester.widget<IconButton>(
+          find.ancestor(
+            of: find.byIcon(Icons.search),
+            matching: find.byType(IconButton),
+          ),
+        );
+        expect((searchButton.icon as Icon).color, AppColors.primaryOf(ctx));
       },
     );
   }
+
+  testWidgets('Messages app bar search icon opens global search', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    const accent = Color(0xFF7C3AED);
+    final conversations = _MockConversationBloc();
+    final stories = _MockStoryBloc();
+    when(() => conversations.state)
+        .thenReturn(const ConversationState(conversations: _conversations));
+    when(() => stories.state).thenReturn(const StoryState());
+    getIt.registerFactory<StoryBloc>(() => stories);
+    addTearDown(() => getIt.unregister<StoryBloc>());
+
+    var searchTaps = 0;
+    await _pump(
+      tester,
+      _theme(accent, dark: false),
+      BlocProvider<ConversationBloc>.value(
+        value: conversations,
+        child: ConversationListPage(onSearchTap: () => searchTaps++),
+      ),
+    );
+
+    expect(find.byType(N42SearchBar), findsNothing);
+    await tester.tap(find.byIcon(Icons.search));
+    await tester.pumpAndSettle();
+    expect(searchTaps, 1);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('Conversation long-press menu uses Me icon boxes', (
     tester,

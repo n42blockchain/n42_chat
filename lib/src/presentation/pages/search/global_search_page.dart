@@ -4,13 +4,14 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../../core/theme/chat_colors.dart';
 import '../../../domain/entities/search_result_entity.dart';
 import '../../blocs/search/search_bloc.dart';
 import '../../blocs/search/search_event.dart';
 import '../../blocs/search/search_state.dart';
 import '../../widgets/common/common_widgets.dart';
+import '../../widgets/common/me_style_widgets.dart';
 import 'search_result_tile.dart';
 import 'search_message_filter_sheet.dart';
 import '../../../n42_chat.dart';
@@ -75,82 +76,14 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
     return Scaffold(
       key: const ValueKey<String>('chat_global_search_page'),
       backgroundColor: context.pageBackground,
-      appBar: PreferredSize(
-        preferredSize: const Size.fromHeight(56),
-        child: SafeArea(child: _buildSearchBar()),
-      ),
-      body: BlocBuilder<SearchBloc, SearchState>(
-        builder: (context, state) {
-          if (state is SearchLoading) {
-            return Center(
-              child: CircularProgressIndicator(
-                color: AppColors.primaryOf(context),
-              ),
-            );
-          }
-
-          if (state is SearchLoaded) {
-            return _buildSearchResults(state);
-          }
-
-          if (state is SearchError) {
-            return Center(
-              child: N42EmptyState(
-                icon: Icons.error_outline,
-                title: S.of(context)?.searchError ?? 'Search Error',
-                description: state.message,
-              ),
-            );
-          }
-
-          // SearchInitial
-          if (state is SearchInitial) {
-            return _buildSearchHistory(state);
-          }
-
-          return const SizedBox.shrink();
-        },
-      ),
-    );
-  }
-
-  Widget _buildSearchBar() {
-    final accent = AppColors.primaryOf(context);
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppDimensions.spacingS,
-        vertical: AppDimensions.spacingS,
-      ),
-      color: context.navBarColor,
-      child: Row(
-        children: [
-          // 工具性返回保持中性色
-          IconButton(
-            icon: Icon(AppIcons.back, color: context.textPrimary),
-            tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-            onPressed: () => Navigator.pop(context),
-          ),
-
-          // V3 搜索框：8pt 圆角 + 中性描边，聚焦时品牌色描边
-          Expanded(
-            child: N42SearchBar(
-              controller: _searchController,
-              focusNode: _focusNode,
-              hintText:
-                  S.of(context)?.searchPlaceholder ??
-                  'Search contacts, groups, messages',
-              onChanged: _onSearch,
-              onClear: _clearSearch,
-              showCancelButton: false,
-            ),
-          ),
-
-          const SizedBox(width: AppDimensions.spacingXS),
+      appBar: N42AppBar(
+        title: S.of(context)?.commonSearch ?? 'Search',
+        actions: [
           IconButton(
             icon: Stack(
               clipBehavior: Clip.none,
               children: [
-                Icon(Icons.tune, color: accent),
+                Icon(Icons.tune, color: AppColors.primaryOf(context)),
                 if (_messageFilter != null)
                   Positioned(
                     right: -2,
@@ -168,6 +101,72 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
             ),
             tooltip: S.of(context)?.mediaEditorFilter ?? 'Filter',
             onPressed: _showFilters,
+          ),
+        ],
+      ),
+      body: Column(
+        children: [
+          _buildSearchBar(),
+          Expanded(
+            child: BlocBuilder<SearchBloc, SearchState>(
+              builder: (context, state) {
+                if (state is SearchLoading) {
+                  return Center(
+                    child: CircularProgressIndicator(
+                      color: AppColors.primaryOf(context),
+                    ),
+                  );
+                }
+
+                if (state is SearchLoaded) {
+                  return _buildSearchResults(state);
+                }
+
+                if (state is SearchError) {
+                  return Center(
+                    child: N42EmptyState(
+                      icon: Icons.error_outline,
+                      title: S.of(context)?.searchError ?? 'Search Error',
+                      description: state.message,
+                    ),
+                  );
+                }
+
+                // SearchInitial
+                if (state is SearchInitial) {
+                  return _buildSearchHistory(state);
+                }
+
+                return const SizedBox.shrink();
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSearchBar() {
+    return Padding(
+      padding: mePagePadding.copyWith(
+        top: AppDimensions.spacingS,
+        bottom: AppDimensions.spacingS,
+      ),
+      child: meGroupCard(
+        context,
+        children: [
+          N42SearchBar(
+            controller: _searchController,
+            focusNode: _focusNode,
+            hintText:
+                S.of(context)?.searchPlaceholder ??
+                'Search contacts, groups, messages',
+            onChanged: _onSearch,
+            onClear: _clearSearch,
+            showCancelButton: false,
+            showBorder: false,
+            textAlign: TextAlign.center,
+            backgroundColor: ChatColors.of(context).recessedFill,
           ),
         ],
       ),

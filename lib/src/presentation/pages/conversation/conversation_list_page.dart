@@ -237,9 +237,6 @@ class _ConversationListPageState extends State<ConversationListPage> {
   Widget _buildBody(bool isDark) {
     return Column(
       children: [
-        // 搜索栏（微信风格）
-        _buildSearchBar(isDark),
-
         _buildFilters(),
 
         // Story 栏
@@ -563,6 +560,11 @@ class _ConversationListPageState extends State<ConversationListPage> {
             },
           ),
         IconButton(
+          icon: Icon(Icons.search, color: AppColors.primaryOf(context)),
+          tooltip: S.of(context)?.commonSearch ?? 'Search',
+          onPressed: widget.onSearchTap ?? _navigateToSearch,
+        ),
+        IconButton(
           icon: Icon(
             Icons.add_circle_outline,
             color: AppColors.primaryOf(context),
@@ -571,20 +573,6 @@ class _ConversationListPageState extends State<ConversationListPage> {
           onPressed: widget.onAddPressed ?? _showAddMenu,
         ),
       ],
-    );
-  }
-
-  Widget _buildSearchBar(bool isDark) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppDimensions.spacing,
-        vertical: AppDimensions.spacingS,
-      ),
-      child: N42SearchBar(
-        key: const ValueKey<String>('chat_global_search_open'),
-        showCancelButton: false,
-        onTap: widget.onSearchTap ?? _navigateToSearch,
-      ),
     );
   }
 
