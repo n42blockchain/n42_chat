@@ -377,6 +377,7 @@ class _MiniAppPageState extends State<MiniAppPage> with WidgetsBindingObserver {
       appBar: AppBar(
         backgroundColor: context.navBarColor,
         elevation: 0,
+        scrolledUnderElevation: 0,
         leading: IconButton(
           tooltip: l10n?.commonClose ?? 'Close',
           icon: const Icon(Icons.close),

@@ -22,7 +22,11 @@ class _AiLinkSummaryWrapperState extends State<AiLinkSummaryWrapper> {
     setState(() => _isLoading = true);
     try {
       final result = await getIt<AiService>().summarizeUrl(widget.url, '');
-      if (mounted) setState(() { _summary = result; _isLoading = false; });
+      if (mounted)
+        setState(() {
+          _summary = result;
+          _isLoading = false;
+        });
     } catch (_) {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -38,4 +42,3 @@ class _AiLinkSummaryWrapperState extends State<AiLinkSummaryWrapper> {
     );
   }
 }
-

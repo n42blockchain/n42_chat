@@ -305,6 +305,10 @@ extension _ChatPageAiFeaturesMethods on _ChatPageState {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
+          backgroundColor: context.surfaceColor,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppDimensions.dialogRadius),
+          ),
           title: Text(
             S.of(context)?.ui3AiShareMessagesTitle ?? 'Share messages with AI?',
           ),

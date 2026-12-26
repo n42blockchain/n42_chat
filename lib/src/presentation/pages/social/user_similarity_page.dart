@@ -18,6 +18,8 @@ import '../../blocs/social/social_graph_bloc.dart';
 import '../../blocs/social/social_graph_event.dart';
 import '../../blocs/social/social_graph_state.dart';
 
+import '../../../core/theme/chat_card_decoration.dart';
+
 /// Detail page showing the similarity breakdown between two on-chain addresses.
 ///
 /// Layout:
@@ -82,6 +84,7 @@ class _UserSimilarityPageState extends State<UserSimilarityPage>
     return Scaffold(
       backgroundColor: context.pageBackground,
       appBar: AppBar(
+        scrolledUnderElevation: 0,
         title: Text(S.of(context)?.ui3Similarity ?? 'Similarity'),
         backgroundColor: context.navBarColor,
         foregroundColor: context.textPrimary,

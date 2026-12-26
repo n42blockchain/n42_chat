@@ -121,6 +121,7 @@ class _CreateStoryPageState extends State<CreateStoryPage> {
       child: Scaffold(
         backgroundColor: context.pageBackground,
         appBar: AppBar(
+          scrolledUnderElevation: 0,
           backgroundColor: _mode == StoryMode.text
               ? _currentBackgroundColor
               : context.surfaceColor,

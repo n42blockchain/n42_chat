@@ -18,6 +18,8 @@ import '../../widgets/governance/vote_progress_bar.dart';
 import 'governance_parts.dart';
 import '../../../core/theme/app_dimensions.dart';
 
+import '../../../core/theme/chat_card_decoration.dart';
+
 /// Page displaying detailed information about a single governance proposal.
 ///
 /// Shows:
@@ -298,6 +300,10 @@ class _ProposalDetailPageState extends State<ProposalDetailPage> {
     showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
+        backgroundColor: ctx.surfaceColor,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppDimensions.dialogRadius),
+        ),
         title: const Text('Confirm Vote'),
         content: Text(
           'Vote for "${proposal.choices[choice - 1]}"?\n\n'

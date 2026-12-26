@@ -205,6 +205,7 @@ class _ImageViewerPageState extends State<ImageViewerPage> {
       backgroundColor: Colors.black,
       extendBodyBehindAppBar: true,
       appBar: AppBar(
+        scrolledUnderElevation: 0,
         backgroundColor: Colors.black.withValues(alpha: .65),
         iconTheme: const IconThemeData(color: Colors.white),
         elevation: 0,

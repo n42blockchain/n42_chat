@@ -170,12 +170,21 @@ class _GroupChannelsPageState extends State<GroupChannelsPage> {
     final l10n = S.of(context);
     showModalBottomSheet<void>(
       context: context,
+      backgroundColor: context.surfaceColor,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AppDimensions.dialogRadius),
+        ),
+      ),
       builder: (sheetCtx) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              leading: const Icon(Icons.edit_outlined),
+              leading: Icon(
+                Icons.edit_outlined,
+                color: AppColors.primaryOf(context),
+              ),
               title: Text(l10n?.commonEdit ?? 'Edit'),
               onTap: () {
                 Navigator.pop(sheetCtx);
@@ -231,6 +240,10 @@ class _GroupChannelsPageState extends State<GroupChannelsPage> {
     showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        backgroundColor: context.surfaceColor,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppDimensions.dialogRadius),
+        ),
         title: Text(l10n?.groupChannelDelete ?? 'Delete Channel'),
         content: Text(
           l10n?.groupChannelDeleteConfirm ??

@@ -134,6 +134,7 @@ class _MomentDetailPageState extends State<MomentDetailPage> {
         return Scaffold(
           backgroundColor: context.pageBackground,
           appBar: AppBar(
+            scrolledUnderElevation: 0,
             title: Text(s?.momentMoment ?? 'Moment'),
             backgroundColor: context.navBarColor,
             actions: [

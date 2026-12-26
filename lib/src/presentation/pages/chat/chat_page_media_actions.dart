@@ -1302,10 +1302,7 @@ extension _ChatPageMediaActionsMethods on _ChatPageState {
   }) async {
     final targetDirectory = await _ensureScheduledAttachmentDirectory();
     final targetFile = File(
-      p.join(
-        targetDirectory.path,
-        _buildScheduledAttachmentFilename(filename),
-      ),
+      p.join(targetDirectory.path, _buildScheduledAttachmentFilename(filename)),
     );
 
     if (filePath != null && filePath.isNotEmpty) {

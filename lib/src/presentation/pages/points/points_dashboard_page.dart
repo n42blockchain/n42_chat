@@ -23,6 +23,8 @@ import 'points_parts.dart';
 import 'redemption_page.dart';
 import '../../../core/theme/app_dimensions.dart';
 
+import '../../../core/theme/chat_card_decoration.dart';
+
 /// Dashboard page for the SocialFi points economy.
 ///
 /// Displays:

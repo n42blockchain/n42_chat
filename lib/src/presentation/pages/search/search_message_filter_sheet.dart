@@ -126,13 +126,13 @@ class _SearchMessageFilterSheetState extends State<_SearchMessageFilterSheet> {
                         borderRadius: BorderRadius.circular(
                           AppDimensions.radiusL,
                         ),
-                        borderSide: BorderSide(color: context.dividerColor),
+                        borderSide: BorderSide(color: context.dividerThin),
                       ),
                       enabledBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(
                           AppDimensions.radiusL,
                         ),
-                        borderSide: BorderSide(color: context.dividerColor),
+                        borderSide: BorderSide(color: context.dividerThin),
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(

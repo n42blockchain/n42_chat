@@ -661,6 +661,10 @@ extension _ChatPageMessageActionsMethods on _ChatPageState {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
+        backgroundColor: context.surfaceColor,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppDimensions.dialogRadius),
+        ),
         title: Text(S.of(context)?.chatDeleteMessages ?? 'Delete messages'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -797,6 +801,10 @@ extension _ChatPageMessageActionsMethods on _ChatPageState {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
+        backgroundColor: context.surfaceColor,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppDimensions.dialogRadius),
+        ),
         title: Text(S.of(context)?.chatRecall ?? 'Recall'),
         content: Text(
           S.of(context)?.chatMyMessagesWillBeRecalled(myMessages.length) ??
@@ -870,8 +878,7 @@ extension _ChatPageMessageActionsMethods on _ChatPageState {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            S.of(context)?.chatRedPacketTransferCannotForward ??
-                'Red envelopes, transfers and payment requests cannot be forwarded',
+            S.of(context)?.chatRedPacketTransferCannotForward ?? 'Red envelopes, transfers and payment requests cannot be forwarded',
           ),
           backgroundColor: ChatContrast.fillForWhiteText(AppColors.warning),
         ),

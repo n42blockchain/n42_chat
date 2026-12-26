@@ -610,6 +610,10 @@ class _SpaceDetailScaffold extends StatelessWidget {
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
+        backgroundColor: ctx.surfaceColor,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppDimensions.dialogRadius),
+        ),
         title: Text(S.of(context)?.spacesCreateChannel ?? 'Create Channel'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -618,6 +622,7 @@ class _SpaceDetailScaffold extends StatelessWidget {
               controller: nameCtrl,
               decoration: InputDecoration(
                 labelText: S.of(context)?.spacesChannelName ?? 'Channel Name',
+                border: InputBorder.none,
               ),
             ),
             const SizedBox(height: AppDimensions.spacingS),
@@ -626,6 +631,7 @@ class _SpaceDetailScaffold extends StatelessWidget {
               decoration: InputDecoration(
                 labelText:
                     S.of(context)?.spacesChannelTopic ?? 'Topic (optional)',
+                border: InputBorder.none,
               ),
             ),
           ],
@@ -636,6 +642,9 @@ class _SpaceDetailScaffold extends StatelessWidget {
             child: Text(S.of(context)?.commonCancel ?? 'Cancel'),
           ),
           FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.primaryFillOf(ctx),
+            ),
             onPressed: () {
               final name = nameCtrl.text.trim();
               if (name.isEmpty) return;
@@ -664,6 +673,10 @@ class _SpaceDetailScaffold extends StatelessWidget {
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
+        backgroundColor: ctx.surfaceColor,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppDimensions.dialogRadius),
+        ),
         title: Text(S.of(context)?.spacesDeleteChannel ?? 'Delete Channel'),
         content: Text(
           S.of(context)?.spacesDeleteChannelConfirm(child.name) ??
@@ -693,6 +706,10 @@ class _SpaceDetailScaffold extends StatelessWidget {
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
+        backgroundColor: ctx.surfaceColor,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppDimensions.dialogRadius),
+        ),
         title: Text(S.of(context)?.spacesLeave ?? 'Leave Community'),
         content: Text(
           S.of(context)?.spacesLeaveConfirm(space.name) ??
@@ -752,11 +769,15 @@ class _SpaceDetailScaffold extends StatelessWidget {
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
+        backgroundColor: ctx.surfaceColor,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppDimensions.dialogRadius),
+        ),
         title: Text(title),
         content: TextField(
           controller: ctrl,
           maxLines: multiline ? 4 : 1,
-          decoration: const InputDecoration(border: OutlineInputBorder()),
+          decoration: const InputDecoration(border: InputBorder.none),
         ),
         actions: [
           TextButton(
@@ -764,6 +785,9 @@ class _SpaceDetailScaffold extends StatelessWidget {
             child: Text(S.of(context)?.commonCancel ?? 'Cancel'),
           ),
           FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.primaryFillOf(ctx),
+            ),
             onPressed: () {
               final value = ctrl.text.trim();
               if (value.isEmpty) return;
@@ -781,6 +805,10 @@ class _SpaceDetailScaffold extends StatelessWidget {
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
+        backgroundColor: ctx.surfaceColor,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppDimensions.dialogRadius),
+        ),
         title: Text(S.of(context)?.spacesDelete ?? 'Delete Community'),
         content: Text(
           S.of(context)?.spacesDeleteConfirm(space.name) ??
@@ -938,7 +966,7 @@ class _MembersBottomSheet extends StatelessWidget {
               vertical: AppDimensions.spacingM,
             ),
             decoration: BoxDecoration(
-              color: context.dividerColor,
+              color: context.dividerThin,
               borderRadius: BorderRadius.circular(AppDimensions.radiusXS),
             ),
           ),
@@ -1149,6 +1177,10 @@ class _MembersBottomSheet extends StatelessWidget {
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
+        backgroundColor: ctx.surfaceColor,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppDimensions.dialogRadius),
+        ),
         title: Text(S.of(context)?.spacesInviteMember ?? 'Invite Member'),
         content: TextField(
           controller: ctrl,
@@ -1164,6 +1196,9 @@ class _MembersBottomSheet extends StatelessWidget {
             child: Text(S.of(context)?.commonCancel ?? 'Cancel'),
           ),
           FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.primaryFillOf(ctx),
+            ),
             onPressed: () {
               final userId = ctrl.text.trim();
               if (userId.isEmpty) return;

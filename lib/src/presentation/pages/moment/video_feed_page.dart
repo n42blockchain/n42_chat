@@ -197,6 +197,7 @@ class _VideoFeedPageState extends State<VideoFeedPage> {
       backgroundColor: Colors.black,
       appBar: widget.creatorActions
           ? AppBar(
+              scrolledUnderElevation: 0,
               title: Text(
                 S.of(context)?.discoverVideoChannels ?? 'Video Channels',
               ),

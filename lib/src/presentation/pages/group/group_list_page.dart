@@ -257,12 +257,21 @@ class _GroupListPageState extends State<GroupListPage> {
   void _showGroupOptions(GroupEntity group) {
     showModalBottomSheet<void>(
       context: context,
+      backgroundColor: context.surfaceColor,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AppDimensions.dialogRadius),
+        ),
+      ),
       builder: (context) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              leading: const Icon(Icons.info_outline),
+              leading: Icon(
+                Icons.info_outline,
+                color: AppColors.primaryOf(context),
+              ),
               title: Text(S.of(context)?.groupProfile ?? 'Group Info'),
               onTap: () {
                 Navigator.pop(context);
@@ -313,6 +322,10 @@ class _GroupListPageState extends State<GroupListPage> {
     showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        backgroundColor: context.surfaceColor,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppDimensions.dialogRadius),
+        ),
         title: Text(S.of(context)?.commonLeaveGroup ?? 'Leave Group'),
         content: Text(
           S.of(context)?.commonConfirmLeaveGroup(group.name) ??
@@ -342,6 +355,10 @@ class _GroupListPageState extends State<GroupListPage> {
     showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        backgroundColor: context.surfaceColor,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppDimensions.dialogRadius),
+        ),
         title: Text(S.of(context)?.commonDissolveGroup ?? 'Dissolve Group'),
         content: Text(
           S.of(context)?.commonConfirmDissolveGroup(group.name) ??

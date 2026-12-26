@@ -655,6 +655,9 @@ extension _ChatPageInputMethods on _ChatPageState {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: context.surfaceColor,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppDimensions.dialogRadius),
+        ),
         // Keeps both fields and the actions reachable above the keyboard.
         scrollable: true,
         title: Text(S.of(context)?.ui3SendCode ?? 'Send code'),
@@ -681,7 +684,9 @@ extension _ChatPageInputMethods on _ChatPageState {
                 decoration: InputDecoration(
                   hintText:
                       S.of(context)?.ui3PasteCodeHere ?? 'Paste code here',
-                  border: const OutlineInputBorder(),
+                  filled: true,
+                  fillColor: ChatColors.of(context).recessedFill,
+                  border: InputBorder.none,
                 ),
               ),
             ],

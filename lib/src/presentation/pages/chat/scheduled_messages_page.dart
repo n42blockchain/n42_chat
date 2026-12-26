@@ -168,6 +168,10 @@ class _ScheduledMessagesPageState extends State<ScheduledMessagesPage> {
       final route = DialogRoute<bool>(
         context: context,
         builder: (context) => AlertDialog(
+          backgroundColor: context.surfaceColor,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppDimensions.dialogRadius),
+          ),
           scrollable: true,
           title: Text(
             S.of(context)?.scheduledRecoveryReset ?? 'Reset damaged queue',
@@ -228,6 +232,10 @@ class _ScheduledMessagesPageState extends State<ScheduledMessagesPage> {
     final route = DialogRoute<String>(
       context: context,
       builder: (context) => AlertDialog(
+        backgroundColor: context.surfaceColor,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppDimensions.dialogRadius),
+        ),
         scrollable: true,
         title: Text(
           S.of(context)?.scheduledRecoveryCopy ?? 'Save recovery copy',
@@ -302,8 +310,8 @@ class _ScheduledMessagesPageState extends State<ScheduledMessagesPage> {
       context: context,
       builder: (context) => Dialog.fullscreen(
         child: Scaffold(
-          appBar: AppBar(
-            title: Text(S.of(context)?.chatDetails ?? 'Details'),
+          appBar: N42AppBar(
+            title: S.of(context)?.chatDetails ?? 'Details',
             leading: IconButton(
               icon: const Icon(Icons.close),
               tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
@@ -395,6 +403,10 @@ class _ScheduledMessagesPageState extends State<ScheduledMessagesPage> {
     final route = DialogRoute<bool>(
       context: context,
       builder: (context) => AlertDialog(
+        backgroundColor: context.surfaceColor,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppDimensions.dialogRadius),
+        ),
         scrollable: true,
         title: Text(S.of(context)?.commonEdit ?? 'Edit'),
         content: Text(
@@ -461,6 +473,10 @@ class _ScheduledMessagesPageState extends State<ScheduledMessagesPage> {
     final route = DialogRoute<bool>(
       context: context,
       builder: (context) => AlertDialog(
+        backgroundColor: context.surfaceColor,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppDimensions.dialogRadius),
+        ),
         scrollable: true,
         title: Text(
           export
@@ -590,6 +606,10 @@ class _ScheduledMessagesPageState extends State<ScheduledMessagesPage> {
       final route = DialogRoute<bool>(
         context: context,
         builder: (context) => AlertDialog(
+          backgroundColor: context.surfaceColor,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppDimensions.dialogRadius),
+          ),
           scrollable: true,
           title: Text(
             (S.of(context)?.scheduledRecoveryImport ?? 'Import recovery copy'),
@@ -681,12 +701,9 @@ class _ScheduledMessagesPageState extends State<ScheduledMessagesPage> {
         context: context,
         builder: (context) => Dialog.fullscreen(
           child: Scaffold(
-            appBar: AppBar(
-              title: Text(
-                S.of(context)?.scheduledRecoveryCopies ?? 'Recovery copies',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
+            appBar: N42AppBar(
+              title:
+                  S.of(context)?.scheduledRecoveryCopies ?? 'Recovery copies',
               leading: IconButton(
                 icon: const Icon(Icons.close),
                 tooltip: MaterialLocalizations.of(context).closeButtonLabel,

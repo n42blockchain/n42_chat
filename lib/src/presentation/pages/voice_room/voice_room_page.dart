@@ -16,6 +16,8 @@ import '../../widgets/voice_room/participant_grid.dart';
 import '../../widgets/voice_room/voice_room_live_badge.dart';
 import '../../../core/theme/app_dimensions.dart';
 
+import '../../../core/extensions/context_extension.dart';
+
 /// 语音房间内页面
 ///
 /// 布局：
@@ -75,7 +77,7 @@ class _VoiceRoomView extends StatelessWidget {
 
           if (room == null) {
             return Scaffold(
-              appBar: AppBar(),
+              appBar: AppBar(scrolledUnderElevation: 0),
               body: Center(
                 child: state.isLoading
                     ? Column(
@@ -100,6 +102,7 @@ class _VoiceRoomView extends StatelessWidget {
 
           return Scaffold(
             appBar: AppBar(
+              scrolledUnderElevation: 0,
               title: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -357,6 +360,10 @@ class _VoiceRoomView extends StatelessWidget {
     showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        backgroundColor: dialogContext.surfaceColor,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppDimensions.dialogRadius),
+        ),
         title: Text(s?.voiceRoomEnd ?? 'End Room'),
         content: Text(
           s?.ui3VoiceRoomEndConfirm ??

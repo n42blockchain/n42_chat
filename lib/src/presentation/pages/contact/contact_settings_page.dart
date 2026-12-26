@@ -28,6 +28,8 @@ import 'contact_detail_page.dart';
 import 'contact_permissions_page.dart';
 import '../../../core/utils/debug_log.dart';
 
+import '../../../core/theme/app_dimensions.dart';
+
 /// 联系人设置页面（仿微信 - 图二）
 class ContactSettingsPage extends StatefulWidget {
   final String userId;
@@ -277,7 +279,6 @@ class _ContactSettingsPageState extends State<ContactSettingsPage> {
                 ],
               ),
             ),
-
             if (_isDeleting)
               const ColoredBox(
                 color: Color(0x80000000),
@@ -435,6 +436,10 @@ class _ContactSettingsPageState extends State<ContactSettingsPage> {
     showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        backgroundColor: dialogContext.surfaceColor,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppDimensions.dialogRadius),
+        ),
         title: Text(S.of(context)?.contactDeleteContact ?? 'Delete Contact'),
         content: Text(
           S.of(context)?.contactDeleteContactConfirm(widget.displayName) ??

@@ -17,6 +17,8 @@ import '../../../core/theme/app_dimensions.dart';
 import '../../widgets/common/common_widgets.dart';
 import '../../widgets/community/community_parts.dart';
 
+import '../../../core/theme/chat_card_decoration.dart';
+
 /// Admin configuration page for the points system.
 ///
 /// Allows room administrators to:
@@ -469,7 +471,7 @@ class _PointsAdminPageState extends State<PointsAdminPage> {
                       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                       decoration: const InputDecoration(
                         labelText: 'Points per action',
-                        border: OutlineInputBorder(),
+                        border: InputBorder.none,
                       ),
                     ),
                     const SizedBox(height: AppDimensions.spacingM),
@@ -479,7 +481,7 @@ class _PointsAdminPageState extends State<PointsAdminPage> {
                       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                       decoration: const InputDecoration(
                         labelText: 'Daily limit (optional)',
-                        border: OutlineInputBorder(),
+                        border: InputBorder.none,
                       ),
                     ),
                     const SizedBox(height: AppDimensions.spacingM),
@@ -489,7 +491,7 @@ class _PointsAdminPageState extends State<PointsAdminPage> {
                       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                       decoration: const InputDecoration(
                         labelText: 'Cooldown (seconds, optional)',
-                        border: OutlineInputBorder(),
+                        border: InputBorder.none,
                       ),
                     ),
                   ],

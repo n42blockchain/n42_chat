@@ -36,6 +36,7 @@ class StoryViewersPage extends StatelessWidget {
     return Scaffold(
       backgroundColor: context.pageBackground,
       appBar: AppBar(
+        scrolledUnderElevation: 0,
         title: Column(
           mainAxisSize: MainAxisSize.min,
           children: [

@@ -16,6 +16,8 @@ import '../../widgets/common/common_widgets.dart';
 import '../../widgets/community/community_parts.dart';
 import 'governance_parts.dart';
 
+import '../../../core/theme/chat_card_decoration.dart';
+
 /// Page for creating a new governance proposal.
 ///
 /// Provides a form with:
@@ -170,6 +172,10 @@ class _CreateProposalPageState extends State<CreateProposalPage> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
+        backgroundColor: ctx.surfaceColor,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppDimensions.dialogRadius),
+        ),
         title: const Text('Create Proposal'),
         content: Text(
           'Create proposal "${_titleController.text.trim()}" '

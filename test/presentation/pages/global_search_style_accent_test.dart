@@ -52,10 +52,17 @@ void main() {
     for (final accent in [const Color(0xFF00B341), const Color(0xFF8B5CF6)]) {
       await pumpPage(tester, accent);
       expect(tester.widget<Icon>(find.byIcon(Icons.tune)).color, accent);
+      final searchBar = tester.widget<N42SearchBar>(find.byType(N42SearchBar));
+      expect(searchBar.showBorder, isFalse);
+      expect(searchBar.textAlign, TextAlign.center);
       expect(
-        tester.widget<N42SearchBar>(find.byType(N42SearchBar)),
-        isA<N42SearchBar>(),
+        find.ancestor(
+          of: find.byType(N42SearchBar),
+          matching: find.byType(AppBar),
+        ),
+        findsNothing,
       );
+      expect(find.text('Search'), findsOneWidget);
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();
     }

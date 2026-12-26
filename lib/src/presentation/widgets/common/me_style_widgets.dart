@@ -36,6 +36,7 @@ Widget meMenuItem(
   Color? iconColor,
   VoidCallback? onTap,
   bool enabled = true,
+  bool showChevron = true,
 }) {
   final effectiveColor = iconColor ?? AppColors.primaryOf(context);
   final iconTint = ChatColors.of(context).brandTintSoft(effectiveColor);
@@ -89,7 +90,8 @@ Widget meMenuItem(
                 const SizedBox(width: AppDimensions.spacingS),
                 trailing,
               ],
-              Icon(AppIcons.chevron, color: context.textSecondary, size: 20),
+              if (showChevron)
+                Icon(AppIcons.chevron, color: context.textSecondary, size: 20),
             ],
           ),
         ),
@@ -99,12 +101,16 @@ Widget meMenuItem(
 }
 
 /// 与标题左边缘对齐的细分隔线。
-Widget meDivider(BuildContext context) {
+Widget meDivider(
+  BuildContext context, {
+  double indent = 68,
+  double endIndent = AppDimensions.spacing,
+}) {
   return Divider(
     height: 1,
     color: context.dividerThin,
-    indent: 68,
-    endIndent: AppDimensions.spacing,
+    indent: indent,
+    endIndent: endIndent,
   );
 }
 
@@ -145,5 +151,91 @@ Widget meIconBox(BuildContext context, IconData icon, {Color? color}) {
       borderRadius: BorderRadius.circular(AppDimensions.radiusL),
     ),
     child: Icon(icon, color: effectiveColor, size: 20),
+  );
+}
+
+/// Me 主页同款红色计数徽标。
+Widget meBadge(String label) {
+  return Container(
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+    decoration: BoxDecoration(
+      color: AppColors.errorFill,
+      borderRadius: BorderRadius.circular(10),
+    ),
+    child: Text(
+      label,
+      maxLines: 1,
+      overflow: TextOverflow.clip,
+      style: const TextStyle(
+        color: Colors.white,
+        fontSize: 12,
+        height: 1.0,
+        fontWeight: FontWeight.w600,
+      ),
+    ),
+  );
+}
+
+/// 带 40×40 主色浅底图标盒与 Switch 的 Me 风格设置项。
+Widget meSwitchMenuItem(
+  BuildContext context, {
+  required IconData icon,
+  required String title,
+  String? subtitle,
+  required bool value,
+  required ValueChanged<bool> onChanged,
+  bool enabled = true,
+}) {
+  final titleStyle = Theme.of(context).textTheme.bodyLarge
+      ?.copyWith(fontSize: 17, height: 22 / 17, color: context.textPrimary);
+
+  return MergeSemantics(
+    child: Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: enabled ? () => onChanged(!value) : null,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppDimensions.spacing,
+            vertical: AppDimensions.spacingS,
+          ),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 56),
+            child: Row(
+              children: [
+                meIconBox(context, icon),
+                const SizedBox(width: AppDimensions.spacingM),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(title, style: titleStyle),
+                      if (subtitle != null) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          subtitle,
+                          style: TextStyle(
+                            fontSize: 12,
+                            height: 1.3,
+                            color: context.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(width: AppDimensions.spacingS),
+                Switch(
+                  value: value,
+                  onChanged: enabled ? onChanged : null,
+                  activeThumbColor: AppColors.primaryOf(context),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ),
   );
 }

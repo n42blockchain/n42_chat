@@ -5,6 +5,7 @@ import '../../../core/di/injection.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/services/chat_export_service.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/chat_card_decoration.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/theme/chat_card_decoration.dart';
@@ -225,7 +226,7 @@ class _ChatExportPageState extends State<ChatExportPage> {
                         'Readable in any browser with styled layout',
                     value: ExportFormat.html,
                   ),
-                  Divider(height: 1, indent: 56, color: context.dividerColor),
+                  Divider(height: 1, indent: 56, color: context.dividerThin),
                   _buildRadioTile(
                     title: 'JSON',
                     subtitle:
@@ -233,7 +234,7 @@ class _ChatExportPageState extends State<ChatExportPage> {
                         'Machine-readable structured data format',
                     value: ExportFormat.json,
                   ),
-                  Divider(height: 1, indent: 56, color: context.dividerColor),
+                  Divider(height: 1, indent: 56, color: context.dividerThin),
                   _buildRadioTile(
                     title: 'TXT',
                     subtitle: S.of(context)?.ui3ExportTxtDesc ?? 'Plain-text transcript for notes, backup, or compliance review',
@@ -281,7 +282,7 @@ class _ChatExportPageState extends State<ChatExportPage> {
                       Divider(
                         height: 1,
                         indent: 56,
-                        color: context.dividerColor,
+                        color: context.dividerThin,
                       ),
                   ],
                   if (_dateRange == ExportDateRange.custom) ...[

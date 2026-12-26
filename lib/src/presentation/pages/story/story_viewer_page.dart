@@ -29,6 +29,8 @@ import '../../../core/theme/app_text_styles.dart';
 import '../../widgets/media/media_load_error.dart';
 import '../chat/viewers/video_player_page.dart';
 
+import '../../../core/extensions/context_extension.dart';
+
 /// Story 查看器页面
 ///
 /// 全屏查看 Stories，类似 Instagram/WhatsApp 风格：
@@ -1250,6 +1252,10 @@ class _StoryContentState extends State<_StoryContent> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
+        backgroundColor: ctx.surfaceColor,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppDimensions.dialogRadius),
+        ),
         title: Text(l10n?.commonDelete ?? 'Delete'),
         content: Text(l10n?.ui3StoryDeleteConfirm ?? 'Delete this story?'),
         actions: [

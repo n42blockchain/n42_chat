@@ -48,6 +48,12 @@ class N42SearchBar extends StatefulWidget {
   /// 背景色
   final Color? backgroundColor;
 
+  /// 是否显示描边（嵌入 Me 分组卡片时置 false）
+  final bool showBorder;
+
+  /// 文本水平对齐方式
+  final TextAlign textAlign;
+
   /// 文本控制器
   final TextEditingController? controller;
 
@@ -67,6 +73,8 @@ class N42SearchBar extends StatefulWidget {
     this.enabled = true,
     this.showCancelButton = true,
     this.backgroundColor,
+    this.showBorder = true,
+    this.textAlign = TextAlign.start,
     this.controller,
     this.focusNode,
   });
@@ -168,11 +176,13 @@ class _N42SearchBarState extends State<N42SearchBar> {
             color: bgColor,
             shape: RoundedRectangleBorder(
               borderRadius: radius,
-              side: BorderSide(
-                color: _isFocused
-                    ? Theme.of(context).colorScheme.primary
-                    : context.dividerColor,
-              ),
+              side: widget.showBorder
+                  ? BorderSide(
+                      color: _isFocused
+                          ? Theme.of(context).colorScheme.primary
+                          : context.dividerColor,
+                    )
+                  : BorderSide.none,
             ),
             clipBehavior: Clip.antiAlias,
             child: ConstrainedBox(
@@ -215,7 +225,9 @@ class _N42SearchBarState extends State<N42SearchBar> {
   Widget _buildReadOnlySearch(Color iconColor) {
     final hint = widget.hintText ?? S.of(context)?.commonSearch ?? 'Search';
     return Row(
-      mainAxisAlignment: MainAxisAlignment.start,
+      mainAxisAlignment: widget.textAlign == TextAlign.center
+          ? MainAxisAlignment.center
+          : MainAxisAlignment.start,
       children: [
         Icon(
           AppIcons.search,
@@ -243,6 +255,7 @@ class _N42SearchBarState extends State<N42SearchBar> {
       focusNode: _focusNode,
       enabled: widget.enabled,
       autofocus: widget.autofocus,
+      textAlign: widget.textAlign,
       textInputAction: TextInputAction.search,
       onSubmitted: widget.onSubmitted,
       style: AppTextStyles.bodyMedium.copyWith(color: context.textPrimary),

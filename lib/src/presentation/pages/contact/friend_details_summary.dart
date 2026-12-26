@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../l10n/app_localizations.dart';
+import '../../../core/extensions/context_extension.dart';
 import '../../../core/services/friend_details_store.dart';
 import '../../../core/theme/app_dimensions.dart';
 import '../../../data/datasources/local/secure_storage_datasource.dart';

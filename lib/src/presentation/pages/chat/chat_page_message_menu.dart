@@ -272,13 +272,11 @@ extension _ChatPageMessageMenuMethods on _ChatPageState {
           message: message,
           initialMode: mode,
           initialTargetLanguage: targetLanguage,
-          onForwardText: (text) => _forwardMessage(
-            _imageTextMessage(message, text),
-          ),
+          onForwardText: (text) =>
+              _forwardMessage(_imageTextMessage(message, text)),
           onFavoriteText: (text) => _favoriteImageText(message, text),
-          onSearchText: (text) => unawaited(
-            _openChatHistorySearch(initialQuery: text),
-          ),
+          onSearchText: (text) =>
+              unawaited(_openChatHistorySearch(initialQuery: text)),
         ),
       ),
     );
@@ -341,6 +339,10 @@ extension _ChatPageMessageMenuMethods on _ChatPageState {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
+          backgroundColor: context.surfaceColor,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppDimensions.dialogRadius),
+          ),
           scrollable: true,
           title: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

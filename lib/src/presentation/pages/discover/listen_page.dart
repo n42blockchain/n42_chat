@@ -554,7 +554,7 @@ class _ListenPageState extends State<ListenPage> {
                 value: position.inMilliseconds.clamp(0, max.toInt()).toDouble(),
                 max: max,
                 activeColor: AppColors.primaryOf(context),
-                inactiveColor: context.dividerColor,
+                inactiveColor: context.dividerThin,
                 thumbColor: AppColors.primaryFillOf(context),
                 onChanged: _duration == Duration.zero
                     ? null
