@@ -28,7 +28,6 @@ import 'contact_detail_page.dart';
 import 'contact_permissions_page.dart';
 import '../../../core/utils/debug_log.dart';
 
-import '../../../core/theme/app_dimensions.dart';
 
 /// 联系人设置页面（仿微信 - 图二）
 class ContactSettingsPage extends StatefulWidget {

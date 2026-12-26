@@ -69,7 +69,7 @@ Future<void> _pump(WidgetTester tester, ThemeData theme, Widget child) async {
   await tester.pumpAndSettle();
 }
 
-List<BoxDecoration> _v3Cards(WidgetTester tester, {required bool dark}) =>
+List<BoxDecoration> _v4Cards(WidgetTester tester, {required bool dark}) =>
     tester
         .widgetList<Container>(find.byType(Container))
         .map((c) => c.decoration)
@@ -81,18 +81,11 @@ List<BoxDecoration> _v3Cards(WidgetTester tester, {required bool dark}) =>
         )
         .toList();
 
-void _expectV3Cards(List<BoxDecoration> cards, {required bool dark}) {
+void _expectV4Cards(List<BoxDecoration> cards, {required bool dark}) {
   expect(cards, isNotEmpty);
   for (final card in cards) {
-    if (dark) {
-      expect(card.border, isNotNull);
-      expect(card.boxShadow, isNull);
-    } else {
-      expect(card.border, isNull);
-      expect(card.boxShadow, isNotNull);
-      expect(card.boxShadow!.single.offset, const Offset(0, 2));
-      expect(card.boxShadow!.single.blurRadius, 8);
-    }
+    expect(card.border, dark ? isNotNull : isNull);
+    expect(card.boxShadow, isNull);
   }
 }
 
@@ -123,7 +116,7 @@ void main() {
 
   for (final dark in [false, true]) {
     testWidgets(
-      'ContactsPage follows Me template in ${dark ? 'dark' : 'light'} mode',
+      'ContactsPage follows the V4 list in ${dark ? 'dark' : 'light'} mode',
       (tester) async {
         const accent = Color(0xFF7C3AED);
         final contacts = _MockContactBloc();
@@ -156,7 +149,20 @@ void main() {
           tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor,
           element.pageBackground,
         );
-        _expectV3Cards(_v3Cards(tester, dark: dark), dark: dark);
+        // Function entries and each letter group are clipped to card corners.
+        final clips = tester
+            .widgetList<ClipRRect>(
+              find.descendant(
+                of: find.byType(CustomScrollView),
+                matching: find.byType(ClipRRect),
+              ),
+            )
+            .where(
+              (c) =>
+                  c.borderRadius ==
+                  BorderRadius.circular(AppDimensions.radiusXL),
+            );
+        expect(clips, hasLength(2));
 
         final primary = AppColors.primaryOf(element);
         final icons = tester
@@ -166,11 +172,14 @@ void main() {
         expect(icons, hasLength(7));
         expect(find.byIcon(AppIcons.chevron), findsNWidgets(7));
 
-        final rows = tester
-            .widgetList<ConstrainedBox>(find.byType(ConstrainedBox))
-            .where((c) => c.constraints.minHeight == 56)
-            .toList();
-        expect(rows, hasLength(7));
+        final rows = find.ancestor(
+          of: find.byIcon(AppIcons.chevron),
+          matching: find.byType(InkWell),
+        );
+        expect(rows, findsNWidgets(7));
+        for (var i = 0; i < 7; i++) {
+          expect(tester.getSize(rows.at(i)).height, greaterThanOrEqualTo(48));
+        }
         expect(mePagePadding.top, AppDimensions.spacingM);
         expect(mePagePadding.bottom, AppDimensions.spacingXL);
         expect(tester.takeException(), isNull);
@@ -227,7 +236,7 @@ void main() {
     });
   }
 
-  testWidgets('Contact detail uses Me cards and primary action', (
+  testWidgets('Contact detail uses V4 cards and primary action', (
     tester,
   ) async {
     const accent = Color(0xFF12B886);
@@ -257,7 +266,7 @@ void main() {
       ContactDetailPage(userId: contact.userId, displayName: 'Alice'),
     );
 
-    _expectV3Cards(_v3Cards(tester, dark: false), dark: false);
+    _expectV4Cards(_v4Cards(tester, dark: false), dark: false);
     final primaryButton = tester.widget<N42Button>(
       find.byType(N42Button).first,
     );

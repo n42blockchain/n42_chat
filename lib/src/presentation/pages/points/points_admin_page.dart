@@ -17,7 +17,6 @@ import '../../../core/theme/app_dimensions.dart';
 import '../../widgets/common/common_widgets.dart';
 import '../../widgets/community/community_parts.dart';
 
-import '../../../core/theme/chat_card_decoration.dart';
 
 /// Admin configuration page for the points system.
 ///

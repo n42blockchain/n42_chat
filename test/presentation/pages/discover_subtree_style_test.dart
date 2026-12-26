@@ -44,7 +44,7 @@ Future<void> _pumpDiscover(
   await tester.pumpAndSettle();
 }
 
-List<BoxDecoration> _v3Cards(WidgetTester tester, {required bool dark}) =>
+List<BoxDecoration> _v4Cards(WidgetTester tester, {required bool dark}) =>
     tester
         .widgetList<Container>(find.byType(Container))
         .map((c) => c.decoration)
@@ -61,7 +61,7 @@ void main() {
 
   for (final dark in [false, true]) {
     testWidgets(
-      'DiscoverPage follows Me template in ${dark ? 'dark' : 'light'} mode',
+      'DiscoverPage follows the V4 cards in ${dark ? 'dark' : 'light'} mode',
       (tester) async {
         const accent = Color(0xFF7C3AED);
         await _pumpDiscover(tester, accent: accent, dark: dark);
@@ -70,37 +70,29 @@ void main() {
         final scaffold = tester.widget<Scaffold>(find.byType(Scaffold));
         expect(scaffold.backgroundColor, context.pageBackground);
 
-        // 7 menu groups, all V3 cards
-        final cards = _v3Cards(tester, dark: dark);
-        expect(cards, hasLength(7));
+        // 5 menu groups, all V4 cards
+        final cards = _v4Cards(tester, dark: dark);
+        expect(cards, hasLength(5));
         for (final card in cards) {
-          if (dark) {
-            expect(card.border, isNotNull);
-            expect(card.boxShadow, isNull);
-          } else {
-            expect(card.border, isNull);
-            expect(card.boxShadow, isNotNull);
-            expect(card.boxShadow!.single.offset, const Offset(0, 2));
-            expect(card.boxShadow!.single.blurRadius, 8);
-          }
+          expect(card.border, dark ? isNotNull : isNull);
+          expect(card.boxShadow, isNull);
         }
 
-        // 14 menu items, each with a 20pt host-primary icon and a chevron
-        final primary = AppColors.primaryOf(context);
+        // 14 menu items, each with a 24pt neutral icon and a chevron
         final icons = tester
             .widgetList<Icon>(find.byType(Icon))
-            .where((i) => i.size == 20 && i.icon != AppIcons.chevron)
+            .where((i) => i.size == 24)
             .toList();
         expect(icons, hasLength(14));
         for (final icon in icons) {
-          expect(icon.color, primary);
+          expect(icon.color, context.textSecondary);
         }
         expect(find.byIcon(AppIcons.chevron), findsNWidgets(14));
 
-        // 56pt minimum row height on every menu item
+        // 52pt minimum row height on every menu item
         final rows = tester
             .widgetList<ConstrainedBox>(find.byType(ConstrainedBox))
-            .where((c) => c.constraints.minHeight == 56)
+            .where((c) => c.constraints.minHeight == 52)
             .toList();
         expect(rows, hasLength(14));
 
@@ -109,20 +101,19 @@ void main() {
     );
   }
 
-  testWidgets('DiscoverPage menu icons follow host primary accent', (
+  testWidgets('DiscoverPage menu icons stay neutral under any host accent', (
     tester,
   ) async {
     await _pumpDiscover(tester, accent: const Color(0xFF12B886), dark: false);
 
     final context = tester.element(find.byType(DiscoverPage));
-    final primary = AppColors.primaryOf(context);
     final icons = tester
         .widgetList<Icon>(find.byType(Icon))
-        .where((i) => i.size == 20 && i.icon != AppIcons.chevron)
+        .where((i) => i.size == 24)
         .toList();
     expect(icons, isNotEmpty);
     for (final icon in icons) {
-      expect(icon.color, primary);
+      expect(icon.color, context.textSecondary);
     }
 
     expect(mePagePadding.top, AppDimensions.spacingM);

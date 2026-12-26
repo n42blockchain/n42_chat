@@ -18,7 +18,6 @@ import '../../blocs/social/social_graph_bloc.dart';
 import '../../blocs/social/social_graph_event.dart';
 import '../../blocs/social/social_graph_state.dart';
 
-import '../../../core/theme/chat_card_decoration.dart';
 
 /// Detail page showing the similarity breakdown between two on-chain addresses.
 ///

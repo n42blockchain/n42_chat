@@ -16,7 +16,6 @@ import '../../widgets/voice_room/participant_grid.dart';
 import '../../widgets/voice_room/voice_room_live_badge.dart';
 import '../../../core/theme/app_dimensions.dart';
 
-import '../../../core/extensions/context_extension.dart';
 
 /// 语音房间内页面
 ///

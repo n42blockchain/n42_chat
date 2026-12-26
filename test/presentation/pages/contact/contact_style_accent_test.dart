@@ -7,7 +7,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:n42_chat/l10n/app_localizations.dart';
 import 'package:n42_chat/src/core/theme/app_colors.dart';
 import 'package:n42_chat/src/core/di/injection.dart';
-import 'package:n42_chat/src/core/theme/app_colors.dart';
 import 'package:n42_chat/src/core/theme/app_dimensions.dart';
 import 'package:n42_chat/src/domain/entities/contact_entity.dart';
 import 'package:n42_chat/src/domain/repositories/contact_repository.dart';
@@ -84,7 +83,7 @@ void main() {
   setUpAll(() => registerFallbackValue(_FakeContactEvent()));
 
   testWidgets(
-    'Contacts list uses Me template cards aligned to the index gutter',
+    'Contacts list white backgrounds and dividers align to the index gutter',
     (tester) async {
       final contacts = _MockContactBloc();
       final groups = _MockGroupBloc();
@@ -111,49 +110,28 @@ void main() {
         ),
       );
 
-      final rightEdge =
-          1080.0 - AppDimensions.spacing - AppDimensions.buttonHeight;
-      final pageContext = tester.element(find.byType(ContactListPage));
-      final cards = tester
-          .widgetList<Container>(find.byType(Container))
-          .map((c) => c.decoration)
-          .whereType<BoxDecoration>()
-          .where(
-            (d) =>
-                d.color ==
-                    AppColors.surfaceOf(
-                      Theme.of(pageContext).brightness == Brightness.dark,
-                    ) &&
-                d.borderRadius ==
-                    BorderRadius.circular(AppDimensions.cardRadius),
+      final rightEdge = 1080.0 - AppDimensions.buttonHeight;
+      final functionMaterial = find
+          .ancestor(
+            of: find.text('Group Chat'),
+            matching: find.byType(Material),
           )
-          .toList();
-      // 2 function entry groups + 1 contact letter group
-      expect(cards, hasLength(3));
-      for (final card in cards) {
-        expect(card.border, isNull);
-        expect(card.boxShadow, isNotNull);
-        expect(card.boxShadow!.single.offset, const Offset(0, 2));
-        expect(card.boxShadow!.single.blurRadius, 8);
-      }
-
-      // 7 primary-tinted 20pt menu icons
-      final primary = AppColors.primaryOf(pageContext);
-      final icons = tester
-          .widgetList<Icon>(find.byType(Icon))
-          .where((i) => i.size == 20 && i.color == primary)
-          .toList();
-      expect(icons, hasLength(7));
-      for (final icon in icons) {
-        expect(icon.color, primary);
-      }
+          .first;
+      final contactMaterial = find
+          .ancestor(of: find.text('Alice'), matching: find.byType(Material))
+          .first;
+      expect(
+        tester.widget<Material>(functionMaterial).color,
+        tester.widget<Material>(contactMaterial).color,
+      );
+      expect(tester.getRect(functionMaterial).right, rightEdge);
+      expect(tester.getRect(contactMaterial).right, rightEdge);
 
       final dividers = find.byType(Divider);
       expect(dividers, findsWidgets);
       for (var i = 0; i < dividers.evaluate().length; i++) {
         expect(tester.getRect(dividers.at(i)).right, rightEdge);
       }
-      expect(tester.takeException(), isNull);
     },
   );
 

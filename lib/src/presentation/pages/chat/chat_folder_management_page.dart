@@ -86,16 +86,6 @@ class ChatFolderManagementPage extends StatelessWidget {
     );
   }
 
-  Widget _buildSectionHeader(BuildContext context, String title) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppDimensions.spacingS),
-      child: Text(
-        title,
-        style: AppTextStyles.bodySmall.copyWith(color: context.textSupporting),
-      ),
-    );
-  }
-
   Widget _buildFolderCard(
     BuildContext context,
     List<ChatFolderEntity> folders, {

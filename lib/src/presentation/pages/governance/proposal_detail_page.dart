@@ -18,7 +18,6 @@ import '../../widgets/governance/vote_progress_bar.dart';
 import 'governance_parts.dart';
 import '../../../core/theme/app_dimensions.dart';
 
-import '../../../core/theme/chat_card_decoration.dart';
 
 /// Page displaying detailed information about a single governance proposal.
 ///

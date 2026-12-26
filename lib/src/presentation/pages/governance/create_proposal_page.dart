@@ -16,7 +16,6 @@ import '../../widgets/common/common_widgets.dart';
 import '../../widgets/community/community_parts.dart';
 import 'governance_parts.dart';
 
-import '../../../core/theme/chat_card_decoration.dart';
 
 /// Page for creating a new governance proposal.
 ///

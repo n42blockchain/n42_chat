@@ -14,7 +14,6 @@ import '../../helpers/bloc_message_helper.dart';
 import '../../widgets/common/common_widgets.dart';
 import '../../widgets/community/community_parts.dart';
 import '../../../core/theme/app_dimensions.dart';
-import '../../widgets/common/common_widgets.dart';
 
 /// 代币门控验证页面
 ///

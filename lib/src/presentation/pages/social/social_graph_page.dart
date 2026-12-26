@@ -18,7 +18,6 @@ import '../../widgets/social/similarity_card.dart';
 import '../../widgets/social/social_graph_visualization.dart';
 import 'user_similarity_page.dart';
 
-import '../../../core/theme/chat_card_decoration.dart';
 
 /// Full-screen page showing the on-chain social graph.
 ///

@@ -15,7 +15,6 @@ import '../../widgets/common/me_style_widgets.dart';
 import '../../widgets/community/community_parts.dart';
 import 'points_parts.dart';
 
-import '../../../core/theme/chat_card_decoration.dart';
 
 /// Redemption store page where users spend points on items.
 ///
