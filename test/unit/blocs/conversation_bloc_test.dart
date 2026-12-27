@@ -42,7 +42,7 @@ void main() {
 
     // Default stub for hidden chats (used by _separateConversations path)
     when(
-      () => mockStorageDataSource.getHiddenChatIds(),
+      () => mockStorageDataSource.getHiddenChatIdsStrict(),
     ).thenAnswer((_) async => <String>{});
   });
 

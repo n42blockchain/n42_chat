@@ -803,6 +803,38 @@ void main() {
   // 8. 隐藏聊天
   // ============================================
   group('Hidden Chats', () {
+    test(
+      'concurrent hides preserve both rooms across store instances',
+      () async {
+        await Future.wait([
+          dataSource.hideChat('!a:test'),
+          PreferencesDataSource().hideChat('!b:test'),
+        ]);
+        expect(await dataSource.getHiddenChatIdsStrict(), {
+          '!a:test',
+          '!b:test',
+        });
+      },
+    );
+
+    test(
+      'a malformed hidden list cannot be overwritten by hide or unhide',
+      () async {
+        SharedPreferences.setMockInitialValues({
+          'n42_chat_hidden_chats': 'bad',
+        });
+        final store = PreferencesDataSource();
+        await expectLater(store.hideChat('!a:test'), throwsFormatException);
+        await expectLater(store.unhideChat('!a:test'), throwsFormatException);
+        expect(
+          (await SharedPreferences.getInstance()).getString(
+            'n42_chat_hidden_chats',
+          ),
+          'bad',
+        );
+      },
+    );
+
     test('should hide a chat', () async {
       await dataSource.hideChat('!room1:server.com');
 

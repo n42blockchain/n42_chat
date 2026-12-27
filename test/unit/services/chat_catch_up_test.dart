@@ -95,6 +95,20 @@ void main() {
       }
     },
   );
+  test('all list filters exclude hidden groups with unread mentions', () {
+    const room = ConversationEntity(
+      id: '!hidden:hs',
+      name: 'Hidden',
+      type: ConversationType.group,
+      unreadCount: 1,
+      highlightCount: 1,
+      isHidden: true,
+    );
+    for (final filter in ConversationFilter.values) {
+      expect(filter.matches(room), isFalse, reason: filter.name);
+    }
+  });
+
   test('mention room filter keeps muted highlights and rejects direct, hidden and invites', () {
     const group = ConversationEntity(
       id: '!r:hs',

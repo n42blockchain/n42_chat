@@ -10,6 +10,12 @@ import 'conversation_event.dart';
 import 'conversation_state.dart';
 import '../../../core/utils/debug_log.dart';
 
+class _StreamRooms extends ConversationsUpdated {
+  final int subscription;
+
+  const _StreamRooms(super.conversations, this.subscription);
+}
+
 /// 会话列表BLoC
 class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
   final IConversationRepository _conversationRepository;
@@ -17,14 +23,19 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
 
   StreamSubscription<List<ConversationEntity>>? _conversationsSubscription;
 
+  int _snapshotRevision = 0;
+  int _readId = 0;
+  int _searchId = 0;
+  int _subscriptionId = 0;
+
   ConversationBloc({
     required IConversationRepository conversationRepository,
     required PreferencesDataSource storageDataSource,
   }) : _conversationRepository = conversationRepository,
        _storageDataSource = storageDataSource,
        super(ConversationState.initial()) {
-    on<LoadConversations>(_onLoadConversations);
-    on<RefreshConversations>(_onRefreshConversations);
+    on<LoadConversations>(_readConversations);
+    on<RefreshConversations>(_readConversations);
     on<SubscribeConversations>(_onSubscribeConversations);
     on<UnsubscribeConversations>(_onUnsubscribeConversations);
     on<SearchConversations>(_onSearchConversations);
@@ -37,78 +48,90 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
     on<CreateGroupChat>(_onCreateGroupChat);
     on<ConversationsUpdated>(_onConversationsUpdated);
     on<SetConversationHidden>(_onSetHidden);
-    on<LoadHiddenConversations>(_onLoadHiddenConversations);
+    on<LoadHiddenConversations>(_readConversations);
     on<ClearNewConversationNavigation>(_onClearNewConversationNavigation);
   }
 
   @override
   Future<void> close() {
+    _subscriptionId++;
     _conversationsSubscription?.cancel();
     return super.close();
   }
 
   /// 加载会话列表
-  Future<void> _onLoadConversations(
-    LoadConversations event,
+  Future<void> _readConversations(
+    ConversationEvent event,
     Emitter<ConversationState> emit,
   ) async {
-    emit(state.copyWith(isLoading: true, clearError: true));
+    final request = ++_readId;
+    final revision = _snapshotRevision;
+    final refresh = event is RefreshConversations;
+    final hidden = event is LoadHiddenConversations;
+    emit(
+      state.copyWith(
+        isLoading: !refresh && !hidden,
+        isLoadingHidden: hidden,
+        isRefreshing: refresh,
+        clearError: true,
+      ),
+    );
 
     try {
-      final conversations = await _conversationRepository.getConversations();
-      final totalUnread = await _conversationRepository.getTotalUnreadCount();
-
-      final (pinned, normal) = _separateConversations(conversations);
-
+      final rooms = await _applyVisibility(
+        await _conversationRepository.getConversations(),
+      );
+      if (request != _readId) return;
+      final next = revision == _snapshotRevision ? _snapshot(rooms) : state;
       emit(
-        state.copyWith(
-          conversations: conversations,
-          pinnedConversations: pinned,
-          normalConversations: normal,
+        next.copyWith(
           isLoading: false,
-          totalUnreadCount: totalUnread,
+          isRefreshing: false,
+          isLoadingHidden: false,
         ),
       );
     } catch (e) {
+      if (request != _readId) return;
+      final prefix = hidden
+          ? 'Failed to load hidden conversations'
+          : refresh
+          ? 'Refresh failed'
+          : 'Failed to load conversations';
       emit(
         state.copyWith(
           isLoading: false,
-          error: 'Failed to load conversations: ${e.toString()}',
+          isRefreshing: false,
+          isLoadingHidden: false,
+          error: revision == _snapshotRevision ? '$prefix: $e' : null,
         ),
       );
     }
   }
 
-  /// 刷新会话列表
-  Future<void> _onRefreshConversations(
-    RefreshConversations event,
-    Emitter<ConversationState> emit,
+  Future<List<ConversationEntity>> _applyVisibility(
+    List<ConversationEntity> rooms,
   ) async {
-    emit(state.copyWith(isRefreshing: true, clearError: true));
+    final ids = await _storageDataSource.getHiddenChatIdsStrict();
+    return [
+      for (final room in rooms)
+        if (ids.contains(room.id)) room.copyWith(isHidden: true) else room,
+    ];
+  }
 
-    try {
-      final conversations = await _conversationRepository.getConversations();
-      final totalUnread = await _conversationRepository.getTotalUnreadCount();
-
-      final (pinned, normal) = _separateConversations(conversations);
-
-      emit(
-        state.copyWith(
-          conversations: conversations,
-          pinnedConversations: pinned,
-          normalConversations: normal,
-          isRefreshing: false,
-          totalUnreadCount: totalUnread,
-        ),
-      );
-    } catch (e) {
-      emit(
-        state.copyWith(
-          isRefreshing: false,
-          error: 'Refresh failed: ${e.toString()}',
-        ),
-      );
-    }
+  // Derive all list sections and the badge from the same room snapshot.
+  ConversationState _snapshot(List<ConversationEntity> rooms) {
+    _snapshotRevision++;
+    final (pinned, normal) = _separateConversations(rooms);
+    return state.copyWith(
+      conversations: rooms,
+      pinnedConversations: pinned,
+      normalConversations: normal,
+      hiddenConversations: rooms.where((c) => c.isHidden).toList(),
+      totalUnreadCount: rooms.fold<int>(
+        0,
+        (sum, room) => sum + room.unreadCount,
+      ),
+    );
   }
 
   /// 订阅会话列表实时更新
@@ -116,15 +139,17 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
     SubscribeConversations event,
     Emitter<ConversationState> emit,
   ) async {
+    final subscription = ++_subscriptionId;
     await _conversationsSubscription?.cancel();
+    if (subscription != _subscriptionId || isClosed) return;
 
     _conversationsSubscription = _conversationRepository
         .watchConversations()
         .listen(
           (conversations) {
             // 防止在 BLoC 关闭后添加事件
-            if (!isClosed) {
-              add(ConversationsUpdated(conversations));
+            if (!isClosed && subscription == _subscriptionId) {
+              add(_StreamRooms(conversations, subscription));
             }
           },
           onError: (Object error) {
@@ -138,31 +163,33 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
     UnsubscribeConversations event,
     Emitter<ConversationState> emit,
   ) async {
-    await _conversationsSubscription?.cancel();
+    _subscriptionId++;
+    _readId++;
+    _searchId++;
+    final previous = _conversationsSubscription;
     _conversationsSubscription = null;
+    await previous?.cancel();
   }
 
   /// 会话列表更新
-  void _onConversationsUpdated(
+  Future<void> _onConversationsUpdated(
     ConversationsUpdated event,
     Emitter<ConversationState> emit,
-  ) {
-    final conversations = event.conversations;
-    final (pinned, normal) = _separateConversations(conversations);
-
-    final totalUnread = conversations.fold<int>(
-      0,
-      (sum, conv) => sum + conv.unreadCount,
-    );
-
-    emit(
-      state.copyWith(
-        conversations: conversations,
-        pinnedConversations: pinned,
-        normalConversations: normal,
-        totalUnreadCount: totalUnread,
-      ),
-    );
+  ) async {
+    bool active() =>
+        event is! _StreamRooms || event.subscription == _subscriptionId;
+    if (!active()) return;
+    final revision = ++_snapshotRevision;
+    try {
+      final rooms = await _applyVisibility(event.conversations);
+      if (active() && revision == _snapshotRevision) {
+        emit(_snapshot(rooms));
+      }
+    } catch (_) {
+      if (active() && revision == _snapshotRevision) {
+        emit(state.copyWith(error: 'Failed to load conversation visibility'));
+      }
+    }
   }
 
   /// 搜索会话
@@ -170,6 +197,7 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
     SearchConversations event,
     Emitter<ConversationState> emit,
   ) async {
+    final request = ++_searchId;
     final query = event.query.trim();
 
     if (query.isEmpty) {
@@ -183,18 +211,32 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
       return;
     }
 
-    emit(state.copyWith(isSearching: true, searchQuery: query));
+    emit(
+      state.copyWith(
+        isSearching: true,
+        searchQuery: query,
+        clearFilteredConversations: true,
+      ),
+    );
 
     try {
       final results = await _conversationRepository.searchConversations(query);
-      emit(state.copyWith(filteredConversations: results));
+      final rooms = await _applyVisibility(results);
+      if (request != _searchId) return;
+      emit(
+        state.copyWith(
+          filteredConversations: rooms.where((c) => !c.isHidden).toList(),
+        ),
+      );
     } catch (e) {
+      if (request != _searchId) return;
       emit(state.copyWith(error: 'Search failed: ${e.toString()}'));
     }
   }
 
   /// 清除搜索
   void _onClearSearch(ClearSearch event, Emitter<ConversationState> emit) {
+    _searchId++;
     emit(
       state.copyWith(
         isSearching: false,
@@ -220,15 +262,7 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
         return conv;
       }).toList();
 
-      final (pinned, normal) = _separateConversations(updatedConversations);
-
-      emit(
-        state.copyWith(
-          conversations: updatedConversations,
-          pinnedConversations: pinned,
-          normalConversations: normal,
-        ),
-      );
+      emit(_snapshot(updatedConversations));
     } catch (e) {
       emit(state.copyWith(error: 'Setting failed: ${e.toString()}'));
     }
@@ -253,15 +287,7 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
         return conv;
       }).toList();
 
-      final (pinned, normal) = _separateConversations(updatedConversations);
-
-      emit(
-        state.copyWith(
-          conversations: updatedConversations,
-          pinnedConversations: pinned,
-          normalConversations: normal,
-        ),
-      );
+      emit(_snapshot(updatedConversations));
     } catch (e) {
       emit(state.copyWith(error: 'Setting failed: ${e.toString()}'));
     }
@@ -273,7 +299,21 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
     Emitter<ConversationState> emit,
   ) async {
     try {
+      final before = state.conversations
+          .where((c) => c.id == event.conversationId)
+          .firstOrNull;
       await _conversationRepository.markAsRead(event.conversationId);
+      final current = state.conversations
+          .where((c) => c.id == event.conversationId)
+          .firstOrNull;
+      if (current == null ||
+          before == null ||
+          current.lastMessageTime != before.lastMessageTime ||
+          current.lastMessage != before.lastMessage ||
+          current.unreadCount != before.unreadCount ||
+          current.highlightCount != before.highlightCount) {
+        return;
+      }
 
       // 乐观更新本地状态
       final updatedConversations = state.conversations.map((conv) {
@@ -283,17 +323,7 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
         return conv;
       }).toList();
 
-      final totalUnread = updatedConversations.fold<int>(
-        0,
-        (sum, conv) => sum + conv.unreadCount,
-      );
-
-      emit(
-        state.copyWith(
-          conversations: updatedConversations,
-          totalUnreadCount: totalUnread,
-        ),
-      );
+      emit(_snapshot(updatedConversations));
     } catch (e) {
       emit(state.copyWith(error: 'Mark as read failed: ${e.toString()}'));
     }
@@ -312,15 +342,7 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
           .where((conv) => conv.id != event.conversationId)
           .toList();
 
-      final (pinned, normal) = _separateConversations(updatedConversations);
-
-      emit(
-        state.copyWith(
-          conversations: updatedConversations,
-          pinnedConversations: pinned,
-          normalConversations: normal,
-        ),
-      );
+      emit(_snapshot(updatedConversations));
     } catch (e) {
       emit(state.copyWith(error: 'Delete failed: ${e.toString()}'));
     }
@@ -340,20 +362,9 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
         state.conversations,
         conversation,
       );
-      final (pinned, normal) = _separateConversations(updatedConversations);
-      final totalUnread = updatedConversations.fold<int>(
-        0,
-        (sum, conv) => sum + conv.unreadCount,
-      );
-
       emit(
-        state.copyWith(
-          conversations: updatedConversations,
-          pinnedConversations: pinned,
-          normalConversations: normal,
-          totalUnreadCount: totalUnread,
-          newConversationId: conversation.id,
-        ),
+        _snapshot(updatedConversations)
+            .copyWith(newConversationId: conversation.id),
       );
 
       // 触发刷新
@@ -380,20 +391,9 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
         state.conversations,
         conversation,
       );
-      final (pinned, normal) = _separateConversations(updatedConversations);
-      final totalUnread = updatedConversations.fold<int>(
-        0,
-        (sum, conv) => sum + conv.unreadCount,
-      );
-
       emit(
-        state.copyWith(
-          conversations: updatedConversations,
-          pinnedConversations: pinned,
-          normalConversations: normal,
-          totalUnreadCount: totalUnread,
-          newConversationId: conversation.id,
-        ),
+        _snapshot(updatedConversations)
+            .copyWith(newConversationId: conversation.id),
       );
 
       // 触发刷新
@@ -479,6 +479,22 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
         await _storageDataSource.unhideChat(event.conversationId);
       }
 
+      // 更新会话的隐藏状态
+      final updatedConversations = state.conversations.map((conv) {
+        if (conv.id == event.conversationId) {
+          return conv.copyWith(isHidden: event.hidden);
+        }
+        return conv;
+      }).toList();
+
+      final filtered = state.filteredConversations;
+      emit(
+        _snapshot(updatedConversations).copyWith(
+          filteredConversations: event.hidden
+              ? filtered?.where((c) => c.id != event.conversationId).toList()
+              : filtered,
+        ),
+      );
       // Mute the room server-side as well, not just in local preferences.
       // The client-side notification filter only runs when Dart is awake; on
       // iOS the pusher is registered without event_id_only so the push gateway
@@ -488,88 +504,8 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
       // Unhiding restores the room's own mute preference rather than blindly
       // unmuting a conversation the user had muted themselves.
       await _applyHiddenPushRule(event.conversationId, hidden: event.hidden);
-
-      // 更新会话的隐藏状态
-      final updatedConversations = state.conversations.map((conv) {
-        if (conv.id == event.conversationId) {
-          return conv.copyWith(isHidden: event.hidden);
-        }
-        return conv;
-      }).toList();
-
-      final (pinned, normal) = _separateConversations(updatedConversations);
-
-      // 如果是取消隐藏，需要从隐藏列表中移除
-      List<ConversationEntity> updatedHidden = state.hiddenConversations;
-      if (!event.hidden) {
-        updatedHidden = state.hiddenConversations
-            .where((c) => c.id != event.conversationId)
-            .toList();
-      } else {
-        // 如果是隐藏，需要添加到隐藏列表
-        final conversation = updatedConversations.firstWhere(
-          (c) => c.id == event.conversationId,
-          orElse: () => throw StateError('Conversation not found'),
-        );
-        updatedHidden = [...state.hiddenConversations, conversation];
-      }
-
-      emit(
-        state.copyWith(
-          conversations: updatedConversations,
-          pinnedConversations: pinned,
-          normalConversations: normal,
-          hiddenConversations: updatedHidden,
-        ),
-      );
     } catch (e) {
       emit(state.copyWith(error: 'Hide failed: ${e.toString()}'));
-    }
-  }
-
-  /// 加载隐藏的会话列表
-  Future<void> _onLoadHiddenConversations(
-    LoadHiddenConversations event,
-    Emitter<ConversationState> emit,
-  ) async {
-    emit(state.copyWith(isLoadingHidden: true));
-
-    try {
-      final hiddenIds = await _storageDataSource.getHiddenChatIds();
-      final allConversations = await _conversationRepository.getConversations();
-
-      // 过滤出隐藏的会话
-      final hiddenConversations = allConversations
-          .where((c) => hiddenIds.contains(c.id))
-          .map((c) => c.copyWith(isHidden: true))
-          .toList();
-
-      // 更新所有会话的隐藏状态
-      final updatedConversations = allConversations.map((c) {
-        if (hiddenIds.contains(c.id)) {
-          return c.copyWith(isHidden: true);
-        }
-        return c;
-      }).toList();
-
-      final (pinned, normal) = _separateConversations(updatedConversations);
-
-      emit(
-        state.copyWith(
-          conversations: updatedConversations,
-          pinnedConversations: pinned,
-          normalConversations: normal,
-          hiddenConversations: hiddenConversations,
-          isLoadingHidden: false,
-        ),
-      );
-    } catch (e) {
-      emit(
-        state.copyWith(
-          isLoadingHidden: false,
-          error: 'Failed to load hidden conversations: ${e.toString()}',
-        ),
-      );
     }
   }
 

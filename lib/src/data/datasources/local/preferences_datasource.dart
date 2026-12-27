@@ -1415,6 +1415,11 @@ class PreferencesDataSource {
   /// this state cannot be read. Regular UI callers can continue using
   /// [getHiddenChatIds], which preserves the historical empty-set fallback.
   Future<Set<String>> getHiddenChatIdsStrict() async {
+    await _hiddenWrites;
+    return _readHiddenIds();
+  }
+
+  Future<Set<String>> _readHiddenIds() async {
     final p = await prefs;
     final data = p.getString(_keyHiddenChats);
     if (data == null) return {};
@@ -1473,30 +1478,27 @@ class PreferencesDataSource {
     return decoded.map((key, value) => MapEntry('$key', value == true));
   }
 
-  /// 隐藏聊天
-  Future<void> hideChat(String roomId) async {
-    try {
-      final ids = await getHiddenChatIds();
-      ids.add(roomId);
-      final p = await prefs;
-      await p.setString(_keyHiddenChats, jsonEncode(ids.toList()));
-      prefsLog('Chat hidden - $roomId');
-    } catch (e) {
-      prefsLog('Failed to hide chat - $e');
-    }
-  }
+  // The preference is shared across store instances within this isolate.
+  static Future<void> _hiddenWrites = Future<void>.value();
 
-  /// 取消隐藏聊天
-  Future<void> unhideChat(String roomId) async {
-    try {
-      final ids = await getHiddenChatIds();
-      ids.remove(roomId);
-      final p = await prefs;
-      await p.setString(_keyHiddenChats, jsonEncode(ids.toList()));
-      prefsLog('Chat unhidden - $roomId');
-    } catch (e) {
-      prefsLog('Failed to unhide chat - $e');
-    }
+  Future<void> hideChat(String roomId) => _setHidden(roomId, true);
+
+  Future<void> unhideChat(String roomId) => _setHidden(roomId, false);
+
+  Future<void> _setHidden(String roomId, bool hidden) {
+    final result = _hiddenWrites.then((_) async {
+      final ids = await _readHiddenIds();
+      final changed = hidden ? ids.add(roomId) : ids.remove(roomId);
+      if (!changed) return;
+      await saveStringPreference(
+        await prefs,
+        _keyHiddenChats,
+        jsonEncode(ids.toList()),
+      );
+    });
+    // Report the failure to this caller without blocking subsequent writes.
+    _hiddenWrites = result.catchError((Object _) {});
+    return result;
   }
 
   /// 检查聊天是否被隐藏
