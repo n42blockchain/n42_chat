@@ -80,4 +80,86 @@ void main() {
       );
     }
   }
+  group('snapshot ordering', () {
+    const room = ConversationEntity(
+      id: '!r:test',
+      name: 'room',
+      unreadCount: 3,
+    );
+    late MockConversationRepository repo;
+    late ConversationBloc bloc;
+    setUp(() {
+      repo = MockConversationRepository();
+      bloc = ConversationBloc(
+        conversationRepository: repo,
+        storageDataSource: MockStorageDataSource(),
+      );
+      when(() => repo.getTotalUnreadCount()).thenAnswer((_) async => 7);
+    });
+    tearDown(() => bloc.close());
+
+    test(
+      'overlapping refreshes keep the newest snapshot and its count',
+      () async {
+        final old = Completer<List<ConversationEntity>>();
+        var reads = 0;
+        when(() => repo.getConversations())
+            .thenAnswer((_) async => ++reads == 1 ? old.future : [room]);
+        bloc.add(const RefreshConversations());
+        await bloc.stream.firstWhere((s) => s.isRefreshing);
+        bloc.add(const RefreshConversations());
+        await bloc.stream.firstWhere((s) => !s.isRefreshing);
+        old.complete([]);
+        await Future<void>.delayed(Duration.zero);
+        expect(bloc.state.conversations, [room]);
+        expect(bloc.state.totalUnreadCount, 3);
+      },
+    );
+
+    for (final delete in [true, false]) {
+      test(
+        'pending refresh cannot undo ${delete ? "delete" : "mark read"}',
+        () async {
+          bloc.add(const ConversationsUpdated([room]));
+          await bloc.stream.first;
+          final old = Completer<List<ConversationEntity>>();
+          when(() => repo.getConversations()).thenAnswer((_) => old.future);
+          when(() => repo.deleteConversation(room.id)).thenAnswer((_) async {});
+          when(() => repo.markAsRead(room.id)).thenAnswer((_) async {});
+          bloc.add(const RefreshConversations());
+          await bloc.stream.firstWhere((s) => s.isRefreshing);
+          bloc.add(
+            delete
+                ? DeleteConversation(room.id)
+                : MarkConversationAsRead(room.id),
+          );
+          final changed = await bloc.stream.first;
+          old.complete([room]);
+          await Future<void>.delayed(Duration.zero);
+          expect(changed.totalUnreadCount, 0);
+          expect(changed.normalConversations, changed.conversations);
+          expect(bloc.state.conversations, changed.conversations);
+          expect(bloc.state.isRefreshing, isFalse);
+        },
+      );
+    }
+
+    test('a late read acknowledgment preserves a newer unread event', () async {
+      final ack = Completer<void>();
+      final started = Completer<void>();
+      when(() => repo.markAsRead(room.id)).thenAnswer((_) {
+        started.complete();
+        return ack.future;
+      });
+      bloc.add(const ConversationsUpdated([room]));
+      await bloc.stream.first;
+      bloc.add(MarkConversationAsRead(room.id));
+      await started.future;
+      bloc.add(ConversationsUpdated([room.copyWith(unreadCount: 4)]));
+      await bloc.stream.first;
+      ack.complete();
+      await Future<void>.delayed(Duration.zero);
+      expect(bloc.state.totalUnreadCount, 4);
+    });
+  });
 }
