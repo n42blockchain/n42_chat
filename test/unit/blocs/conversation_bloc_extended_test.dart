@@ -38,7 +38,7 @@ void main() {
     mockPrefs = _MockPrefs();
     // Default: no hidden chats
     when(
-      () => mockPrefs.getHiddenChatIds(),
+      () => mockPrefs.getHiddenChatIdsStrict(),
     ).thenAnswer((_) async => <String>{});
   });
 
@@ -61,7 +61,7 @@ void main() {
           () => mockRepo.watchConversations(),
         ).thenAnswer((_) => controller.stream);
         when(
-          () => mockPrefs.getHiddenChatIds(),
+          () => mockPrefs.getHiddenChatIdsStrict(),
         ).thenAnswer((_) async => <String>{});
 
         final bloc = buildBloc();
@@ -285,7 +285,7 @@ void main() {
       build: buildBloc,
       setUp: () {
         when(
-          () => mockPrefs.getHiddenChatIds(),
+          () => mockPrefs.getHiddenChatIdsStrict(),
         ).thenAnswer((_) async => {'!h:s'});
         when(
           () => mockRepo.getConversations(),
@@ -313,7 +313,7 @@ void main() {
       build: buildBloc,
       setUp: () {
         when(
-          () => mockPrefs.getHiddenChatIds(),
+          () => mockPrefs.getHiddenChatIdsStrict(),
         ).thenAnswer((_) async => {'!h:s'});
         when(
           () => mockRepo.getConversations(),

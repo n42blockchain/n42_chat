@@ -19,6 +19,7 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
 
   int _snapshotRevision = 0;
   int _readId = 0;
+  int _searchId = 0;
 
   ConversationBloc({
     required IConversationRepository conversationRepository,
@@ -40,7 +41,7 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
     on<CreateGroupChat>(_onCreateGroupChat);
     on<ConversationsUpdated>(_onConversationsUpdated);
     on<SetConversationHidden>(_onSetHidden);
-    on<LoadHiddenConversations>(_onLoadHiddenConversations);
+    on<LoadHiddenConversations>(_readConversations);
     on<ClearNewConversationNavigation>(_onClearNewConversationNavigation);
   }
 
@@ -58,32 +59,55 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
     final request = ++_readId;
     final revision = _snapshotRevision;
     final refresh = event is RefreshConversations;
+    final hidden = event is LoadHiddenConversations;
     emit(
       state.copyWith(
-        isLoading: !refresh,
+        isLoading: !refresh && !hidden,
+        isLoadingHidden: hidden,
         isRefreshing: refresh,
         clearError: true,
       ),
     );
 
     try {
-      final rooms = await _conversationRepository.getConversations();
+      final rooms = await _applyVisibility(
+        await _conversationRepository.getConversations(),
+      );
       if (request != _readId) return;
       final next = revision == _snapshotRevision ? _snapshot(rooms) : state;
-      emit(next.copyWith(isLoading: false, isRefreshing: false));
+      emit(
+        next.copyWith(
+          isLoading: false,
+          isRefreshing: false,
+          isLoadingHidden: false,
+        ),
+      );
     } catch (e) {
       if (request != _readId) return;
-      final prefix = refresh
+      final prefix = hidden
+          ? 'Failed to load hidden conversations'
+          : refresh
           ? 'Refresh failed'
           : 'Failed to load conversations';
       emit(
         state.copyWith(
           isLoading: false,
           isRefreshing: false,
+          isLoadingHidden: false,
           error: revision == _snapshotRevision ? '$prefix: $e' : null,
         ),
       );
     }
+  }
+
+  Future<List<ConversationEntity>> _applyVisibility(
+    List<ConversationEntity> rooms,
+  ) async {
+    final ids = await _storageDataSource.getHiddenChatIdsStrict();
+    return [
+      for (final room in rooms)
+        if (ids.contains(room.id)) room.copyWith(isHidden: true) else room,
+    ];
   }
 
   // Derive all list sections and the badge from the same room snapshot.
@@ -134,11 +158,19 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
   }
 
   /// 会话列表更新
-  void _onConversationsUpdated(
+  Future<void> _onConversationsUpdated(
     ConversationsUpdated event,
     Emitter<ConversationState> emit,
-  ) {
-    emit(_snapshot(event.conversations));
+  ) async {
+    final revision = ++_snapshotRevision;
+    try {
+      final rooms = await _applyVisibility(event.conversations);
+      if (revision == _snapshotRevision) emit(_snapshot(rooms));
+    } catch (_) {
+      if (revision == _snapshotRevision) {
+        emit(state.copyWith(error: 'Failed to load conversation visibility'));
+      }
+    }
   }
 
   /// 搜索会话
@@ -146,6 +178,7 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
     SearchConversations event,
     Emitter<ConversationState> emit,
   ) async {
+    final request = ++_searchId;
     final query = event.query.trim();
 
     if (query.isEmpty) {
@@ -159,18 +192,32 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
       return;
     }
 
-    emit(state.copyWith(isSearching: true, searchQuery: query));
+    emit(
+      state.copyWith(
+        isSearching: true,
+        searchQuery: query,
+        clearFilteredConversations: true,
+      ),
+    );
 
     try {
       final results = await _conversationRepository.searchConversations(query);
-      emit(state.copyWith(filteredConversations: results));
+      final rooms = await _applyVisibility(results);
+      if (request != _searchId) return;
+      emit(
+        state.copyWith(
+          filteredConversations: rooms.where((c) => !c.isHidden).toList(),
+        ),
+      );
     } catch (e) {
+      if (request != _searchId) return;
       emit(state.copyWith(error: 'Search failed: ${e.toString()}'));
     }
   }
 
   /// 清除搜索
   void _onClearSearch(ClearSearch event, Emitter<ConversationState> emit) {
+    _searchId++;
     emit(
       state.copyWith(
         isSearching: false,
@@ -413,6 +460,22 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
         await _storageDataSource.unhideChat(event.conversationId);
       }
 
+      // 更新会话的隐藏状态
+      final updatedConversations = state.conversations.map((conv) {
+        if (conv.id == event.conversationId) {
+          return conv.copyWith(isHidden: event.hidden);
+        }
+        return conv;
+      }).toList();
+
+      final filtered = state.filteredConversations;
+      emit(
+        _snapshot(updatedConversations).copyWith(
+          filteredConversations: event.hidden
+              ? filtered?.where((c) => c.id != event.conversationId).toList()
+              : filtered,
+        ),
+      );
       // Mute the room server-side as well, not just in local preferences.
       // The client-side notification filter only runs when Dart is awake; on
       // iOS the pusher is registered without event_id_only so the push gateway
@@ -422,64 +485,8 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
       // Unhiding restores the room's own mute preference rather than blindly
       // unmuting a conversation the user had muted themselves.
       await _applyHiddenPushRule(event.conversationId, hidden: event.hidden);
-
-      // 更新会话的隐藏状态
-      final updatedConversations = state.conversations.map((conv) {
-        if (conv.id == event.conversationId) {
-          return conv.copyWith(isHidden: event.hidden);
-        }
-        return conv;
-      }).toList();
-
-      emit(_snapshot(updatedConversations));
     } catch (e) {
       emit(state.copyWith(error: 'Hide failed: ${e.toString()}'));
-    }
-  }
-
-  /// 加载隐藏的会话列表
-  Future<void> _onLoadHiddenConversations(
-    LoadHiddenConversations event,
-    Emitter<ConversationState> emit,
-  ) async {
-    emit(state.copyWith(isLoadingHidden: true));
-
-    try {
-      final hiddenIds = await _storageDataSource.getHiddenChatIds();
-      final allConversations = await _conversationRepository.getConversations();
-
-      // 过滤出隐藏的会话
-      final hiddenConversations = allConversations
-          .where((c) => hiddenIds.contains(c.id))
-          .map((c) => c.copyWith(isHidden: true))
-          .toList();
-
-      // 更新所有会话的隐藏状态
-      final updatedConversations = allConversations.map((c) {
-        if (hiddenIds.contains(c.id)) {
-          return c.copyWith(isHidden: true);
-        }
-        return c;
-      }).toList();
-
-      final (pinned, normal) = _separateConversations(updatedConversations);
-
-      emit(
-        state.copyWith(
-          conversations: updatedConversations,
-          pinnedConversations: pinned,
-          normalConversations: normal,
-          hiddenConversations: hiddenConversations,
-          isLoadingHidden: false,
-        ),
-      );
-    } catch (e) {
-      emit(
-        state.copyWith(
-          isLoadingHidden: false,
-          error: 'Failed to load hidden conversations: ${e.toString()}',
-        ),
-      );
     }
   }
 

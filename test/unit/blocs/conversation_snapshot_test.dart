@@ -11,7 +11,11 @@ import 'package:n42_chat/src/presentation/blocs/conversation/conversation_event.
 class MockConversationRepository extends Mock
     implements IConversationRepository {}
 
-class MockStorageDataSource extends Mock implements PreferencesDataSource {}
+class MockStorageDataSource extends Mock implements PreferencesDataSource {
+  MockStorageDataSource() {
+    when(() => getHiddenChatIdsStrict()).thenAnswer((_) async => <String>{});
+  }
+}
 
 void main() {
   for (final refresh in [false, true]) {
@@ -161,5 +165,57 @@ void main() {
       await Future<void>.delayed(Duration.zero);
       expect(bloc.state.totalUnreadCount, 4);
     });
+  });
+  group('hidden room snapshots', () {
+    const room = ConversationEntity(id: '!private:test', name: 'hidden');
+    late MockConversationRepository repo;
+    late MockStorageDataSource prefs;
+    late ConversationBloc bloc;
+    setUp(() {
+      repo = MockConversationRepository();
+      prefs = MockStorageDataSource();
+      when(() => prefs.getHiddenChatIdsStrict())
+          .thenAnswer((_) async => {room.id});
+      when(() => repo.getConversations()).thenAnswer((_) async => [room]);
+      when(() => repo.searchConversations('hidden'))
+          .thenAnswer((_) async => [room]);
+      bloc = ConversationBloc(
+        conversationRepository: repo,
+        storageDataSource: prefs,
+      );
+    });
+    tearDown(() => bloc.close());
+    for (final event in const <ConversationEvent>[
+      LoadConversations(),
+      RefreshConversations(),
+      ConversationsUpdated([room]),
+    ]) {
+      test('keeps hidden rooms out of ${event.runtimeType}', () async {
+        bloc.add(event);
+        final s = await bloc.stream.firstWhere(
+          (s) => s.conversations.isNotEmpty,
+        );
+        expect(s.normalConversations, isEmpty);
+        expect(s.hiddenConversations.single.id, room.id);
+      });
+    }
+    test('search excludes hidden rooms', () async {
+      bloc.add(const SearchConversations('hidden'));
+      final s = await bloc.stream.firstWhere(
+        (s) => s.filteredConversations != null,
+      );
+      expect(s.filteredConversations, isEmpty);
+    });
+    test(
+      'unreadable visibility settings never publish unfiltered data',
+      () async {
+        when(() => prefs.getHiddenChatIdsStrict())
+            .thenThrow(const FormatException('invalid'));
+        bloc.add(const LoadConversations());
+        final s = await bloc.stream.firstWhere((s) => !s.isLoading);
+        expect(s.conversations, isEmpty);
+        expect(s.error, isNotNull);
+      },
+    );
   });
 }
