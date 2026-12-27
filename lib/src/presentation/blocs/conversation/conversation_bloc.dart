@@ -10,6 +10,12 @@ import 'conversation_event.dart';
 import 'conversation_state.dart';
 import '../../../core/utils/debug_log.dart';
 
+class _StreamRooms extends ConversationsUpdated {
+  final int subscription;
+
+  const _StreamRooms(super.conversations, this.subscription);
+}
+
 /// 会话列表BLoC
 class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
   final IConversationRepository _conversationRepository;
@@ -20,6 +26,7 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
   int _snapshotRevision = 0;
   int _readId = 0;
   int _searchId = 0;
+  int _subscriptionId = 0;
 
   ConversationBloc({
     required IConversationRepository conversationRepository,
@@ -47,6 +54,7 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
 
   @override
   Future<void> close() {
+    _subscriptionId++;
     _conversationsSubscription?.cancel();
     return super.close();
   }
@@ -131,15 +139,17 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
     SubscribeConversations event,
     Emitter<ConversationState> emit,
   ) async {
+    final subscription = ++_subscriptionId;
     await _conversationsSubscription?.cancel();
+    if (subscription != _subscriptionId || isClosed) return;
 
     _conversationsSubscription = _conversationRepository
         .watchConversations()
         .listen(
           (conversations) {
             // 防止在 BLoC 关闭后添加事件
-            if (!isClosed) {
-              add(ConversationsUpdated(conversations));
+            if (!isClosed && subscription == _subscriptionId) {
+              add(_StreamRooms(conversations, subscription));
             }
           },
           onError: (Object error) {
@@ -153,8 +163,12 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
     UnsubscribeConversations event,
     Emitter<ConversationState> emit,
   ) async {
-    await _conversationsSubscription?.cancel();
+    _subscriptionId++;
+    _readId++;
+    _searchId++;
+    final previous = _conversationsSubscription;
     _conversationsSubscription = null;
+    await previous?.cancel();
   }
 
   /// 会话列表更新
@@ -162,12 +176,17 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
     ConversationsUpdated event,
     Emitter<ConversationState> emit,
   ) async {
+    bool active() =>
+        event is! _StreamRooms || event.subscription == _subscriptionId;
+    if (!active()) return;
     final revision = ++_snapshotRevision;
     try {
       final rooms = await _applyVisibility(event.conversations);
-      if (revision == _snapshotRevision) emit(_snapshot(rooms));
+      if (active() && revision == _snapshotRevision) {
+        emit(_snapshot(rooms));
+      }
     } catch (_) {
-      if (revision == _snapshotRevision) {
+      if (active() && revision == _snapshotRevision) {
         emit(state.copyWith(error: 'Failed to load conversation visibility'));
       }
     }

@@ -218,4 +218,38 @@ void main() {
       },
     );
   });
+  test(
+    'unsubscribe drops pending stream work before a new subscription',
+    () async {
+      final repo = MockConversationRepository();
+      final prefs = MockStorageDataSource();
+      final live = StreamController<List<ConversationEntity>>();
+      final started = Completer<void>();
+      final ready = Completer<void>();
+      final cancelled = Completer<void>();
+      final hidden = Completer<Set<String>>();
+      live.onListen = () => ready.complete();
+      live.onCancel = () => cancelled.complete();
+      when(() => repo.watchConversations()).thenAnswer((_) => live.stream);
+      when(() => prefs.getHiddenChatIdsStrict()).thenAnswer((_) {
+        started.complete();
+        return hidden.future;
+      });
+      final bloc = ConversationBloc(
+        conversationRepository: repo,
+        storageDataSource: prefs,
+      );
+      addTearDown(bloc.close);
+      addTearDown(live.close);
+      bloc.add(const SubscribeConversations());
+      await ready.future;
+      live.add([const ConversationEntity(id: '!old:test', name: 'old')]);
+      await started.future;
+      bloc.add(const UnsubscribeConversations());
+      await cancelled.future;
+      hidden.complete({});
+      await Future<void>.delayed(Duration.zero);
+      expect(bloc.state.conversations, isEmpty);
+    },
+  );
 }
