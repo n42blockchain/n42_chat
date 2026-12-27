@@ -6,14 +6,15 @@ enum ConversationFilter {
   groups,
   mentions;
 
-  bool matches(ConversationEntity conversation) => switch (this) {
-    all => true,
-    unread => conversation.unreadCount > 0,
-    groups => conversation.isGroup,
-    mentions =>
-      conversation.isGroup &&
-          !conversation.isInvite &&
-          !conversation.isHidden &&
-          conversation.highlightCount > 0,
-  };
+  bool matches(ConversationEntity conversation) =>
+      !conversation.isHidden &&
+      switch (this) {
+        all => true,
+        unread => conversation.unreadCount > 0,
+        groups => conversation.isGroup,
+        mentions =>
+          conversation.isGroup &&
+              !conversation.isInvite &&
+              conversation.highlightCount > 0,
+      };
 }
