@@ -17,6 +17,8 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
 
   StreamSubscription<List<ConversationEntity>>? _conversationsSubscription;
 
+  int _liveRevision = 0;
+
   ConversationBloc({
     required IConversationRepository conversationRepository,
     required PreferencesDataSource storageDataSource,
@@ -52,12 +54,17 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
     LoadConversations event,
     Emitter<ConversationState> emit,
   ) async {
+    final revision = _liveRevision;
     emit(state.copyWith(isLoading: true, clearError: true));
 
     try {
       final conversations = await _conversationRepository.getConversations();
       final totalUnread = await _conversationRepository.getTotalUnreadCount();
 
+      if (revision != _liveRevision) {
+        emit(state.copyWith(isLoading: false));
+        return;
+      }
       final (pinned, normal) = _separateConversations(conversations);
 
       emit(
@@ -70,6 +77,10 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
         ),
       );
     } catch (e) {
+      if (revision != _liveRevision) {
+        emit(state.copyWith(isLoading: false));
+        return;
+      }
       emit(
         state.copyWith(
           isLoading: false,
@@ -84,12 +95,17 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
     RefreshConversations event,
     Emitter<ConversationState> emit,
   ) async {
+    final revision = _liveRevision;
     emit(state.copyWith(isRefreshing: true, clearError: true));
 
     try {
       final conversations = await _conversationRepository.getConversations();
       final totalUnread = await _conversationRepository.getTotalUnreadCount();
 
+      if (revision != _liveRevision) {
+        emit(state.copyWith(isRefreshing: false));
+        return;
+      }
       final (pinned, normal) = _separateConversations(conversations);
 
       emit(
@@ -102,6 +118,10 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
         ),
       );
     } catch (e) {
+      if (revision != _liveRevision) {
+        emit(state.copyWith(isRefreshing: false));
+        return;
+      }
       emit(
         state.copyWith(
           isRefreshing: false,
@@ -147,6 +167,7 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
     ConversationsUpdated event,
     Emitter<ConversationState> emit,
   ) {
+    _liveRevision++;
     final conversations = event.conversations;
     final (pinned, normal) = _separateConversations(conversations);
 
