@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:n42_chat/l10n/app_localizations.dart';
+import 'package:n42_chat/l10n/chat_localizations.dart';
 import 'package:n42_chat/src/presentation/widgets/chat/transfer_message_widget.dart';
 
 void main() {
@@ -13,7 +13,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         locale: Locale(language),
-        localizationsDelegates: S.localizationsDelegates,
+        localizationsDelegates: chatLocalizationDelegates,
         supportedLocales: S.supportedLocales,
         theme: dark ? ThemeData.dark() : ThemeData.light(),
         home: Scaffold(body: Center(child: card)),

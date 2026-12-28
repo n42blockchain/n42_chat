@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
-import 'package:n42_chat/l10n/app_localizations.dart';
+import 'package:n42_chat/l10n/chat_localizations.dart';
 import 'package:n42_chat/src/core/services/gif_service.dart';
 import 'package:n42_chat/src/core/services/giphy_service.dart';
 import 'package:n42_chat/src/domain/entities/sticker_pack_entity.dart';
@@ -80,7 +80,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         locale: Locale(locale),
-        localizationsDelegates: S.localizationsDelegates,
+        localizationsDelegates: chatLocalizationDelegates,
         supportedLocales: S.supportedLocales,
         home: MediaQuery(
           data: MediaQueryData(
