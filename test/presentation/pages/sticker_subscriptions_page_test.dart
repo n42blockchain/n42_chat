@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:n42_chat/l10n/app_localizations.dart';
+import 'package:n42_chat/l10n/chat_localizations.dart';
 import 'package:n42_chat/src/domain/entities/sticker_pack_subscription.dart';
 import 'package:n42_chat/src/domain/repositories/auth_repository.dart';
 import 'package:n42_chat/src/domain/repositories/sticker_repository.dart';
@@ -66,7 +66,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         locale: locale,
-        localizationsDelegates: S.localizationsDelegates,
+        localizationsDelegates: chatLocalizationDelegates,
         supportedLocales: S.supportedLocales,
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context)

@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:n42_chat/l10n/app_localizations.dart';
+import 'package:n42_chat/l10n/chat_localizations.dart';
 import 'package:n42_chat/src/core/services/ai_sticker_service.dart';
 import 'package:n42_chat/src/presentation/pages/sticker/sticker_store_page.dart';
 import 'package:n42_chat/src/domain/entities/sticker_pack_entity.dart';
@@ -90,7 +90,7 @@ void main() {
       MaterialApp(
         navigatorKey: navigator,
         locale: locale,
-        localizationsDelegates: S.localizationsDelegates,
+        localizationsDelegates: chatLocalizationDelegates,
         supportedLocales: S.supportedLocales,
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context)
@@ -221,7 +221,7 @@ void main() {
       when(() => repository.getStorePacks()).thenAnswer((_) async => []);
       await tester.pumpWidget(
         const MaterialApp(
-          localizationsDelegates: S.localizationsDelegates,
+          localizationsDelegates: chatLocalizationDelegates,
           supportedLocales: S.supportedLocales,
           locale: Locale('en'),
           home: StickerStorePage(),
@@ -256,7 +256,7 @@ void main() {
       when(() => repository.getStorePacks()).thenAnswer((_) async => []);
       await tester.pumpWidget(
         const MaterialApp(
-          localizationsDelegates: S.localizationsDelegates,
+          localizationsDelegates: chatLocalizationDelegates,
           supportedLocales: S.supportedLocales,
           locale: Locale('en'),
           home: StickerStorePage(),

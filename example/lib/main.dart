@@ -5,7 +5,7 @@ import 'package:n42_chat/n42_chat.dart';
 import 'server_test_page.dart';
 
 // 导入本地化支持
-import 'package:n42_chat/l10n/app_localizations.dart';
+import 'package:n42_chat/l10n/chat_localizations.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -77,7 +77,7 @@ class _N42ChatExampleAppState extends State<N42ChatExampleApp> {
       themeMode: ThemeMode.system,
       // 国际化配置
       locale: _locale,
-      localizationsDelegates: S.localizationsDelegates,
+      localizationsDelegates: chatLocalizationDelegates,
       supportedLocales: S.supportedLocales,
       home: const MainScreen(),
     );

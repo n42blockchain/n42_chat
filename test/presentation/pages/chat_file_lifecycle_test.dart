@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:n42_chat/l10n/app_localizations.dart';
+import 'package:n42_chat/l10n/chat_localizations.dart';
 import 'package:n42_chat/src/core/di/injection.dart';
 import 'package:n42_chat/src/data/datasources/local/preferences_datasource.dart';
 import 'package:n42_chat/src/domain/entities/conversation_entity.dart';
@@ -32,7 +32,7 @@ void main() {
         await tester.pumpWidget(
           MaterialApp(
             locale: locale,
-            localizationsDelegates: S.localizationsDelegates,
+            localizationsDelegates: chatLocalizationDelegates,
             supportedLocales: S.supportedLocales,
             home: Scaffold(
               body: MessageItem(
@@ -98,7 +98,7 @@ void main() {
           navigatorKey: navigator,
           scaffoldMessengerKey: rootMessenger,
           locale: const Locale('en'),
-          localizationsDelegates: S.localizationsDelegates,
+          localizationsDelegates: chatLocalizationDelegates,
           supportedLocales: S.supportedLocales,
           home: Builder(
             builder: (context) => Scaffold(

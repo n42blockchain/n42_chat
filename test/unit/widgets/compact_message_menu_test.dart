@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:n42_chat/l10n/app_localizations.dart';
+import 'package:n42_chat/l10n/chat_localizations.dart';
 import 'package:n42_chat/src/domain/entities/message_entity.dart';
 import 'package:n42_chat/src/presentation/widgets/chat/wechat_message_menu.dart';
 
@@ -17,7 +17,7 @@ void main() {
       var dismissed = 0;
       await tester.pumpWidget(
         MaterialApp(
-          localizationsDelegates: S.localizationsDelegates,
+          localizationsDelegates: chatLocalizationDelegates,
           supportedLocales: S.supportedLocales,
           locale: Locale(locale),
           home: MediaQuery(

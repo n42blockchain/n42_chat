@@ -9,7 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:n42_chat/l10n/app_localizations.dart';
+import 'package:n42_chat/l10n/chat_localizations.dart';
 import 'package:n42_chat/src/presentation/blocs/auth/auth_bloc.dart';
 import 'package:n42_chat/src/presentation/blocs/auth/auth_event.dart';
 import 'package:n42_chat/src/presentation/blocs/auth/auth_state.dart';
@@ -35,7 +35,7 @@ void main() {
         theme: ThemeData(fontFamily: fontPath.isEmpty ? null : 'EmailAudit'),
         locale: locale,
         supportedLocales: S.supportedLocales,
-        localizationsDelegates: S.localizationsDelegates,
+        localizationsDelegates: chatLocalizationDelegates,
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(
             context,

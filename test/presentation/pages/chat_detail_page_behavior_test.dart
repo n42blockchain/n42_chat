@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:n42_chat/l10n/app_localizations.dart';
+import 'package:n42_chat/l10n/chat_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:get_it/get_it.dart';
@@ -45,7 +45,7 @@ void main() {
         locale: locale,
         localizationsDelegates: locale == null
             ? null
-            : S.localizationsDelegates,
+            : chatLocalizationDelegates,
         supportedLocales: locale == null
             ? const [Locale('en')]
             : S.supportedLocales,

@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:n42_chat/l10n/app_localizations.dart';
+import 'package:n42_chat/l10n/chat_localizations.dart';
 import 'package:n42_chat/src/core/di/injection.dart';
 import 'package:n42_chat/src/data/datasources/local/preferences_datasource.dart';
 import 'package:n42_chat/src/domain/entities/user_profile_entity.dart';
@@ -23,7 +23,7 @@ Widget app(
   Locale locale = const Locale('en'),
   double scale = 1,
 }) => MaterialApp(
-  localizationsDelegates: S.localizationsDelegates,
+  localizationsDelegates: chatLocalizationDelegates,
   supportedLocales: S.supportedLocales,
   locale: locale,
   builder: (context, child) => MediaQuery(

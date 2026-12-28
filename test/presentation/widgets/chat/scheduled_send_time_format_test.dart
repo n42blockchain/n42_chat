@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:n42_chat/l10n/app_localizations.dart';
+import 'package:n42_chat/l10n/chat_localizations.dart';
 import 'package:n42_chat/src/presentation/widgets/chat/scheduled_send_picker.dart';
 
 void main() {
@@ -14,7 +14,7 @@ void main() {
             MaterialApp(
               locale: locale,
               supportedLocales: S.supportedLocales,
-              localizationsDelegates: S.localizationsDelegates,
+              localizationsDelegates: chatLocalizationDelegates,
               builder: (context, child) => MediaQuery(
                 data: MediaQuery.of(context)
                     .copyWith(alwaysUse24HourFormat: use24Hours),
