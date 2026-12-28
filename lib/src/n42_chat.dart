@@ -504,7 +504,11 @@ class N42Chat {
     AppearanceSettings settings,
   ) async {
     await _preferencesDataSource().saveAppearanceSettingsModel(settings);
-    setThemeMode(settings.themeMode);
+    // 宿主接管明暗模式时，外观设置页的保存（如切换气泡样式/字体）不得用
+    // 聊天自存的 themeMode 覆盖宿主下发的明暗模式。
+    if (!hostControlsAppearance) {
+      setThemeMode(settings.themeMode);
+    }
     setFontSize(settings.fontSize);
   }
 
