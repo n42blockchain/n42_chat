@@ -22,8 +22,15 @@ void main() {
 
   final List<MethodCall> callkitCalls = <MethodCall>[];
   String? account;
+  const events = MethodChannel('flutter_callkit_incoming_events');
 
   setUp(() async {
+    // EventChannel sends listen/cancel separately from the CallKit commands.
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(events, (call) async {
+          expect(call.method, anyOf('listen', 'cancel'));
+          return null;
+        });
     callkitCalls.clear();
     SharedPreferences.setMockInitialValues({});
     FlutterSecureStorage.setMockInitialValues({});
@@ -42,6 +49,8 @@ void main() {
 
   tearDown(() {
     CallNotificationService().dispose();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(events, null);
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
           const MethodChannel('flutter_callkit_incoming'),
