@@ -354,7 +354,10 @@ class _MerchantQrPageState extends State<MerchantQrPage> {
                 style: TextStyle(fontSize: 12, color: context.textSecondary),
               ),
           ],
-          const Divider(height: AppDimensions.spacingL),
+          Divider(
+            height: AppDimensions.spacingL,
+            color: context.dividerThin,
+          ),
           TextField(
             controller: _amountController,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -375,7 +378,10 @@ class _MerchantQrPageState extends State<MerchantQrPage> {
             ),
           ),
           if (_selectedToken != null && !_hasIdentity(_selectedToken!)) ...[
-            const Divider(height: AppDimensions.spacingL),
+            Divider(
+            height: AppDimensions.spacingL,
+            color: context.dividerThin,
+          ),
             TextField(
               controller: _memoController,
               decoration: InputDecoration(
@@ -391,7 +397,10 @@ class _MerchantQrPageState extends State<MerchantQrPage> {
               ),
             ),
           ],
-          const Divider(height: AppDimensions.spacingL),
+          Divider(
+            height: AppDimensions.spacingL,
+            color: context.dividerThin,
+          ),
           Row(
             children: [
               Expanded(

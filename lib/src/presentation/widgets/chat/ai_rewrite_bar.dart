@@ -54,7 +54,7 @@ class AiRewriteBar extends StatelessWidget {
         color: AppColors.surfaceOf(isDark),
         border: Border(
           top: BorderSide(
-            color: AppColors.primaryOf(context).withValues(alpha: 0.3),
+            color: context.dividerThin,
           ),
         ),
       ),

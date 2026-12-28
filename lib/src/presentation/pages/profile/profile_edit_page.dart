@@ -648,8 +648,12 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
           children: [
             Container(
               padding: const EdgeInsets.all(AppDimensions.spacing),
-              decoration: const BoxDecoration(
-                border: Border(bottom: BorderSide(color: AppColors.divider)),
+              decoration: BoxDecoration(
+                border: Border(
+                  bottom: BorderSide(
+                    color: AppColors.brandSubtleOf(context),
+                  ),
+                ),
               ),
               child: Row(
                 children: [

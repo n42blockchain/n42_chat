@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/chat_colors.dart';
 import '../../../domain/entities/chat_folder_entity.dart';
 import '../../../core/theme/app_dimensions.dart';
 
@@ -43,7 +42,7 @@ class ChatFolderTabBar extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.surfaceOf(isDark),
         border: Border(
-          bottom: BorderSide(color: ChatColors.of(context).subtleFillWeak),
+          bottom: BorderSide(color: context.dividerThin),
         ),
       ),
       child: ListView.builder(

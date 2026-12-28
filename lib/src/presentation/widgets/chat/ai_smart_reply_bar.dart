@@ -26,7 +26,7 @@ class AiSmartReplyBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = context.isDarkMode;
     final backgroundColor = context.surfaceColor;
-    final borderColor = AppColors.dividerOf(isDark);
+    final borderColor = AppColors.brandSubtleOf(context);
     final titleColor = AppColors.textPrimaryOf(isDark);
     final subtitleColor = AppColors.textSecondaryOf(isDark);
 

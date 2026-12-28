@@ -14,7 +14,7 @@ class ChatDeleteConfirmSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final bgColor = AppColors.surfaceOf(isDark);
-    final separatorColor = AppColors.dividerOf(isDark);
+    final separatorColor = AppColors.brandSubtleOf(context);
 
     return SafeArea(
       child: Container(

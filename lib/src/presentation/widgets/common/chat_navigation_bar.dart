@@ -50,7 +50,7 @@ class ChatNavigationBar extends StatelessWidget {
         decoration: BoxDecoration(
           border: Border(
             top: BorderSide(
-              color: context.dividerColor.withAlpha(80),
+              color: context.dividerColor,
               width: AppDimensions.dividerThickness,
             ),
           ),

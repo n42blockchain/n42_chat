@@ -311,7 +311,7 @@ class _SocialLoginButtonsState extends State<SocialLoginButtons> {
             child: Row(
               children: [
                 Expanded(
-                  child: Divider(color: textColor.withValues(alpha: 0.3)),
+                  child: Divider(color: AppColors.brandSubtleOf(context)),
                 ),
                 Padding(
                   padding: const EdgeInsets.symmetric(
@@ -324,7 +324,7 @@ class _SocialLoginButtonsState extends State<SocialLoginButtons> {
                   ),
                 ),
                 Expanded(
-                  child: Divider(color: textColor.withValues(alpha: 0.3)),
+                  child: Divider(color: AppColors.brandSubtleOf(context)),
                 ),
               ],
             ),

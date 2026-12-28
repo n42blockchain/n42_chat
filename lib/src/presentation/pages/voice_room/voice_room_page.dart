@@ -196,7 +196,7 @@ class _VoiceRoomView extends StatelessWidget {
         color: theme.colorScheme.surface,
         border: Border(
           top: BorderSide(
-            color: theme.colorScheme.onSurface.withValues(alpha: 0.08),
+            color: AppColors.brandSubtleOf(context),
           ),
         ),
       ),

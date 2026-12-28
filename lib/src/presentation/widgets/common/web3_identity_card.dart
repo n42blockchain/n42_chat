@@ -140,7 +140,7 @@ class Web3IdentityCard extends StatelessWidget {
             ),
 
             const SizedBox(height: 14),
-            Divider(height: 1, color: AppColors.dividerOf(isDark)),
+            Divider(height: 1, color: AppColors.brandSubtleOf(context)),
             const SizedBox(height: AppDimensions.spacingM),
 
             // ── Address row ─────────────────────────────────────────────

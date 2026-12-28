@@ -179,9 +179,7 @@ class _ThreadDetailViewState extends State<_ThreadDetailView> {
                             const SizedBox(width: AppDimensions.spacingS),
                             Expanded(
                               child: Divider(
-                                color: theme.colorScheme.onSurface.withValues(
-                                  alpha: 0.12,
-                                ),
+                                color: context.dividerThin,
                               ),
                             ),
                           ],

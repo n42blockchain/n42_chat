@@ -104,7 +104,9 @@ class _ContactCardSelectSheetState extends State<ContactCardSelectSheet> {
             padding: const EdgeInsets.all(AppDimensions.spacing),
             decoration: BoxDecoration(
               border: Border(
-                bottom: BorderSide(color: AppColors.dividerOf(widget.isDark)),
+                bottom: BorderSide(
+                  color: AppColors.brandSubtleOf(context),
+                ),
               ),
             ),
             child: Row(

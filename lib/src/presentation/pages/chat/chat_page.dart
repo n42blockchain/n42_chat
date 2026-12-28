@@ -1693,7 +1693,7 @@ class _BotResultSheet extends StatelessWidget {
               ],
             ),
           ),
-          const Divider(height: 1),
+          Divider(height: 1, color: context.dividerThin),
           Flexible(
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(AppDimensions.spacingL),

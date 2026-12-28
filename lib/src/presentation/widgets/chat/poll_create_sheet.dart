@@ -185,7 +185,9 @@ class _PollCreateSheetState extends State<PollCreateSheet> {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             decoration: BoxDecoration(
               border: Border(
-                bottom: BorderSide(color: AppColors.dividerOf(isDark)),
+                bottom: BorderSide(
+                  color: AppColors.brandSubtleOf(context),
+                ),
               ),
             ),
             child: Column(

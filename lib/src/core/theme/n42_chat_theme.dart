@@ -259,7 +259,7 @@ class N42ChatTheme {
       surfaceContainerHighest: isDark
           ? AppColors.surfaceDark
           : AppColors.inputBackground,
-      outline: dividerColor,
+      outline: AppColors.dividerOf(isDark),
       outlineVariant: AppColors.dividerThinOf(isDark),
     );
 
@@ -281,7 +281,7 @@ class N42ChatTheme {
       primaryColor: primaryColor,
       scaffoldBackgroundColor: backgroundColor,
       cardColor: surfaceColor,
-      dividerColor: dividerColor,
+      dividerColor: primaryColor.withValues(alpha: 0.12),
       colorScheme: colorScheme,
 
       // iOS-style page transitions for WeChat-like horizontal slide-back
@@ -458,7 +458,7 @@ class N42ChatTheme {
       ),
 
       dividerTheme: DividerThemeData(
-        color: dividerColor,
+        color: primaryColor.withValues(alpha: 0.12),
         thickness: AppDimensions.dividerThickness,
         space: 0,
       ),
@@ -472,7 +472,9 @@ class N42ChatTheme {
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppDimensions.cardRadius),
-          side: isDark ? BorderSide(color: dividerColor) : BorderSide.none,
+          side: isDark
+              ? BorderSide(color: AppColors.dividerOf(isDark))
+              : BorderSide.none,
         ),
         clipBehavior: Clip.antiAlias,
       ),

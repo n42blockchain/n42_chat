@@ -48,13 +48,11 @@ extension ContextExtension on BuildContext {
   Color get surfaceColor =>
       isDarkMode ? AppColors.surfaceDark : AppColors.surface;
 
-  /// 分割线颜色（自动深浅）
-  Color get dividerColor =>
-      isDarkMode ? AppColors.dividerDark : AppColors.divider;
+  /// 分割线颜色：跟随宿主主题强调色（用户可切换的主色）12% 透明
+  Color get dividerColor => AppColors.brandSubtleOf(this);
 
-  /// 极细分割线 / 列表分组背景（自动深浅）
-  Color get dividerThin =>
-      isDarkMode ? AppColors.dividerThinDark : AppColors.dividerThin;
+  /// 极细分割线 / 列表分组背景：跟随宿主主题强调色 12% 透明
+  Color get dividerThin => AppColors.brandSubtleOf(this);
 
   /// 页面背景：跟随宿主 Theme（主程序 V3 bgBase），保证与导航背景一致。
   Color get pageBackground => Theme.of(this).scaffoldBackgroundColor;

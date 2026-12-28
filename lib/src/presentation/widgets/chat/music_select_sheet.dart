@@ -208,7 +208,9 @@ class _MusicSelectSheetState extends State<MusicSelectSheet> {
               padding: const EdgeInsets.all(AppDimensions.spacing),
               decoration: BoxDecoration(
                 border: Border(
-                  bottom: BorderSide(color: AppColors.dividerOf(widget.isDark)),
+                  bottom: BorderSide(
+                    color: AppColors.brandSubtleOf(context),
+                  ),
                 ),
               ),
               child: Row(

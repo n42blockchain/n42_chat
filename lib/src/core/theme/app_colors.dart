@@ -379,6 +379,11 @@ abstract class AppColors {
   static Color textTertiaryOf(bool isDark) =>
       isDark ? textTertiaryDark : textTertiary;
 
+  /// 细分隔线颜色：跟随宿主主题强调色（用户可切换的主色）12% 透明，
+  /// 与宿主 `AppColorTokens.brandSubtle` 保持一致，明暗模式自动适配。
+  static Color brandSubtleOf(BuildContext context) =>
+      primaryOf(context).withValues(alpha: 0.12);
+
   /// 分隔线 / 描边：浅 #E5E5E5 / 深 #3D3D3D
   static Color dividerOf(bool isDark) => isDark ? dividerDark : divider;
 

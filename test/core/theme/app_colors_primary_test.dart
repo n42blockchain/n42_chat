@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:n42_chat/src/core/extensions/context_extension.dart';
 import 'package:n42_chat/src/core/theme/app_colors.dart';
 import 'package:n42_chat/src/core/theme/chat_contrast.dart';
 import 'package:n42_chat/src/core/theme/n42_chat_theme.dart';
+import 'package:n42_chat/src/presentation/widgets/common/me_style_widgets.dart';
 
 Future<Color> _primaryUnder(WidgetTester tester, ThemeData? theme) async {
   late Color resolved;
@@ -88,4 +90,42 @@ void main() {
       expect(plainFails, isTrue);
     });
   }
+
+  testWidgets('dividers follow the host accent in light and dark mode', (
+    tester,
+  ) async {
+    const accents = [Color(0xFFE91E63), Color(0xFF10B981)];
+    final seen = <Color>{};
+    for (final dark in [false, true]) {
+      for (final accent in accents) {
+        late Color dividerColor;
+        late Color dividerThin;
+        late Widget divider;
+        await tester.pumpWidget(
+          MaterialApp(
+            key: ValueKey('$dark-${accent.value}'),
+            theme: ThemeData(
+              brightness: dark ? Brightness.dark : Brightness.light,
+              colorScheme: (dark ? const ColorScheme.dark() : const ColorScheme.light())
+                  .copyWith(primary: accent),
+            ),
+            home: Builder(
+              builder: (context) {
+                dividerColor = context.dividerColor;
+                dividerThin = context.dividerThin;
+                divider = meDivider(context);
+                return const SizedBox();
+              },
+            ),
+          ),
+        );
+        final expected = accent.withValues(alpha: 0.12);
+        expect(dividerColor, expected);
+        expect(dividerThin, expected);
+        expect((divider as Divider).color, expected);
+        seen.add(expected);
+      }
+    }
+    expect(seen.length, accents.length);
+  });
 }
