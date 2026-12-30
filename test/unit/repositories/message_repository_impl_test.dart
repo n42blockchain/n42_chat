@@ -50,6 +50,7 @@ void main() {
   late MockTimeline mockTimeline;
   late MockEvent mockEvent;
   late CachedStreamController<matrix.SyncUpdate> syncController;
+  late CachedStreamController<matrix.Event> liveEvents;
 
   const testRoomId = '!room1:matrix.org';
   const testEventId = '\$event1';
@@ -68,6 +69,8 @@ void main() {
 
     when(() => mockClientMgr.client).thenReturn(mockClient);
     when(() => mockClient.getRoomById(any())).thenReturn(mockRoom);
+    liveEvents = CachedStreamController<matrix.Event>();
+    when(() => mockClient.onTimelineEvent).thenReturn(liveEvents);
     when(() => mockClient.onSync).thenReturn(syncController);
     when(() => mockRoom.id).thenReturn(testRoomId);
     when(() => mockRoom.client).thenReturn(mockClient);
@@ -87,6 +90,31 @@ void main() {
   tearDown(() async {
     repository.disposeAllTimelines();
     await syncController.close();
+    await liveEvents.close();
+  });
+
+  test('reloads a snapshot that missed a live event during opening', () async {
+    final stale = MockTimeline();
+    final started = Completer<void>();
+    final loading = Completer<matrix.Timeline>();
+    var opens = 0;
+    when(() => stale.events).thenReturn([]);
+    when(() => mockEvent.roomId).thenReturn(testRoomId);
+    when(() => mockEvent.eventId).thenReturn(testEventId);
+    when(() => mockRoom.getTimeline(onUpdate: any(named: 'onUpdate')))
+        .thenAnswer((_) async {
+      if (++opens > 1) return mockTimeline;
+      started.complete();
+      return loading.future;
+    });
+    final pending = repository.getMessages(testRoomId, limit: 0);
+    await started.future;
+    liveEvents.add(mockEvent);
+    await Future<void>.delayed(Duration.zero);
+    loading.complete(stale);
+    await pending;
+    expect(opens, 2);
+    verify(() => stale.cancelSubscriptions()).called(1);
   });
 
   group('sendTextMessage', () {

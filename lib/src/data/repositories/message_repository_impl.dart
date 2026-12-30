@@ -1368,13 +1368,34 @@ class MessageRepositoryImpl implements IMessageRepository, IThreadPaginationRepo
     }
 
     final updateController = StreamController<void>.broadcast();
-    final timeline = await room.getTimeline(
-      onUpdate: () {
-        if (!updateController.isClosed) {
-          updateController.add(null);
+    // Matrix reads SQLite before subscribing to live events. If sync writes
+    // into that gap, reload the committed snapshot once before publishing it.
+    final duringOpen = <String>{};
+    final subscription = room.client.onTimelineEvent.stream.listen((event) {
+      if (event.roomId == roomId) duringOpen.add(event.eventId);
+    });
+    void updated() {
+      if (!updateController.isClosed) updateController.add(null);
+    }
+
+    matrix.Timeline timeline;
+    try {
+      timeline = await room.getTimeline(onUpdate: updated);
+      if (duringOpen.isNotEmpty &&
+          identity == _currentCacheIdentity &&
+          identical(_timelineGenerations[roomId], generation)) {
+        duringOpen.removeAll(timeline.events.map((event) => event.eventId));
+        if (duringOpen.isNotEmpty) {
+          timeline.cancelSubscriptions();
+          timeline = await room.getTimeline(onUpdate: updated);
         }
-      },
-    );
+      }
+    } catch (_) {
+      unawaited(updateController.close());
+      rethrow;
+    } finally {
+      unawaited(subscription.cancel());
+    }
     if (identity != _currentCacheIdentity ||
         !identical(_timelineGenerations[roomId], generation)) {
       timeline.cancelSubscriptions();
