@@ -1387,6 +1387,7 @@ class MessageRepositoryImpl implements IMessageRepository, IThreadPaginationRepo
     final updateController = StreamController<void>.broadcast();
     // Matrix reads SQLite before subscribing to live events. If sync writes
     // into that gap, reload the committed snapshot once before publishing it.
+    final finishGap = ChatQuality.start(ChatMetric.gap);
     final duringOpen = <String>{};
     final subscription = room.client.onTimelineEvent.stream.listen((event) {
       if (event.roomId == roomId) duringOpen.add(event.eventId);
@@ -1403,16 +1404,17 @@ class MessageRepositoryImpl implements IMessageRepository, IThreadPaginationRepo
           identical(_timelineGenerations[roomId], generation)) {
         duringOpen.removeAll(timeline.events.map((event) => event.eventId));
         if (duringOpen.isNotEmpty) {
-          final finish = ChatQuality.start(ChatMetric.gap);
           timeline.cancelSubscriptions();
           try {
             timeline = await room.getTimeline(onUpdate: updated);
             if (ChatQuality.enabled) {
               duringOpen.removeAll(timeline.events.map((event) => event.eventId));
-              finish(duringOpen.isEmpty ? ChatOutcome.success : ChatOutcome.failed);
+              finishGap(
+                duringOpen.isEmpty ? ChatOutcome.success : ChatOutcome.failed,
+              );
             }
           } finally {
-            finish(ChatOutcome.failed);
+            finishGap(ChatOutcome.failed);
           }
         }
       }

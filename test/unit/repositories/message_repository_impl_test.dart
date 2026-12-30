@@ -94,7 +94,7 @@ void main() {
     await liveEvents.close();
   });
 
-  test('reloads a snapshot that missed a live event during opening', () async {
+  Future<void> loadWithGap({bool renewConsent = false}) async {
     ChatQuality.enabled = true;
     addTearDown(() => ChatQuality.enabled = false);
     final stale = MockTimeline();
@@ -114,12 +114,27 @@ void main() {
     await started.future;
     liveEvents.add(mockEvent);
     await Future<void>.delayed(Duration.zero);
+    if (renewConsent) {
+      ChatQuality.enabled = false;
+      ChatQuality.enabled = true;
+    }
     loading.complete(stale);
     await pending;
     expect(opens, 2);
-    final gap = ChatQuality.snapshot.keys.singleWhere((k) => k.$1 == ChatMetric.gap);
-    expect(gap.$2, ChatOutcome.failed); // The second snapshot is also empty.
     verify(() => stale.cancelSubscriptions()).called(1);
+  }
+
+  test('reloads a snapshot that missed a live event during opening', () async {
+    await loadWithGap();
+    final gap = ChatQuality.snapshot.keys.singleWhere(
+      (k) => k.$1 == ChatMetric.gap,
+    );
+    expect(gap.$2, ChatOutcome.failed); // The second snapshot is also empty.
+  });
+
+  test('consent change during open excludes the old timeline gap', () async {
+    await loadWithGap(renewConsent: true);
+    expect(ChatQuality.snapshot, isEmpty);
   });
 
   group('sendTextMessage', () {
