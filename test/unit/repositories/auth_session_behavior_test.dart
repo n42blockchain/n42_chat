@@ -1,3 +1,4 @@
+import 'package:n42_chat/src/core/services/chat_quality.dart';
 import 'package:n42_chat/src/core/encryption/local_room_key_store.dart';
 import 'package:n42_chat/src/core/encryption/account_session_index.dart';
 import 'dart:async';
@@ -1186,6 +1187,9 @@ void main() {
     );
   });
   test('account switching uses stored token and profile identity', () async {
+    ChatQuality.enabled = true;
+    addTearDown(() => ChatQuality.enabled = false);
+    final lateEvent = ChatQuality.start(ChatMetric.send);
     when(
       storage.getAccounts,
     ).thenAnswer((_) async => {'@alice:hs.test': session});
@@ -1193,6 +1197,10 @@ void main() {
       (await repository.switchStoredAccount('@alice:hs.test')).success,
       isTrue,
     );
+    expect(ChatQuality.enabled, isFalse);
+    ChatQuality.enabled = true;
+    lateEvent(ChatOutcome.success);
+    expect(ChatQuality.snapshot, isEmpty);
     verify(
       () => auth.loginWithToken(
         homeserver: 'https://hs.test',

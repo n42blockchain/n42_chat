@@ -11,7 +11,9 @@ abstract final class ChatQuality {
   static Map<ChatBucket, int>? _counts;
   static bool get enabled => _counts != null;
   static set enabled(bool value) {
-    if (value != enabled) _counts = value ? {} : null;
+    if (value == enabled) return;
+    _counts?.clear();
+    _counts = value ? {} : null;
   }
 
   static Map<ChatBucket, int> get snapshot => Map.unmodifiable(_counts ?? {});

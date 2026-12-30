@@ -256,6 +256,8 @@ class AuthRepositoryImpl
     if (_authInProgress != null && !_authInProgress!.isCompleted) {
       return AuthResult.failure('认证已在进行中', type: AuthErrorType.rateLimited);
     }
+    // Stored account changes use token login without an intervening logout.
+    ChatQuality.enabled = false;
     _authenticationGeneration++;
     _authInProgress = Completer<void>();
     _isAuthenticating = true;
