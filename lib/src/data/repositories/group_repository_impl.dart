@@ -1,3 +1,4 @@
+import '../../core/services/chat_quality.dart';
 import '../../domain/repositories/contact_repository.dart';
 import 'dart:typed_data';
 import 'dart:async';
@@ -175,7 +176,10 @@ class GroupRepositoryImpl implements IGroupRepository {
     String userId,
     int powerLevel,
   ) async {
-    await _groupDataSource.setUserPowerLevel(roomId, userId, powerLevel);
+    await ChatQuality.measure(
+      ChatMetric.groupAdmin,
+      () => _groupDataSource.setUserPowerLevel(roomId, userId, powerLevel),
+    );
   }
 
   @override

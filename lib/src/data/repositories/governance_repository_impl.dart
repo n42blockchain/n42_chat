@@ -1,3 +1,4 @@
+import '../../core/services/chat_quality.dart';
 import '../../core/utils/debug_log.dart';
 import '../../domain/entities/governance/governance_space.dart';
 import '../../domain/entities/governance/proposal_entity.dart';
@@ -119,11 +120,14 @@ class GovernanceRepositoryImpl implements IGovernanceRepository {
     required int choice,
     String? reason,
   }) async {
-    await _hub.submitVote(
-      spaceId: spaceId,
-      proposalId: proposalId,
-      choice: choice,
-      reason: reason,
+    await ChatQuality.measure(
+      ChatMetric.governance,
+      () => _hub.submitVote(
+        spaceId: spaceId,
+        proposalId: proposalId,
+        choice: choice,
+        reason: reason,
+      ),
     );
   }
 

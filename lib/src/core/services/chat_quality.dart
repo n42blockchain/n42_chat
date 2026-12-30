@@ -21,6 +21,14 @@ enum ChatMetric {
   call,
   paymentNotice,
   pushOpen,
+  groupAdmin,
+  contact,
+  moment,
+  miniApp,
+  redPacket,
+  ai,
+  voiceRoom,
+  governance,
 }
 
 enum ChatOutcome { success, failed, empty, timeout, unknown, cancelled }

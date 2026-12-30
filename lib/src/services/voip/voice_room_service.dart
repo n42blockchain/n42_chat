@@ -1,3 +1,4 @@
+import '../../core/services/chat_quality.dart';
 import 'dart:async';
 
 import '../../domain/entities/voice_room_entity.dart';
@@ -41,7 +42,15 @@ class VoiceRoomService {
   ///
   /// 听众模式：不启用音频发送
   /// 发言者模式：启用音频发送，不启用视频
-  Future<bool> joinRoom(String roomId, {VoiceRoomRole role = VoiceRoomRole.listener}) async {
+  Future<bool> joinRoom(String roomId, {VoiceRoomRole role = VoiceRoomRole.listener}) {
+    return ChatQuality.measure(
+      ChatMetric.voiceRoom,
+      () => _measuredJoinRoom(roomId, role: role),
+      outcome: (joined) => joined ? ChatOutcome.success : ChatOutcome.failed,
+    );
+  }
+
+  Future<bool> _measuredJoinRoom(String roomId, {VoiceRoomRole role = VoiceRoomRole.listener}) async {
     try {
       if (_isConnected && _currentRoomId == roomId) {
         debugLog('VoiceRoomService: Already connected to room $roomId');

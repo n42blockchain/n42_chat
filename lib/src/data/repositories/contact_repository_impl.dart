@@ -1,3 +1,4 @@
+import '../../core/services/chat_quality.dart';
 import 'dart:async';
 import '../../core/services/friend_details_store.dart';
 import '../datasources/local/secure_storage_datasource.dart';
@@ -420,7 +421,10 @@ class ContactRepositoryImpl implements IContactRepository {
   }
 
   @override
-  Future<void> deleteContact(String userId) async {
+  Future<void> deleteContact(String userId) =>
+      ChatQuality.measure(ChatMetric.contact, () => _deleteContact(userId));
+
+  Future<void> _deleteContact(String userId) async {
     // 删除联系人
     await _contactDataSource.deleteContact(userId);
     // 清除备注缓存

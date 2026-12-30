@@ -1,3 +1,4 @@
+import 'package:n42_chat/src/core/services/chat_quality.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:n42_chat/src/domain/entities/voice_room_entity.dart';
@@ -48,7 +49,11 @@ void main() {
     when(() => mockRepository.getVoiceRoom('!voice:server'))
         .thenAnswer((_) async => buildRoom(myRole: VoiceRoomRole.host, isMuted: false));
 
+    ChatQuality.enabled = true;
+    addTearDown(() => ChatQuality.enabled = false);
     final joined = await service.joinRoom('!voice:server');
+    expect(ChatQuality.snapshot.keys.single.$1.name, 'voiceRoom');
+    expect(ChatQuality.snapshot.keys.single.$2, ChatOutcome.success);
 
     expect(joined, isTrue);
     expect(service.isConnected, isTrue);

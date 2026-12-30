@@ -1,3 +1,5 @@
+import '../../core/services/chat_quality.dart';
+
 import 'dart:async';
 import 'dart:typed_data';
 
@@ -151,11 +153,14 @@ class MomentRepositoryImpl
     MomentVisibility visibility = MomentVisibility.public,
     List<String> visibilityUserIds = const [],
   }) async {
-    return _momentDataSource.postMoment(
-      content: content,
-      location: location,
-      visibility: visibility,
-      visibilityUserIds: visibilityUserIds,
+    return ChatQuality.measure(
+      ChatMetric.moment,
+      () => _momentDataSource.postMoment(
+        content: content,
+        location: location,
+        visibility: visibility,
+        visibilityUserIds: visibilityUserIds,
+      ),
     );
   }
 
@@ -179,12 +184,15 @@ class MomentRepositoryImpl
         )
         .toList();
 
-    return _momentDataSource.postMoment(
-      content: content,
-      media: mediaData,
-      location: location,
-      visibility: visibility,
-      visibilityUserIds: visibilityUserIds,
+    return ChatQuality.measure(
+      ChatMetric.moment,
+      () => _momentDataSource.postMoment(
+        content: content,
+        media: mediaData,
+        location: location,
+        visibility: visibility,
+        visibilityUserIds: visibilityUserIds,
+      ),
     );
   }
 
@@ -209,12 +217,15 @@ class MomentRepositoryImpl
       ),
     ];
 
-    return _momentDataSource.postMoment(
-      content: content,
-      media: mediaData,
-      location: location,
-      visibility: visibility,
-      visibilityUserIds: visibilityUserIds,
+    return ChatQuality.measure(
+      ChatMetric.moment,
+      () => _momentDataSource.postMoment(
+        content: content,
+        media: mediaData,
+        location: location,
+        visibility: visibility,
+        visibilityUserIds: visibilityUserIds,
+      ),
     );
   }
 
