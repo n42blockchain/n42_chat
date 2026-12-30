@@ -3,6 +3,7 @@ import 'package:n42_chat/src/data/datasources/local/chat_history_clear_store.dar
 // Tests for MessageRepositoryImpl — send, redact, and message retrieval.
 
 import 'dart:async';
+import 'package:n42_chat/src/core/services/chat_quality.dart';
 import 'package:n42_chat/src/core/services/message_archive_service.dart';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -94,6 +95,8 @@ void main() {
   });
 
   test('reloads a snapshot that missed a live event during opening', () async {
+    ChatQuality.enabled = true;
+    addTearDown(() => ChatQuality.enabled = false);
     final stale = MockTimeline();
     final started = Completer<void>();
     final loading = Completer<matrix.Timeline>();
@@ -114,6 +117,8 @@ void main() {
     loading.complete(stale);
     await pending;
     expect(opens, 2);
+    final gap = ChatQuality.snapshot.keys.singleWhere((k) => k.$1 == ChatMetric.gap);
+    expect(gap.$2, ChatOutcome.failed); // The second snapshot is also empty.
     verify(() => stale.cancelSubscriptions()).called(1);
   });
 

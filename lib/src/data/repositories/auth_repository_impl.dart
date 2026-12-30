@@ -1,3 +1,4 @@
+import '../../core/services/chat_quality.dart';
 import '../../core/encryption/local_room_key_store.dart';
 import '../../core/encryption/token_device_session.dart';
 
@@ -171,6 +172,7 @@ class AuthRepositoryImpl
     if (_authInProgress != null && !_authInProgress!.isCompleted) {
       return AuthResult.failure('认证已在进行中', type: AuthErrorType.rateLimited);
     }
+    final finish = ChatQuality.start(ChatMetric.login);
     _authenticationGeneration++;
     _authInProgress = Completer<void>();
     _isAuthenticating = true;
@@ -224,6 +226,7 @@ class AuthRepositoryImpl
           userProfile ?? UserEntity(userId: userId, displayName: username);
 
       authLog('Login successful - ${user.userId}');
+      finish(ChatOutcome.success);
       return AuthResult.success(user);
     } on MatrixException catch (e) {
       authLog('Login failed - ${e.errorMessage}');
@@ -235,6 +238,7 @@ class AuthRepositoryImpl
         type: AuthErrorType.unknown,
       );
     } finally {
+      finish(ChatOutcome.failed);
       _isAuthenticating = false;
       _authInProgress?.complete();
       _authInProgress = null;
@@ -325,6 +329,7 @@ class AuthRepositoryImpl
     if (_authInProgress != null && !_authInProgress!.isCompleted) {
       return AuthResult.failure('认证已在进行中', type: AuthErrorType.rateLimited);
     }
+    final finish = ChatQuality.start(ChatMetric.restore);
     _authenticationGeneration++;
     _authInProgress = Completer<void>();
     _isAuthenticating = true;
@@ -364,6 +369,7 @@ class AuthRepositoryImpl
                   sdkUserId?.split(':').first.replaceFirst('@', '') ?? '',
             );
         authLog('Session restored (fast path) - ${user.userId}');
+        finish(ChatOutcome.success);
         return AuthResult.success(user);
       }
 
@@ -388,6 +394,7 @@ class AuthRepositoryImpl
           );
 
           if (result.success) {
+            finish(ChatOutcome.success);
             authLog('Session restored with token');
             return result;
           }
@@ -402,11 +409,13 @@ class AuthRepositoryImpl
 
       // Token 恢复失败，要求重新认证（仿微信策略：不自动重试密码登录）
       authLog('No valid session found, re-authentication required');
+      finish(ChatOutcome.empty);
       return AuthResult.notLoggedIn();
     } catch (e) {
       authLog('Restore session failed - $e');
       return AuthResult.failure('会话恢复失败', type: AuthErrorType.tokenExpired);
     } finally {
+      finish(ChatOutcome.failed);
       _isAuthenticating = false;
       _authInProgress?.complete();
       _authInProgress = null;
@@ -416,6 +425,7 @@ class AuthRepositoryImpl
 
   @override
   Future<void> logout() async {
+    ChatQuality.enabled = false;
     _emailChange.reset();
     // 停止监听 Matrix SDK 登录状态（防止登出流程触发误报）
     await _matrixLoginStateSubscription?.cancel();

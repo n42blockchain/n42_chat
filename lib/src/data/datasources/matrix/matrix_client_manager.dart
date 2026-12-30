@@ -1,3 +1,4 @@
+import '../../../core/services/chat_quality.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -677,6 +678,7 @@ class MatrixClientManager {
 
   /// 登出
   Future<void> logout() async {
+    ChatQuality.enabled = false;
     if (_client == null) return;
 
     try {
@@ -707,6 +709,7 @@ class MatrixClientManager {
     _ensureInitialized();
     _ensureLoggedIn();
     final effectiveTimeout = timeout ?? _syncWaitTimeout;
+    final finish = ChatQuality.start(ChatMetric.sync);
 
     try {
       // 启动后台同步循环
@@ -720,16 +723,19 @@ class MatrixClientManager {
       );
       try {
         await _client!.onSync.stream.first.timeout(effectiveTimeout);
+        finish(ChatOutcome.success);
         debugLog(
           'MatrixClientManager: First sync completed, rooms: ${_client!.rooms.length}',
         );
       } on TimeoutException {
+        finish(ChatOutcome.timeout);
         debugLog(
           'MatrixClientManager: First sync timed out after $effectiveTimeout, '
           'continuing with ${_client!.rooms.length} cached rooms',
         );
       }
     } catch (e) {
+      finish(ChatOutcome.failed);
       debugLog('MatrixClientManager: Start sync failed: $e');
       rethrow;
     }

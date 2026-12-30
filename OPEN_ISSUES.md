@@ -1162,3 +1162,8 @@ Host master commit `aecb6f77` was published to n42appv2. It pins `cbc7bd1a128d84
 - Google code follow-up: 130 focused Chat tests plus a pinned Google SDK boundary test passed; the latter covers exactly-once initialization, code retrieval, missing-code failure and cancellation. ID Hub code exchange has separate signature/audience/time and one-use-attempt tests. This does not establish live provider acceptance.
 
 - AUTH-SOCIAL-001 layout follow-up: Google/Facebook use compact icon-and-label controls beside a wider Apple control. Hosts can supply the real iOS AuthenticationServices control through `appleSignInButtonBuilder`; other platforms retain the existing Apple authorization handler and standard plugin button. Narrow/accessibility layouts wrap instead of clipping; additional providers remain available. 102 layout/config/auth regression tests passed; targeted analysis has two informational lints only. Host native rendering and device authorization still require separate acceptance.
+
+### QUALITY-001 Local diagnostic coverage
+
+- 2026-12-30 · P2. Opt-in session counters cover password login, restore, first sync response, timeline creation, gap reload and text submission. A sync response does not confirm list rendering. A Matrix event ID does not confirm recipient delivery.
+- Verify additional auth methods, media and account transitions on devices before extending coverage. No export or persistent store is provided.

@@ -1,3 +1,4 @@
+import '../../core/services/chat_quality.dart';
 import 'dart:async';
 import 'dart:typed_data';
 
@@ -404,14 +405,26 @@ class MessageRepositoryImpl implements IMessageRepository, IThreadPaginationRepo
     String? transactionId,
   }) async {
     final senderId = _client?.userID ?? '';
-    final eventId = await _messageDataSource.sendTextMessage(
-      roomId,
-      text,
-      transactionId: transactionId,
-      selfDestructAfter: selfDestructAfter,
-      mentionedUserIds: mentionedUserIds,
-      mentionsRoom: mentionsRoom,
-    );
+    final finish = ChatQuality.start(ChatMetric.send);
+    final String? eventId;
+    try {
+      eventId = await _messageDataSource.sendTextMessage(
+        roomId,
+        text,
+        transactionId: transactionId,
+        selfDestructAfter: selfDestructAfter,
+        mentionedUserIds: mentionedUserIds,
+        mentionsRoom: mentionsRoom,
+      );
+      finish(eventId == null
+          ? ChatOutcome.failed
+          : eventId.startsWith(r'$')
+          ? ChatOutcome.success
+          : ChatOutcome.unknown);
+    } catch (_) {
+      finish(ChatOutcome.unknown);
+      rethrow;
+    }
     if (eventId == null) return null;
 
     return _resolveScheduledSendAcknowledgement(
@@ -1321,6 +1334,7 @@ class MessageRepositoryImpl implements IMessageRepository, IThreadPaginationRepo
 
     final generation = Object();
     _timelineGenerations[roomId] = generation;
+    final finish = ChatQuality.start(ChatMetric.open);
     final creation = _createTimeline(
       roomId,
       requestHistory: requestHistory,
@@ -1328,8 +1342,11 @@ class MessageRepositoryImpl implements IMessageRepository, IThreadPaginationRepo
     );
     _timelineCreations[roomId] = creation;
     try {
-      return await creation;
+      final result = await creation;
+      finish(result == null ? ChatOutcome.failed : ChatOutcome.success);
+      return result;
     } finally {
+      finish(ChatOutcome.failed);
       if (identical(_timelineCreations[roomId], creation)) {
         _timelineCreations.remove(roomId);
         _timelineGenerations.remove(roomId);
@@ -1386,8 +1403,17 @@ class MessageRepositoryImpl implements IMessageRepository, IThreadPaginationRepo
           identical(_timelineGenerations[roomId], generation)) {
         duringOpen.removeAll(timeline.events.map((event) => event.eventId));
         if (duringOpen.isNotEmpty) {
+          final finish = ChatQuality.start(ChatMetric.gap);
           timeline.cancelSubscriptions();
-          timeline = await room.getTimeline(onUpdate: updated);
+          try {
+            timeline = await room.getTimeline(onUpdate: updated);
+            if (ChatQuality.enabled) {
+              duringOpen.removeAll(timeline.events.map((event) => event.eventId));
+              finish(duringOpen.isEmpty ? ChatOutcome.success : ChatOutcome.failed);
+            }
+          } finally {
+            finish(ChatOutcome.failed);
+          }
         }
       }
     } catch (_) {
