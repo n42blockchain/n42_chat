@@ -17,6 +17,7 @@ import 'data/datasources/local/preferences_datasource.dart';
 import 'data/datasources/local/secure_storage_datasource.dart';
 import 'data/datasources/matrix/matrix_client_manager.dart';
 import 'data/datasources/matrix/matrix_moment_datasource.dart';
+import 'core/services/chat_quality.dart';
 import 'services/auth/auth_methods_service.dart';
 import 'services/voip/call_manager.dart';
 import 'n42_chat_config.dart';
@@ -956,6 +957,7 @@ class N42Chat {
   ///
   /// 清除本地会话数据和缓存
   static Future<void> logout() async {
+    ChatQuality.enabled = false;
     _ensureInitialized();
     // bloc 在终态且 repo 也确认未登录时，直接 short-circuit。
     // 覆盖 unauthenticated 与 initial（启动期未恢复成功）两种情况，
@@ -1254,6 +1256,7 @@ class N42Chat {
   ///
   /// 在应用退出前调用，完整清理所有持有的资源
   static Future<void> dispose() async {
+    ChatQuality.enabled = false;
     // 若初始化进行中，先等它落地（无论成败），避免拆掉 init 仍依赖的资源。
     // 限时 5s——init 内部可能挂在无响应的网络（FCM token、Matrix sync 等），
     // 不能让 dispose 被无限阻塞；超时后直接走兜底拆除路径。
