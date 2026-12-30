@@ -5,6 +5,7 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../core/di/injection.dart';
 import '../../../core/encryption/e2ee_manager.dart';
 import '../../../core/encryption/key_backup_service.dart';
+import '../../../data/datasources/matrix/matrix_client_manager.dart';
 import '../../pages/settings/security_settings_page.dart';
 import '../../../core/utils/debug_log.dart';
 import '../../../core/theme/app_dimensions.dart';
@@ -40,7 +41,10 @@ class RecoveryKeyReminderBanner extends StatefulWidget {
 }
 
 class _RecoveryKeyReminderBannerState extends State<RecoveryKeyReminderBanner> {
-  static const _dismissedKey = 'recovery_key_reminder_dismissed_until';
+  static const _dismissedBase = 'recovery_key_reminder_dismissed_until';
+
+  String _dismissedKey = _dismissedBase;
+  String? _owner;
 
   bool _shouldShow = false;
   bool _checked = false;
@@ -58,6 +62,17 @@ class _RecoveryKeyReminderBannerState extends State<RecoveryKeyReminderBanner> {
   }
 
   Future<void> _checkBackupStatus() async {
+    final manager = getIt.isRegistered<MatrixClientManager>()
+        ? getIt<MatrixClientManager>()
+        : null;
+    final client = manager?.client;
+    final owner = client?.userID;
+    if (widget.keyBackupService == null &&
+        (client == null || !client.isLogged() || owner == null)) {
+      return;
+    }
+    _owner = owner;
+    if (owner != null) _dismissedKey = '${_dismissedBase}_$owner';
     // 检查是否在提醒静默期内
     final prefs = await SharedPreferences.getInstance();
     final dismissedUntil = prefs.getInt(_dismissedKey) ?? 0;
@@ -67,12 +82,15 @@ class _RecoveryKeyReminderBannerState extends State<RecoveryKeyReminderBanner> {
       return;
     }
 
+    bool current() =>
+        mounted && identical(manager?.client, client) && client?.userID == owner;
+    if (!current()) return;
     // 检查密钥备份状态
     try {
       final keyBackupService =
-          widget.keyBackupService ?? getIt<KeyBackupService>();
+          widget.keyBackupService ?? KeyBackupService(client!);
       final backupInfo = await keyBackupService.getBackupInfo();
-      if (mounted) {
+      if (current()) {
         setState(() {
           _shouldShow = backupInfo == null;
           _checked = true;
@@ -94,8 +112,11 @@ class _RecoveryKeyReminderBannerState extends State<RecoveryKeyReminderBanner> {
   }
 
   void _openSecuritySettings(BuildContext context) {
-    final e2eeManager = getIt<E2EEManager>();
-    final keyBackupService = getIt<KeyBackupService>();
+    if (!getIt.isRegistered<MatrixClientManager>()) return;
+    final client = getIt<MatrixClientManager>().client;
+    if (client == null || !client.isLogged() || client.userID != _owner) return;
+    final e2eeManager = E2EEManager(client);
+    final keyBackupService = widget.keyBackupService ?? KeyBackupService(client);
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => SecuritySettingsPage(

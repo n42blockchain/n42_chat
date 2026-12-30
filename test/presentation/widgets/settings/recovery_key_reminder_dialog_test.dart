@@ -4,7 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:matrix/matrix.dart' as matrix;
 import 'package:n42_chat/l10n/app_localizations.dart';
+import 'package:n42_chat/src/core/di/injection.dart';
+import 'package:n42_chat/src/data/datasources/matrix/matrix_client_manager.dart';
 import 'package:n42_chat/src/core/encryption/key_backup_service.dart'
     show KeyBackupService, KeyBackupInfo;
 import 'package:n42_chat/src/presentation/widgets/settings/recovery_key_reminder_dialog.dart';
@@ -12,6 +15,10 @@ import 'package:n42_chat/src/presentation/widgets/settings/recovery_key_reminder
 // ---------------------------------------------------------------------------
 // Mocks
 // ---------------------------------------------------------------------------
+
+class _Manager extends Mock implements MatrixClientManager {}
+
+class _Client extends Mock implements matrix.Client {}
 
 class MockKeyBackupService extends Mock implements KeyBackupService {}
 
@@ -23,7 +30,7 @@ class MockKeyBackupService extends Mock implements KeyBackupService {}
 const _dismissedKey = 'recovery_key_reminder_dismissed_until';
 
 /// 构建被测 Banner，直接传入 mockKeyBackupService 跳过 getIt
-Widget _buildBanner(KeyBackupService keyBackupService) {
+Widget _buildBanner(KeyBackupService? keyBackupService) {
   return MaterialApp(
     localizationsDelegates: S.localizationsDelegates,
     supportedLocales: S.supportedLocales,
@@ -55,6 +62,20 @@ void main() {
 
   setUp(() {
     mockKeyBackupService = MockKeyBackupService();
+  });
+
+  testWidgets('checks backup using the active Matrix client', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final manager = _Manager();
+    final client = _Client();
+    when(() => manager.client).thenReturn(client);
+    when(() => client.isLogged()).thenReturn(true);
+    when(() => client.userID).thenReturn('@alice:test');
+    getIt.registerSingleton<MatrixClientManager>(manager);
+    addTearDown(() => getIt.unregister<MatrixClientManager>());
+    await tester.pumpWidget(_buildBanner(null));
+    await tester.pumpAndSettle();
+    verify(() => client.encryption).called(1);
   });
 
   group('RecoveryKeyReminderBanner', () {
