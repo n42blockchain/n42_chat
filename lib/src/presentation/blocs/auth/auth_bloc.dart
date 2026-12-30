@@ -37,6 +37,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
   StreamSubscription<bool>? _loginStateSubscription;
   StreamSubscription<AuthSessionInvalidation>? _accountInvalidationSubscription;
   bool _logoutInProgress = false;
+  Future<AuthResult>? _restoring;
 
   AuthBloc({
     required IAuthRepository authRepository,
@@ -158,11 +159,19 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     }
   }
 
+  // Initialization dispatches restoration before returning to the host.
+  // Only a signed-out result may be followed by a queued login.
+  Future<bool> _mayLoginAfterRestore(Emitter<AuthState> emit) async {
+    await _restoring;
+    return !emit.isDone && state.status == AuthStatus.unauthenticated;
+  }
+
   /// 登录
   Future<void> _onLoginRequested(
     AuthLoginRequested event,
     Emitter<AuthState> emit,
   ) async {
+    if (_restoring != null && !await _mayLoginAfterRestore(emit)) return;
     emit(state.copyWith(status: AuthStatus.loading, errorMessage: null));
 
     final result = await _authRepository.login(
@@ -586,9 +595,15 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     AuthRestoreSessionRequested event,
     Emitter<AuthState> emit,
   ) async {
+    if (_restoring != null) return;
     emit(state.copyWith(status: AuthStatus.checking));
-
-    final result = await _authRepository.restoreSession();
+    final restore = _restoring = _authRepository.restoreSession();
+    final AuthResult result;
+    try {
+      result = await restore;
+    } finally {
+      _restoring = null;
+    }
 
     if (result.success && result.user != null) {
       await _completeAuthenticatedFlow(result.user!, emit);
@@ -1861,6 +1876,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     AuthTokenLoginRequested event,
     Emitter<AuthState> emit,
   ) async {
+    if (_restoring != null && !await _mayLoginAfterRestore(emit)) return;
     emit(state.copyWith(status: AuthStatus.loading, errorMessage: null));
 
     try {
@@ -1938,6 +1954,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     AuthLoginTokenLoginRequested event,
     Emitter<AuthState> emit,
   ) async {
+    if (_restoring != null && !await _mayLoginAfterRestore(emit)) return;
     emit(state.copyWith(status: AuthStatus.loading, errorMessage: null));
 
     try {

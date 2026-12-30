@@ -115,6 +115,67 @@ void main() {
       await authBloc.close();
     });
 
+    test('queued login cannot replace a restored account', () async {
+      final restore = Completer<AuthResult>();
+      when(() => mockAuthRepository.restoreSession())
+          .thenAnswer((_) => restore.future);
+      final bloc = AuthBloc(authRepository: mockAuthRepository);
+      addTearDown(bloc.close);
+      bloc.add(const AuthRestoreSessionRequested());
+      bloc.add(
+        const AuthLoginRequested(
+          homeserver: 'https://server.com',
+          username: 'other',
+          password: 'synthetic',
+        ),
+      );
+      await Future<void>.delayed(Duration.zero);
+      restore.complete(AuthResult.success(testUser));
+      await Future<void>.delayed(Duration.zero);
+      verifyNever(
+        () => mockAuthRepository.login(
+          homeserver: 'https://server.com',
+          username: 'other',
+          password: 'synthetic',
+        ),
+      );
+      expect(bloc.state.user, testUser);
+    });
+
+    test('immediate login waits for startup restoration', () async {
+      final restore = Completer<AuthResult>();
+      var calls = 0;
+      when(() => mockAuthRepository.restoreSession())
+          .thenAnswer((_) => restore.future);
+      when(
+        () => mockAuthRepository.login(
+          homeserver: 'https://server.com',
+          username: 'user',
+          password: 'synthetic',
+        ),
+      ).thenAnswer((_) async {
+        calls++;
+        return AuthResult.success(testUser);
+      });
+      final bloc = AuthBloc(authRepository: mockAuthRepository);
+      addTearDown(bloc.close);
+      bloc.add(const AuthRestoreSessionRequested());
+      bloc.add(
+        const AuthLoginRequested(
+          homeserver: 'https://server.com',
+          username: 'user',
+          password: 'synthetic',
+        ),
+      );
+      await Future<void>.delayed(Duration.zero);
+      final early = calls;
+      restore.complete(AuthResult.failure('No saved account'));
+      await Future<void>.delayed(Duration.zero);
+      expect(early, 0);
+      expect(calls, 1);
+      expect(bloc.state.status, AuthStatus.authenticated);
+    });
+
     blocTest<AuthBloc, AuthState>(
       'emits [loading, authenticated] when login succeeds',
       build: () {
