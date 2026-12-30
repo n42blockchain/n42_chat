@@ -23,7 +23,6 @@ import 'points_parts.dart';
 import 'redemption_page.dart';
 import '../../../core/theme/app_dimensions.dart';
 
-
 /// Dashboard page for the SocialFi points economy.
 ///
 /// Displays:
@@ -35,12 +34,14 @@ class PointsDashboardPage extends StatefulWidget {
   final String userId;
   final String roomId;
   final bool isAdmin;
+  final bool checkInOnly;
 
   const PointsDashboardPage({
     super.key,
     required this.userId,
     required this.roomId,
     this.isAdmin = false,
+    this.checkInOnly = false,
   });
 
   @override
@@ -125,7 +126,8 @@ class _PointsDashboardPageState extends State<PointsDashboardPage> {
                             const SizedBox(height: AppDimensions.spacingM),
                             if (!isEnabled)
                               _buildDisabledNote()
-                            else if (state.config?.showLeaderboard ?? true)
+                            else if (!widget.checkInOnly &&
+                                (state.config?.showLeaderboard ?? true))
                               meGroupCard(
                                 context,
                                 children: [
@@ -155,7 +157,7 @@ class _PointsDashboardPageState extends State<PointsDashboardPage> {
                   ),
                 ),
               ),
-              if (isEnabled)
+              if (isEnabled && !widget.checkInOnly)
                 CommunityBottomBar(
                   child: N42Button.primary(
                     text: 'Redeem',

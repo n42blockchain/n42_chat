@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:n42_chat/src/n42_chat_config.dart';
+import 'package:n42_chat/src/core/services/points_tracking_service.dart';
 import 'package:n42_chat/src/core/di/injection.dart';
 import 'package:n42_chat/src/presentation/widgets/chat/group_points_entry.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -14,6 +16,8 @@ import 'package:n42_chat/src/presentation/blocs/points/points_state.dart';
 import 'package:n42_chat/src/presentation/pages/points/points_dashboard_page.dart';
 
 class MockPointsBloc extends Mock implements PointsBloc {}
+
+class MockTracker extends Mock implements PointsTrackingService {}
 
 class FakePointsEvent extends Fake implements PointsEvent {}
 
@@ -201,6 +205,53 @@ void main() {
     expect(find.byIcon(Icons.settings_outlined), findsNothing);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'daily pilot is scoped to one room and hides unsupported actions',
+    (tester) async {
+      await getIt.reset();
+      addTearDown(() => getIt.reset());
+      getIt.registerFactory<PointsBloc>(() => mockPointsBloc);
+      getIt.registerSingleton<N42ChatConfig>(
+        const N42ChatConfig(pointsCheckInRoom: '!room:server'),
+      );
+      final tracker = MockTracker();
+      getIt.registerSingleton<PointsTrackingService>(tracker);
+      when(() => tracker.awardDailyLogin(any(), any()))
+          .thenAnswer((_) async {});
+      when(() => mockPointsBloc.close()).thenAnswer((_) async {});
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: Column(
+              children: [
+                GroupPointsEntry(
+                  roomId: '!other:server',
+                  userId: '@alice:server',
+                  isAdmin: true,
+                ),
+                GroupPointsEntry(
+                  roomId: '!room:server',
+                  userId: '@alice:server',
+                  isAdmin: true,
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      final entry = find.byKey(const ValueKey('group-points-entry'));
+      expect(entry, findsOneWidget);
+      verifyNever(() => tracker.awardDailyLogin(any(), any()));
+      await tester.tap(entry);
+      await tester.pumpAndSettle();
+      verify(() => tracker.awardDailyLogin('@alice:server', '!room:server'))
+          .called(1);
+      expect(find.byType(PointsDashboardPage), findsOneWidget);
+      expect(find.byIcon(Icons.settings_outlined), findsNothing);
+      expect(find.text('Redeem'), findsNothing);
+    },
+  );
 
   testWidgets('unconfigured group points service exposes no dead route', (
     tester,

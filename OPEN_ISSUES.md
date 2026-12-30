@@ -11,6 +11,10 @@ This file tracks unresolved issues intentionally left open during recent agent w
 
 ## Active Issues
 
+### POINTS-PILOT-001 · P2 · Single-room check-in acceptance
+
+2026-12-31: The optional pointsCheckInRoom pilot restricts the settings entry to one room. Opening it requests a daily check-in before balance refresh. Widget and service tests pass. Verify account switching, reconnect and visible balance on devices with an enrolled room before enabling a release. The pilot has no transfers, redemption or group administration.
+
 ### TRANSLATION-001 Remote translation consent and cache isolation require acceptance
 
 - Severity: H

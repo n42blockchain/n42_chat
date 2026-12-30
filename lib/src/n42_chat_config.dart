@@ -534,6 +534,9 @@ class N42ChatConfig {
   /// 例如: `https://api.n42.world`
   final String? pointsApiBaseUrl;
 
+  /// Optional single-room check-in pilot. No transfers, admin or redemption.
+  final String? pointsCheckInRoom;
+
   const N42ChatConfig({
     this.miniAppSecurity = const MiniAppSecurityConfig(),
     this.defaultHomeserver = 'https://m.si46.world',
@@ -628,6 +631,7 @@ class N42ChatConfig {
     this.alchemyUseProxyEndpoint = false,
     this.enablePoints = false,
     this.pointsApiBaseUrl,
+    this.pointsCheckInRoom,
   });
 
   /// 复制并修改配置
@@ -724,6 +728,7 @@ class N42ChatConfig {
     String? alchemyBaseUrl,
     bool? alchemyUseProxyEndpoint,
     bool? enablePoints,
+    Object? pointsCheckInRoom = _copyWithUndefined,
     Object? pointsApiBaseUrl = _copyWithUndefined,
   }) {
     return N42ChatConfig(
@@ -942,6 +947,10 @@ class N42ChatConfig {
       alchemyUseProxyEndpoint:
           alchemyUseProxyEndpoint ?? this.alchemyUseProxyEndpoint,
       enablePoints: enablePoints ?? this.enablePoints,
+      pointsCheckInRoom: _nullableCopyWithValue<String>(
+        pointsCheckInRoom,
+        this.pointsCheckInRoom,
+      ),
       pointsApiBaseUrl: _nullableCopyWithValue<String>(
         pointsApiBaseUrl,
         this.pointsApiBaseUrl,
