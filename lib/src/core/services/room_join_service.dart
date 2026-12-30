@@ -1,3 +1,5 @@
+import 'chat_quality.dart';
+
 import 'dart:convert';
 
 import 'package:matrix/matrix.dart' as matrix;
@@ -68,7 +70,10 @@ class RoomJoinService {
     final key = (session: session, roomId: roomId);
     final pending = _pending[key];
     if (pending != null) return pending;
-    final operation = _join(session, roomId, via);
+    final operation = ChatQuality.measure(
+      ChatMetric.join,
+      () => _join(session, roomId, via),
+    );
     _pending[key] = operation;
     try {
       return await operation;

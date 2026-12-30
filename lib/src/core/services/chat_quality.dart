@@ -11,6 +11,16 @@ enum ChatMetric {
   mediaDownload,
   mediaDecrypt,
   mediaPreview,
+  keyBackup,
+  keyRestore,
+  join,
+  search,
+  translate,
+  decrypt,
+  deviceVerify,
+  call,
+  paymentNotice,
+  pushOpen,
 }
 
 enum ChatOutcome { success, failed, empty, timeout, unknown, cancelled }
@@ -29,6 +39,22 @@ abstract final class ChatQuality {
   }
 
   static Map<ChatBucket, int> get snapshot => Map.unmodifiable(_counts ?? {});
+
+  static Future<T> measure<T>(
+    ChatMetric metric,
+    Future<T> Function() operation, {
+    ChatOutcome Function(T)? outcome,
+  }) async {
+    final finish = start(metric);
+    try {
+      final value = await operation();
+      finish(outcome?.call(value) ?? ChatOutcome.success);
+      return value;
+    } catch (_) {
+      finish(ChatOutcome.failed);
+      rethrow;
+    }
+  }
 
   static void _ignore(ChatOutcome _) {}
 

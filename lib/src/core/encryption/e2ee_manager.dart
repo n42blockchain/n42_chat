@@ -1,6 +1,9 @@
+import '../services/chat_quality.dart';
+
 import 'package:matrix/encryption/utils/key_verification.dart' as kv;
 import 'package:matrix/encryption/utils/bootstrap.dart';
 import 'package:matrix/matrix.dart' as matrix;
+
 import '../utils/debug_log.dart';
 import 'room_key_backup_restore.dart';
 
@@ -109,7 +112,16 @@ class E2EEManager {
   /// 通过 SSSS（安全秘密存储）创建新的恢复密钥。
   /// 流程：创建 SSSS 密钥 → 初始化 cross-signing → 启用密钥自动上传
   /// 返回恢复密钥字符串，用户应安全保存此密钥。
-  Future<String?> createRecoveryKey({String? passphrase}) async {
+  Future<String?> createRecoveryKey({String? passphrase}) {
+    return ChatQuality.measure(
+      ChatMetric.keyBackup,
+      () => _measuredCreateRecoveryKey(passphrase: passphrase),
+      outcome: (key) =>
+          key == null || key.isEmpty ? ChatOutcome.failed : ChatOutcome.success,
+    );
+  }
+
+  Future<String?> _measuredCreateRecoveryKey({String? passphrase}) async {
     final encryption = _client.encryption;
     if (encryption == null) throw E2EEException('Encryption not initialized');
 
@@ -184,7 +196,15 @@ class E2EEManager {
   /// 使用恢复密钥解锁 SSSS 并恢复密钥
   ///
   /// 解锁后会缓存恢复密钥，并尝试恢复 cross-signing 和密钥备份
-  Future<int> unlockWithRecoveryKey(String recoveryKey) async {
+  Future<int> unlockWithRecoveryKey(String recoveryKey) {
+    return ChatQuality.measure(
+      ChatMetric.keyRestore,
+      () => _measuredUnlockWithRecoveryKey(recoveryKey),
+      outcome: (count) => count > 0 ? ChatOutcome.success : ChatOutcome.empty,
+    );
+  }
+
+  Future<int> _measuredUnlockWithRecoveryKey(String recoveryKey) async {
     final encryption = _client.encryption;
     if (encryption == null) {
       throw E2EEException('Encryption not initialized');
@@ -222,7 +242,15 @@ class E2EEManager {
   }
 
   /// 使用密码解锁 SSSS
-  Future<int> unlockWithPassphrase(String passphrase) async {
+  Future<int> unlockWithPassphrase(String passphrase) {
+    return ChatQuality.measure(
+      ChatMetric.keyRestore,
+      () => _measuredUnlockWithPassphrase(passphrase),
+      outcome: (count) => count > 0 ? ChatOutcome.success : ChatOutcome.empty,
+    );
+  }
+
+  Future<int> _measuredUnlockWithPassphrase(String passphrase) async {
     final encryption = _client.encryption;
     if (encryption == null) {
       throw E2EEException('Encryption not initialized');

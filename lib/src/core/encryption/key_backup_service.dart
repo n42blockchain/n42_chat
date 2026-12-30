@@ -1,4 +1,7 @@
+import '../services/chat_quality.dart';
+
 import 'package:matrix/matrix.dart' as matrix;
+
 import '../utils/debug_log.dart';
 import 'e2ee_manager.dart';
 import 'room_key_backup_restore.dart';
@@ -52,7 +55,15 @@ class KeyBackupService {
   /// 从密码恢复密钥备份
   ///
   /// 使用密码解锁 SSSS，然后通过 SSSS 中存储的 megolm backup 密钥恢复
-  Future<int> restoreFromPassword(String password) async {
+  Future<int> restoreFromPassword(String password) {
+    return ChatQuality.measure(
+      ChatMetric.keyRestore,
+      () => _measuredRestoreFromPassword(password),
+      outcome: (count) => count > 0 ? ChatOutcome.success : ChatOutcome.empty,
+    );
+  }
+
+  Future<int> _measuredRestoreFromPassword(String password) async {
     try {
       final encryption = _client.encryption;
       if (encryption == null) {
@@ -95,6 +106,20 @@ class KeyBackupService {
 
   /// Restore keys while preserving a count of partial failures for the UI.
   Future<RoomKeyRestoreReport> restoreFromRecoveryKeyWithReport(
+    String recoveryKey,
+  ) {
+    return ChatQuality.measure(
+      ChatMetric.keyRestore,
+      () => _measuredRestoreFromRecoveryKeyWithReport(recoveryKey),
+      outcome: (report) => !report.isComplete
+          ? ChatOutcome.failed
+          : report.restoredSessions == 0
+          ? ChatOutcome.empty
+          : ChatOutcome.success,
+    );
+  }
+
+  Future<RoomKeyRestoreReport> _measuredRestoreFromRecoveryKeyWithReport(
     String recoveryKey,
   ) async {
     try {

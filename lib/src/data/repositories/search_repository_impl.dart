@@ -1,3 +1,5 @@
+import '../../core/services/chat_quality.dart';
+
 import 'package:matrix/matrix.dart' as matrix;
 
 import '../datasources/local/chat_history_clear_store.dart';
@@ -127,11 +129,27 @@ class SearchRepositoryImpl implements ISearchRepository {
     SearchResultType? type,
     MessageSearchFilter? filter,
     int limit = 50,
-  }) async {
-    if (query.trim().isEmpty) {
-      return const SearchResults();
-    }
+  }) {
+    if (query.trim().isEmpty) return Future.value(const SearchResults());
+    return ChatQuality.measure(
+      ChatMetric.search,
+      () => _measuredSearchGlobal(
+        query,
+        type: type,
+        filter: filter,
+        limit: limit,
+      ),
+      outcome: (value) =>
+          value.isEmpty ? ChatOutcome.empty : ChatOutcome.success,
+    );
+  }
 
+  Future<SearchResults> _measuredSearchGlobal(
+    String query, {
+    SearchResultType? type,
+    MessageSearchFilter? filter,
+    int limit = 50,
+  }) async {
     final origin = _historyOrigin();
 
     // 保存搜索记录
@@ -472,12 +490,24 @@ class SearchRepositoryImpl implements ISearchRepository {
     String query, {
     MessageSearchFilter? filter,
     int limit = 50,
+  }) {
+    if (query.trim().isEmpty)
+      return Future.value(ChatSearchResults(roomId: roomId));
+    return ChatQuality.measure(
+      ChatMetric.search,
+      () => _measuredSearchInChat(roomId, query, filter: filter, limit: limit),
+      outcome: (value) =>
+          value.isEmpty ? ChatOutcome.empty : ChatOutcome.success,
+    );
+  }
+
+  Future<ChatSearchResults> _measuredSearchInChat(
+    String roomId,
+    String query, {
+    MessageSearchFilter? filter,
+    int limit = 50,
   }) async {
     final origin = _historyOrigin();
-    if (query.trim().isEmpty) {
-      return ChatSearchResults(roomId: roomId);
-    }
-
     final events = filter == null || filter.isEmpty
         ? await _searchDataSource.searchMessagesInRoom(
             roomId,

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:matrix/matrix.dart' as matrix;
 import 'package:mocktail/mocktail.dart';
+import 'package:n42_chat/src/core/services/chat_quality.dart';
 import 'package:n42_chat/src/core/services/room_join_service.dart';
 import 'package:n42_chat/src/data/datasources/matrix/matrix_client_manager.dart';
 import 'package:n42_chat/src/data/datasources/matrix/matrix_group_datasource.dart';
@@ -104,7 +105,11 @@ void main() {
     verifyNever(() => room.join());
   });
   test('trims room ID and preserves an ordinary invite', () async {
+    ChatQuality.enabled = true;
+    addTearDown(() => ChatQuality.enabled = false);
     expect(await service.join(' $id '), id);
+    expect(ChatQuality.snapshot.keys.single.$1.name, 'join');
+    expect(ChatQuality.snapshot.keys.single.$2, ChatOutcome.success);
     expect(checks, isEmpty);
     verify(() => room.join()).called(1);
   });

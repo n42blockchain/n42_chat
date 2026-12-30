@@ -1,3 +1,5 @@
+import '../../core/services/chat_quality.dart';
+
 import 'package:matrix/matrix.dart' as matrix;
 
 import '../../core/utils/ephemeral_message.dart';
@@ -44,8 +46,14 @@ class MatrixUnreadAttention {
         if (!seen.add(raw.eventId)) continue;
         var event = matrix.Event.fromMatrixEvent(raw, room);
         if (event.type == matrix.EventTypes.Encrypted) {
-          event =
-              await room.client.encryption?.decryptRoomEvent(event) ?? event;
+          event = await ChatQuality.measure(
+            ChatMetric.decrypt,
+            () async =>
+                await room.client.encryption?.decryptRoomEvent(event) ?? event,
+            outcome: (value) => value.type == matrix.EventTypes.Encrypted
+                ? ChatOutcome.unknown
+                : ChatOutcome.success,
+          );
           if (!current()) return const UnreadAttention();
           if (event.type == matrix.EventTypes.Encrypted) {
             decoded = false;
