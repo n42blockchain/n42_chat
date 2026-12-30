@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:matrix/matrix.dart' show Client;
 import 'package:n42_chat/l10n/app_localizations.dart';
 import 'package:n42_chat/src/domain/entities/story_entity.dart';
+import 'package:n42_chat/src/core/utils/story_image_provider.dart';
 import 'package:n42_chat/src/presentation/pages/story/story_viewer_page.dart';
 
 StoryEntity makeStory(String id) {

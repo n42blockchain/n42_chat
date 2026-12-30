@@ -6,15 +6,14 @@ import '../../../domain/repositories/story_repository.dart';
 import 'dart:io';
 
 import 'package:audioplayers/audioplayers.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
-import 'package:matrix/matrix.dart' show Client;
 import 'package:path_provider/path_provider.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_icons.dart';
+import '../../../core/utils/story_image_provider.dart';
 import '../../../core/utils/matrix_utils.dart' as mx_utils;
 import '../../../data/datasources/matrix/matrix_client_manager.dart';
 import '../../../domain/entities/story_entity.dart';
@@ -387,34 +386,6 @@ class _StoryViewerPageState extends State<StoryViewerPage> {
       ),
     );
   }
-}
-
-/// Image of a story, decoded to fit a [decodeSide] pixel square.
-@visibleForTesting
-ImageProvider? storyImageProvider(
-  String? source, {
-  required Client? client,
-  required int decodeSide,
-}) {
-  if (source == null || source.isEmpty) return null;
-  final url = source.startsWith('mxc://')
-      ? mx_utils.MatrixUtils.getMediaDownloadUrl(source, client: client)
-      : source;
-  if (url == null || url.isEmpty) return null;
-  return ResizeImage(
-    CachedNetworkImageProvider(
-      url,
-      // The URL comes from the poster: the access token may only go to our
-      // own homeserver.
-      headers: mx_utils.MatrixUtils.buildAuthenticatedMediaHeaders(
-        url,
-        client: client,
-      ),
-    ),
-    width: decodeSide,
-    height: decodeSide,
-    policy: ResizeImagePolicy.fit,
-  );
 }
 
 /// Story 内容组件

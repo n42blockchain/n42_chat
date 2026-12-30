@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:matrix/matrix.dart' show MatrixException;
+
+import '../../../core/utils/matrix_utils.dart' as mx;
 
 import '../../blocs/contact/contact_bloc.dart';
 import '../../blocs/contact/contact_event.dart';
@@ -289,9 +290,8 @@ class _AddFriendPageState extends State<AddFriendPage> {
             'displayName': profile.displayName ?? localpart,
             'avatarUrl': profile.avatarUrl?.toString(),
           });
-        } on MatrixException catch (_) {
         } catch (e) {
-          failure = e;
+          if (!mx.MatrixUtils.isNotFound(e)) failure = e;
         }
       } else {
         // Build full Matrix ID
@@ -310,9 +310,8 @@ class _AddFriendPageState extends State<AddFriendPage> {
               'displayName': profile.displayName ?? localpart,
               'avatarUrl': profile.avatarUrl?.toString(),
             });
-          } on MatrixException catch (_) {
           } catch (e) {
-            failure = e;
+            if (!mx.MatrixUtils.isNotFound(e)) failure = e;
           }
         }
 
@@ -332,9 +331,8 @@ class _AddFriendPageState extends State<AddFriendPage> {
               });
             }
           }
-        } on MatrixException catch (_) {
         } catch (e) {
-          failure = e;
+          if (!mx.MatrixUtils.isNotFound(e)) failure = e;
         }
       }
 
