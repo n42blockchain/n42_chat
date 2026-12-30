@@ -4,14 +4,17 @@ import 'package:flutter/material.dart';
 
 import '../../../../../l10n/app_localizations.dart';
 import '../../../../core/di/injection.dart';
+import '../../../../core/extensions/context_extension.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../services/game_score_service.dart';
 import '../widgets/game_over_dialog.dart';
 import '../widgets/game_scaffold.dart';
+import '../widgets/game_visibility.dart';
 import '../widgets/leaderboard_widget.dart';
 import 'match3_board.dart';
 import 'match3_logic.dart';
 import '../../../../core/theme/app_dimensions.dart';
+import '../../../../core/theme/app_text_styles.dart';
 
 class Match3Page extends StatefulWidget {
   const Match3Page({super.key});
@@ -20,7 +23,7 @@ class Match3Page extends StatefulWidget {
   State<Match3Page> createState() => _Match3PageState();
 }
 
-class _Match3PageState extends State<Match3Page> {
+class _Match3PageState extends State<Match3Page> with GameVisibility {
   final _logic = Match3Logic();
   final _scoreService = getIt<GameScoreService>();
   Timer? _timer;
@@ -75,32 +78,25 @@ class _Match3PageState extends State<Match3Page> {
       ),
       child: Column(
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                '${l10n?.gameTimeLeft ?? 'Time'}: ${_logic.timeLeft}s',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: _logic.timeLeft <= 10 ? AppColors.error : null,
-                ),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: Text(
+              '${l10n?.gameTimeLeft ?? 'Time'}: ${_logic.timeLeft}s',
+              style: AppTextStyles.headlineSmall.copyWith(
+                color: _logic.timeLeft <= 10
+                    ? AppColors.errorTextOf(context)
+                    : context.textPrimary,
               ),
-              Text(
-                '${l10n?.gameScore ?? 'Score'}: ${_logic.score}',
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ],
+            ),
           ),
           const SizedBox(height: AppDimensions.spacingXS),
           LinearProgressIndicator(
             value: progress,
-            backgroundColor: Colors.grey[300],
+            backgroundColor: AppColors.disabledBgOf(context.isDarkMode),
             valueColor: AlwaysStoppedAnimation(
-              _logic.timeLeft <= 10 ? AppColors.error : AppColors.info,
+              _logic.timeLeft <= 10
+                  ? AppColors.error
+                  : AppColors.primaryOf(context),
             ),
           ),
         ],
@@ -111,6 +107,7 @@ class _Match3PageState extends State<Match3Page> {
   void _onTap(int r, int c) {
     if (_isPaused || _logic.isGameOver) return;
     setState(() => _logic.select(r, c));
+    _checkNoMoves();
   }
 
   void _onSwipe(int r1, int c1, int r2, int c2) {
@@ -129,8 +126,21 @@ class _Match3PageState extends State<Match3Page> {
     }
   }
 
+  @override
+  void onGameHidden() {
+    if (_logic.isGameOver) return;
+    _isPaused = true;
+    _timer?.cancel();
+  }
+
   void _togglePause() {
+    if (_logic.isGameOver) return;
     setState(() => _isPaused = !_isPaused);
+    if (_isPaused) {
+      _timer?.cancel();
+    } else {
+      _startTimer();
+    }
   }
 
   void _restart() {

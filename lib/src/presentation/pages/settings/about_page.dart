@@ -4,8 +4,9 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_dimensions.dart';
+import '../../../core/theme/app_text_styles.dart';
 import '../../widgets/common/common_widgets.dart';
-import '../../widgets/common/me_style_widgets.dart';
+import '../../widgets/settings/settings_hub_widgets.dart';
 
 /// 关于页面
 class AboutPage extends StatelessWidget {
@@ -68,7 +69,7 @@ class AboutPage extends StatelessWidget {
         onBackPressed: () => Navigator.pop(context),
       ),
       body: ListView(
-        padding: mePagePadding,
+        padding: settingsPagePadding(context),
         children: [
           const SizedBox(height: AppDimensions.spacingXL),
 
@@ -80,32 +81,27 @@ class AboutPage extends StatelessWidget {
                   width: 80,
                   height: 80,
                   decoration: BoxDecoration(
-                    color: AppColors.primaryOf(context),
-                    borderRadius: BorderRadius.circular(20),
+                    color: AppColors.primaryFillOf(context),
+                    borderRadius: BorderRadius.circular(
+                      AppDimensions.cardRadius,
+                    ),
                   ),
                   child: const Icon(Icons.chat, color: Colors.white, size: 48),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: AppDimensions.spacing),
                 Text(
                   appName,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 24,
-                    height: 1.3,
-                    fontWeight: FontWeight.bold,
+                  textAlign: TextAlign.center,
+                  style: AppTextStyles.headlineLarge.copyWith(
                     color: context.textPrimary,
                   ),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: AppDimensions.spacingS),
                 if (version.isNotEmpty)
                   Text(
                     l10n?.settingsVersionInfo(version) ?? 'Version $version',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 14,
-                      height: 1.3,
+                    textAlign: TextAlign.center,
+                    style: AppTextStyles.bodySmall.copyWith(
                       color: context.textSecondary,
                     ),
                   ),
@@ -115,40 +111,24 @@ class AboutPage extends StatelessWidget {
 
           const SizedBox(height: AppDimensions.spacingXL),
 
-          // 检查更新
-          if (onCheckUpdate != null) ...[
-            meGroupCard(
-              context,
+          if (onCheckUpdate != null)
+            SettingsGroup(
               children: [
-                meMenuItem(
-                  context,
+                SettingsRow(
                   icon: Icons.system_update_outlined,
                   title: l10n?.settingsCheckForUpdates ?? 'Check for Updates',
                   onTap: onCheckUpdate,
                 ),
               ],
             ),
-            const SizedBox(height: AppDimensions.spacingM),
-          ],
 
-          // 链接列表
           if (links.isNotEmpty)
-            meGroupCard(
-              context,
+            SettingsGroup(
               children: [
-                for (var i = 0; i < links.length; i++) ...[
-                  if (i > 0) meDivider(context),
-                  meMenuItem(
-                    context,
-                    icon: links[i].$1,
-                    title: links[i].$2,
-                    onTap: links[i].$3,
-                  ),
-                ],
+                for (final (icon, title, onTap) in links)
+                  SettingsRow(icon: icon, title: title, onTap: onTap),
               ],
             ),
-
-          const SizedBox(height: AppDimensions.spacingXL),
 
           // 技术说明
           Center(
@@ -156,22 +136,16 @@ class AboutPage extends StatelessWidget {
               children: [
                 Text(
                   l10n?.settingsBuiltOnMatrix ?? 'Built on Matrix Protocol',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 13,
-                    height: 1.3,
+                  textAlign: TextAlign.center,
+                  style: AppTextStyles.bodySmall.copyWith(
                     color: context.textSecondary,
                   ),
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: AppDimensions.spacingXS),
                 Text(
                   '© 2024 N42. All rights reserved.',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 12,
-                    height: 1.3,
+                  textAlign: TextAlign.center,
+                  style: AppTextStyles.bodySmall.copyWith(
                     color: context.textSecondary,
                   ),
                 ),

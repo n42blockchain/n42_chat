@@ -12,12 +12,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/app_icons.dart';
-import '../../widgets/common/common_widgets.dart';
-import '../../widgets/common/me_style_widgets.dart';
-import '../../../core/utils/debug_log.dart';
-
 import '../../../core/theme/app_dimensions.dart';
+import '../../../core/theme/app_icons.dart';
+import '../../../core/theme/app_text_styles.dart';
+import '../../widgets/common/common_widgets.dart';
+import '../../widgets/common/detail_group.dart';
+import '../../../core/utils/debug_log.dart';
 
 /// 标签管理页面
 class TagsManagementPage extends StatefulWidget {
@@ -41,6 +41,7 @@ class _TagsManagementPageState extends State<TagsManagementPage> {
   List<TagData> _tags = [];
   Set<String> _selectedTags = {};
   bool _isLoading = true;
+  bool _loadFailed = false;
   bool _isSaving = false;
   String? _catalogKey;
   String? _accountId;
@@ -92,15 +93,18 @@ class _TagsManagementPageState extends State<TagsManagementPage> {
           )
           .toList();
     } catch (_) {
-      if (mounted)
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(S.of(context)?.commonLoadFailed ?? 'Failed to load'),
-          ),
-        );
+      _loadFailed = true;
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
+  }
+
+  void _retry() {
+    setState(() {
+      _isLoading = true;
+      _loadFailed = false;
+    });
+    _loadTags();
   }
 
   Future<void> _checkAccount() async {
@@ -241,10 +245,6 @@ class _TagsManagementPageState extends State<TagsManagementPage> {
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: ctx.surfaceColor,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppDimensions.dialogRadius),
-        ),
         title: Text(S.of(context)?.contactDeleteTag ?? 'Delete Tag'),
         content: Text(
           S.of(context)?.contactDeleteTagConfirm(tag.name) ??
@@ -275,6 +275,10 @@ class _TagsManagementPageState extends State<TagsManagementPage> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = S.of(context);
+    // Editing before the catalog is known would overwrite it.
+    final locked = _isLoading || _isSaving || _loadFailed;
+
     return Scaffold(
       backgroundColor: context.pageBackground,
       appBar: N42AppBar(
@@ -283,11 +287,11 @@ class _TagsManagementPageState extends State<TagsManagementPage> {
           IconButton(
             tooltip: S.of(context)?.contactCreateTag ?? 'Create Tag',
             icon: Icon(Icons.add, color: AppColors.primaryOf(context)),
-            onPressed: _isLoading || _isSaving ? null : _createTag,
+            onPressed: locked ? null : _createTag,
           ),
           if (widget.selectMode)
             TextButton(
-              onPressed: _isLoading || _isSaving
+              onPressed: locked
                   ? null
                   : () => Navigator.pop(context, _selectedTags.toList()),
               child: Text(
@@ -298,146 +302,127 @@ class _TagsManagementPageState extends State<TagsManagementPage> {
         ],
       ),
       body: _isLoading
-          ? const N42Loading()
+          ? const PeopleListSkeleton()
+          : _loadFailed
+          ? N42EmptyState.error(
+              title: l10n?.commonLoadFailed,
+              description: l10n?.ui3CheckNetworkRetry,
+              buttonText: l10n?.commonRetry,
+              onButtonPressed: _retry,
+            )
           : _tags.isEmpty
           ? N42EmptyState(
-              icon: Icons.label_outlined,
-              title: S.of(context)?.contactNoTags ?? 'No tags yet',
-              buttonText: S.of(context)?.contactCreateTag ?? 'Create Tag',
+              icon: Icons.label_outline,
+              title: l10n?.contactNoTags ?? 'No tags yet',
+              buttonText: l10n?.contactCreateTag ?? 'Create Tag',
               onButtonPressed: _isSaving ? null : _createTag,
             )
-          : ListView(
-              padding: mePagePadding,
-              children: [
-                meGroupCard(
-                  context,
-                  children: [
-                    for (var i = 0; i < _tags.length; i++) ...[
-                      if (i > 0) meDivider(context, endIndent: 0),
-                      _buildTagTile(i),
-                    ],
-                  ],
-                ),
-              ],
-            ),
-    );
-  }
-
-  Widget _buildTagTile(int index) {
-    final tag = _tags[index];
-    return Material(
-      color: Colors.transparent,
-      child: ListTile(
-        leading: widget.selectMode
-            ? Checkbox(
-                value: _selectedTags.contains(tag.name),
-                onChanged: _isSaving
-                    ? null
-                    : (value) {
-                        setState(() {
-                          if (value == true) {
-                            _selectedTags.add(tag.name);
-                          } else {
-                            _selectedTags.remove(tag.name);
+          : ListView.builder(
+              padding: const EdgeInsets.symmetric(
+                vertical: AppDimensions.spacingS,
+              ),
+              itemCount: _tags.length,
+              itemBuilder: (context, index) {
+                final tag = _tags[index];
+                return Material(
+                  color: context.surfaceColor,
+                  child: ListTile(
+                    leading: widget.selectMode
+                        ? Checkbox(
+                            value: _selectedTags.contains(tag.name),
+                            onChanged: _isSaving
+                                ? null
+                                : (value) {
+                                    setState(() {
+                                      if (value == true) {
+                                        _selectedTags.add(tag.name);
+                                      } else {
+                                        _selectedTags.remove(tag.name);
+                                      }
+                                    });
+                                  },
+                            activeColor: AppColors.primaryOf(context),
+                          )
+                        : const Icon(Icons.label_outline),
+                    title: Text(
+                      tag.name,
+                      style: AppTextStyles.listTitle.copyWith(
+                        color: context.textPrimary,
+                      ),
+                    ),
+                    subtitle: Text(
+                      l10n?.contactCount(tag.contactIds.length) ??
+                          '${tag.contactIds.length} contacts',
+                      style: AppTextStyles.listSubtitle.copyWith(
+                        color: context.textSupporting,
+                      ),
+                    ),
+                    trailing: widget.selectMode
+                        ? null
+                        : IconButton(
+                            tooltip: l10n?.commonMore ?? 'More',
+                            icon: const Icon(AppIcons.more),
+                            onPressed: _isSaving
+                                ? null
+                                : () => _showTagOptions(index),
+                          ),
+                    onTap: _isSaving
+                        ? null
+                        : widget.selectMode
+                        ? () {
+                            setState(() {
+                              if (_selectedTags.contains(tag.name)) {
+                                _selectedTags.remove(tag.name);
+                              } else {
+                                _selectedTags.add(tag.name);
+                              }
+                            });
                           }
-                        });
-                      },
-                activeColor: AppColors.primaryOf(context),
-              )
-            : meIconBox(context, Icons.label_outlined),
-        title: Text(
-          tag.name,
-          style: TextStyle(fontSize: 17, color: context.textPrimary),
-        ),
-        subtitle: Text(
-          '${tag.contactIds.length} ${S.of(context)?.commonContacts ?? "contacts"}',
-          style: TextStyle(fontSize: 13, color: context.textSecondary),
-        ),
-        trailing: widget.selectMode
-            ? null
-            : Icon(AppIcons.chevron, size: 20, color: context.textSecondary),
-        onTap: _isSaving
-            ? null
-            : widget.selectMode
-            ? () {
-                setState(() {
-                  if (_selectedTags.contains(tag.name)) {
-                    _selectedTags.remove(tag.name);
-                  } else {
-                    _selectedTags.add(tag.name);
-                  }
-                });
-              }
-            : () async {
-                await Navigator.of(context).push<void>(
-                  MaterialPageRoute(
-                    builder: (_) => TagContactsPage(tag: tag.name),
+                        : () async {
+                            await Navigator.of(context).push<void>(
+                              MaterialPageRoute(
+                                builder: (_) => TagContactsPage(tag: tag.name),
+                              ),
+                            );
+                            if (mounted) await _loadTags();
+                          },
+                    onLongPress: widget.selectMode || _isSaving
+                        ? null
+                        : () => _showTagOptions(index),
                   ),
                 );
-                if (mounted) await _loadTags();
               },
-        onLongPress: widget.selectMode || _isSaving
-            ? null
-            : () => _showTagOptions(index),
-      ),
+            ),
     );
   }
 
   void _showTagOptions(int index) {
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: Colors.transparent,
-      showDragHandle: false,
-      builder: (ctx) => Material(
-        color: ctx.surfaceColor,
-        clipBehavior: Clip.antiAlias,
-        borderRadius: const BorderRadius.vertical(
-          top: Radius.circular(AppDimensions.dialogRadius),
-        ),
-        child: SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Center(
-                child: Container(
-                  margin: const EdgeInsets.only(top: 8, bottom: 4),
-                  width: 36,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: ctx.dividerThin,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.edit),
+              title: Text(S.of(context)?.commonEdit ?? 'Edit'),
+              onTap: () {
+                Navigator.pop(ctx);
+                _editTag(index);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.delete, color: AppColors.error),
+              title: Text(
+                S.of(context)?.commonDelete ?? 'Delete',
+                style: TextStyle(color: AppColors.errorTextOf(context)),
               ),
-              ListTile(
-                leading: Icon(
-                  Icons.edit_outlined,
-                  color: AppColors.primaryOf(ctx),
-                ),
-                title: Text(S.of(context)?.commonEdit ?? 'Edit'),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _editTag(index);
-                },
-              ),
-              Divider(height: 1, indent: 56, color: ctx.dividerThin),
-              ListTile(
-                leading: Icon(
-                  Icons.delete_outline,
-                  color: AppColors.errorTextOf(ctx),
-                ),
-                title: Text(
-                  S.of(context)?.commonDelete ?? 'Delete',
-                  style: TextStyle(color: AppColors.errorTextOf(ctx)),
-                ),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _deleteTag(index);
-                },
-              ),
-              const SizedBox(height: 8),
-            ],
-          ),
+              onTap: () {
+                Navigator.pop(ctx);
+                _deleteTag(index);
+              },
+            ),
+          ],
         ),
       ),
     );
@@ -494,10 +479,6 @@ class _TagNameDialogState extends State<_TagNameDialog> {
     final strings = S.of(context);
     final editing = widget.initialName != null;
     return AlertDialog(
-      backgroundColor: context.surfaceColor,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppDimensions.dialogRadius),
-      ),
       title: Text(
         editing
             ? strings?.contactEditTag ?? 'Edit Tag'
@@ -510,7 +491,7 @@ class _TagNameDialogState extends State<_TagNameDialog> {
         onSubmitted: (_) => _submit(),
         decoration: InputDecoration(
           hintText: strings?.contactEnterTagName ?? 'Enter tag name',
-          border: InputBorder.none,
+          border: const OutlineInputBorder(),
         ),
       ),
       actions: [
@@ -518,12 +499,13 @@ class _TagNameDialogState extends State<_TagNameDialog> {
           onPressed: () => Navigator.pop(context),
           child: Text(strings?.commonCancel ?? 'Cancel'),
         ),
-        N42Button.primary(
-          expanded: false,
+        TextButton(
           onPressed: _submit,
-          text: editing
-              ? strings?.commonSave ?? 'Save'
-              : strings?.commonConfirm ?? 'OK',
+          child: Text(
+            editing
+                ? strings?.commonSave ?? 'Save'
+                : strings?.commonConfirm ?? 'OK',
+          ),
         ),
       ],
     );

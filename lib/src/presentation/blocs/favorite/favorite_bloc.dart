@@ -60,6 +60,8 @@ class FavoriteBloc extends Bloc<FavoriteEvent, FavoriteState> {
     DeleteFavorite event,
     Emitter<FavoriteState> emit,
   ) async {
+    // Clears the last error, so that failing twice is reported twice.
+    if (state.error != null) emit(state.copyWith());
     try {
       final origin = event.origin;
       if (origin != null &&

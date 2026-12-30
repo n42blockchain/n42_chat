@@ -80,12 +80,16 @@ class VoiceRoomBloc extends Bloc<VoiceRoomEvent, VoiceRoomState> {
     LoadActiveVoiceRooms event,
     Emitter<VoiceRoomState> emit,
   ) async {
-    emit(state.copyWith(isLoading: true));
+    emit(state.copyWith(isLoading: true, loadFailed: false));
     try {
       final rooms = await _repository.getActiveVoiceRooms();
       emit(state.copyWith(activeRooms: rooms, isLoading: false));
     } catch (e) {
-      emit(state.copyWith(isLoading: false, error: e.toString()));
+      emit(state.copyWith(
+        isLoading: false,
+        error: e.toString(),
+        loadFailed: true,
+      ));
     }
   }
 
@@ -213,7 +217,7 @@ class VoiceRoomBloc extends Bloc<VoiceRoomEvent, VoiceRoomState> {
   }
 
   void _onActiveVoiceRoomsUpdated(ActiveVoiceRoomsUpdated event, Emitter<VoiceRoomState> emit) {
-    emit(state.copyWith(activeRooms: event.rooms));
+    emit(state.copyWith(activeRooms: event.rooms, loadFailed: false));
   }
 
   void _onDurationTick(DurationTick event, Emitter<VoiceRoomState> emit) {

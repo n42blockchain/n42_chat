@@ -10,10 +10,9 @@ import '../../../core/utils/debug_log.dart';
 class GroupAlbumBloc extends Bloc<GroupAlbumEvent, GroupAlbumState> {
   final IMessageRepository _messageRepository;
 
-  GroupAlbumBloc({
-    required IMessageRepository messageRepository,
-  })  : _messageRepository = messageRepository,
-        super(GroupAlbumState.initial()) {
+  GroupAlbumBloc({required IMessageRepository messageRepository})
+    : _messageRepository = messageRepository,
+      super(GroupAlbumState.initial()) {
     on<LoadGroupAlbum>(_onLoadGroupAlbum);
     on<LoadMoreAlbum>(_onLoadMoreAlbum);
     on<ChangeAlbumFilter>(_onChangeAlbumFilter);
@@ -24,11 +23,9 @@ class GroupAlbumBloc extends Bloc<GroupAlbumEvent, GroupAlbumState> {
     LoadGroupAlbum event,
     Emitter<GroupAlbumState> emit,
   ) async {
-    emit(state.copyWith(
-      roomId: event.roomId,
-      isLoading: true,
-      clearError: true,
-    ));
+    emit(
+      state.copyWith(roomId: event.roomId, isLoading: true, clearError: true),
+    );
 
     try {
       final media = await _messageRepository.getRoomMedia(
@@ -39,25 +36,21 @@ class GroupAlbumBloc extends Bloc<GroupAlbumEvent, GroupAlbumState> {
       final dateGroups = AlbumDateGroup.groupByDate(media);
       final stats = GroupAlbumStats.fromMedia(media);
 
-      emit(state.copyWith(
-        media: media,
-        dateGroups: dateGroups,
-        stats: stats,
-        isLoading: false,
-        hasMore: media.length >= event.limit,
-      ));
+      emit(
+        state.copyWith(
+          media: media,
+          dateGroups: dateGroups,
+          stats: stats,
+          isLoading: false,
+          hasMore: media.length >= event.limit,
+        ),
+      );
 
       debugLog('GroupAlbumBloc: Loaded ${media.length} media items');
     } catch (e) {
       debugLog('GroupAlbumBloc: Failed to load album: $e');
-      emit(state.copyWith(
-        media: [],
-        dateGroups: [],
-        stats: const GroupAlbumStats(),
-        isLoading: false,
-        hasMore: false,
-        error: 'Failed to load album',
-      ));
+      // A failed refresh keeps what is already on screen.
+      emit(state.copyWith(isLoading: false, error: 'Failed to load album'));
     }
   }
 
@@ -67,11 +60,12 @@ class GroupAlbumBloc extends Bloc<GroupAlbumEvent, GroupAlbumState> {
   ) async {
     if (state.isLoadingMore || !state.hasMore || state.roomId == null) return;
 
-    emit(state.copyWith(isLoadingMore: true));
+    final base = state.media;
+    emit(state.copyWith(isLoadingMore: true, clearError: true));
 
     try {
       // 使用最后一条媒体的 eventId 进行分页
-      final lastEventId = state.media.isNotEmpty ? state.media.last.eventId : null;
+      final lastEventId = base.isNotEmpty ? base.last.eventId : null;
 
       final moreMedia = await _messageRepository.getRoomMedia(
         state.roomId!,
@@ -79,30 +73,37 @@ class GroupAlbumBloc extends Bloc<GroupAlbumEvent, GroupAlbumState> {
         beforeEventId: lastEventId,
       );
 
+      if (!identical(state.media, base)) {
+        // A refresh replaced the list this page belonged to.
+        emit(state.copyWith(isLoadingMore: false));
+        return;
+      }
+
       if (moreMedia.isEmpty) {
         emit(state.copyWith(isLoadingMore: false, hasMore: false));
         return;
       }
 
-      final allMedia = [...state.media, ...moreMedia];
+      final allMedia = [...base, ...moreMedia];
       final dateGroups = AlbumDateGroup.groupByDate(allMedia);
       final stats = GroupAlbumStats.fromMedia(allMedia);
 
-      emit(state.copyWith(
-        media: allMedia,
-        dateGroups: dateGroups,
-        stats: stats,
-        isLoadingMore: false,
-        hasMore: moreMedia.length >= 50,
-      ));
+      emit(
+        state.copyWith(
+          media: allMedia,
+          dateGroups: dateGroups,
+          stats: stats,
+          isLoadingMore: false,
+          hasMore: moreMedia.length >= 50,
+        ),
+      );
 
-      debugLog('GroupAlbumBloc: Loaded ${moreMedia.length} more media items, total: ${allMedia.length}');
+      debugLog(
+        'GroupAlbumBloc: Loaded ${moreMedia.length} more media items, total: ${allMedia.length}',
+      );
     } catch (e) {
       debugLog('GroupAlbumBloc: Failed to load more: $e');
-      emit(state.copyWith(
-        isLoadingMore: false,
-        error: 'Failed to load more',
-      ));
+      emit(state.copyWith(isLoadingMore: false, error: 'Failed to load more'));
     }
   }
 

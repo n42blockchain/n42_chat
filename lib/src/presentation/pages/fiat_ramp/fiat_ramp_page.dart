@@ -5,11 +5,8 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../core/di/injection.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/services/fiat_ramp_service.dart';
-import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_dimensions.dart';
 import '../../widgets/common/common_widgets.dart';
-import '../../widgets/common/me_style_widgets.dart';
-import '../../widgets/common/n42_empty_state.dart';
 
 /// 法币出入金页（MoonPay/Transak WebView）
 ///
@@ -31,6 +28,7 @@ class _FiatRampPageState extends State<FiatRampPage> {
   WebViewController? _controller;
   bool _isBuy = true;
   bool _loading = true;
+  bool _failed = false;
 
   @override
   void initState() {
@@ -45,13 +43,30 @@ class _FiatRampPageState extends State<FiatRampPage> {
         ? svc.buildBuyUrl(walletAddress: widget.walletAddress)
         : svc.buildSellUrl();
     if (url == null) return;
-    setState(() => _loading = true);
-    _controller = WebViewController()
+    setState(() {
+      _loading = true;
+      _failed = false;
+    });
+    // Late callbacks of the page left by a buy/sell switch are ignored.
+    final controller = _controller = WebViewController();
+    controller
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setNavigationDelegate(
         NavigationDelegate(
           onPageFinished: (_) {
-            if (mounted) setState(() => _loading = false);
+            if (mounted && controller == _controller) {
+              setState(() => _loading = false);
+            }
+          },
+          onWebResourceError: (error) {
+            if (mounted &&
+                controller == _controller &&
+                (error.isForMainFrame ?? false)) {
+              setState(() {
+                _loading = false;
+                _failed = true;
+              });
+            }
           },
         ),
       )
@@ -76,46 +91,40 @@ class _FiatRampPageState extends State<FiatRampPage> {
                     AppDimensions.spacing,
                     AppDimensions.spacingS,
                   ),
-                  child: meGroupCard(
-                    context,
+                  child: Row(
                     children: [
-                      Padding(
-                        padding: const EdgeInsets.all(AppDimensions.spacingS),
-                        child: Center(
-                          child: SegmentedButton<bool>(
-                            style: ButtonStyle(
-                              backgroundColor: WidgetStateProperty.resolveWith(
-                                (states) =>
-                                    states.contains(WidgetState.selected)
-                                    ? AppColors.primaryFillOf(context)
-                                    : null,
-                              ),
-                            ),
-                            segments: [
-                              ButtonSegment(
-                                value: true,
-                                label: Text(s?.ui3FiatRampBuy ?? 'Buy'),
-                              ),
-                              ButtonSegment(
-                                value: false,
-                                label: Text(s?.ui3FiatRampSell ?? 'Sell'),
-                              ),
-                            ],
-                            selected: {_isBuy},
-                            onSelectionChanged: (selection) {
-                              setState(() => _isBuy = selection.first);
+                      for (final (isBuy, label) in [
+                        (true, s?.ui3FiatRampBuy ?? 'Buy'),
+                        (false, s?.ui3FiatRampSell ?? 'Sell'),
+                      ])
+                        Padding(
+                          padding: const EdgeInsetsDirectional.only(
+                            end: AppDimensions.spacingS,
+                          ),
+                          child: ChatFilterChip(
+                            label: label,
+                            selected: _isBuy == isBuy,
+                            onSelected: (_) {
+                              if (_isBuy == isBuy) return;
+                              setState(() => _isBuy = isBuy);
                               _loadUrl();
                             },
                           ),
                         ),
-                      ),
                     ],
                   ),
                 ),
                 Expanded(
                   child: Stack(
                     children: [
-                      if (_controller != null)
+                      if (_failed)
+                        N42EmptyState.error(
+                          title: s?.commonLoadFailed ?? 'Failed to load',
+                          description: s?.ui3CheckNetworkRetry,
+                          buttonText: s?.commonRetry ?? 'Retry',
+                          onButtonPressed: _loadUrl,
+                        )
+                      else if (_controller != null)
                         WebViewWidget(controller: _controller!),
                       if (_loading)
                         const Center(child: CircularProgressIndicator()),
@@ -141,9 +150,6 @@ class _FiatRampPageState extends State<FiatRampPage> {
           title:
               S.of(context)?.ui3FiatRampNotConfigured ??
               'Fiat on/off-ramp not configured',
-          description:
-              'Host app needs to provide a MoonPay/Transak publishable key '
-              'via N42ChatConfig.fiatRampApiKey.',
           buttonText: S.of(context)?.a11yBack ?? 'Back',
           onButtonPressed: () => Navigator.of(context).pop(),
         ),

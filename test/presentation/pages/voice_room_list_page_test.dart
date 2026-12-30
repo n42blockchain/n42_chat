@@ -197,4 +197,28 @@ void main() {
     // 创建成功后 BLoC 自动加入一次，进入房间页时路由再触发一次加入。
     verify(() => mockService.joinRoom(roomId)).called(2);
   });
+
+  testWidgets('a failed load is not shown as "no rooms" and can be retried', (
+    tester,
+  ) async {
+    var calls = 0;
+    await tester.pumpWidget(buildNavigatorApp(const []));
+    await tester.pumpAndSettle();
+    expect(find.text('No active voice rooms'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    final app = buildNavigatorApp(const []);
+    when(() => mockRepo.getActiveVoiceRooms()).thenAnswer((_) async {
+      if (++calls == 1) throw StateError('offline');
+      return [_makeRoom(name: 'Back again')];
+    });
+    await tester.pumpWidget(app);
+    await tester.pumpAndSettle();
+    expect(find.text('No active voice rooms'), findsNothing);
+    expect(find.text('Bad state: offline'), findsOneWidget);
+
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+    expect(find.text('Back again'), findsOneWidget);
+  });
 }

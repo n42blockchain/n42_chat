@@ -15,6 +15,11 @@ class StorageManagementBloc
   final StorageCleanupService _cleanupService;
   final StorageMonitorService _monitorService;
 
+  // Room detail currently on screen; only its newest request may fill it.
+  int _roomRequest = 0;
+  String? _shownRoom;
+  String? _shownCategory;
+
   StorageManagementBloc({
     required StorageManagerService storageManager,
     required MediaLifecycleService lifecycleService,
@@ -43,7 +48,9 @@ class StorageManagementBloc
   ) async {
     emit(state.copyWith(isLoading: true, clearError: true));
     try {
-      final storageInfo = await _storageManager.getStorageUsage();
+      final storageInfo = await _storageManager.getStorageUsage(
+        forceRefresh: event.forceRefresh,
+      );
       final status = await _monitorService.checkStorageStatus();
       final config = await _monitorService.getStorageConfig();
       final recommendations = await _cleanupService.getRecommendations(
@@ -52,12 +59,12 @@ class StorageManagementBloc
 
       // 加载房间排行
       final roomRanking = await _storageManager.getRoomStorageRanking();
-      final roomStats = await _lifecycleService.getAllRoomStats();
+      final roomStats = {
+        for (final s in await _lifecycleService.getAllRoomStats()) s.roomId: s,
+      };
 
       final roomItems = roomRanking.map((r) {
-        final stats = roomStats
-            .where((s) => s.roomId == r.roomId)
-            .firstOrNull;
+        final stats = roomStats[r.roomId];
         return RoomStorageRankItem(
           roomId: r.roomId,
           roomName: r.roomName,
@@ -124,7 +131,13 @@ class StorageManagementBloc
     ExecuteCleanup event,
     Emitter<StorageManagementState> emit,
   ) async {
-    emit(state.copyWith(isCleaning: true));
+    emit(
+      state.copyWith(
+        isCleaning: true,
+        clearError: true,
+        clearCleanupResult: true,
+      ),
+    );
     try {
       final result = await _cleanupService.executeRecommendation(
         event.recommendation,
@@ -148,7 +161,13 @@ class StorageManagementBloc
     CleanupByRoom event,
     Emitter<StorageManagementState> emit,
   ) async {
-    emit(state.copyWith(isCleaning: true));
+    emit(
+      state.copyWith(
+        isCleaning: true,
+        clearError: true,
+        clearCleanupResult: true,
+      ),
+    );
     try {
       final result = await _cleanupService.cleanupByRoom(
         roomId: event.roomId,
@@ -172,7 +191,13 @@ class StorageManagementBloc
     ClearCache event,
     Emitter<StorageManagementState> emit,
   ) async {
-    emit(state.copyWith(isCleaning: true));
+    emit(
+      state.copyWith(
+        isCleaning: true,
+        clearError: true,
+        clearCleanupResult: true,
+      ),
+    );
     try {
       await _storageManager.clearCache();
       emit(state.copyWith(isCleaning: false));
@@ -210,7 +235,21 @@ class StorageManagementBloc
     LoadRoomMediaDetail event,
     Emitter<StorageManagementState> emit,
   ) async {
-    emit(state.copyWith(isLoading: true));
+    final request = ++_roomRequest;
+    final sameRoom = _shownRoom == event.roomId;
+    final sameList = sameRoom && _shownCategory == event.filterCategory;
+    _shownRoom = event.roomId;
+    _shownCategory = event.filterCategory;
+    // Files of another room or tab must not stay selectable under this one.
+    emit(
+      state.copyWith(
+        isLoading: true,
+        roomMediaFailed: false,
+        clearError: true,
+        clearRoomMediaStats: !sameRoom,
+        roomMediaFiles: sameList ? null : const [],
+      ),
+    );
     try {
       final stats =
           await _lifecycleService.getRoomMediaStats(event.roomId);
@@ -218,14 +257,17 @@ class StorageManagementBloc
         roomId: event.roomId,
         fileCategory: event.filterCategory,
       );
+      if (request != _roomRequest) return;
       emit(state.copyWith(
         roomMediaStats: stats,
         roomMediaFiles: files,
         isLoading: false,
       ));
     } catch (e) {
+      if (request != _roomRequest) return;
       emit(state.copyWith(
         isLoading: false,
+        roomMediaFailed: true,
         error: e.toString(),
       ));
     }
@@ -235,7 +277,13 @@ class StorageManagementBloc
     DeleteSelectedFiles event,
     Emitter<StorageManagementState> emit,
   ) async {
-    emit(state.copyWith(isCleaning: true));
+    emit(
+      state.copyWith(
+        isCleaning: true,
+        clearError: true,
+        clearCleanupResult: true,
+      ),
+    );
     try {
       final result = await _lifecycleService.cleanupFiles(event.filePaths);
       if (result.filesDeleted > 0 || result.bytesFreed > 0) {

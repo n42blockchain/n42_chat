@@ -50,11 +50,9 @@ void main() {
         return false;
       }
       final decoration = widget.decoration as BoxDecoration;
-      return decoration.borderRadius == BorderRadius.circular(16) &&
+      return decoration.borderRadius == BorderRadius.circular(20) &&
           decoration.border == null &&
-          decoration.boxShadow?.length == 1 &&
-          decoration.boxShadow!.single.offset == const Offset(0, 2) &&
-          decoration.boxShadow!.single.blurRadius == 8;
+          decoration.boxShadow == null;
     });
     // ListViews build lazily, so assert on the visible V3 cards.
     final cardCount = v3Cards.evaluate().length;

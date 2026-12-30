@@ -5,29 +5,30 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../core/di/injection.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/app_dimensions.dart';
+import '../../../core/theme/app_icons.dart';
 import '../../../n42_chat.dart';
 import '../../blocs/moment/moment_bloc.dart';
 import '../../blocs/moment/moment_event.dart';
 import '../../blocs/moment/moment_state.dart';
 import '../../blocs/search/search_bloc.dart';
 import '../../widgets/common/common_widgets.dart';
-import '../../widgets/common/me_style_widgets.dart';
-import '../../widgets/common/n42_app_bar.dart';
 import '../game/game_center_page.dart';
 import '../mini_app/mini_app_market_page.dart';
 import '../moment/moment_list_page.dart';
 import '../moment/video_feed_page.dart';
 import '../qrcode/scan_qr_page.dart';
 import '../search/global_search_page.dart';
+import 'social_hub_page.dart';
 import '../space/space_list_page.dart';
 import '../voice_room/voice_room_list_page.dart';
-import 'channel_discover_page.dart';
 import 'listen_page.dart';
 import 'nearby_page.dart';
-import 'social_hub_page.dart';
+import 'channel_discover_page.dart';
+import '../../../core/theme/app_dimensions.dart';
+import '../../../core/theme/app_text_styles.dart';
+import '../../../core/theme/chat_card_decoration.dart';
 
-/// 发现页面，采用 Me 主页的 V3 分组卡片与菜单模板
+/// 发现页面（仿微信）
 class DiscoverPage extends StatelessWidget {
   /// 是否显示 AppBar（嵌入到主框架时可设为 false）
   final bool showAppBar;
@@ -36,10 +37,12 @@ class DiscoverPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final bgColor = context.pageBackground;
+
     final l10n = S.of(context);
 
     return Scaffold(
-      backgroundColor: context.pageBackground,
+      backgroundColor: bgColor,
       appBar: showAppBar
           ? N42AppBar(
               title: l10n?.commonDiscover ?? 'Discover',
@@ -47,163 +50,191 @@ class DiscoverPage extends StatelessWidget {
             )
           : null,
       body: ListView(
-        padding: mePagePadding,
+        padding: const EdgeInsets.symmetric(vertical: AppDimensions.spacingS),
         children: [
-          // 朋友圈、Stories & Fun
-          meGroupCard(
-            context,
-            children: [
-              _buildMomentsMenuItem(context, l10n),
-              meDivider(context),
-              meMenuItem(
-                context,
-                icon: Icons.auto_awesome,
-                title: l10n?.ui3StoriesAndFun ?? 'Stories & Fun',
-                onTap: () => _openSocialHub(context),
-              ),
-            ],
-          ),
-
-          const SizedBox(height: AppDimensions.spacingM),
-
-          // 扫一扫、搜一搜
-          meGroupCard(
-            context,
-            children: [
-              meMenuItem(
-                context,
-                icon: Icons.qr_code_scanner,
-                title: l10n?.commonScan ?? 'Scan',
-                onTap: () => _openScanQR(context),
-              ),
-              meDivider(context),
-              meMenuItem(
-                context,
-                icon: Icons.search,
-                title: l10n?.discoverSearchDiscover ?? 'Search',
-                onTap: () => _openSearch(context),
-              ),
-            ],
-          ),
-
-          const SizedBox(height: AppDimensions.spacingM),
-
-          // 直播、听一听、看一看
-          meGroupCard(
-            context,
-            children: [
-              meMenuItem(
-                context,
-                icon: Icons.live_tv,
-                title: l10n?.discoverLive ?? 'Live',
-                onTap: () => _openLive(context),
-              ),
-              meDivider(context),
-              meMenuItem(
-                context,
-                icon: Icons.headphones,
-                title: l10n?.discoverListen ?? 'Listen',
-                onTap: () => _openListen(context),
-              ),
-              meDivider(context),
-              meMenuItem(
-                context,
-                icon: Icons.play_circle_outlined,
-                title: l10n?.discoverWatch ?? 'Watch',
-                onTap: () => _openWatch(context),
-              ),
-            ],
-          ),
-
-          const SizedBox(height: AppDimensions.spacingM),
-
-          // 语音房、Mini Apps、游戏
-          meGroupCard(
-            context,
-            children: [
-              meMenuItem(
-                context,
-                icon: Icons.graphic_eq,
-                title: l10n?.voiceRoomTitle ?? 'Voice Room',
-                onTap: () => _openVoiceRooms(context),
-              ),
-              meDivider(context),
-              meMenuItem(
-                context,
-                icon: Icons.apps_rounded,
-                title:
-                    l10n?.discoverMiniPrograms ??
-                    l10n?.miniAppMarketTitle ??
-                    'Mini Apps',
-                onTap: () => _openMiniApps(context),
-              ),
-              meDivider(context),
-              meMenuItem(
-                context,
-                icon: Icons.sports_esports,
-                title: l10n?.discoverGames ?? 'Games',
-                onTap: () => _openGames(context),
-              ),
-            ],
-          ),
-
-          const SizedBox(height: AppDimensions.spacingM),
-
-          // 社区/Communities
-          meGroupCard(
-            context,
-            children: [
-              meMenuItem(
-                context,
-                icon: Icons.groups,
-                title: l10n?.spacesTitle ?? 'Communities',
-                onTap: () => _openCommunities(context),
-              ),
-            ],
-          ),
-
-          const SizedBox(height: AppDimensions.spacingM),
-
-          // 附近的人
-          meGroupCard(
-            context,
-            children: [
-              meMenuItem(
-                context,
-                icon: Icons.location_on_outlined,
-                title: l10n?.discoverNearbyPeople ?? 'Nearby',
-                onTap: () => _openNearby(context),
-              ),
-            ],
-          ),
-
-          const SizedBox(height: AppDimensions.spacingM),
-
-          // 频道发现
-          meGroupCard(
-            context,
-            children: [
-              meMenuItem(
-                context,
-                icon: Icons.campaign,
-                title:
-                    l10n?.discoverVideoChannels ??
-                    l10n?.channelDiscoverTitle ??
-                    'Video Channels',
-                onTap: () => _openVideoChannels(context),
-              ),
-              meDivider(context),
-              meMenuItem(
-                context,
-                icon: Icons.groups_2_outlined,
-                title: l10n?.channelDiscoverTitle ?? 'Public Channels',
-                onTap: () => _openChannelDiscover(context),
-              ),
-            ],
-          ),
+          // Friends first: the entries opened most often.
+          _buildGroupCard(context, [
+            _buildMomentsMenuItem(context, l10n),
+            _buildMenuItem(
+              context,
+              icon: Icons.auto_awesome_outlined,
+              title: l10n?.ui3StoriesAndFun ?? 'Stories & Fun',
+              onTap: () => _openSocialHub(context),
+            ),
+          ]),
+          // Tools.
+          _buildGroupCard(context, [
+            _buildMenuItem(
+              context,
+              icon: Icons.qr_code_scanner,
+              title: l10n?.commonScan ?? 'Scan',
+              onTap: () => _openScanQR(context),
+            ),
+            _buildMenuItem(
+              context,
+              icon: AppIcons.search,
+              title: l10n?.discoverSearchDiscover ?? 'Search',
+              onTap: () => _openSearch(context),
+            ),
+          ]),
+          // Watch and listen.
+          _buildGroupCard(context, [
+            _buildMenuItem(
+              context,
+              icon: Icons.video_library_outlined,
+              title:
+                  l10n?.discoverVideoChannels ??
+                  l10n?.channelDiscoverTitle ??
+                  'Video Channels',
+              onTap: () => _openVideoChannels(context),
+            ),
+            _buildMenuItem(
+              context,
+              icon: Icons.play_circle_outline,
+              title: l10n?.discoverWatch ?? 'Watch',
+              onTap: () => _openWatch(context),
+            ),
+            _buildMenuItem(
+              context,
+              icon: Icons.sensors,
+              title: l10n?.discoverLive ?? 'Live',
+              onTap: () => _openLive(context),
+            ),
+            _buildMenuItem(
+              context,
+              icon: Icons.headphones,
+              title: l10n?.discoverListen ?? 'Listen',
+              onTap: () => _openListen(context),
+            ),
+          ]),
+          // People and public places.
+          _buildGroupCard(context, [
+            _buildMenuItem(
+              context,
+              icon: Icons.campaign_outlined,
+              title: l10n?.channelDiscoverTitle ?? 'Public Channels',
+              onTap: () => _openChannelDiscover(context),
+            ),
+            _buildMenuItem(
+              context,
+              icon: Icons.groups_outlined,
+              title: l10n?.spacesTitle ?? 'Communities',
+              onTap: () => _openCommunities(context),
+            ),
+            _buildMenuItem(
+              context,
+              icon: Icons.graphic_eq,
+              title: l10n?.voiceRoomTitle ?? 'Voice Room',
+              onTap: () => _openVoiceRooms(context),
+            ),
+            _buildMenuItem(
+              context,
+              icon: Icons.near_me_outlined,
+              title: l10n?.discoverNearbyPeople ?? 'Nearby',
+              onTap: () => _openNearby(context),
+            ),
+          ]),
+          // Apps and games.
+          _buildGroupCard(context, [
+            _buildMenuItem(
+              context,
+              icon: Icons.apps_rounded,
+              title:
+                  l10n?.discoverMiniPrograms ??
+                  l10n?.miniAppMarketTitle ??
+                  'Mini Apps',
+              onTap: () => _openMiniApps(context),
+            ),
+            _buildMenuItem(
+              context,
+              icon: Icons.sports_esports_outlined,
+              title: l10n?.discoverGames ?? 'Games',
+              onTap: () => _openGames(context),
+            ),
+          ]),
         ],
       ),
     );
+  }
+
+  Widget _buildGroupCard(BuildContext context, List<Widget> rows) {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(
+        AppDimensions.spacing,
+        0,
+        AppDimensions.spacing,
+        AppDimensions.spacingM,
+      ),
+      clipBehavior: Clip.antiAlias,
+      decoration: chatCardDecoration(context),
+      child: Column(mainAxisSize: MainAxisSize.min, children: rows),
+    );
+  }
+
+  Widget _buildMenuItem(
+    BuildContext context, {
+    required IconData icon,
+    required String title,
+    required VoidCallback onTap,
+    Widget? trailing,
+  }) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 52),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppDimensions.spacing,
+              vertical: AppDimensions.spacingS,
+            ),
+            child: Row(
+              children: [
+                Icon(icon, size: 24, color: context.textSecondary),
+                const SizedBox(width: AppDimensions.spacing),
+                Expanded(
+                  child: Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTextStyles.bodyLarge.copyWith(
+                      color: context.textPrimary,
+                    ),
+                  ),
+                ),
+                ?trailing,
+                Icon(AppIcons.chevron, color: context.textTertiary, size: 20),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _openScanQR(BuildContext context) {
+    Navigator.of(context)
+        .push<Map<String, dynamic>?>(
+          MaterialPageRoute<Map<String, dynamic>?>(
+            builder: (_) => const ScanQRPage(),
+          ),
+        )
+        .then((result) {
+          if (result == null || !context.mounted) return;
+          final roomId = result['roomId'] as String?;
+          final userId = result['userId'] as String?;
+          if (roomId != null) {
+            N42Chat.openConversation(roomId, context: context);
+          } else if (userId != null) {
+            N42Chat.openUserProfile(userId, context: context);
+          }
+        });
+  }
+
+  void _openSocialHub(BuildContext context) {
+    Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (_) => const SocialHubPage()));
   }
 
   Widget _buildMomentsMenuItem(BuildContext context, S? l10n) {
@@ -216,8 +247,9 @@ class DiscoverPage extends StatelessWidget {
     }
 
     if (momentBloc == null) {
-      return meMenuItem(
+      return _buildMenuItem(
         context,
+
         icon: Icons.photo_library_outlined,
         title: l10n?.commonMoments ?? 'Moments',
         onTap: () => _openMoments(context),
@@ -225,6 +257,10 @@ class DiscoverPage extends StatelessWidget {
     }
 
     return BlocBuilder<MomentBloc, MomentState>(
+      // Only the badge and the latest author are shown here.
+      buildWhen: (a, b) =>
+          a.unreadCount != b.unreadCount ||
+          a.moments.firstOrNull != b.moments.firstOrNull,
       builder: (context, state) {
         Widget? trailing;
         final unread = state.unreadCount;
@@ -257,8 +293,9 @@ class DiscoverPage extends StatelessWidget {
           );
         }
 
-        return meMenuItem(
+        return _buildMenuItem(
           context,
+
           icon: Icons.photo_library_outlined,
           title: l10n?.commonMoments ?? 'Moments',
           trailing: trailing,
@@ -266,30 +303,6 @@ class DiscoverPage extends StatelessWidget {
         );
       },
     );
-  }
-
-  void _openScanQR(BuildContext context) {
-    Navigator.of(context)
-        .push<Map<String, dynamic>?>(
-          MaterialPageRoute<Map<String, dynamic>?>(
-            builder: (_) => const ScanQRPage(),
-          ),
-        )
-        .then((result) {
-          if (result == null || !context.mounted) return;
-          final roomId = result['roomId'] as String?;
-          final userId = result['userId'] as String?;
-          if (roomId != null) {
-            N42Chat.openConversation(roomId, context: context);
-          } else if (userId != null) {
-            N42Chat.openUserProfile(userId, context: context);
-          }
-        });
-  }
-
-  void _openSocialHub(BuildContext context) {
-    Navigator.of(context)
-        .push(MaterialPageRoute<void>(builder: (_) => const SocialHubPage()));
   }
 
   void _openMoments(BuildContext context) {

@@ -96,7 +96,7 @@ void main() {
     ]) {
       final decoration = _cardDecoration(tester, find.text(label));
       expect(decoration.border, isNull);
-      expect(decoration.boxShadow, hasLength(1));
+      expect(decoration.boxShadow, isNull);
     }
   });
 
@@ -189,11 +189,11 @@ void main() {
 
     final qrCard = _cardDecoration(tester, find.text('Scan QR code to pay me'));
     expect(qrCard.border, isNull);
-    expect(qrCard.boxShadow, hasLength(1));
+    expect(qrCard.boxShadow, isNull);
 
     final formCard = _cardDecoration(tester, find.text('Select Token'));
     expect(formCard.border, isNull);
-    expect(formCard.boxShadow, hasLength(1));
+    expect(formCard.boxShadow, isNull);
 
     final arrow = tester.widget<Icon>(
       find.descendant(

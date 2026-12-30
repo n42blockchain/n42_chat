@@ -9,15 +9,15 @@ import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_dimensions.dart';
 import '../../../core/theme/app_icons.dart';
+import '../../../core/theme/app_text_styles.dart';
 import '../../../core/theme/chat_card_decoration.dart';
-import '../../../core/theme/chat_colors.dart';
 import '../../../core/utils/privacy_redaction_utils.dart';
 import '../../../data/datasources/local/preferences_datasource.dart';
 import '../../../domain/entities/user_profile_entity.dart';
 import '../../blocs/auth/auth_bloc.dart';
 import '../../blocs/auth/auth_state.dart';
 import '../../widgets/common/common_widgets.dart';
-import '../../widgets/common/me_style_widgets.dart';
+import '../../widgets/settings/settings_hub_widgets.dart';
 import '../../../core/services/username_service.dart';
 import '../../../domain/repositories/auth_repository.dart';
 import 'settings_navigation.dart';
@@ -101,8 +101,6 @@ class SettingsPage extends StatelessWidget {
   }
 
   Widget _buildPage(BuildContext context, UserProfileEntity? currentProfile) {
-    final isDark = context.isDarkMode;
-
     return Scaffold(
       backgroundColor: context.pageBackground,
       appBar: N42AppBar(
@@ -111,18 +109,19 @@ class SettingsPage extends StatelessWidget {
         onBackPressed: () => Navigator.pop(context),
       ),
       body: ListView(
-        padding: mePagePadding,
+        padding: settingsPagePadding(context),
         children: [
           // 个人资料卡片
           if (currentProfile != null)
-            _buildProfileCard(context, isDark, currentProfile),
-
-          const SizedBox(height: AppDimensions.spacingM),
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppDimensions.spacingXL),
+              child: _buildProfileCard(context, currentProfile),
+            ),
 
           // 设置组1：通知与隐私安全
-          _SettingsGroup(
+          SettingsGroup(
             children: [
-              _SettingsItem(
+              SettingsRow(
                 icon: Icons.notifications_outlined,
                 title:
                     S.of(context)?.settingsNotificationSettings ??
@@ -131,7 +130,7 @@ class SettingsPage extends StatelessWidget {
                     onNotification ??
                     () => SettingsNavigation.notifications(context),
               ),
-              _SettingsItem(
+              SettingsRow(
                 icon: Icons.shield_moon_outlined,
                 title:
                     S.of(context)?.settingsPrivacySecurity ??
@@ -141,19 +140,17 @@ class SettingsPage extends StatelessWidget {
             ],
           ),
 
-          const SizedBox(height: AppDimensions.spacingM),
-
           // 设置组2：外观、聊天与语言
-          _SettingsGroup(
+          SettingsGroup(
             children: [
-              _SettingsItem(
+              SettingsRow(
                 icon: Icons.palette_outlined,
                 title: S.of(context)?.settingsAppearance ?? 'Appearance',
                 onTap:
                     onAppearance ??
                     () => SettingsNavigation.appearance(context),
               ),
-              _SettingsItem(
+              SettingsRow(
                 icon: Icons.chat_outlined,
                 title: S.of(context)?.commonChat ?? 'Chat',
                 onTap:
@@ -163,12 +160,12 @@ class SettingsPage extends StatelessWidget {
                       const ChatSettingsPage(),
                     ),
               ),
-              _SettingsItem(
+              SettingsRow(
                 icon: Icons.flash_on_outlined,
                 title: S.of(context)?.settingsQuickReply ?? 'Quick Reply',
                 onTap: () => _navigateToQuickReplies(context),
               ),
-              _SettingsItem(
+              SettingsRow(
                 icon: Icons.language_outlined,
                 title: S.of(context)?.settingsLanguage ?? 'Language',
                 onTap:
@@ -179,7 +176,7 @@ class SettingsPage extends StatelessWidget {
                       needsPreferences: true,
                     ),
               ),
-              _SettingsItem(
+              SettingsRow(
                 icon: Icons.translate,
                 title: S.of(context)?.settingsTranslation ?? 'Translation',
                 onTap: () => _navigateToTranslation(context),
@@ -187,12 +184,10 @@ class SettingsPage extends StatelessWidget {
             ],
           ),
 
-          const SizedBox(height: AppDimensions.spacingM),
-
           // 设置组2.5：存储与下载
-          _SettingsGroup(
+          SettingsGroup(
             children: [
-              _SettingsItem(
+              SettingsRow(
                 icon: Icons.storage,
                 title: S.of(context)?.storageManagement ?? 'Storage',
                 onTap: () {
@@ -203,7 +198,7 @@ class SettingsPage extends StatelessWidget {
                   );
                 },
               ),
-              _SettingsItem(
+              SettingsRow(
                 icon: Icons.download,
                 title: S.of(context)?.autoDownload ?? 'Auto-Download',
                 onTap: () {
@@ -214,7 +209,7 @@ class SettingsPage extends StatelessWidget {
                   );
                 },
               ),
-              _SettingsItem(
+              SettingsRow(
                 icon: Icons.backup,
                 title: S.of(context)?.backupRestore ?? 'Backup & Restore',
                 onTap: () {
@@ -228,12 +223,10 @@ class SettingsPage extends StatelessWidget {
             ],
           ),
 
-          const SizedBox(height: AppDimensions.spacingM),
-
           // 设置组2.8：System & Accounts
-          _SettingsGroup(
+          SettingsGroup(
             children: [
-              _SettingsItem(
+              SettingsRow(
                 icon: Icons.settings_suggest_outlined,
                 title:
                     S.of(context)?.settingsSystemAccounts ??
@@ -243,13 +236,11 @@ class SettingsPage extends StatelessWidget {
             ],
           ),
 
-          const SizedBox(height: AppDimensions.spacingM),
-
           // 设置组3：账号安全
-          _SettingsGroup(
+          SettingsGroup(
             children: [
               if (isBiometricAvailable)
-                _SettingsItem(
+                SettingsSwitchRow(
                   icon: biometricTypeDescription?.contains('Face') == true
                       ? Icons.face
                       : Icons.fingerprint,
@@ -257,16 +248,10 @@ class SettingsPage extends StatelessWidget {
                       S.of(context)?.settingsBiometricLogin ??
                       'Biometric Login',
                   subtitle: biometricTypeDescription,
-                  trailing: Switch(
-                    value: isBiometricEnabled,
-                    onChanged: onBiometricToggle,
-                    activeTrackColor: AppColors.primaryOf(context),
-                  ),
-                  onTap: onBiometricToggle != null
-                      ? () => onBiometricToggle!(!isBiometricEnabled)
-                      : null,
+                  value: isBiometricEnabled,
+                  onChanged: onBiometricToggle,
                 ),
-              _SettingsItem(
+              SettingsRow(
                 icon: Icons.lock_outline,
                 title:
                     S.of(context)?.settingsChangePassword ?? 'Change Password',
@@ -274,7 +259,7 @@ class SettingsPage extends StatelessWidget {
                     onChangePassword ??
                     () => SettingsNavigation.password(context),
               ),
-              _SettingsItem(
+              SettingsRow(
                 icon: Icons.email_outlined,
                 title: S.of(context)?.commonChangeEmail ?? 'Change Email',
                 onTap: onChangeEmail ?? () => SettingsNavigation.email(context),
@@ -282,12 +267,10 @@ class SettingsPage extends StatelessWidget {
             ],
           ),
 
-          const SizedBox(height: AppDimensions.spacingM),
-
           // 设置组4：关于
-          _SettingsGroup(
+          SettingsGroup(
             children: [
-              _SettingsItem(
+              SettingsRow(
                 icon: Icons.info_outline,
                 title: S.of(context)?.settingsAbout ?? 'About',
                 onTap:
@@ -304,12 +287,10 @@ class SettingsPage extends StatelessWidget {
             ],
           ),
 
-          const SizedBox(height: AppDimensions.spacingXL),
-
           if (onAccounts != null || getIt.isRegistered<IAuthRepository>()) ...[
-            _SettingsGroup(
+            SettingsGroup(
               children: [
-                _SettingsItem(
+                SettingsRow(
                   icon: Icons.switch_account_outlined,
                   title:
                       S.of(context)?.settingsSwitchAccount ?? 'Switch Account',
@@ -317,24 +298,16 @@ class SettingsPage extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: AppDimensions.spacingM),
           ],
 
           // 退出登录按钮
           if (onLogout != null ||
               SettingsNavigation.authBloc(context)?.state.isAuthenticated ==
                   true)
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppDimensions.spacing,
-              ),
-              child: N42Button.danger(
-                text: S.of(context)?.commonLogout ?? 'Log Out',
-                onPressed: () => _showLogoutConfirmDialog(context),
-              ),
+            N42Button.danger(
+              text: S.of(context)?.commonLogout ?? 'Log Out',
+              onPressed: () => _showLogoutConfirmDialog(context),
             ),
-
-          const SizedBox(height: AppDimensions.spacingXL),
         ],
       ),
     );
@@ -342,7 +315,6 @@ class SettingsPage extends StatelessWidget {
 
   Widget _buildProfileCard(
     BuildContext context,
-    bool isDark,
     UserProfileEntity currentProfile,
   ) {
     final secondaryColor = context.textSecondary;
@@ -389,10 +361,7 @@ class SettingsPage extends StatelessWidget {
                             currentProfile.effectiveDisplayName,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 20,
-                              fontWeight: FontWeight.w600,
-                              height: 1.3,
+                            style: AppTextStyles.headlineMedium.copyWith(
                               color: context.textPrimary,
                             ),
                           ),
@@ -401,9 +370,7 @@ class SettingsPage extends StatelessWidget {
                             currentProfile.userId,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 13,
-                              height: 1.3,
+                            style: AppTextStyles.bodySmall.copyWith(
                               color: secondaryColor,
                             ),
                           ),
@@ -414,9 +381,7 @@ class SettingsPage extends StatelessWidget {
                               phoneNumber,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 13,
-                                height: 1.3,
+                              style: AppTextStyles.bodySmall.copyWith(
                                 color: secondaryColor,
                               ),
                             ),
@@ -427,9 +392,7 @@ class SettingsPage extends StatelessWidget {
                               email,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 13,
-                                height: 1.3,
+                              style: AppTextStyles.bodySmall.copyWith(
                                 color: secondaryColor,
                               ),
                             ),
@@ -441,9 +404,7 @@ class SettingsPage extends StatelessWidget {
                               currentProfile.statusMessage!,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 13,
-                                height: 1.3,
+                              style: AppTextStyles.bodySmall.copyWith(
                                 color: secondaryColor,
                               ),
                             ),
@@ -598,117 +559,6 @@ class SettingsPage extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-/// 设置组（与 Me 主页一致的 V3 卡片）
-class _SettingsGroup extends StatelessWidget {
-  final List<Widget> children;
-
-  const _SettingsGroup({required this.children});
-
-  @override
-  Widget build(BuildContext context) {
-    return meGroupCard(
-      context,
-      children: List.generate(children.length * 2 - 1, (index) {
-        if (index.isOdd) return meDivider(context);
-        return children[index ~/ 2];
-      }),
-    );
-  }
-}
-
-/// 设置项（与 Me 主页一致的 40×40 主色浅底图标盒）
-class _SettingsItem extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String? subtitle;
-  final Widget? trailing;
-  final VoidCallback? onTap;
-
-  const _SettingsItem({
-    required this.icon,
-    required this.title,
-    this.subtitle,
-    this.trailing,
-    this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final primary = AppColors.primaryOf(context);
-    final iconTint = ChatColors.of(context).brandTintSoft(primary);
-
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 56),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppDimensions.spacing,
-              vertical: AppDimensions.spacingS,
-            ),
-            child: Row(
-              children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: iconTint,
-                    borderRadius: BorderRadius.circular(AppDimensions.radiusL),
-                  ),
-                  child: Icon(icon, color: primary, size: 20),
-                ),
-                const SizedBox(width: AppDimensions.spacingM),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 17,
-                          height: 22 / 17,
-                          color: context.textPrimary,
-                        ),
-                      ),
-                      if (subtitle != null) ...[
-                        const SizedBox(height: 2),
-                        Text(
-                          subtitle!,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 12,
-                            height: 1.3,
-                            color: context.textSecondary,
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-                if (trailing != null) ...[
-                  const SizedBox(width: AppDimensions.spacingS),
-                  trailing!,
-                ] else
-                  Icon(
-                    AppIcons.chevron,
-                    color: context.textSecondary,
-                    size: 20,
-                  ),
-              ],
-            ),
-          ),
-        ),
       ),
     );
   }

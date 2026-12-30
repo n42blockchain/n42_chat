@@ -15,6 +15,7 @@ import 'package:n42_chat/src/domain/repositories/space_repository.dart';
 import 'package:n42_chat/src/presentation/blocs/governance/governance_bloc.dart';
 import 'package:n42_chat/src/presentation/blocs/space/space_bloc.dart';
 import 'package:n42_chat/src/presentation/pages/space/space_detail_page.dart';
+import 'package:n42_chat/src/presentation/widgets/community/community_parts.dart';
 
 class _SpaceRepository extends Mock implements ISpaceRepository {}
 
@@ -116,7 +117,7 @@ void main() {
     await tester.pump();
     await flushBlocEvents(tester);
     verify(() => repository.getSpaceDetail(spaceId)).called(1);
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(CommunityListSkeleton), findsOneWidget);
 
     pendingDetail!.complete(space);
     await flushBlocEvents(tester);
@@ -134,7 +135,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Community not found'), findsOneWidget);
-    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.byType(CommunityListSkeleton), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

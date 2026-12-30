@@ -7,12 +7,14 @@ import 'package:flutter/services.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/chat_colors.dart';
 import '../../../services/voip/incoming_call_ringtone_preference.dart';
 import '../../../services/ringtone/system_ringtone_service.dart';
 import '../../../core/utils/debug_log.dart';
 import '../../../core/theme/app_dimensions.dart';
-import '../../../core/theme/chat_card_decoration.dart';
+import '../../../core/theme/app_text_styles.dart';
+import '../../widgets/common/common_widgets.dart';
+import '../../widgets/common/me_style_widgets.dart';
+import '../../widgets/profile/card_list_skeleton.dart';
 
 class RingtoneSelectPage extends StatefulWidget {
   final String currentRingtone;
@@ -26,7 +28,8 @@ class RingtoneSelectPage extends StatefulWidget {
 class RingtoneSelectPageState extends State<RingtoneSelectPage> {
   late String _selectedRingtone;
   String? _selectedRingtoneKey;
-  String? _playingRingtone;
+  String? _playingKey;
+  Timer? _autoStop;
   bool _isLoading = true;
   bool _hasLoadedRingtones = false;
   List<RingtoneItem> _ringtones = [];
@@ -171,7 +174,7 @@ class RingtoneSelectPageState extends State<RingtoneSelectPage> {
     }
 
     setState(() {
-      _playingRingtone = ringtone.name;
+      _playingKey = ringtone.key;
     });
 
     try {
@@ -190,7 +193,7 @@ class RingtoneSelectPageState extends State<RingtoneSelectPage> {
           ),
         );
         setState(() {
-          _playingRingtone = null;
+          _playingKey = null;
         });
         return;
       }
@@ -224,10 +227,7 @@ class RingtoneSelectPageState extends State<RingtoneSelectPage> {
       }
 
       // 5秒后自动停止
-      await Future<void>.delayed(const Duration(seconds: 5));
-      if (mounted && _playingRingtone == ringtone.name) {
-        await _stopRingtone();
-      }
+      if (mounted) _autoStop = Timer(const Duration(seconds: 5), _stopRingtone);
     } catch (e) {
       debugLog('播放铃声失败: $e');
       if (mounted) {
@@ -242,7 +242,7 @@ class RingtoneSelectPageState extends State<RingtoneSelectPage> {
           ),
         );
         setState(() {
-          _playingRingtone = null;
+          _playingKey = null;
         });
       }
     }
@@ -250,14 +250,15 @@ class RingtoneSelectPageState extends State<RingtoneSelectPage> {
 
   /// 停止铃声
   Future<void> _stopRingtone() async {
+    _autoStop?.cancel();
     try {
       await _ringtoneService.stopRingtone();
     } catch (e) {
       debugLog('停止铃声失败: $e');
     }
-    if (mounted && _playingRingtone != null) {
+    if (mounted && _playingKey != null) {
       setState(() {
-        _playingRingtone = null;
+        _playingKey = null;
       });
     }
   }
@@ -304,166 +305,105 @@ class RingtoneSelectPageState extends State<RingtoneSelectPage> {
     final s = S.of(context);
 
     return Scaffold(
-      backgroundColor: context.navBarColor,
-      appBar: AppBar(
-        backgroundColor: context.navBarColor,
-        elevation: 0,
-        leading: IconButton(
-          icon: Icon(Icons.arrow_back_rounded, color: context.textPrimary),
-          tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-          onPressed: () => Navigator.pop(context), // 取消不保存
-        ),
-        title: Text(
-          s?.profileSelectRingtone ?? 'Select Ringtone',
-          style: TextStyle(
-            color: context.textPrimary,
-            fontSize: 18,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        centerTitle: true,
-        actions: [
-          TextButton(
-            onPressed: _confirmSave,
-            child: Text(
-              s?.commonConfirm ?? 'Confirm',
-              style: TextStyle(
-                color: AppColors.primaryOf(context),
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
+      backgroundColor: context.pageBackground,
+      appBar: N42AppBar(title: s?.profileSelectRingtone ?? 'Select Ringtone'),
+      bottomNavigationBar: _ringtones.isEmpty
+          ? null
+          : SafeArea(
+              minimum: const EdgeInsets.all(AppDimensions.spacing),
+              child: N42Button.primary(
+                text: s?.commonConfirm ?? 'Confirm',
+                onPressed: _confirmSave,
               ),
             ),
-          ),
-        ],
-      ),
       body: _isLoading
-          ? Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const CircularProgressIndicator(),
-                  const SizedBox(height: AppDimensions.spacing),
-                  Text(
-                    s?.profileLoadingRingtones ?? 'Loading ringtones...',
-                    style: TextStyle(color: context.textSecondary),
-                  ),
-                ],
-              ),
+          ? Semantics(
+              label: s?.profileLoadingRingtones ?? 'Loading ringtones...',
+              child: const CardListSkeleton(itemCount: 6, lines: 1),
             )
           : _ringtones.isEmpty
-          ? Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.music_off, size: 64, color: context.textTertiary),
-                  const SizedBox(height: AppDimensions.spacing),
-                  Text(
-                    s?.profileNoRingtonesFound ?? 'No ringtones found',
-                    style: TextStyle(color: context.textTertiary, fontSize: 16),
-                  ),
-                ],
-              ),
+          ? N42EmptyState(
+              icon: Icons.music_off,
+              iconSize: 64,
+              title: s?.profileNoRingtonesFound ?? 'No ringtones found',
+              buttonText: s?.commonRetry ?? 'Retry',
+              onButtonPressed: () {
+                setState(() => _isLoading = true);
+                _loadRingtones();
+              },
             )
           : ListView.builder(
-              padding: const EdgeInsets.symmetric(
-                vertical: AppDimensions.spacingS,
-              ),
+              padding: mePagePadding,
               itemCount: _ringtones.length,
-              itemBuilder: (context, index) {
-                final ringtone = _ringtones[index];
-                final isSelected = ringtone.key == _selectedRingtoneKey;
-                final isPlaying = ringtone.name == _playingRingtone;
-
-                final base = chatCardDecoration(context);
-                return Container(
-                  margin: const EdgeInsets.symmetric(
-                    horizontal: AppDimensions.spacing,
-                    vertical: AppDimensions.spacingS / 2,
-                  ),
-                  decoration: isSelected
-                      ? base.copyWith(
-                          border: Border.all(
-                            color: AppColors.primaryOf(context),
-                            width: 2,
-                          ),
-                        )
-                      : base,
-                  clipBehavior: Clip.antiAlias,
-                  // Transparent Material above the Container color keeps
-                  // the ListTile ripple visible.
-                  child: Material(
-                    type: MaterialType.transparency,
-                    child: ListTile(
-                      leading: Container(
-                        width: 44,
-                        height: 44,
-                        decoration: BoxDecoration(
-                          color: ChatColors.of(context)
-                              .brandTintSoft(AppColors.primaryOf(context)),
-                          borderRadius: BorderRadius.circular(
-                            AppDimensions.radiusL,
-                          ),
-                        ),
-                        child: Icon(
-                          isPlaying ? Icons.pause : ringtone.icon,
-                          color: AppColors.primaryOf(context),
-                        ),
-                      ),
-                      title: Text(
-                        ringtone.name,
-                        style: TextStyle(
-                          color: context.textPrimary,
-                          fontWeight: isSelected
-                              ? FontWeight.w600
-                              : FontWeight.normal,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          // 试听按钮
-                          if (ringtone.uri != null || ringtone.key == 'vibrate')
-                            IconButton(
-                              icon: Icon(
-                                isPlaying
-                                    ? Icons.stop
-                                    : Icons.play_circle_outline,
-                                color: AppColors.primaryOf(context),
-                              ),
-                              tooltip: isPlaying
-                                  ? (s?.profileStop ?? 'Stop')
-                                  : (s?.nftPickerPreview ?? 'Preview'),
-                              onPressed: () {
-                                if (isPlaying) {
-                                  _stopRingtone();
-                                } else {
-                                  _playRingtone(ringtone);
-                                }
-                              },
-                            ),
-                          // 选中标记
-                          if (isSelected)
-                            Icon(
-                              Icons.check_circle,
-                              color: AppColors.primaryOf(context),
-                            ),
-                        ],
-                      ),
-                      onTap: () {
-                        setState(() {
-                          _selectedRingtone = ringtone.name;
-                          _selectedRingtoneKey = ringtone.key;
-                        });
-                        // 选中后自动试听
-                        _playRingtone(ringtone);
-                      },
-                    ),
-                  ),
-                );
-              },
+              itemBuilder: (context, index) => _buildRow(index),
             ),
+    );
+  }
+
+  /// One row of a single rounded group, built lazily.
+  Widget _buildRow(int index) {
+    final s = S.of(context);
+    final ringtone = _ringtones[index];
+    final isSelected = ringtone.key == _selectedRingtoneKey;
+    final isPlaying = ringtone.key == _playingKey;
+    final primary = AppColors.primaryOf(context);
+    const radius = Radius.circular(AppDimensions.cardRadius);
+    final isLast = index == _ringtones.length - 1;
+
+    return Material(
+      color: context.surfaceColor,
+      clipBehavior: Clip.antiAlias,
+      borderRadius: BorderRadius.vertical(
+        top: index == 0 ? radius : Radius.zero,
+        bottom: isLast ? radius : Radius.zero,
+      ),
+      child: Column(
+        children: [
+          ListTile(
+            tileColor: Colors.transparent,
+            selected: isSelected,
+            leading: Icon(ringtone.icon, color: context.textSecondary),
+            title: Text(
+              ringtone.name,
+              style: AppTextStyles.bodyLarge.copyWith(
+                color: context.textPrimary,
+                fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
+              ),
+            ),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (isSelected) Icon(Icons.check_rounded, color: primary),
+                // 试听按钮
+                if (ringtone.uri != null || ringtone.key == 'vibrate')
+                  IconButton(
+                    icon: Icon(
+                      isPlaying
+                          ? Icons.stop_circle_outlined
+                          : Icons.play_circle_outline,
+                      color: primary,
+                    ),
+                    tooltip: isPlaying
+                        ? (s?.profileStop ?? 'Stop')
+                        : (s?.nftPickerPreview ?? 'Preview'),
+                    onPressed: () =>
+                        isPlaying ? _stopRingtone() : _playRingtone(ringtone),
+                  ),
+              ],
+            ),
+            onTap: () {
+              setState(() {
+                _selectedRingtone = ringtone.name;
+                _selectedRingtoneKey = ringtone.key;
+              });
+              // 选中后自动试听
+              _playRingtone(ringtone);
+            },
+          ),
+          if (!isLast)
+            Divider(height: 1, indent: 56, color: context.dividerThin),
+        ],
+      ),
     );
   }
 }

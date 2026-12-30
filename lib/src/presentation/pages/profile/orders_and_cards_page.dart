@@ -7,11 +7,13 @@ import '../../../core/services/red_packet_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_dimensions.dart';
 import '../../../core/theme/app_icons.dart';
+import '../../../core/theme/app_text_styles.dart';
 import '../../../core/theme/chat_card_decoration.dart';
 import '../../../core/theme/chat_contrast.dart';
 import '../../../domain/entities/red_packet_entity.dart';
 import '../../../n42_chat.dart';
 import '../../widgets/common/n42_empty_state.dart';
+import '../../widgets/profile/card_list_skeleton.dart';
 import '../red_packet/red_packet_history_page.dart';
 
 /// Activity and card-pack hub used by the Me tab.
@@ -31,6 +33,7 @@ class OrdersAndCardsPage extends StatefulWidget {
 class _OrdersAndCardsPageState extends State<OrdersAndCardsPage> {
   List<RedPacketEntity> _activity = const [];
   bool _loading = true;
+  bool _loadFailed = false;
 
   @override
   void initState() {
@@ -39,17 +42,29 @@ class _OrdersAndCardsPageState extends State<OrdersAndCardsPage> {
   }
 
   Future<void> _loadActivity() async {
-    if (mounted) setState(() => _loading = true);
+    // A pull to refresh keeps the current rows on screen.
+    if (_loadFailed) {
+      setState(() {
+        _loading = true;
+        _loadFailed = false;
+      });
+    }
     try {
-      final activity = await getIt<IRedPacketService>().getRedPacketHistory();
-      activity.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      final activity = [
+        if (getIt.isRegistered<IRedPacketService>())
+          ...await getIt<IRedPacketService>().getRedPacketHistory(),
+      ]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
       if (!mounted) return;
       setState(() {
         _activity = activity;
         _loading = false;
       });
     } catch (_) {
-      if (mounted) setState(() => _loading = false);
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _loadFailed = _activity.isEmpty;
+      });
     }
   }
 
@@ -99,10 +114,7 @@ class _OrdersAndCardsPageState extends State<OrdersAndCardsPage> {
             S.of(context)?.profileOrdersAndCards ?? 'Orders & Cards',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 17,
-              height: 1.3,
-              fontWeight: FontWeight.w600,
+            style: AppTextStyles.headlineSmall.copyWith(
               color: context.textPrimary,
             ),
           ),
@@ -120,11 +132,10 @@ class _OrdersAndCardsPageState extends State<OrdersAndCardsPage> {
             indicatorWeight: 2,
             labelColor: AppColors.primaryOnTintOf(context),
             unselectedLabelColor: context.textSecondary,
-            labelStyle: const TextStyle(
-              fontSize: 15,
+            labelStyle: AppTextStyles.bodyMedium.copyWith(
               fontWeight: FontWeight.w600,
             ),
-            unselectedLabelStyle: const TextStyle(fontSize: 15),
+            unselectedLabelStyle: AppTextStyles.bodyMedium,
             tabs: [
               Tab(text: S.of(context)?.profileOrders ?? 'Activity'),
               Tab(text: S.of(context)?.profileCardPack ?? 'Card Pack'),
@@ -158,6 +169,7 @@ class _OrdersAndCardsPageState extends State<OrdersAndCardsPage> {
                 decoration: chatCardDecoration(context),
                 child: ListTile(
                   key: const ValueKey<String>('red_packet_history_entry'),
+                  tileColor: Colors.transparent,
                   minLeadingWidth: 44,
                   contentPadding: const EdgeInsets.symmetric(
                     horizontal: AppDimensions.spacing,
@@ -178,12 +190,7 @@ class _OrdersAndCardsPageState extends State<OrdersAndCardsPage> {
                   ),
                   title: Text(
                     S.of(context)?.redPacketHistory ?? 'Red Packet History',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 15,
-                      height: 1.3,
-                      fontWeight: FontWeight.w600,
+                    style: AppTextStyles.bodyLarge.copyWith(
                       color: context.textPrimary,
                     ),
                   ),
@@ -199,15 +206,14 @@ class _OrdersAndCardsPageState extends State<OrdersAndCardsPage> {
         ),
         Expanded(
           child: _loading
-              ? Center(
-                  child: SizedBox(
-                    width: 32,
-                    height: 32,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      valueColor: AlwaysStoppedAnimation<Color>(accent),
-                    ),
-                  ),
+              ? const CardListSkeleton(lines: 2)
+              : _loadFailed
+              ? N42EmptyState(
+                  icon: Icons.cloud_off_outlined,
+                  iconSize: 64,
+                  title: S.of(context)?.commonLoadFailed ?? 'Failed to load',
+                  buttonText: S.of(context)?.commonRetry ?? 'Retry',
+                  onButtonPressed: _loadActivity,
                 )
               : _activity.isEmpty
               ? RefreshIndicator(
@@ -287,52 +293,53 @@ class _OrdersAndCardsPageState extends State<OrdersAndCardsPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        packet.greeting.isEmpty
-                            ? (S.of(context)?.profileRedPacket ?? 'Red Packet')
-                            : packet.greeting,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 15,
-                          height: 1.3,
-                          fontWeight: FontWeight.w600,
-                          color: context.textPrimary,
+                      // Wraps instead of truncating the amount at large text.
+                      SizedBox(
+                        width: double.infinity,
+                        child: Wrap(
+                          alignment: WrapAlignment.spaceBetween,
+                          spacing: AppDimensions.spacingM,
+                          children: [
+                            Text(
+                              packet.greeting.isEmpty
+                                  ? (S.of(context)?.profileRedPacket ??
+                                        'Red Packet')
+                                  : packet.greeting,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTextStyles.bodyLarge.copyWith(
+                                color: context.textPrimary,
+                              ),
+                            ),
+                            Text(
+                              '${_amountText(packet.totalAmount)} ${packet.token}',
+                              style: AppTextStyles.headlineSmall.copyWith(
+                                color: context.textPrimary,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                       const SizedBox(height: AppDimensions.spacingXS),
                       Text(
                         '${_statusLabel(packet.lifecycle)} · '
                         '${S.of(context)?.redPacketStats(packet.claimedCount, packet.totalCount) ?? '${packet.claimedCount}/${packet.totalCount} claimed'}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 12, color: statusColor),
+                        style: AppTextStyles.bodySmall.copyWith(
+                          color: statusColor,
+                        ),
+                      ),
+                      Text(
+                        MaterialLocalizations.of(context)
+                            .formatCompactDate(packet.createdAt),
+                        style: AppTextStyles.bodySmall.copyWith(
+                          color: context.textSecondary,
+                        ),
                       ),
                     ],
                   ),
-                ),
-                const SizedBox(width: AppDimensions.spacingS),
-                Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(
-                      '${packet.totalAmount.toStringAsFixed(2)} ${packet.token}',
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: context.textPrimary,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      _dateLabel(packet.createdAt),
-                      style: TextStyle(
-                        color: context.textSupporting,
-                        fontSize: 11,
-                      ),
-                    ),
-                  ],
                 ),
               ],
             ),
@@ -340,6 +347,13 @@ class _OrdersAndCardsPageState extends State<OrdersAndCardsPage> {
         ),
       ),
     );
+  }
+
+  /// Two decimals, or more when rounding would misstate a small amount.
+  static String _amountText(double amount) {
+    final digits = amount.toStringAsFixed(8).replaceFirst(RegExp(r'0+$'), '');
+    final decimals = digits.length - digits.indexOf('.') - 1;
+    return amount.toStringAsFixed(decimals < 2 ? 2 : decimals);
   }
 
   Widget _buildCards(BuildContext context) {
@@ -383,7 +397,4 @@ class _OrdersAndCardsPageState extends State<OrdersAndCardsPage> {
       S.of(context)?.ui3RedPacketCompleted ?? 'Completed',
     RedPacketLifecycle.expired => S.of(context)?.redPacketExpired ?? 'Expired',
   };
-
-  String _dateLabel(DateTime value) =>
-      '${value.month}/${value.day}/${value.year}';
 }

@@ -3,10 +3,11 @@ import 'package:flutter/material.dart';
 import '../../../../../l10n/app_localizations.dart';
 import '../../../../core/extensions/context_extension.dart';
 import '../../../../core/theme/app_colors.dart';
-import '../../../widgets/common/me_style_widgets.dart';
 import '../models/game_score.dart';
 import '../services/game_score_service.dart';
 import '../../../../core/theme/app_dimensions.dart';
+import '../../../../core/theme/app_text_styles.dart';
+import '../../../widgets/common/n42_empty_state.dart';
 
 class LeaderboardWidget extends StatelessWidget {
   final String gameId;
@@ -27,71 +28,57 @@ class LeaderboardWidget extends StatelessWidget {
     return FutureBuilder<List<GameScore>>(
       future: scoreService.getTopScores(gameId),
       builder: (context, snapshot) {
-        final scores = snapshot.data ?? [];
+        if (!snapshot.hasData) return const N42Loading();
+        final scores = snapshot.data!;
 
         if (scores.isEmpty) {
-          return Center(
-            child: Padding(
-              padding: const EdgeInsets.all(AppDimensions.spacingXXL),
-              child: Text(
-                l10n?.gameNoScores ?? 'No scores yet',
-                style: TextStyle(fontSize: 16, color: context.textSecondary),
-              ),
-            ),
+          return N42EmptyState(
+            icon: Icons.emoji_events_outlined,
+            iconSize: 56,
+            title: l10n?.gameNoScores ?? 'No scores yet',
           );
         }
 
-        return Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppDimensions.spacing,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              meSectionTitle(context, l10n?.gameLeaderboard ?? 'Leaderboard'),
-              meGroupCard(
-                context,
-                children: List.generate(scores.length, (i) {
-                  final s = scores[i];
-                  final isHighlight =
-                      currentScore != null && s.score == currentScore;
+        return ListView.builder(
+          // Ten rows do not fit the sheet on small screens.
+          itemCount: scores.length + 1,
+          itemBuilder: (context, index) {
+            if (index == 0) {
+              return Padding(
+                padding: const EdgeInsets.all(AppDimensions.spacing),
+                child: Text(
+                  l10n?.gameLeaderboard ?? 'Leaderboard',
+                  style: AppTextStyles.headlineMedium.copyWith(
+                    color: context.textPrimary,
+                  ),
+                ),
+              );
+            }
+            final i = index - 1;
+            final s = scores[i];
+            final isHighlight = currentScore != null && s.score == currentScore;
 
-                  return Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (i > 0) meDivider(context),
-                      Container(
-                        color: isHighlight
-                            ? AppColors.primaryOf(context)
-                                  .withValues(alpha: 0.12)
-                            : null,
-                        child: ListTile(
-                          leading: _buildRankIcon(i),
-                          title: Text(
-                            '${s.score}',
-                            style: TextStyle(
-                              fontWeight: isHighlight
-                                  ? FontWeight.bold
-                                  : FontWeight.normal,
-                              fontSize: 16,
-                              color: context.textPrimary,
-                            ),
-                          ),
-                          trailing: Text(
-                            _formatDate(s.playedAt),
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: context.textSecondary,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  );
-                }),
+            return Container(
+              color: isHighlight
+                  ? AppColors.primaryOf(context).withValues(alpha: 0.08)
+                  : null,
+              child: ListTile(
+                leading: _buildRankIcon(i),
+                title: Text(
+                  '${s.score}',
+                  style: isHighlight
+                      ? AppTextStyles.headlineSmall
+                      : AppTextStyles.bodyLarge,
+                ),
+                trailing: Text(
+                  _formatDate(s.playedAt),
+                  style: AppTextStyles.bodySmall.copyWith(
+                    color: context.textSecondary,
+                  ),
+                ),
               ),
-            ],
-          ),
+            );
+          },
         );
       },
     );

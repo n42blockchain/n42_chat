@@ -42,11 +42,11 @@ abstract class AppDimensions {
   /// 中等圆角 - 8dp
   static const double radiusM = 8.0;
 
-  /// 大圆角 - 12dp
-  static const double radiusL = 12.0;
+  /// 大圆角 - 14dp
+  static const double radiusL = 14.0;
 
-  /// 超大圆角 - 16dp
-  static const double radiusXL = 16.0;
+  /// 超大圆角 - 20dp
+  static const double radiusXL = 20.0;
 
   /// 圆形
   static const double radiusFull = 999.0;
@@ -151,7 +151,7 @@ abstract class AppDimensions {
   static const double buttonHeightSmall = 44.0;
 
   /// 按钮圆角
-  static const double buttonRadius = 12.0;
+  static const double buttonRadius = 14.0;
 
   // ============================================
   // 徽章
@@ -206,10 +206,10 @@ abstract class AppDimensions {
   static const double overlayElevation = 4.0;
 
   /// 卡片圆角（对齐宿主 V3 AppRadius.xl = 16）
-  static const double cardRadius = 16.0;
+  static const double cardRadius = 20.0;
 
   /// 弹窗圆角（对齐宿主 V3 AppRadius.sheet = 20）
-  static const double dialogRadius = 20.0;
+  static const double dialogRadius = 28.0;
 
   // ============================================
   // 动画时长

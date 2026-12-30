@@ -2,7 +2,6 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import 'app_colors.dart';
 import 'app_dimensions.dart';
 import 'app_text_styles.dart';
 
@@ -25,8 +24,7 @@ ThemeData buildChatAppearanceTheme(
     ),
     cardTheme: base.cardTheme.copyWith(
       surfaceTintColor: Colors.transparent,
-      elevation: isDark ? 0 : 2,
-      shadowColor: isDark ? Colors.transparent : AppColors.cardShadow,
+      elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppDimensions.cardRadius),
         side: isDark ? BorderSide(color: base.dividerColor) : BorderSide.none,

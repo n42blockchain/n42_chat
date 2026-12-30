@@ -15,6 +15,7 @@ import '../../widgets/common/common_widgets.dart';
 import '../../widgets/common/me_style_widgets.dart';
 import 'nft_avatar_picker_page.dart';
 import '../../../core/theme/app_dimensions.dart';
+import '../../../core/theme/app_text_styles.dart';
 
 enum _AvatarStudioOperation { decoration, bindNft, clearNft }
 
@@ -77,15 +78,14 @@ class _AvatarStudioPageState extends State<AvatarStudioPage> {
           backgroundColor: backgroundColor,
           appBar: N42AppBar(
             title: S.of(context)?.ui3ProfileAvatarStudio ?? 'Avatar Studio',
-            backgroundColor: context.navBarColor,
           ),
           body: ListView(
             padding: mePagePadding,
             children: [
               _buildHeroCard(context, isDark, user),
-              const SizedBox(height: AppDimensions.spacingM),
+              const SizedBox(height: AppDimensions.spacingXL),
               _buildDecorationSection(context, user),
-              const SizedBox(height: AppDimensions.spacingM),
+              const SizedBox(height: AppDimensions.spacingXL),
               _buildNftSection(context, user),
             ],
           ),
@@ -114,11 +114,8 @@ class _AvatarStudioPageState extends State<AvatarStudioPage> {
           const SizedBox(height: 14),
           Text(
             user?.effectiveDisplayName ?? (S.of(context)?.commonMe ?? 'Me'),
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w600,
-              color: textColor,
-            ),
+            textAlign: TextAlign.center,
+            style: AppTextStyles.headlineLarge.copyWith(color: textColor),
           ),
           const SizedBox(height: AppDimensions.spacingS),
           Wrap(
@@ -163,10 +160,8 @@ class _AvatarStudioPageState extends State<AvatarStudioPage> {
             ),
             child: Text(
               label,
-              style: TextStyle(
-                fontSize: 12,
-                color: AppColors.primaryOf(context),
-                fontWeight: FontWeight.w500,
+              style: AppTextStyles.bodySmall.copyWith(
+                color: AppColors.primaryOnTintOf(context),
               ),
             ),
           ),
@@ -185,20 +180,19 @@ class _AvatarStudioPageState extends State<AvatarStudioPage> {
         children: [
           Text(
             S.of(context)?.ui3AvatarStyles ?? 'Avatar Styles',
-            style: TextStyle(
-              fontSize: 17,
-              fontWeight: FontWeight.w600,
-              color: textColor,
-            ),
+            style: AppTextStyles.headlineSmall.copyWith(color: textColor),
           ),
           const SizedBox(height: 6),
           Text(
             S.of(context)?.ui3AvatarStylesDesc ?? 'Reuse one decoration selector for profile and avatar entry points.',
-            style: TextStyle(fontSize: 13, color: context.textSecondary),
+            style: AppTextStyles.bodySmall.copyWith(
+              color: context.textSecondary,
+            ),
           ),
           const SizedBox(height: AppDimensions.spacing),
           GridView.builder(
             shrinkWrap: true,
+            padding: EdgeInsets.zero,
             physics: const NeverScrollableScrollPhysics(),
             itemCount: AvatarDecorationPreset.values.length,
             // Height follows the text scale: a fixed aspect ratio clipped
@@ -208,11 +202,13 @@ class _AvatarStudioPageState extends State<AvatarStudioPage> {
               mainAxisSpacing: 12,
               crossAxisSpacing: 12,
               mainAxisExtent:
-                  84 + MediaQuery.textScalerOf(context).scale(12) * 2.4,
+                  84 + MediaQuery.textScalerOf(context).scale(18) * 2,
             ),
             itemBuilder: (context, index) {
               final preset = AvatarDecorationPreset.values[index];
-              final isSelected = preset == user?.avatarDecorationPreset;
+              final isSelected =
+                  preset ==
+                  (user?.avatarDecorationPreset ?? AvatarDecorationPreset.none);
               return _DecorationCard(
                 preset: preset,
                 isSelected: isSelected,
@@ -365,39 +361,47 @@ class _DecorationCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final base = chatCardDecoration(context);
     final primary = AppColors.primaryOf(context);
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(AppDimensions.cardRadius),
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.all(AppDimensions.spacingM),
-          decoration: isSelected
-              ? base.copyWith(
-                  color: ChatColors.of(context).brandTintSoft(primary),
-                  border: Border.all(color: primary, width: 2),
-                  boxShadow: null,
-                )
-              : base,
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              N42Avatar(
-                imageUrl: imageUrl,
-                name: name,
-                size: 46,
-                decorationPreset: preset,
-                isNftAvatar: isNftAvatar,
-              ),
-              const SizedBox(height: 10),
-              Text(
-                preset.displayName,
-                textAlign: TextAlign.center,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 12),
-              ),
-            ],
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(AppDimensions.cardRadius),
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.all(AppDimensions.spacingM),
+            decoration: isSelected
+                ? base.copyWith(
+                    color: ChatColors.of(context).brandTintSoft(primary),
+                    border: Border.all(color: primary, width: 2),
+                  )
+                // Tone, not another white card, on the section's own surface.
+                : base.copyWith(
+                    color: AppColors.disabledBgOf(context.isDarkMode),
+                  ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                N42Avatar(
+                  imageUrl: imageUrl,
+                  name: name,
+                  size: 46,
+                  decorationPreset: preset,
+                  isNftAvatar: isNftAvatar,
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  preset.displayName,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTextStyles.bodySmall.copyWith(
+                    color: context.textPrimary,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

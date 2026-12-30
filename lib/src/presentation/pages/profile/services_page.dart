@@ -19,6 +19,7 @@ import '../transfer/transfer_page.dart';
 import '../red_packet/send_red_packet_page.dart';
 import 'n42_bean_page.dart';
 import '../../../core/theme/app_dimensions.dart';
+import '../../../core/theme/app_text_styles.dart';
 import '../../../core/theme/chat_colors.dart';
 import '../../widgets/common/me_style_widgets.dart';
 
@@ -201,16 +202,16 @@ class ServicesPage extends StatelessWidget {
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
                 padding: const EdgeInsets.symmetric(
-                  vertical: AppDimensions.spacingS,
+                  vertical: AppDimensions.spacingM,
                 ),
                 // Row height follows the text scale; a fixed aspect ratio
                 // overflowed the label at 320pt width and 130% text size.
                 gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 4,
+                  crossAxisCount: 3,
                   mainAxisSpacing: AppDimensions.spacingS,
                   crossAxisSpacing: AppDimensions.spacingS,
                   mainAxisExtent:
-                      72 + MediaQuery.textScalerOf(context).scale(12) * 1.2,
+                      76 + MediaQuery.textScalerOf(context).scale(18) * 2,
                 ),
                 children: [
                   _buildServiceItem(
@@ -322,8 +323,8 @@ class ServicesPage extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(AppDimensions.radiusL),
       child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
         children: [
+          const SizedBox(height: AppDimensions.spacingS),
           Container(
             width: 48,
             height: 48,
@@ -331,14 +332,14 @@ class ServicesPage extends StatelessWidget {
               color: ChatColors.of(context).brandTintSoft(color),
               borderRadius: BorderRadius.circular(AppDimensions.radiusL),
             ),
-            child: Icon(icon, color: color, size: 22),
+            child: Icon(icon, color: color, size: AppDimensions.iconSize),
           ),
           const SizedBox(height: AppDimensions.spacingS),
           Text(
             label,
-            style: TextStyle(fontSize: 12, color: textColor),
+            style: AppTextStyles.bodySmall.copyWith(color: textColor),
             textAlign: TextAlign.center,
-            maxLines: 1,
+            maxLines: 2,
             overflow: TextOverflow.ellipsis,
           ),
         ],

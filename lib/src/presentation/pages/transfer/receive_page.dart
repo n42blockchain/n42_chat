@@ -8,6 +8,7 @@ import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_dimensions.dart';
 import '../../../core/theme/app_icons.dart';
+import '../../../core/theme/app_text_styles.dart';
 import '../../../core/theme/chat_card_decoration.dart';
 import '../../../core/utils/payment_asset_match.dart';
 import '../../../core/utils/payment_request_uri.dart';
@@ -126,7 +127,8 @@ class _ReceivePageState extends State<ReceivePage> {
         String? walletAddress;
         List<TokenInfo> tokens = [];
 
-        if (state.status == TransferBlocStatus.walletLoaded) {
+        // A failed request keeps the loaded wallet; it is not a disconnect.
+        if (state.isWalletLoaded) {
           walletAddress = state.walletAddress;
           tokens = selectableReceiveAssets(state.tokens);
 
@@ -170,7 +172,8 @@ class _ReceivePageState extends State<ReceivePage> {
     List<TokenInfo> tokens,
     TransferState state,
   ) {
-    if (state.isProcessing) {
+    if (state.isProcessing ||
+        state.status == TransferBlocStatus.initial && !state.isWalletLoaded) {
       return Center(
         child: CircularProgressIndicator(
           valueColor: AlwaysStoppedAnimation<Color>(
@@ -223,14 +226,34 @@ class _ReceivePageState extends State<ReceivePage> {
 
           const SizedBox(height: AppDimensions.spacingXL),
 
-          // 商户收款码（带金额二维码）：独立收款页作为主操作，主题色填充
+          // 发送收款请求按钮：聊天内收款的主操作
+          if (widget.roomId != null) ...[
+            if (_showRequestForm)
+              _buildRequestForm(tokens)
+            else
+              N42Button(
+                text:
+                    S.of(context)?.transferSendPaymentRequest ??
+                    'Send Payment Request',
+                size: N42ButtonSize.large,
+                onPressed: () {
+                  setState(() {
+                    _showRequestForm = true;
+                  });
+                },
+              ),
+            const SizedBox(height: AppDimensions.spacingS),
+          ],
+
+          // 商户收款码（带金额二维码）：独立收款页时为主操作
           N42Button(
             text:
                 S.of(context)?.ui3TransferMerchantQrWithAmount ??
                 'Merchant QR (with amount)',
+            size: N42ButtonSize.large,
             type: widget.roomId == null
                 ? N42ButtonType.primary
-                : N42ButtonType.secondary,
+                : N42ButtonType.text,
             onPressed: () {
               Navigator.push(
                 context,
@@ -238,26 +261,6 @@ class _ReceivePageState extends State<ReceivePage> {
               );
             },
           ),
-
-          // 发送收款请求按钮
-          if (widget.roomId != null) ...[
-            const SizedBox(height: AppDimensions.spacingM),
-            if (!_showRequestForm) ...[
-              N42Button(
-                text:
-                    S.of(context)?.transferSendPaymentRequest ??
-                    'Send Payment Request',
-                type: N42ButtonType.secondary,
-                onPressed: () {
-                  setState(() {
-                    _showRequestForm = true;
-                  });
-                },
-              ),
-            ] else ...[
-              _buildRequestForm(tokens),
-            ],
-          ],
           const SizedBox(height: AppDimensions.spacingS),
         ],
       ),
@@ -291,7 +294,7 @@ class _ReceivePageState extends State<ReceivePage> {
                     key: ValueKey<String>(data),
                     data: data,
                     version: QrVersions.auto,
-                    size: 200,
+                    size: 220,
                     backgroundColor: Colors.white,
                     errorStateBuilder: (ctx, error) => Center(
                       child: Text(
@@ -302,7 +305,7 @@ class _ReceivePageState extends State<ReceivePage> {
                     ),
                   )
                 : SizedBox(
-                    height: 200,
+                    height: 220,
                     child: Center(
                       child: Text(
                         S.of(context)?.transferAssetUnavailable ??
@@ -315,7 +318,10 @@ class _ReceivePageState extends State<ReceivePage> {
           const SizedBox(height: AppDimensions.spacingM),
           Text(
             S.of(context)?.transferScanQrToPayMe ?? 'Scan QR code to pay me',
-            style: TextStyle(fontSize: 14, color: context.textSecondary),
+            textAlign: TextAlign.center,
+            style: AppTextStyles.bodyMedium.copyWith(
+              color: context.textSecondary,
+            ),
           ),
         ],
       ),
@@ -345,12 +351,7 @@ class _ReceivePageState extends State<ReceivePage> {
       title,
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
-      style: TextStyle(
-        fontSize: 14,
-        height: 1.3,
-        fontWeight: FontWeight.w500,
-        color: context.textSecondary,
-      ),
+      style: AppTextStyles.sectionHeader.copyWith(color: context.textSecondary),
     );
   }
 
@@ -362,11 +363,7 @@ class _ReceivePageState extends State<ReceivePage> {
       initialValue: _selectedToken,
       icon: Icon(Icons.arrow_drop_down, color: AppColors.primaryOf(context)),
       dropdownColor: context.surfaceColor,
-      style: TextStyle(
-        fontSize: 16,
-        fontWeight: FontWeight.w500,
-        color: context.textPrimary,
-      ),
+      style: AppTextStyles.headlineSmall.copyWith(color: context.textPrimary),
       decoration: const InputDecoration(
         filled: false,
         border: InputBorder.none,
@@ -397,7 +394,9 @@ class _ReceivePageState extends State<ReceivePage> {
                     Text(
                       token.assetId!,
                       softWrap: true,
-                      style: const TextStyle(fontSize: 11),
+                      style: AppTextStyles.bodySmall.copyWith(
+                        color: context.textSecondary,
+                      ),
                     ),
                 ],
               ),
@@ -426,13 +425,15 @@ class _ReceivePageState extends State<ReceivePage> {
       children: [
         Text(
           '${token.chain} / ${token.network} · ${token.assetType}',
-          style: TextStyle(fontSize: 12, color: context.textSecondary),
+          style: AppTextStyles.bodySmall.copyWith(color: context.textSecondary),
         ),
         if (token.assetId != null)
           Text(
             token.assetId!,
             softWrap: true,
-            style: TextStyle(fontSize: 12, color: context.textSecondary),
+            style: AppTextStyles.bodySmall.copyWith(
+              color: context.textSecondary,
+            ),
           ),
       ],
     );
@@ -447,7 +448,9 @@ class _ReceivePageState extends State<ReceivePage> {
         children: [
           Text(
             S.of(context)?.transferMyWalletAddress ?? 'My Wallet Address',
-            style: TextStyle(fontSize: 13, color: context.textSecondary),
+            style: AppTextStyles.bodySmall.copyWith(
+              color: context.textSecondary,
+            ),
           ),
           const SizedBox(height: AppDimensions.spacingS),
           Row(
@@ -456,7 +459,8 @@ class _ReceivePageState extends State<ReceivePage> {
                 child: Text(
                   walletAddress,
                   style: TextStyle(
-                    fontSize: 13,
+                    fontSize: AppFontSize.subheadline,
+                    height: 1.4,
                     fontFamily: 'monospace',
                     color: context.textPrimary,
                   ),
@@ -495,9 +499,7 @@ class _ReceivePageState extends State<ReceivePage> {
           Text(
             S.of(context)?.transferCreatePaymentRequest ??
                 'Create Payment Request',
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w600,
+            style: AppTextStyles.headlineSmall.copyWith(
               color: context.textPrimary,
             ),
           ),
@@ -523,7 +525,7 @@ class _ReceivePageState extends State<ReceivePage> {
           TextField(
             controller: _amountController,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            style: TextStyle(fontSize: 16, color: context.textPrimary),
+            style: AppTextStyles.bodyLarge.copyWith(color: context.textPrimary),
             decoration: InputDecoration(
               hintText: S.of(context)?.transferAmountHintZero ?? '0.00',
               hintStyle: TextStyle(color: context.textSecondary),
@@ -548,7 +550,7 @@ class _ReceivePageState extends State<ReceivePage> {
           const SizedBox(height: AppDimensions.spacingXS),
           TextField(
             controller: _memoController,
-            style: TextStyle(fontSize: 16, color: context.textPrimary),
+            style: AppTextStyles.bodyLarge.copyWith(color: context.textPrimary),
             decoration: InputDecoration(
               hintText: S.of(context)?.transferAddMemoHint ?? 'Add memo',
               hintStyle: TextStyle(color: context.textSecondary),

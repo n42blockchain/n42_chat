@@ -9,6 +9,7 @@ import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_dimensions.dart';
 import '../../widgets/common/common_widgets.dart';
+import '../../widgets/common/detail_group.dart';
 import '../../widgets/common/me_style_widgets.dart';
 import '../../../core/utils/debug_log.dart';
 
@@ -34,6 +35,7 @@ class _ContactPermissionsPageState extends State<ContactPermissionsPage> {
   bool _hideMyStatus = false;
   bool _isSaving = false;
   bool _saveFailed = false;
+  bool _loadFailed = false;
 
   @override
   void initState() {
@@ -46,6 +48,7 @@ class _ContactPermissionsPageState extends State<ContactPermissionsPage> {
       ContactPrivacyService(getIt<MatrixClientManager>());
 
   Future<void> _loadPermissions() async {
+    if (_loadFailed) setState(() => _loadFailed = false);
     try {
       final data = await _privacy.load(widget.userId);
       if (!mounted) return;
@@ -57,16 +60,7 @@ class _ContactPermissionsPageState extends State<ContactPermissionsPage> {
         _isLoading = false;
       });
     } catch (_) {
-      if (mounted)
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(S.of(context)?.commonLoadFailed ?? 'Failed to load'),
-            action: SnackBarAction(
-              label: S.of(context)?.commonRetry ?? 'Retry',
-              onPressed: _loadPermissions,
-            ),
-          ),
-        );
+      if (mounted) setState(() => _loadFailed = true);
     }
   }
 
@@ -116,85 +110,83 @@ class _ContactPermissionsPageState extends State<ContactPermissionsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final enabled = !_isLoading && !_isSaving;
+    final l10n = S.of(context);
+    ValueChanged<bool>? onChanged(void Function(bool value) update) =>
+        _isLoading || _isSaving
+        ? null
+        : (value) => _updatePermissions(() => update(value));
 
     return Scaffold(
       backgroundColor: context.pageBackground,
       appBar: N42AppBar(
-        title: S.of(context)?.contactFriendPermissions ?? 'Friend Permissions',
+        title: l10n?.contactFriendPermissions ?? 'Friend Permissions',
+        backgroundColor: context.pageBackground,
       ),
-      body: ListView(
-        padding: mePagePadding,
-        children: [
-          if (_saveFailed) ...[
-            MaterialBanner(
-              content: Text(S.of(context)?.commonSaveFailed ?? 'Save failed'),
-              actions: [
-                TextButton(
-                  onPressed: enabled ? () => _updatePermissions(() {}) : null,
-                  child: Text(S.of(context)?.commonRetry ?? 'Retry'),
+      // Switches of an unknown state would read as "everything allowed".
+      body: _loadFailed
+          ? N42EmptyState.error(
+              title: l10n?.commonLoadFailed,
+              description: l10n?.ui3CheckNetworkRetry,
+              buttonText: l10n?.commonRetry,
+              onButtonPressed: _loadPermissions,
+            )
+          : ListView(
+              padding: mePagePadding,
+              children: [
+                if (_saveFailed) ...[
+                  MaterialBanner(
+                    content: Text(l10n?.commonSaveFailed ?? 'Save failed'),
+                    actions: [
+                      TextButton(
+                        onPressed: _isSaving
+                            ? null
+                            : () => _updatePermissions(() {}),
+                        child: Text(l10n?.commonRetry ?? 'Retry'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppDimensions.spacingM),
+                ],
+                DetailGroup(
+                  hasIcons: false,
+                  children: [
+                    DetailSwitchRow(
+                      title: l10n?.contactSetChatOnly ?? 'Set as chat-only',
+                      subtitle:
+                          l10n?.contactChatOnlyDesc ??
+                          'Only allow chatting, hide other content',
+                      value: _chatOnly,
+                      onChanged: onChanged((v) => _chatOnly = v),
+                    ),
+                    DetailSwitchRow(
+                      title: l10n?.contactHideMyMoments ?? 'Hide my Moments',
+                      subtitle:
+                          l10n?.contactHideMyMomentsDesc ??
+                          'This friend cannot see my Moments',
+                      value: _hideMyMoments,
+                      onChanged: onChanged((v) => _hideMyMoments = v),
+                    ),
+                    DetailSwitchRow(
+                      title:
+                          l10n?.contactHideTheirMoments ?? 'Hide their Moments',
+                      subtitle:
+                          l10n?.contactHideTheirMomentsDesc ??
+                          "Don't see this friend's Moments",
+                      value: _hideTheirMoments,
+                      onChanged: onChanged((v) => _hideTheirMoments = v),
+                    ),
+                    DetailSwitchRow(
+                      title: l10n?.contactHideMyStatus ?? 'Hide my status',
+                      subtitle:
+                          l10n?.contactHideMyStatusDesc ??
+                          'This friend cannot see my status',
+                      value: _hideMyStatus,
+                      onChanged: onChanged((v) => _hideMyStatus = v),
+                    ),
+                  ],
                 ),
               ],
             ),
-            const SizedBox(height: AppDimensions.spacingM),
-          ],
-          meGroupCard(
-            context,
-            children: [
-              meSwitchMenuItem(
-                context,
-                icon: Icons.chat_bubble_outline,
-                title: S.of(context)?.contactSetChatOnly ?? 'Set as chat-only',
-                subtitle:
-                    S.of(context)?.contactChatOnlyDesc ??
-                    'Only allow chatting, hide other content',
-                value: _chatOnly,
-                enabled: enabled,
-                onChanged: (v) => _updatePermissions(() => _chatOnly = v),
-              ),
-              meDivider(context),
-              meSwitchMenuItem(
-                context,
-                icon: Icons.visibility_off_outlined,
-                title: S.of(context)?.contactHideMyMoments ?? 'Hide my Moments',
-                subtitle:
-                    S.of(context)?.contactHideMyMomentsDesc ??
-                    'This friend cannot see my Moments',
-                value: _hideMyMoments,
-                enabled: enabled,
-                onChanged: (v) => _updatePermissions(() => _hideMyMoments = v),
-              ),
-              meDivider(context),
-              meSwitchMenuItem(
-                context,
-                icon: Icons.photo_library_outlined,
-                title:
-                    S.of(context)?.contactHideTheirMoments ??
-                    'Hide their Moments',
-                subtitle:
-                    S.of(context)?.contactHideTheirMomentsDesc ??
-                    "Don't see this friend's Moments",
-                value: _hideTheirMoments,
-                enabled: enabled,
-                onChanged: (v) =>
-                    _updatePermissions(() => _hideTheirMoments = v),
-              ),
-              meDivider(context),
-              meSwitchMenuItem(
-                context,
-                icon: Icons.info_outline,
-                title: S.of(context)?.contactHideMyStatus ?? 'Hide my status',
-                subtitle:
-                    S.of(context)?.contactHideMyStatusDesc ??
-                    'This friend cannot see my status',
-                value: _hideMyStatus,
-                enabled: enabled,
-                onChanged: (v) => _updatePermissions(() => _hideMyStatus = v),
-              ),
-            ],
-          ),
-        ],
-      ),
     );
   }
 }

@@ -7,9 +7,9 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../core/di/injection.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/chat_colors.dart';
 import '../../../core/theme/chat_contrast.dart';
 import '../../../core/theme/app_icons.dart';
+import '../../../core/theme/app_text_styles.dart';
 import '../../../domain/entities/group_entity.dart';
 import '../../../domain/repositories/group_repository.dart';
 import '../../blocs/group/group_bloc.dart';
@@ -20,6 +20,7 @@ import '../../blocs/contact/contact_bloc.dart';
 import '../../helpers/bloc_message_helper.dart';
 import '../../widgets/common/common_widgets.dart';
 import '../../widgets/common/me_style_widgets.dart';
+import '../../widgets/community/community_parts.dart';
 import '../../widgets/common/user_report_dialog.dart';
 import '../../widgets/chat/group_points_entry.dart';
 import '../search/chat_search_page.dart';
@@ -30,7 +31,6 @@ import 'group_media_hub_page.dart';
 import 'group_topics_page.dart';
 import 'invite_members_page.dart';
 import 'token_gate_settings_page.dart';
-import '../../../core/utils/debug_log.dart';
 import '../../../n42_chat.dart';
 import '../../../core/theme/app_dimensions.dart';
 
@@ -58,9 +58,11 @@ class _GroupSettingsPageState extends State<GroupSettingsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = context.isDarkMode;
-
     return BlocConsumer<GroupBloc, GroupState>(
+      buildWhen: (previous, current) =>
+          previous.status != current.status ||
+          previous.currentGroup != current.currentGroup ||
+          previous.members != current.members,
       listener: (context, state) {
         final route = ModalRoute.of(context);
         if (route?.isCurrent != true) {
@@ -93,36 +95,27 @@ class _GroupSettingsPageState extends State<GroupSettingsPage> {
         }
       },
       builder: (context, state) {
-        if (state.isLoading) {
-          return Scaffold(
-            appBar: N42AppBar(
-              title: S.of(context)?.groupProfile ?? 'Group Info',
-            ),
-            body: const N42Loading(),
-          );
+        final group = state.currentGroup;
+        if (group != null && group.roomId == widget.roomId) {
+          return _buildBody(group, state.members);
         }
 
-        if (state.currentGroup == null) {
-          return Scaffold(
-            appBar: N42AppBar(
-              title: S.of(context)?.groupProfile ?? 'Group Info',
-            ),
-            body: N42EmptyState(
-              icon: Icons.error_outline,
-              title: S.of(context)?.commonLoadFailed ?? 'Load failed',
-            ),
-          );
-        }
-
-        return _buildBody(state, isDark);
+        return Scaffold(
+          backgroundColor: context.pageBackground,
+          appBar: N42AppBar(title: S.of(context)?.groupProfile ?? 'Group Info'),
+          body: state.status == GroupStatus.error
+              ? CommunityErrorState(
+                  onRetry: () => context.read<GroupBloc>().add(
+                    LoadGroupDetails(widget.roomId),
+                  ),
+                )
+              : const CommunityListSkeleton(),
+        );
       },
     );
   }
 
-  Widget _buildBody(GroupState state, bool isDark) {
-    final group = state.currentGroup!;
-    final members = state.members;
-
+  Widget _buildBody(GroupEntity group, List<GroupMember> members) {
     return Scaffold(
       backgroundColor: context.pageBackground,
       appBar: N42AppBar(
@@ -135,209 +128,195 @@ class _GroupSettingsPageState extends State<GroupSettingsPage> {
           ),
         ],
       ),
-      body: ListView(
-        padding: mePagePadding.copyWith(top: AppDimensions.spacingS),
+      body: CommunityTileTheme(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(
+            AppDimensions.spacing,
+            0,
+            AppDimensions.spacing,
+            AppDimensions.spacingXXL,
+          ),
+          child: Column(
+            children: [
+              _buildGroupHeader(group),
+              _buildMembersSection(group, members),
+              for (final tiles in _settingsGroups(group)) ...[
+                const SizedBox(height: AppDimensions.spacing),
+                meGroupCard(
+                  context,
+                  children: [
+                    for (var i = 0; i < tiles.length; i++) ...[
+                      // The points entry renders nothing when points are off.
+                      if (i > 0 && tiles[i - 1] is! GroupPointsEntry)
+                        _buildDivider(tiles[i - 1]),
+                      tiles[i],
+                    ],
+                  ],
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDivider(Widget above) => Divider(
+    height: AppDimensions.dividerThickness,
+    thickness: AppDimensions.dividerThickness,
+    indent: above is ListTile && above.leading != null ? 56 : 16,
+    color: context.dividerThin,
+  );
+
+  Widget _buildGroupHeader(GroupEntity group) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppDimensions.spacingL),
+      child: Column(
         children: [
-          // 群基本信息
-          _buildGroupHeader(group, isDark),
-
-          const SizedBox(height: AppDimensions.spacingM),
-
-          // 成员列表预览
-          _buildMembersSection(group, members, isDark),
-
-          const SizedBox(height: AppDimensions.spacingM),
-
-          // 群设置
-          _buildSettingsSection(group, isDark),
-
-          const SizedBox(height: AppDimensions.spacingM),
-
-          // 操作按钮
-          _buildActionSection(group, isDark),
+          N42TapArea(
+            onTap: group.canEditAvatar ? () => _changeAvatar() : null,
+            semanticLabel: group.canEditAvatar
+                ? S.of(context)?.profileAvatar ?? 'Avatar'
+                : null,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                N42Avatar(
+                  imageUrl: group.avatarUrl,
+                  name: group.name,
+                  size: 80,
+                ),
+                if (group.canEditAvatar)
+                  Positioned(
+                    right: -4,
+                    bottom: -4,
+                    child: Container(
+                      padding: const EdgeInsets.all(6),
+                      decoration: BoxDecoration(
+                        color: AppColors.primaryFillOf(context),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        Icons.camera_alt,
+                        size: 14,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: AppDimensions.spacingS),
+          N42TapArea(
+            onTap: () {
+              if (group.canEditName) {
+                _editGroupName(group);
+              } else {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      S.of(context)?.groupNoPermissionToEditGroupName ??
+                          'You do not have permission to edit group name',
+                    ),
+                    duration: const Duration(seconds: 2),
+                  ),
+                );
+              }
+            },
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: Text(
+                    group.name,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: AppTextStyles.headlineLarge.copyWith(
+                      color: context.textPrimary,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: AppDimensions.spacingS),
+                Icon(
+                  group.canEditName ? Icons.edit_outlined : Icons.lock_outline,
+                  size: AppDimensions.iconSizeXSmall,
+                  color: context.textSecondary,
+                ),
+              ],
+            ),
+          ),
+          N42TapArea(
+            onTap: () {
+              Clipboard.setData(ClipboardData(text: group.roomId));
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(
+                    S.of(context)?.groupIdCopied ?? 'Group ID copied',
+                  ),
+                ),
+              );
+            },
+            child: Text(
+              S.of(context)?.groupMemberCountClickToCopy(group.memberCount) ??
+                  '${group.memberCount} members - Click to copy group ID',
+              textAlign: TextAlign.center,
+              style: AppTextStyles.bodySmall.copyWith(
+                color: context.textSecondary,
+              ),
+            ),
+          ),
         ],
       ),
     );
   }
 
-  Widget _buildGroupHeader(GroupEntity group, bool isDark) {
+  Widget _buildMembersSection(GroupEntity group, List<GroupMember> members) {
+    // Two rows of five, the last cell being the invite button.
+    final showMembers = members.take(group.canInvite ? 9 : 10);
+
     return meGroupCard(
       context,
       children: [
-        Padding(
-          padding: const EdgeInsets.all(AppDimensions.spacing),
-          child: Row(
+        ListTile(
+          title: Text(
+            S.of(context)?.commonGroupMembers(group.memberCount) ??
+                'Group Members (${group.memberCount})',
+          ),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              // 群头像
-              N42TapArea(
-                onTap: group.canEditAvatar ? () => _changeAvatar() : null,
-                semanticLabel: group.canEditAvatar
-                    ? S.of(context)?.profileAvatar ?? 'Avatar'
-                    : null,
-                child: Stack(
-                  children: [
-                    N42Avatar(
-                      imageUrl: group.avatarUrl,
-                      name: group.name,
-                      size: 64,
-                    ),
-                    if (group.canEditAvatar)
-                      Positioned(
-                        right: 0,
-                        bottom: 0,
-                        child: Container(
-                          padding: const EdgeInsets.all(
-                            AppDimensions.spacingXS,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppColors.primaryFillOf(context),
-                            shape: BoxShape.circle,
-                          ),
-                          child: const Icon(
-                            Icons.camera_alt,
-                            size: 12,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ),
-                  ],
+              Text(
+                S.of(context)?.groupViewAll ?? 'View All',
+                style: AppTextStyles.bodySmall.copyWith(
+                  color: context.textSecondary,
                 ),
               ),
-
-              const SizedBox(width: AppDimensions.spacing),
-
-              // 群名称和信息
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    N42TapArea(
-                      onTap: () {
-                        debugLog(
-                          'Group name tapped: canChangeSettings=${group.canChangeSettings}, myRole=${group.myRole}',
-                        );
-                        if (group.canEditName) {
-                          _editGroupName(group);
-                        } else {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                S
-                                        .of(context)
-                                        ?.groupNoPermissionToEditGroupName ??
-                                    'You do not have permission to edit group name',
-                              ),
-                              duration: const Duration(seconds: 2),
-                            ),
-                          );
-                        }
-                      },
-                      child: Row(
-                        children: [
-                          Flexible(
-                            child: Text(
-                              group.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 20,
-                                fontWeight: FontWeight.w600,
-                                height: 1.3,
-                                color: context.textPrimary,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: AppDimensions.spacingXS),
-                          Icon(
-                            group.canEditName ? Icons.edit : Icons.lock_outline,
-                            size: 16,
-                            color: context.textSecondary,
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: AppDimensions.spacingXS),
-                    N42TapArea(
-                      onTap: () {
-                        Clipboard.setData(ClipboardData(text: group.roomId));
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              S.of(context)?.groupIdCopied ?? 'Group ID copied',
-                            ),
-                          ),
-                        );
-                      },
-                      child: Text(
-                        S
-                                .of(context)
-                                ?.groupMemberCountClickToCopy(
-                                  group.memberCount,
-                                ) ??
-                            '${group.memberCount} members - Click to copy group ID',
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: context.textSecondary,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+              const Icon(AppIcons.chevron),
             ],
           ),
+          onTap: () => _navigateToMemberList(group),
         ),
-      ],
-    );
-  }
-
-  Widget _buildMembersSection(
-    GroupEntity group,
-    List<GroupMember> members,
-    bool isDark,
-  ) {
-    const maxShow = 8;
-    final showMembers = members.take(maxShow).toList();
-
-    return meGroupCard(
-      context,
-      children: [
         Padding(
-          padding: const EdgeInsets.all(AppDimensions.spacing),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          padding: const EdgeInsets.fromLTRB(
+            AppDimensions.spacingS,
+            0,
+            AppDimensions.spacingS,
+            AppDimensions.spacingM,
+          ),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final width = constraints.maxWidth / 5;
+              return Wrap(
+                runSpacing: AppDimensions.spacingM,
                 children: [
-                  Text(
-                    S.of(context)?.commonGroupMembers(group.memberCount) ??
-                        'Group Members (${group.memberCount})',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w500,
-                      color: context.textPrimary,
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: () => _navigateToMemberList(group),
-                    child: Text(S.of(context)?.groupViewAll ?? 'View All'),
-                  ),
+                  for (final member in showMembers)
+                    SizedBox(width: width, child: _buildMemberItem(member)),
+                  if (group.canInvite)
+                    SizedBox(width: width, child: _buildAddMemberButton()),
                 ],
-              ),
-
-              const SizedBox(height: AppDimensions.spacingM),
-
-              // 成员头像列表
-              Wrap(
-                spacing: 12,
-                runSpacing: 12,
-                children: [
-                  ...showMembers.map((member) => _buildMemberItem(member)),
-                  if (group.canInvite) _buildAddMemberButton(),
-                ],
-              ),
-            ],
+              );
+            },
           ),
         ),
       ],
@@ -345,122 +324,42 @@ class _GroupSettingsPageState extends State<GroupSettingsPage> {
   }
 
   Widget _buildMemberItem(GroupMember member) {
-    return GestureDetector(
+    final role = member.isOwner
+        ? S.of(context)?.commonGroupOwner ?? 'Owner'
+        : member.isAdmin
+        ? S.of(context)?.commonGroupAdmin ?? 'Admin'
+        : null;
+    return _MemberCell(
       onTap: () => N42Chat.openUserProfile(member.userId, context: context),
-      child: Column(
-        children: [
-          Stack(
-            children: [
-              N42Avatar(
-                imageUrl: member.avatarUrl,
-                name: member.displayName,
-                size: 44,
-              ),
-              if (member.isOwner)
-                Positioned(
-                  right: -2,
-                  bottom: -2,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppDimensions.spacingXS,
-                      vertical: 1,
-                    ),
-                    decoration: BoxDecoration(
-                      // Darkened orange so the white 9pt label reaches 4.5:1.
-                      color: ChatContrast.fillForWhiteText(AppColors.warning),
-                      borderRadius: BorderRadius.circular(
-                        AppDimensions.radiusS,
-                      ),
-                    ),
-                    child: Text(
-                      S.of(context)?.commonGroupOwner ?? 'Owner',
-                      maxLines: 1,
-                      overflow: TextOverflow.clip,
-                      style: const TextStyle(
-                        fontSize: 9,
-                        color: Colors.white,
-                        fontWeight: FontWeight.w600,
-                        height: 1.0,
-                      ),
-                    ),
-                  ),
-                )
-              else if (member.isAdmin)
-                Positioned(
-                  right: -2,
-                  bottom: -2,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppDimensions.spacingXS,
-                      vertical: 1,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.primaryFillOf(context),
-                      borderRadius: BorderRadius.circular(
-                        AppDimensions.radiusS,
-                      ),
-                    ),
-                    child: Text(
-                      S.of(context)?.commonGroupAdmin ?? 'Admin',
-                      maxLines: 1,
-                      overflow: TextOverflow.clip,
-                      style: const TextStyle(
-                        fontSize: 9,
-                        color: Colors.white,
-                        fontWeight: FontWeight.w600,
-                        height: 1.0,
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: AppDimensions.spacingXS),
-          SizedBox(
-            width: 50,
-            child: Text(
-              member.displayName,
-              style: const TextStyle(fontSize: 11),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-            ),
-          ),
-        ],
+      avatar: N42Avatar(
+        imageUrl: member.avatarUrl,
+        name: member.displayName,
+        size: 44,
       ),
+      label: member.displayName,
+      role: role,
     );
   }
 
   Widget _buildAddMemberButton() {
-    return GestureDetector(
-      onTap: () => _inviteMembers(),
-      child: Column(
-        children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              border: Border.all(color: AppColors.divider),
-              borderRadius: BorderRadius.circular(AppDimensions.radiusM),
-            ),
-            child: const Icon(Icons.add, color: AppColors.textSecondary),
-          ),
-          const SizedBox(height: AppDimensions.spacingXS),
-          SizedBox(
-            width: 50,
-            child: Text(
-              S.of(context)?.groupInvite ?? 'Invite',
-              style: const TextStyle(fontSize: 11),
-              textAlign: TextAlign.center,
-            ),
-          ),
-        ],
+    return _MemberCell(
+      onTap: _inviteMembers,
+      avatar: Container(
+        width: 44,
+        height: 44,
+        decoration: BoxDecoration(
+          color: AppColors.disabledBgOf(context.isDarkMode),
+          borderRadius: BorderRadius.circular(AppDimensions.radiusM),
+        ),
+        child: Icon(Icons.add, color: context.textSecondary),
       ),
+      label: S.of(context)?.groupInvite ?? 'Invite',
     );
   }
 
-  Widget _buildSettingsSection(GroupEntity group, bool isDark) {
-    final widgets = <Widget>[
+  /// One inner list per card.
+  List<List<Widget>> _settingsGroups(GroupEntity group) {
+    final contentTiles = <Widget>[
       GroupPointsEntry(
         roomId: widget.roomId,
         userId: N42Chat.currentUser?.userId,
@@ -468,10 +367,7 @@ class _GroupSettingsPageState extends State<GroupSettingsPage> {
       ),
       // 聊天文件
       ListTile(
-        leading: Icon(
-          Icons.folder_outlined,
-          color: AppColors.primaryOf(context),
-        ),
+        leading: const Icon(Icons.folder_outlined),
         title: Text(S.of(context)?.groupChatFiles ?? 'Chat Files'),
         trailing: const Icon(AppIcons.chevron),
         onTap: () {
@@ -485,9 +381,8 @@ class _GroupSettingsPageState extends State<GroupSettingsPage> {
           );
         },
       ),
-      _buildSettingsDivider(isDark),
       ListTile(
-        leading: Icon(Icons.link_outlined, color: AppColors.primaryOf(context)),
+        leading: const Icon(Icons.link_outlined),
         title: Text(S.of(context)?.ui3InviteLink ?? 'Invite Link'),
         subtitle: Text(
           group.isPublic
@@ -499,28 +394,24 @@ class _GroupSettingsPageState extends State<GroupSettingsPage> {
         trailing: const Icon(AppIcons.chevron),
         onTap: () => _showInviteLinkActions(group),
       ),
-      _buildSettingsDivider(isDark),
       ListTile(
-        leading: Icon(
-          Icons.forum_outlined,
-          color: AppColors.primaryOf(context),
-        ),
+        leading: const Icon(Icons.forum_outlined),
         title: Text(S.of(context)?.groupChannels ?? 'Topic Channels'),
-        subtitle: Text(
-          group.canManageChannels
-              ? 'Browse topics and manage channel structure'
-              : 'Browse grouped topics and channel threads',
-        ),
         trailing: const Icon(AppIcons.chevron),
         onTap: () {
           Navigator.of(context).push(
             MaterialPageRoute<void>(
-              builder: (_) => GroupTopicsPage(roomId: widget.roomId),
+              builder: (_) => BlocProvider.value(
+                value: context.read<GroupBloc>(),
+                child: GroupTopicsPage(roomId: widget.roomId),
+              ),
             ),
           );
         },
       ),
-      _buildSettingsDivider(isDark),
+    ];
+
+    final aboutTiles = <Widget>[
       // 群公告
       ListTile(
         title: Text(
@@ -536,7 +427,6 @@ class _GroupSettingsPageState extends State<GroupSettingsPage> {
         trailing: const Icon(AppIcons.chevron),
         onTap: group.canEditDescription ? () => _editAnnouncement(group) : null,
       ),
-      _buildSettingsDivider(isDark),
       // 群描述
       ListTile(
         title: Text(S.of(context)?.groupDescription ?? 'Group Description'),
@@ -569,40 +459,39 @@ class _GroupSettingsPageState extends State<GroupSettingsPage> {
         ),
       if (group.canManageBot)
         ListTile(
-          leading: Icon(
-            Icons.smart_toy_outlined,
-            color: AppColors.primaryOf(context),
-          ),
+          leading: const Icon(Icons.smart_toy_outlined),
           title: Text(S.of(context)?.groupBotSettings ?? 'Bot Settings'),
           trailing: const Icon(AppIcons.chevron),
           onTap: () {
             Navigator.of(context).push(
               MaterialPageRoute<void>(
-                builder: (_) => BotSettingsPage(roomId: widget.roomId),
+                builder: (_) => BlocProvider.value(
+                  value: context.read<GroupBloc>(),
+                  child: BotSettingsPage(roomId: widget.roomId),
+                ),
               ),
             );
           },
         ),
       if (group.canManageContentFilter)
         ListTile(
-          leading: Icon(Icons.filter_list, color: AppColors.primaryOf(context)),
+          leading: const Icon(Icons.filter_list),
           title: Text(S.of(context)?.groupContentFilter ?? 'Content Filter'),
           trailing: const Icon(AppIcons.chevron),
           onTap: () {
             Navigator.of(context).push(
               MaterialPageRoute<void>(
-                builder: (_) =>
-                    ContentFilterSettingsPage(roomId: widget.roomId),
+                builder: (_) => BlocProvider.value(
+                  value: context.read<GroupBloc>(),
+                  child: ContentFilterSettingsPage(roomId: widget.roomId),
+                ),
               ),
             );
           },
         ),
       if (group.canManageMemberLimit)
         ListTile(
-          leading: Icon(
-            Icons.people_outline,
-            color: AppColors.primaryOf(context),
-          ),
+          leading: const Icon(Icons.people_outline),
           title: Text(S.of(context)?.groupMaxMembers ?? 'Member Limit'),
           subtitle: Text(
             group.maxMembers == null
@@ -617,7 +506,7 @@ class _GroupSettingsPageState extends State<GroupSettingsPage> {
           leading: Icon(
             Icons.token,
             color: group.tokenGate?.enabled == true
-                ? const Color(0xFF5298FF)
+                ? AppColors.primaryOf(context)
                 : null,
           ),
           title: Text(S.of(context)?.tokenGateTitle ?? 'Token Gate'),
@@ -643,62 +532,40 @@ class _GroupSettingsPageState extends State<GroupSettingsPage> {
         ),
     ];
 
-    if (managementTiles.isNotEmpty) {
-      widgets.add(_buildSettingsDivider(isDark));
-      for (var i = 0; i < managementTiles.length; i++) {
-        widgets.add(managementTiles[i]);
-        if (i != managementTiles.length - 1) {
-          widgets.add(_buildSettingsDivider(isDark));
-        }
-      }
-    }
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppDimensions.spacing),
-      child: meGroupCard(context, children: widgets),
-    );
-  }
-
-  Widget _buildSettingsDivider(bool isDark) {
-    return meDivider(context, endIndent: 0);
-  }
-
-  Widget _buildActionSection(GroupEntity group, bool isDark) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppDimensions.spacing),
-      child: meGroupCard(
-        context,
-        children: [
-          // 清空聊天记录
-          ListTile(
-            title: Text(
-              S.of(context)?.commonClearChatHistory ?? 'Clear Chat History',
-            ),
-            trailing: const Icon(AppIcons.chevron),
-            onTap: () => _clearChatHistory(),
-          ),
-
-          meDivider(context, endIndent: 0),
-
-          // 退出/解散群聊
-          ListTile(
-            title: Text(
-              group.isOwner
-                  ? (S.of(context)?.commonDissolveGroup ?? 'Dissolve Group')
-                  : (S.of(context)?.commonLeaveGroup ?? 'Leave Group'),
-              style: TextStyle(color: AppColors.errorTextOf(context)),
-            ),
-            onTap: () {
-              if (group.isOwner) {
-                _confirmDeleteGroup(group);
-              } else {
-                _confirmLeaveGroup(group);
-              }
-            },
-          ),
-        ],
+    final actionTiles = <Widget>[
+      // 清空聊天记录
+      ListTile(
+        title: Text(
+          S.of(context)?.commonClearChatHistory ?? 'Clear Chat History',
+        ),
+        trailing: const Icon(AppIcons.chevron),
+        onTap: () => _clearChatHistory(),
       ),
-    );
+
+      // 退出/解散群聊
+      ListTile(
+        title: Text(
+          group.isOwner
+              ? (S.of(context)?.commonDissolveGroup ?? 'Dissolve Group')
+              : (S.of(context)?.commonLeaveGroup ?? 'Leave Group'),
+          style: TextStyle(color: AppColors.errorTextOf(context)),
+        ),
+        onTap: () {
+          if (group.isOwner) {
+            _confirmDeleteGroup(group);
+          } else {
+            _confirmLeaveGroup(group);
+          }
+        },
+      ),
+    ];
+
+    return [
+      contentTiles,
+      aboutTiles,
+      if (managementTiles.isNotEmpty) managementTiles,
+      actionTiles,
+    ];
   }
 
   void _changeAvatar() async {
@@ -784,6 +651,8 @@ class _GroupSettingsPageState extends State<GroupSettingsPage> {
     ).then((text) {
       if (!mounted || text == null) return;
       final value = text.isEmpty ? null : int.tryParse(text);
+      // Only an empty field means unlimited; anything unusable is ignored.
+      if (text.isNotEmpty && (value == null || value <= 0)) return;
       context.read<GroupBloc>().add(SetMaxMembers(widget.roomId, value));
     });
   }
@@ -848,10 +717,6 @@ class _GroupSettingsPageState extends State<GroupSettingsPage> {
     showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        backgroundColor: context.surfaceColor,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppDimensions.dialogRadius),
-        ),
         title: Text(
           S.of(context)?.commonClearChatHistory ?? 'Clear Chat History',
         ),
@@ -901,10 +766,6 @@ class _GroupSettingsPageState extends State<GroupSettingsPage> {
     showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        backgroundColor: context.surfaceColor,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppDimensions.dialogRadius),
-        ),
         title: Text(S.of(context)?.commonLeaveGroup ?? 'Leave Group'),
         content: Text(
           S.of(context)?.commonConfirmLeaveGroup(group.name) ??
@@ -935,10 +796,6 @@ class _GroupSettingsPageState extends State<GroupSettingsPage> {
     showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        backgroundColor: context.surfaceColor,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppDimensions.dialogRadius),
-        ),
         title: Text(S.of(context)?.commonDissolveGroup ?? 'Dissolve Group'),
         content: Text(
           S.of(context)?.commonConfirmDissolveGroup(group.name) ??
@@ -968,18 +825,12 @@ class _GroupSettingsPageState extends State<GroupSettingsPage> {
   void _showMoreOptions(GroupEntity group) {
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: context.surfaceColor,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(AppDimensions.dialogRadius),
-        ),
-      ),
       builder: (sheetContext) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              leading: Icon(Icons.qr_code, color: AppColors.primaryOf(context)),
+              leading: const Icon(Icons.qr_code),
               title: Text(S.of(context)?.groupQrCode ?? 'Group QR Code'),
               onTap: () async {
                 Navigator.pop(sheetContext);
@@ -991,7 +842,7 @@ class _GroupSettingsPageState extends State<GroupSettingsPage> {
               },
             ),
             ListTile(
-              leading: Icon(Icons.search, color: AppColors.primaryOf(context)),
+              leading: const Icon(Icons.search),
               title: Text(
                 S.of(context)?.commonSearchChatHistory ?? 'Search Chat History',
               ),
@@ -1001,16 +852,64 @@ class _GroupSettingsPageState extends State<GroupSettingsPage> {
               },
             ),
             ListTile(
-              leading: Icon(
-                Icons.report_outlined,
-                color: AppColors.primaryOf(context),
-              ),
+              leading: const Icon(Icons.report_outlined),
               title: Text(S.of(context)?.commonReport ?? 'Report'),
               onTap: () async {
                 Navigator.pop(sheetContext);
                 await showRoomReportDialog(context, roomId: widget.roomId);
               },
             ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _MemberCell extends StatelessWidget {
+  const _MemberCell({
+    required this.onTap,
+    required this.avatar,
+    required this.label,
+    this.role,
+  });
+
+  final VoidCallback onTap;
+  final Widget avatar;
+  final String label;
+  final String? role;
+
+  @override
+  Widget build(BuildContext context) {
+    return N42TapArea(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(AppDimensions.radiusM),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppDimensions.spacingXS,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            avatar,
+            const SizedBox(height: AppDimensions.spacingXS),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTextStyles.caption.copyWith(
+                color: context.textSecondary,
+              ),
+            ),
+            if (role != null)
+              Text(
+                role!,
+                maxLines: 1,
+                style: AppTextStyles.caption.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.primaryOnTintOf(context),
+                ),
+              ),
           ],
         ),
       ),
@@ -1059,19 +958,13 @@ class _GroupTextEditorDialogState extends State<_GroupTextEditorDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      backgroundColor: context.surfaceColor,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppDimensions.dialogRadius),
-      ),
       title: Text(widget.title),
       content: TextField(
         controller: _controller,
         keyboardType: widget.keyboardType,
         decoration: InputDecoration(
           hintText: widget.hintText,
-          filled: true,
-          fillColor: ChatColors.of(context).recessedFill,
-          border: InputBorder.none,
+          border: const OutlineInputBorder(),
         ),
         maxLines: widget.maxLines,
         autofocus: true,

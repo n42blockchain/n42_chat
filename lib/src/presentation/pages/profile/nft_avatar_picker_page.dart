@@ -13,7 +13,9 @@ import '../../../integration/wallet_bridge.dart';
 import '../../../core/theme/app_dimensions.dart';
 import '../../../core/theme/chat_card_decoration.dart';
 
+import '../../../core/theme/app_text_styles.dart';
 import '../../widgets/common/me_style_widgets.dart';
+import '../../widgets/common/n42_button.dart';
 
 /// NFT avatar picker page — Status.im inspired.
 ///
@@ -54,7 +56,7 @@ class _NftAvatarPickerPageState extends State<NftAvatarPickerPage>
 
   int _selectedChainId = 1; // Ethereum mainnet default
   bool _isResolving = false;
-  String? _resolvedImageUrl;
+  _ResolvedNft? _resolved;
   String? _errorText;
 
   late TabController _tabController;
@@ -63,6 +65,8 @@ class _NftAvatarPickerPageState extends State<NftAvatarPickerPage>
   void initState() {
     super.initState();
     _tabController = TabController(length: 2, vsync: this);
+    _contractController.addListener(_dropStaleResult);
+    _tokenIdController.addListener(_dropStaleResult);
   }
 
   @override
@@ -74,6 +78,21 @@ class _NftAvatarPickerPageState extends State<NftAvatarPickerPage>
   }
 
   // ─── Resolution ──────────────────────────────────────────────────────────
+
+  bool _isCurrent(String contract, int tokenId, int chainId) =>
+      _contractController.text.trim() == contract &&
+      int.tryParse(_tokenIdController.text.trim()) == tokenId &&
+      _selectedChainId == chainId;
+
+  /// Ownership was verified for one token only: editing any input afterwards
+  /// needs a new verification.
+  void _dropStaleResult() {
+    final resolved = _resolved;
+    if (resolved != null &&
+        !_isCurrent(resolved.contract, resolved.tokenId, resolved.chainId)) {
+      setState(() => _resolved = null);
+    }
+  }
 
   Future<void> _resolveNft() async {
     final contract = _contractController.text.trim();
@@ -96,10 +115,11 @@ class _NftAvatarPickerPageState extends State<NftAvatarPickerPage>
       return;
     }
 
+    final chainId = _selectedChainId;
     setState(() {
       _isResolving = true;
       _errorText = null;
-      _resolvedImageUrl = null;
+      _resolved = null;
     });
 
     try {
@@ -108,7 +128,7 @@ class _NftAvatarPickerPageState extends State<NftAvatarPickerPage>
       // Verify ownership
       final balance = await walletBridge.getErc721Balance(
         contractAddress: contract,
-        chainId: _selectedChainId,
+        chainId: chainId,
       );
       if (!mounted) return;
 
@@ -126,7 +146,7 @@ class _NftAvatarPickerPageState extends State<NftAvatarPickerPage>
       final tokenUri = await walletBridge.getErc721TokenUri(
         contractAddress: contract,
         tokenId: tokenId,
-        chainId: _selectedChainId,
+        chainId: chainId,
       );
 
       if (tokenUri != null && tokenUri.isNotEmpty) {
@@ -139,8 +159,15 @@ class _NftAvatarPickerPageState extends State<NftAvatarPickerPage>
 
       setState(() {
         _isResolving = false;
-        _resolvedImageUrl =
-            imageUrl ?? 'nft://$contract/$tokenId@$_selectedChainId';
+        // The inputs may have changed while this request was running.
+        if (_isCurrent(contract, tokenId, chainId)) {
+          _resolved = _ResolvedNft(
+            contract: contract,
+            tokenId: tokenId,
+            chainId: chainId,
+            imageUrl: imageUrl ?? 'nft://$contract/$tokenId@$chainId',
+          );
+        }
       });
     } catch (e) {
       if (!mounted) return;
@@ -151,12 +178,12 @@ class _NftAvatarPickerPageState extends State<NftAvatarPickerPage>
     }
   }
 
-  void _confirmSelection(String imageUrl, String contract, int tokenId) {
+  void _confirmSelection(_ResolvedNft nft) {
     widget.onConfirm(
-      imageUrl: imageUrl,
-      contractAddress: contract,
-      tokenId: tokenId,
-      chainId: _selectedChainId,
+      imageUrl: nft.imageUrl,
+      contractAddress: nft.contract,
+      tokenId: nft.tokenId,
+      chainId: nft.chainId,
     );
     Navigator.of(context).pop();
   }
@@ -172,28 +199,21 @@ class _NftAvatarPickerPageState extends State<NftAvatarPickerPage>
       backgroundColor: context.pageBackground,
       appBar: AppBar(
         backgroundColor: context.navBarColor,
-        elevation: 0,
-        scrolledUnderElevation: 0,
         leading: IconButton(
-          icon: Icon(AppIcons.back, size: 20, color: context.textPrimary),
+          icon: Icon(
+            AppIcons.back,
+            size: AppDimensions.iconSizeSmall,
+            color: context.textPrimary,
+          ),
           tooltip: MaterialLocalizations.of(context).backButtonTooltip,
           onPressed: () => Navigator.of(context).pop(),
         ),
-        title: Text(
-          l10n?.nftPickerTitle ?? 'Select NFT Avatar',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontSize: 17,
-            height: 1.3,
-            fontWeight: FontWeight.w600,
-            color: context.textPrimary,
-          ),
-        ),
+        title: Text(l10n?.nftPickerTitle ?? 'Select NFT Avatar'),
         bottom: TabBar(
           controller: _tabController,
           indicatorColor: AppColors.primaryOf(context),
-          labelColor: AppColors.primaryOf(context),
+          dividerHeight: 0,
+          labelColor: AppColors.primaryOnTintOf(context),
           unselectedLabelColor: context.textSecondary,
           tabs: [
             Tab(text: l10n?.nftPickerTabPopular ?? 'Popular'),
@@ -221,12 +241,7 @@ class _NftAvatarPickerPageState extends State<NftAvatarPickerPage>
         const SizedBox(height: AppDimensions.spacing),
         Text(
           l10n?.nftPickerPopularCollections ?? 'Popular Collections',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontSize: 15,
-            height: 1.3,
-            fontWeight: FontWeight.w600,
+          style: AppTextStyles.headlineSmall.copyWith(
             color: context.textPrimary,
           ),
         ),
@@ -234,11 +249,13 @@ class _NftAvatarPickerPageState extends State<NftAvatarPickerPage>
         GridView.builder(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+          // Height follows the text scale so that names are never cut.
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: 3,
-            mainAxisSpacing: 12,
-            crossAxisSpacing: 12,
-            childAspectRatio: 0.85,
+            mainAxisSpacing: AppDimensions.spacingM,
+            crossAxisSpacing: AppDimensions.spacingM,
+            mainAxisExtent:
+                40 + MediaQuery.textScalerOf(context).scale(18) * 4.2,
           ),
           itemCount: _popularCollections.length,
           itemBuilder: (context, i) => _CollectionCard(
@@ -259,8 +276,21 @@ class _NftAvatarPickerPageState extends State<NftAvatarPickerPage>
   // ─── Custom tab ──────────────────────────────────────────────────────────
 
   Widget _buildCustomTab(bool isDark, S? l10n) {
-    final textColor = context.textPrimary;
-    final secondaryColor = context.textSecondary;
+    return Column(
+      children: [
+        Expanded(child: _buildCustomForm(isDark, l10n)),
+        _buildAction(l10n),
+      ],
+    );
+  }
+
+  Widget _buildCustomForm(bool isDark, S? l10n) {
+    final labelStyle = AppTextStyles.bodySmall.copyWith(
+      color: context.textSecondary,
+    );
+    final fieldStyle = AppTextStyles.bodyMedium.copyWith(
+      color: context.textPrimary,
+    );
 
     return SingleChildScrollView(
       padding: mePagePadding,
@@ -268,22 +298,15 @@ class _NftAvatarPickerPageState extends State<NftAvatarPickerPage>
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Chain selector
-          Text(
-            l10n?.nftPickerChain ?? 'Chain',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 14,
-              height: 1.3,
-              fontWeight: FontWeight.w500,
-              color: secondaryColor,
-            ),
-          ),
+          Text(l10n?.nftPickerChain ?? 'Chain', style: labelStyle),
           const SizedBox(height: AppDimensions.spacingS),
           _ChainSelector(
             selectedChainId: _selectedChainId,
             isDark: isDark,
-            onChanged: (id) => setState(() => _selectedChainId = id),
+            onChanged: (id) {
+              setState(() => _selectedChainId = id);
+              _dropStaleResult();
+            },
           ),
 
           const SizedBox(height: AppDimensions.spacing),
@@ -291,38 +314,32 @@ class _NftAvatarPickerPageState extends State<NftAvatarPickerPage>
           // Contract address
           Text(
             l10n?.nftPickerContract ?? 'Contract Address',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 14,
-              height: 1.3,
-              fontWeight: FontWeight.w500,
-              color: secondaryColor,
-            ),
+            style: labelStyle,
           ),
           const SizedBox(height: AppDimensions.spacingS),
-          Container(
-            decoration: chatCardDecoration(context),
-            child: TextField(
-              controller: _contractController,
-              style: TextStyle(fontSize: 14, height: 1.3, color: textColor),
-              decoration: InputDecoration(
-                hintText: '0x...',
-                hintStyle: TextStyle(color: secondaryColor),
-                border: InputBorder.none,
-                contentPadding: const EdgeInsets.all(AppDimensions.spacingM),
-                suffixIcon: IconButton(
-                  icon: const Icon(Icons.paste_rounded, size: 18),
-                  tooltip: MaterialLocalizations.of(context).pasteButtonLabel,
-                  color: AppColors.primaryOf(context),
-                  onPressed: () async {
-                    final data = await Clipboard.getData('text/plain');
-                    if (!mounted) return;
-                    if (data?.text != null) {
-                      _contractController.text = data!.text!;
-                    }
-                  },
-                ),
+          TextField(
+            controller: _contractController,
+            // A full address is 42 characters: wrap it, never cut it.
+            minLines: 1,
+            maxLines: 3,
+            style: fieldStyle,
+            decoration: InputDecoration(
+              hintText: '0x...',
+              hintStyle: labelStyle,
+              filled: true,
+              fillColor: context.surfaceColor,
+              contentPadding: const EdgeInsets.all(AppDimensions.spacing),
+              suffixIcon: IconButton(
+                icon: const Icon(Icons.paste_rounded, size: 18),
+                tooltip: MaterialLocalizations.of(context).pasteButtonLabel,
+                color: AppColors.primaryOf(context),
+                onPressed: () async {
+                  final data = await Clipboard.getData('text/plain');
+                  if (!mounted) return;
+                  if (data?.text != null) {
+                    _contractController.text = data!.text!;
+                  }
+                },
               ),
             ),
           ),
@@ -330,31 +347,19 @@ class _NftAvatarPickerPageState extends State<NftAvatarPickerPage>
           const SizedBox(height: AppDimensions.spacing),
 
           // Token ID
-          Text(
-            l10n?.nftPickerTokenId ?? 'Token ID',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 14,
-              height: 1.3,
-              fontWeight: FontWeight.w500,
-              color: secondaryColor,
-            ),
-          ),
+          Text(l10n?.nftPickerTokenId ?? 'Token ID', style: labelStyle),
           const SizedBox(height: AppDimensions.spacingS),
-          Container(
-            decoration: chatCardDecoration(context),
-            child: TextField(
-              controller: _tokenIdController,
-              keyboardType: TextInputType.number,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              style: TextStyle(fontSize: 14, height: 1.3, color: textColor),
-              decoration: InputDecoration(
-                hintText: '1234',
-                hintStyle: TextStyle(color: secondaryColor),
-                border: InputBorder.none,
-                contentPadding: const EdgeInsets.all(AppDimensions.spacingM),
-              ),
+          TextField(
+            controller: _tokenIdController,
+            keyboardType: TextInputType.number,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            style: fieldStyle,
+            decoration: InputDecoration(
+              hintText: '1234',
+              hintStyle: labelStyle,
+              filled: true,
+              fillColor: context.surfaceColor,
+              contentPadding: const EdgeInsets.all(AppDimensions.spacing),
             ),
           ),
 
@@ -370,9 +375,7 @@ class _NftAvatarPickerPageState extends State<NftAvatarPickerPage>
               ),
               child: Text(
                 _errorText!,
-                maxLines: 3,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
+                style: AppTextStyles.bodySmall.copyWith(
                   // Plain red on its 10% tint is 2.8:1 in light mode.
                   color: ChatContrast.onTint(
                     AppColors.error,
@@ -380,8 +383,6 @@ class _NftAvatarPickerPageState extends State<NftAvatarPickerPage>
                     dark: isDark,
                     alpha: 0.1,
                   ),
-                  fontSize: 13,
-                  height: 1.4,
                 ),
               ),
             ),
@@ -389,63 +390,49 @@ class _NftAvatarPickerPageState extends State<NftAvatarPickerPage>
           if (_errorText != null) const SizedBox(height: AppDimensions.spacing),
 
           // Preview
-          if (_resolvedImageUrl != null) ...[
-            _NftPreview(
-              imageUrl: _resolvedImageUrl!,
-              l10n: l10n,
-              onConfirm: () {
-                final tokenId = int.tryParse(_tokenIdController.text.trim());
-                if (tokenId == null) return; // Guard: text may have changed
-                _confirmSelection(
-                  _resolvedImageUrl!,
-                  _contractController.text.trim(),
-                  tokenId,
-                );
-              },
+          if (_resolved case final nft?)
+            Center(
+              child: _NftPreview(imageUrl: nft.imageUrl, l10n: l10n),
             ),
-            const SizedBox(height: AppDimensions.spacingXL),
-          ],
-
-          // Resolve button
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton(
-              onPressed: _isResolving ? null : _resolveNft,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primaryFillOf(context),
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                elevation: 0,
-                padding: const EdgeInsets.symmetric(vertical: 14),
-              ),
-              child: _isResolving
-                  ? const SizedBox(
-                      width: AppDimensions.spacingL,
-                      height: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.white,
-                      ),
-                    )
-                  : Text(
-                      l10n?.nftPickerVerifyOwnership ??
-                          'Verify Ownership & Preview',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        height: 1.3,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-            ),
-          ),
         ],
       ),
     );
   }
+
+  /// One primary action: verify first, then use the verified token.
+  Widget _buildAction(S? l10n) {
+    final nft = _resolved;
+    return SafeArea(
+      minimum: const EdgeInsets.all(AppDimensions.spacing),
+      child: nft == null
+          ? N42Button.primary(
+              text:
+                  l10n?.nftPickerVerifyOwnership ??
+                  'Verify Ownership & Preview',
+              isLoading: _isResolving,
+              onPressed: _resolveNft,
+            )
+          : N42Button.primary(
+              text: l10n?.nftPickerUseAsAvatar ?? 'Use as Avatar',
+              onPressed: () => _confirmSelection(nft),
+            ),
+    );
+  }
+}
+
+/// The token whose ownership was verified.
+class _ResolvedNft {
+  const _ResolvedNft({
+    required this.contract,
+    required this.tokenId,
+    required this.chainId,
+    required this.imageUrl,
+  });
+
+  final String contract;
+  final int tokenId;
+  final int chainId;
+  final String imageUrl;
 }
 
 // ─── NFT Preview ─────────────────────────────────────────────────────────────
@@ -453,13 +440,8 @@ class _NftAvatarPickerPageState extends State<NftAvatarPickerPage>
 class _NftPreview extends StatelessWidget {
   final String imageUrl;
   final S? l10n;
-  final VoidCallback onConfirm;
 
-  const _NftPreview({
-    required this.imageUrl,
-    required this.l10n,
-    required this.onConfirm,
-  });
+  const _NftPreview({required this.imageUrl, required this.l10n});
 
   @override
   Widget build(BuildContext context) {
@@ -467,14 +449,7 @@ class _NftPreview extends StatelessWidget {
       children: [
         Text(
           l10n?.nftPickerPreview ?? 'Preview',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontSize: 14,
-            height: 1.3,
-            fontWeight: FontWeight.w500,
-            color: context.textSecondary,
-          ),
+          style: AppTextStyles.bodySmall.copyWith(color: context.textSecondary),
         ),
         const SizedBox(height: AppDimensions.spacingM),
 
@@ -508,6 +483,9 @@ class _NftPreview extends StatelessWidget {
                     : Image.network(
                         imageUrl,
                         fit: BoxFit.cover,
+                        cacheWidth:
+                            (100 * MediaQuery.devicePixelRatioOf(context))
+                                .round(),
                         errorBuilder: (_, _, _) => Container(
                           color: Colors.grey[300],
                           child: const Icon(
@@ -523,49 +501,11 @@ class _NftPreview extends StatelessWidget {
         ),
 
         const SizedBox(height: AppDimensions.spacingS),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [Color(0xFFFFD700), Color(0xFFFF8C00)],
-            ),
-            borderRadius: BorderRadius.circular(AppDimensions.radiusL),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text('🖼', style: TextStyle(fontSize: 11)),
-              const SizedBox(width: AppDimensions.spacingXS),
-              Text(
-                l10n?.web3NftAvatar ?? 'NFT Avatar',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 11,
-                  height: 1.3,
-                  color: Colors.white,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
-          ),
-        ),
-
-        const SizedBox(height: AppDimensions.spacing),
-        OutlinedButton.icon(
-          onPressed: onConfirm,
-          icon: const Icon(Icons.check_circle_outline, size: 18),
-          label: Text(l10n?.nftPickerUseAsAvatar ?? 'Use as Avatar'),
-          style: OutlinedButton.styleFrom(
-            foregroundColor: context.textPrimary,
-            side: BorderSide(color: context.dividerColor),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(AppDimensions.radiusM),
-            ),
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppDimensions.spacingL,
-              vertical: AppDimensions.spacingM,
-            ),
+        Text(
+          l10n?.web3NftAvatar ?? 'NFT Avatar',
+          style: AppTextStyles.bodyMedium.copyWith(
+            fontWeight: FontWeight.w600,
+            color: context.textPrimary,
           ),
         ),
       ],
@@ -591,7 +531,11 @@ class _InfoBanner extends StatelessWidget {
       ),
       child: Row(
         children: [
-          const Text('🖼', style: TextStyle(fontSize: 24)),
+          Icon(
+            Icons.verified_outlined,
+            color: AppColors.primaryOf(context),
+            size: AppDimensions.iconSize,
+          ),
           const SizedBox(width: AppDimensions.spacingM),
           Expanded(
             child: Column(
@@ -599,11 +543,7 @@ class _InfoBanner extends StatelessWidget {
               children: [
                 Text(
                   l10n?.nftPickerInfoTitle ?? 'NFT Avatar — Verified On-Chain',
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 13,
-                    height: 1.3,
+                  style: AppTextStyles.bodyMedium.copyWith(
                     fontWeight: FontWeight.w600,
                     color: AppColors.primaryOnTintOf(context),
                   ),
@@ -611,10 +551,8 @@ class _InfoBanner extends StatelessWidget {
                 const SizedBox(height: AppDimensions.spacingXS),
                 Text(
                   l10n?.nftPickerInfoDesc ?? 'Bind an NFT you own as your avatar. Anyone can verify ownership on-chain. Displayed with a gold ring across N42.',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: context.textSecondary,
-                    height: 1.4,
+                  style: AppTextStyles.bodySmall.copyWith(
+                    color: context.textSupporting,
                   ),
                 ),
               ],
@@ -651,8 +589,7 @@ class _ChainSelector extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      // 44pt row; each chip keeps its 40pt visual via a 2pt margin.
-      height: 44,
+      height: 24 + MediaQuery.textScalerOf(context).scale(20),
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         itemCount: _chains.length,
@@ -663,10 +600,9 @@ class _ChainSelector extends StatelessWidget {
           final selected = chain.id == selectedChainId;
           return InkWell(
             onTap: () => onChanged(chain.id),
-            borderRadius: BorderRadius.circular(AppDimensions.radiusM),
+            borderRadius: BorderRadius.circular(AppDimensions.radiusFull),
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 150),
-              margin: const EdgeInsets.symmetric(vertical: 2),
               padding: const EdgeInsets.symmetric(
                 horizontal: AppDimensions.spacingM,
                 vertical: AppDimensions.spacingS,
@@ -676,7 +612,7 @@ class _ChainSelector extends StatelessWidget {
                     ? AppColors.primaryFillOf(context)
                     : ChatColors.of(context)
                           .brandSelectedTint(AppColors.primaryOf(context)),
-                borderRadius: BorderRadius.circular(AppDimensions.radiusM),
+                borderRadius: BorderRadius.circular(AppDimensions.radiusFull),
                 border: Border.all(
                   color: selected
                       ? AppColors.primaryFillOf(context)
@@ -691,10 +627,7 @@ class _ChainSelector extends StatelessWidget {
                     chain.name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 12,
-                      height: 1.3,
-                      fontWeight: FontWeight.w500,
+                    style: AppTextStyles.bodySmall.copyWith(
                       color: selected
                           ? Colors.white
                           : ChatColors.of(context).chipLabelText,
@@ -738,9 +671,7 @@ class _CollectionCard extends StatelessWidget {
             const SizedBox(height: 6),
             Text(
               collection.name,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w500,
+              style: AppTextStyles.bodySmall.copyWith(
                 color: context.textPrimary,
               ),
               maxLines: 2,
@@ -752,9 +683,7 @@ class _CollectionCard extends StatelessWidget {
               'ERC-721',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 10,
-                height: 1.3,
+              style: AppTextStyles.captionSmall.copyWith(
                 color: context.textSecondary,
               ),
             ),
@@ -788,10 +717,8 @@ class _WalletConnectHint extends StatelessWidget {
           Expanded(
             child: Text(
               l10n?.nftPickerWalletHint ?? 'Connect your N42 wallet to automatically discover your NFTs across 236+ chains.',
-              style: TextStyle(
-                fontSize: 12,
-                color: context.textSecondary,
-                height: 1.4,
+              style: AppTextStyles.bodySmall.copyWith(
+                color: context.textSupporting,
               ),
             ),
           ),

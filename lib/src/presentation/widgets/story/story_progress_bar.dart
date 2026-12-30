@@ -13,7 +13,7 @@ import 'package:flutter/material.dart';
 /// StoryProgressBar(
 ///   storyCount: 5,
 ///   currentIndex: 2,
-///   progress: 0.6,
+///   progress: controller,
 ///   onTap: (index) => jumpToStory(index),
 /// )
 /// ```
@@ -24,8 +24,8 @@ class StoryProgressBar extends StatelessWidget {
   /// 当前播放的 Story 索引（从 0 开始）
   final int currentIndex;
 
-  /// 当前 Story 的播放进度（0.0 - 1.0）
-  final double progress;
+  /// 当前 Story 的播放进度（0.0 - 1.0）；只有当前分段监听它
+  final Animation<double> progress;
 
   /// 点击进度条跳转回调
   final void Function(int index)? onTap;
@@ -60,97 +60,46 @@ class StoryProgressBar extends StatelessWidget {
       return const SizedBox.shrink();
     }
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        // 计算每个分段的宽度
-        final totalGapWidth = segmentGap * (storyCount - 1);
-        final segmentWidth =
-            (constraints.maxWidth - totalGapWidth) / storyCount;
-
-        return Row(
-          children: List.generate(storyCount, (index) {
-            final isLast = index == storyCount - 1;
-            return Padding(
-              padding: EdgeInsets.only(right: isLast ? 0 : segmentGap),
-              child: GestureDetector(
-                onTap: () => onTap?.call(index),
-                behavior: HitTestBehavior.opaque,
-                child: _ProgressSegment(
-                  width: segmentWidth,
-                  height: height,
-                  progress: _getSegmentProgress(index),
-                  activeColor: activeColor,
-                  inactiveColor: inactiveColor,
-                ),
+    return Row(
+      children: [
+        for (var index = 0; index < storyCount; index++) ...[
+          if (index > 0) SizedBox(width: segmentGap),
+          Expanded(
+            child: GestureDetector(
+              onTap: () => onTap?.call(index),
+              behavior: HitTestBehavior.opaque,
+              // Taller hit area than the 2.5pt bar itself.
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                child: _buildSegment(index),
               ),
-            );
-          }),
-        );
-      },
-    );
-  }
-
-  /// 获取指定分段的进度值
-  double _getSegmentProgress(int index) {
-    if (index < currentIndex) {
-      // 已播放的 Story：完整进度
-      return 1.0;
-    } else if (index == currentIndex) {
-      // 当前正在播放的 Story：实际进度
-      return progress.clamp(0.0, 1.0);
-    } else {
-      // 未播放的 Story：空白进度
-      return 0.0;
-    }
-  }
-}
-
-/// 单个进度分段
-class _ProgressSegment extends StatelessWidget {
-  final double width;
-  final double height;
-  final double progress;
-  final Color? activeColor;
-  final Color? inactiveColor;
-
-  const _ProgressSegment({
-    required this.width,
-    required this.height,
-    required this.progress,
-    this.activeColor,
-    this.inactiveColor,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    // The bar always sits on story media: use a fixed overlay color.
-    final bgColor = inactiveColor ?? Colors.white.withValues(alpha: 0.3);
-
-    final fgColor = activeColor ?? Colors.white;
-
-    return Container(
-      width: width,
-      height: height,
-      decoration: BoxDecoration(
-        color: bgColor,
-        borderRadius: BorderRadius.circular(height / 2),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Align(
-        alignment: Alignment.centerLeft,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 100),
-          curve: Curves.linear,
-          width: width * progress,
-          height: height,
-          decoration: BoxDecoration(
-            color: fgColor,
-            borderRadius: BorderRadius.circular(height / 2),
+            ),
           ),
-        ),
-      ),
+        ],
+      ],
     );
   }
+
+  Widget _buildSegment(int index) {
+    if (index == currentIndex) {
+      return RepaintBoundary(
+        child: AnimatedBuilder(
+          animation: progress,
+          builder: (context, _) => _segment(progress.value.clamp(0.0, 1.0)),
+        ),
+      );
+    }
+    return _segment(index < currentIndex ? 1 : 0);
+  }
+
+  // The bar always sits on story media: use a fixed overlay color.
+  Widget _segment(double value) => LinearProgressIndicator(
+    value: value,
+    minHeight: height,
+    borderRadius: BorderRadius.circular(height / 2),
+    backgroundColor: inactiveColor ?? Colors.white.withValues(alpha: 0.3),
+    valueColor: AlwaysStoppedAnimation(activeColor ?? Colors.white),
+  );
 }
 
 /// 带动画的 Story 进度条
@@ -259,18 +208,13 @@ class _AnimatedStoryProgressBarState extends State<AnimatedStoryProgressBar>
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _controller,
-      builder: (context, child) {
-        return StoryProgressBar(
-          storyCount: widget.storyCount,
-          currentIndex: widget.currentIndex,
-          progress: _controller.value,
-          onTap: widget.onTap,
-          height: widget.height,
-          segmentGap: widget.segmentGap,
-        );
-      },
+    return StoryProgressBar(
+      storyCount: widget.storyCount,
+      currentIndex: widget.currentIndex,
+      progress: _controller.view,
+      onTap: widget.onTap,
+      height: widget.height,
+      segmentGap: widget.segmentGap,
     );
   }
 }

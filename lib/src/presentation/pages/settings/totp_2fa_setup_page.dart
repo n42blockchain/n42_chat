@@ -7,10 +7,14 @@ import '../../../core/di/injection.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/services/totp_2fa_store.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_text_styles.dart';
+import '../../../core/theme/chat_contrast.dart';
+import '../../../core/utils/debug_log.dart';
 import '../../../core/utils/totp.dart';
 import '../../../data/datasources/matrix/matrix_client_manager.dart';
 import '../../widgets/common/common_widgets.dart';
 import '../../widgets/common/me_style_widgets.dart';
+import '../../widgets/settings/settings_hub_widgets.dart';
 import '../../../core/theme/app_dimensions.dart';
 
 /// App 级 TOTP 二步验证设置页
@@ -29,6 +33,7 @@ class _Totp2faSetupPageState extends State<Totp2faSetupPage> {
   final TextEditingController _codeController = TextEditingController();
 
   bool _loading = true;
+  bool _loadFailed = false;
   bool _busy = false;
   bool _enabled = false;
   String _secret = '';
@@ -47,7 +52,14 @@ class _Totp2faSetupPageState extends State<Totp2faSetupPage> {
   }
 
   Future<void> _load() async {
-    final enabled = await _store.isEnabled();
+    final bool enabled;
+    try {
+      enabled = await _store.isEnabled();
+    } catch (e) {
+      debugLog('Totp2faSetupPage: Failed to read the 2FA state: $e');
+      if (mounted) setState(() => _loadFailed = true);
+      return;
+    }
     if (!mounted) return;
     setState(() {
       _enabled = enabled;
@@ -79,6 +91,14 @@ class _Totp2faSetupPageState extends State<Totp2faSetupPage> {
     setState(() => _busy = true);
     try {
       await _store.enable(_secret);
+    } catch (e) {
+      debugLog('Totp2faSetupPage: Failed to save the 2FA state: $e');
+      if (mounted) {
+        context.showErrorSnackBar(
+          S.of(context)?.commonSaveFailed ?? 'Save failed',
+        );
+      }
+      return;
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -114,6 +134,14 @@ class _Totp2faSetupPageState extends State<Totp2faSetupPage> {
     setState(() => _busy = true);
     try {
       await _store.disable();
+    } catch (e) {
+      debugLog('Totp2faSetupPage: Failed to save the 2FA state: $e');
+      if (mounted) {
+        context.showErrorSnackBar(
+          S.of(context)?.commonSaveFailed ?? 'Save failed',
+        );
+      }
+      return;
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -134,57 +162,66 @@ class _Totp2faSetupPageState extends State<Totp2faSetupPage> {
 
   @override
   Widget build(BuildContext context) {
+    if (!_loading) return _enabled ? _buildEnabled() : _buildSetup();
     return Scaffold(
       backgroundColor: context.pageBackground,
       appBar: N42AppBar(
-        title: S.of(context)?.ui3TwoFactorTotpTitle ?? 'Two-Factor (TOTP)',
+        title: _title,
         showBackButton: true,
         onBackPressed: () => Navigator.pop(context),
       ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : _enabled
-          ? _buildEnabled()
-          : _buildSetup(),
+      body: _loadFailed
+          ? N42EmptyState(
+              icon: Icons.error_outline,
+              title: S.of(context)?.commonLoadFailed ?? 'Failed to load',
+              buttonText: S.of(context)?.commonRetry ?? 'Retry',
+              onButtonPressed: () {
+                setState(() => _loadFailed = false);
+                _load();
+              },
+            )
+          : const SettingsSkeleton(groups: [3, 1]),
     );
   }
 
+  String get _title =>
+      S.of(context)?.ui3TwoFactorTotpTitle ?? 'Two-Factor (TOTP)';
+
   Widget _buildEnabled() {
-    return Center(
-      child: Padding(
-        padding: mePagePadding,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.verified_user, size: 64, color: AppColors.success),
-            const SizedBox(height: AppDimensions.spacing),
-            Text(
-              S.of(context)?.ui3TwoFactorIsOn ??
-                  'Two-factor authentication is on',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w600,
-                color: context.textPrimary,
-              ),
-            ),
-            const SizedBox(height: AppDimensions.spacingS),
-            Text(
-              S.of(context)?.ui3TwoFactorCodeRequired ??
-                  'A code from your authenticator app is required.',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: context.textSecondary),
-            ),
-            const SizedBox(height: AppDimensions.spacingXXL),
-            N42Button(
-              text: S.of(context)?.ui3TurnOff ?? 'Turn off',
-              type: N42ButtonType.secondary,
-              isLoading: _busy,
-              onPressed: _disable,
-            ),
-          ],
-        ),
+    final l10n = S.of(context);
+    return SettingsFormPage(
+      title: _title,
+      action: N42Button(
+        text: l10n?.ui3TurnOff ?? 'Turn off',
+        type: N42ButtonType.secondary,
+        isLoading: _busy,
+        onPressed: _disable,
       ),
+      children: [
+        const SizedBox(height: AppDimensions.spacingXXL),
+        Icon(
+          Icons.verified_user,
+          size: 64,
+          color: ChatContrast.fillForWhiteText(AppColors.success),
+        ),
+        const SizedBox(height: AppDimensions.spacing),
+        Text(
+          l10n?.ui3TwoFactorIsOn ?? 'Two-factor authentication is on',
+          textAlign: TextAlign.center,
+          style: AppTextStyles.headlineMedium.copyWith(
+            color: context.textPrimary,
+          ),
+        ),
+        const SizedBox(height: AppDimensions.spacingS),
+        Text(
+          l10n?.ui3TwoFactorCodeRequired ??
+              'A code from your authenticator app is required.',
+          textAlign: TextAlign.center,
+          style: AppTextStyles.bodyMedium.copyWith(
+            color: context.textSecondary,
+          ),
+        ),
+      ],
     );
   }
 
@@ -194,14 +231,19 @@ class _Totp2faSetupPageState extends State<Totp2faSetupPage> {
       accountName: _accountName,
       issuer: 'N42 Chat',
     );
-    return ListView(
-      padding: mePagePadding,
+    return SettingsFormPage(
+      title: _title,
+      action: N42Button(
+        text: S.of(context)?.ui3Enable ?? 'Enable',
+        isLoading: _busy,
+        onPressed: _enable,
+      ),
       children: [
         Text(
           S.of(context)?.ui3TotpStepScan ??
               '1. Scan this QR with an authenticator app (Google Authenticator, '
                   'Authy, 1Password…), or enter the key manually.',
-          style: TextStyle(color: context.textSecondary, height: 1.4),
+          style: AppTextStyles.bodyMedium.copyWith(color: context.textPrimary),
         ),
         const SizedBox(height: AppDimensions.spacing),
         Center(
@@ -244,15 +286,17 @@ class _Totp2faSetupPageState extends State<Totp2faSetupPage> {
                     Expanded(
                       child: SelectableText(
                         _secret,
-                        style: const TextStyle(
+                        style: AppTextStyles.bodyMedium.copyWith(
                           fontFamily: 'monospace',
                           letterSpacing: 1.5,
+                          color: context.textPrimary,
                         ),
                       ),
                     ),
                     Icon(
                       Icons.copy,
-                      size: 18,
+                      size: 20,
+                      color: AppColors.primaryOf(context),
                       semanticLabel: S.of(context)?.chatCopy ?? 'Copy',
                     ),
                   ],
@@ -265,30 +309,27 @@ class _Totp2faSetupPageState extends State<Totp2faSetupPage> {
         Text(
           S.of(context)?.ui3TotpStepConfirm ??
               '2. Enter the 6-digit code to confirm.',
-          style: TextStyle(color: context.textSecondary),
+          style: AppTextStyles.bodyMedium.copyWith(color: context.textPrimary),
         ),
         const SizedBox(height: AppDimensions.spacingM),
         TextField(
           controller: _codeController,
           keyboardType: TextInputType.number,
           maxLength: 6,
-          style: const TextStyle(fontSize: 22, letterSpacing: 8),
+          style: AppTextStyles.headlineLarge.copyWith(
+            letterSpacing: 8,
+            color: context.textPrimary,
+          ),
           textAlign: TextAlign.center,
           decoration: InputDecoration(
             counterText: '',
             hintText: '000000',
-            border: InputBorder.none,
+            fillColor: context.surfaceColor,
             errorText: _error,
           ),
           onChanged: (_) {
             if (_error != null) setState(() => _error = null);
           },
-        ),
-        const SizedBox(height: AppDimensions.spacingXL),
-        N42Button(
-          text: S.of(context)?.ui3Enable ?? 'Enable',
-          isLoading: _busy,
-          onPressed: _enable,
         ),
       ],
     );

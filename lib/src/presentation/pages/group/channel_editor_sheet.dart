@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/extensions/context_extension.dart';
-import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/chat_colors.dart';
 import '../../../core/theme/app_dimensions.dart';
+import '../../../core/theme/app_text_styles.dart';
+import '../../widgets/common/common_widgets.dart';
 
 class ChannelEditorDraft {
   final String name;
@@ -87,111 +87,82 @@ class _ChannelEditorSheetState extends State<_ChannelEditorSheet> {
       padding: EdgeInsets.only(
         bottom: MediaQuery.of(context).viewInsets.bottom,
       ),
-      child: Material(
-        color: context.surfaceColor,
-        clipBehavior: Clip.antiAlias,
-        borderRadius: const BorderRadius.vertical(
-          top: Radius.circular(AppDimensions.dialogRadius),
+      child: Container(
+        decoration: BoxDecoration(
+          color: context.surfaceColor,
+          borderRadius: const BorderRadius.vertical(
+            top: Radius.circular(AppDimensions.dialogRadius),
+          ),
         ),
         child: SafeArea(
           top: false,
           child: Padding(
             padding: const EdgeInsets.all(AppDimensions.spacingL),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        widget.title,
-                        style: TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.w600,
-                          color: context.textPrimary,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          widget.title,
+                          style: AppTextStyles.headlineMedium.copyWith(
+                            color: context.textPrimary,
+                          ),
                         ),
                       ),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.close, size: 20),
-                      tooltip: MaterialLocalizations.of(context)
-                          .closeButtonTooltip,
-                      onPressed: () => Navigator.pop(context),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: AppDimensions.spacing),
-                TextField(
-                  controller: _nameController,
-                  autofocus: true,
-                  decoration: InputDecoration(
-                    labelText: l10n?.groupChannelName ?? 'Channel Name',
-                    filled: true,
-                    fillColor: ChatColors.of(context).recessedFill,
-                    border: InputBorder.none,
-                    prefixIcon: Icon(
-                      Icons.tag,
-                      color: AppColors.primaryOf(context),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: AppDimensions.spacingM),
-                TextField(
-                  controller: _categoryController,
-                  decoration: InputDecoration(
-                    labelText:
-                        l10n?.ui3ChannelCategoryOptional ??
-                        'Category (optional)',
-                    hintText:
-                        l10n?.ui3ChannelCategoryHint ??
-                        'Announcements / Product / Support',
-                    filled: true,
-                    fillColor: ChatColors.of(context).recessedFill,
-                    border: InputBorder.none,
-                    prefixIcon: Icon(
-                      Icons.folder_outlined,
-                      color: AppColors.primaryOf(context),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: AppDimensions.spacingM),
-                TextField(
-                  controller: _topicController,
-                  decoration: InputDecoration(
-                    labelText:
-                        l10n?.ui3DescriptionOptional ??
-                        'Description (optional)',
-                    filled: true,
-                    fillColor: ChatColors.of(context).recessedFill,
-                    border: InputBorder.none,
-                  ),
-                ),
-                const SizedBox(height: AppDimensions.spacingL),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primaryFillOf(context),
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(
-                          AppDimensions.radiusL,
-                        ),
+                      IconButton(
+                        icon: const Icon(Icons.close, size: 20),
+                        tooltip: MaterialLocalizations.of(context)
+                            .closeButtonTooltip,
+                        onPressed: () => Navigator.pop(context),
                       ),
+                    ],
+                  ),
+                  const SizedBox(height: AppDimensions.spacing),
+                  TextField(
+                    controller: _nameController,
+                    autofocus: true,
+                    decoration: InputDecoration(
+                      labelText: l10n?.groupChannelName ?? 'Channel Name',
+                      border: const OutlineInputBorder(),
+                      prefixIcon: const Icon(Icons.tag),
                     ),
+                  ),
+                  const SizedBox(height: AppDimensions.spacingM),
+                  TextField(
+                    controller: _categoryController,
+                    decoration: InputDecoration(
+                      labelText:
+                          l10n?.ui3ChannelCategoryOptional ??
+                          'Category (optional)',
+                      hintText:
+                          l10n?.ui3ChannelCategoryHint ??
+                          'Announcements / Product / Support',
+                      border: const OutlineInputBorder(),
+                      prefixIcon: const Icon(Icons.folder_outlined),
+                    ),
+                  ),
+                  const SizedBox(height: AppDimensions.spacingM),
+                  TextField(
+                    controller: _topicController,
+                    decoration: InputDecoration(
+                      labelText:
+                          l10n?.ui3DescriptionOptional ??
+                          'Description (optional)',
+                      border: const OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: AppDimensions.spacingL),
+                  N42Button.primary(
+                    text: widget.confirmLabel,
+                    size: N42ButtonSize.large,
                     onPressed: _submit,
-                    child: Text(
-                      widget.confirmLabel,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

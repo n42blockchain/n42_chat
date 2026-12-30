@@ -4,6 +4,7 @@ import 'package:n42_chat/src/presentation/widgets/common/n42_avatar.dart';
 
 import 'dart:async';
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -252,5 +253,44 @@ void main() {
         reason: 'color of $icon',
       );
     }
+  });
+
+  testWidgets('grid pictures are decoded at cell size', (tester) async {
+    currentMomentState = MomentState(
+      hasMore: false,
+      moments: [
+        _buildMoment().copyWith(
+          media: [
+            for (var i = 0; i < 6; i++)
+              MomentMedia(
+                url: 'mxc://hs/$i',
+                httpUrl: 'https://hs/$i.jpg',
+                type: MomentMediaType.image,
+                width: 4000,
+                height: 3000,
+              ),
+          ],
+        ),
+      ],
+    );
+    await tester.pumpWidget(_buildTestWidget(contactBloc: mockContactBloc));
+    await tester.pump();
+    final images = tester.widgetList<CachedNetworkImage>(
+      find.byType(CachedNetworkImage),
+    );
+    expect(images, isNotEmpty);
+    // 800pt wide test view at 3x: 173pt cells of a 4:3 picture.
+    for (final image in images) {
+      expect(image.memCacheWidth, lessThan(700));
+    }
+  });
+
+  testWidgets('a failed first load offers a retry', (tester) async {
+    currentMomentState = const MomentState(errorMessage: 'offline');
+    await tester.pumpWidget(_buildTestWidget(contactBloc: mockContactBloc));
+    await tester.pump();
+    clearInteractions(mockMomentBloc);
+    await tester.tap(find.text('Retry'));
+    verify(() => mockMomentBloc.add(const LoadMoments())).called(1);
   });
 }

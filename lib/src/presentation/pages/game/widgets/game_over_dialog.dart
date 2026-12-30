@@ -3,9 +3,9 @@ import 'package:flutter/material.dart';
 import '../../../../../l10n/app_localizations.dart';
 import '../../../../core/extensions/context_extension.dart';
 import '../services/game_score_service.dart';
-import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_dimensions.dart';
-import '../../../widgets/common/n42_button.dart';
+import '../../../../core/theme/app_text_styles.dart';
+import '../../../../core/theme/chat_contrast.dart';
 
 class GameOverDialog extends StatefulWidget {
   final String gameId;
@@ -60,16 +60,10 @@ class _GameOverDialogState extends State<GameOverDialog> {
         final highScore = snapshot.data;
 
         return AlertDialog(
-          backgroundColor: context.surfaceColor,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppDimensions.dialogRadius),
-          ),
           title: Text(
             l10n?.gameOver ?? 'Game Over',
             textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.bold,
+            style: AppTextStyles.headlineMedium.copyWith(
               color: context.textPrimary,
             ),
           ),
@@ -78,16 +72,17 @@ class _GameOverDialogState extends State<GameOverDialog> {
             children: [
               Text(
                 '${l10n?.gameScore ?? 'Score'}: ${widget.score}',
-                style: const TextStyle(
-                  fontSize: 28,
-                  fontWeight: FontWeight.bold,
+                style: AppTextStyles.headlineLarge.copyWith(
+                  color: context.textPrimary,
                 ),
               ),
               if (highScore != null) ...[
                 const SizedBox(height: AppDimensions.spacingS),
                 Text(
                   '${l10n?.gameHighScore ?? 'Best'}: $highScore',
-                  style: TextStyle(fontSize: 16, color: context.textSecondary),
+                  style: AppTextStyles.bodyMedium.copyWith(
+                    color: context.textSecondary,
+                  ),
                 ),
               ],
               if (highScore != null && _isNewRecord(highScore)) ...[
@@ -98,13 +93,19 @@ class _GameOverDialogState extends State<GameOverDialog> {
                     vertical: AppDimensions.spacingXS,
                   ),
                   decoration: BoxDecoration(
-                    color: AppColors.primaryOf(context).withValues(alpha: 0.12),
+                    color: Colors.amber.withValues(alpha: 0.2),
                     borderRadius: BorderRadius.circular(AppDimensions.radiusL),
                   ),
                   child: Text(
                     '🏆 ${l10n?.gameNewRecord ?? 'New Record!'}',
                     style: TextStyle(
-                      color: AppColors.primaryOnTintOf(context),
+                      // Amber shade that reaches 4.5:1 on its 20% tint.
+                      color: ChatContrast.onTint(
+                        Colors.amber,
+                        [context.surfaceColor],
+                        dark: context.isDarkMode,
+                        alpha: 0.2,
+                      ),
                       fontWeight: FontWeight.bold,
                     ),
                   ),
@@ -126,14 +127,12 @@ class _GameOverDialogState extends State<GameOverDialog> {
                 },
                 child: Text(l10n?.gameLeaderboard ?? 'Leaderboard'),
               ),
-            N42Button.primary(
-              expanded: false,
-              size: N42ButtonSize.small,
-              text: l10n?.gamePlayAgain ?? 'Play Again',
+            FilledButton(
               onPressed: () {
                 Navigator.pop(context);
                 widget.onPlayAgain();
               },
+              child: Text(l10n?.gamePlayAgain ?? 'Play Again'),
             ),
           ],
         );

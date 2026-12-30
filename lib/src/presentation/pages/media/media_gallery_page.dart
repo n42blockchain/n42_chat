@@ -3,12 +3,14 @@ import 'dart:async';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:path/path.dart' as path;
 
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/di/injection.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/services/download_service.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_text_styles.dart';
 import '../../../core/theme/chat_colors.dart';
 import '../../../core/utils/matrix_utils.dart' as mx_utils;
 import '../../../data/datasources/matrix/matrix_client_manager.dart';
@@ -101,8 +103,7 @@ class _MediaGalleryPageState extends State<MediaGalleryPage>
     }
   }
 
-  List<MediaDateGroup> get _groupedByDate {
-    final messages = _filteredMessages;
+  List<MediaDateGroup> _groupByDate(List<MessageEntity> messages) {
     final groups = <String, List<MessageEntity>>{};
 
     for (final msg in messages) {
@@ -127,7 +128,7 @@ class _MediaGalleryPageState extends State<MediaGalleryPage>
 
   @override
   Widget build(BuildContext context) {
-    final isDark = context.isDarkMode;
+    final messages = _filteredMessages;
 
     return Scaffold(
       backgroundColor: context.pageBackground,
@@ -139,11 +140,13 @@ class _MediaGalleryPageState extends State<MediaGalleryPage>
       body: Column(
         children: [
           // 类型过滤 Tab
-          Container(
-            color: context.surfaceColor,
+          Align(
+            alignment: AlignmentDirectional.centerStart,
             child: TabBar(
               controller: _tabController,
               isScrollable: true,
+              tabAlignment: TabAlignment.start,
+              dividerHeight: 0,
               labelColor: AppColors.primaryOnTintOf(context),
               unselectedLabelColor: context.textSecondary,
               indicatorColor: AppColors.primaryOf(context),
@@ -166,9 +169,12 @@ class _MediaGalleryPageState extends State<MediaGalleryPage>
             child: Row(
               children: [
                 Text(
-                  S.of(context)?.mediaItemsCount(_filteredMessages.length) ??
-                      '${_filteredMessages.length} items',
-                  style: TextStyle(fontSize: 13, color: context.textSecondary),
+                  S.of(context)?.mediaItemsCount(messages.length) ??
+                      '${messages.length} items',
+                  style: TextStyle(
+                    fontSize: AppFontSize.footnote,
+                    color: context.textSecondary,
+                  ),
                 ),
               ],
             ),
@@ -176,25 +182,13 @@ class _MediaGalleryPageState extends State<MediaGalleryPage>
 
           // 内容
           Expanded(
-            child: _filteredMessages.isEmpty
-                ? _buildEmptyState(isDark)
-                : _buildContent(isDark),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildEmptyState(bool isDark) {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(_getFilterIcon(), size: 64, color: context.textSecondary),
-          const SizedBox(height: AppDimensions.spacing),
-          Text(
-            S.of(context)?.mediaNoMediaFound ?? 'No media found',
-            style: TextStyle(fontSize: 16, color: context.textSecondary),
+            child: messages.isEmpty
+                ? N42EmptyState(
+                    icon: _getFilterIcon(),
+                    title: S.of(context)?.mediaNoMediaFound ?? 'No media found',
+                    iconSize: 64,
+                  )
+                : _buildContent(_groupByDate(messages)),
           ),
         ],
       ),
@@ -216,18 +210,81 @@ class _MediaGalleryPageState extends State<MediaGalleryPage>
     }
   }
 
-  Widget _buildContent(bool isDark) {
+  Widget _buildContent(List<MediaDateGroup> groups) {
     final isGridView =
         _currentFilter == MediaFilterType.all ||
         _currentFilter == MediaFilterType.images ||
         _currentFilter == MediaFilterType.videos;
 
-    if (isGridView) {
-      return _buildGridView(isDark);
-    } else {
-      return _buildListView(isDark);
-    }
+    // Slivers, not a grid per day: a busy day would otherwise build every tile.
+    return CustomScrollView(
+      key: ValueKey(_currentFilter),
+      slivers: [
+        for (final group in groups) ...[
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppDimensions.spacing,
+                AppDimensions.spacing,
+                AppDimensions.spacing,
+                AppDimensions.spacingS,
+              ),
+              child: Text(
+                _formatDateHeader(group.date),
+                style: TextStyle(
+                  fontSize: AppFontSize.subheadline,
+                  fontWeight: FontWeight.w600,
+                  color: ChatColors.of(context).dateHeaderText,
+                ),
+              ),
+            ),
+          ),
+          if (isGridView)
+            SliverPadding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppDimensions.spacing,
+              ),
+              sliver: SliverGrid.builder(
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 3,
+                  crossAxisSpacing: 4,
+                  mainAxisSpacing: 4,
+                ),
+                itemCount: group.items.length,
+                itemBuilder: (context, index) {
+                  final message = group.items[index];
+                  return message.type == MessageType.image ||
+                          message.type == MessageType.video
+                      ? _buildMediaGridItem(message)
+                      : _buildFileGridItem(message);
+                },
+              ),
+            )
+          else
+            SliverList.builder(
+              itemCount: group.items.length,
+              itemBuilder: (context, index) =>
+                  _buildFileListItem(group.items[index]),
+            ),
+        ],
+        SliverPadding(
+          padding: EdgeInsets.only(
+            bottom:
+                MediaQuery.paddingOf(context).bottom + AppDimensions.spacing,
+          ),
+        ),
+      ],
+    );
   }
+
+  /// Tile width in physical pixels. Height follows the aspect ratio, so a
+  /// panorama is decoded a bit soft instead of at full size.
+  int get _tileDecodeWidth =>
+      (MediaQuery.sizeOf(context).width /
+              3 *
+              MediaQuery.devicePixelRatioOf(context) *
+              1.5)
+          .round();
 
   /// Build auth headers only for homeserver URLs
   Map<String, String> _buildAuthHeaders(String? url) {
@@ -237,55 +294,50 @@ class _MediaGalleryPageState extends State<MediaGalleryPage>
     );
   }
 
-  Widget _buildGridView(bool isDark) {
-    final groups = _groupedByDate;
-
-    return ListView.builder(
-      padding: const EdgeInsets.all(AppDimensions.spacingS),
-      itemCount: groups.length,
-      itemBuilder: (context, groupIndex) {
-        final group = groups[groupIndex];
-        final dateStr = _formatDateHeader(group.date);
-
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // 日期分隔
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppDimensions.spacingS,
-                vertical: AppDimensions.spacingS,
+  /// Files and audio under "All": their own icon and name, not a photo
+  /// placeholder, and a tap opens them like in the Files tab.
+  Widget _buildFileGridItem(MessageEntity message) {
+    final meta = message.metadata;
+    return Material(
+      color: context.surfaceColor,
+      borderRadius: BorderRadius.circular(AppDimensions.radiusM),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => _openFileMessage(message),
+        child: Padding(
+          padding: const EdgeInsets.all(AppDimensions.spacingS),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                _getFileIcon(message),
+                color: AppColors.primaryOf(context),
+                size: 32,
               ),
-              child: Text(
-                dateStr,
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  color: ChatColors.of(context).dateHeaderText,
+              const SizedBox(height: AppDimensions.spacingS),
+              Flexible(
+                child: Text(
+                  meta?.fileName ??
+                      S.of(context)?.chatUnknownFile ??
+                      'Unknown file',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: AppFontSize.caption1,
+                    color: context.textPrimary,
+                  ),
                 ),
               ),
-            ),
-            // 媒体网格
-            GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 3,
-                crossAxisSpacing: 4,
-                mainAxisSpacing: 4,
-              ),
-              itemCount: group.items.length,
-              itemBuilder: (context, index) {
-                return _buildMediaGridItem(group.items[index], isDark);
-              },
-            ),
-          ],
-        );
-      },
+            ],
+          ),
+        ),
+      ),
     );
   }
 
-  Widget _buildMediaGridItem(MessageEntity message, bool isDark) {
+  Widget _buildMediaGridItem(MessageEntity message) {
+    final isDark = context.isDarkMode;
     final thumbnailUrl = _resolveThumbnailUrl(message);
     final headers = _buildAuthHeaders(thumbnailUrl);
     final isVideo = message.type == MessageType.video;
@@ -294,7 +346,7 @@ class _MediaGalleryPageState extends State<MediaGalleryPage>
       child: Container(
         decoration: BoxDecoration(
           color: AppColors.placeholderOf(isDark),
-          borderRadius: BorderRadius.circular(AppDimensions.radiusS),
+          borderRadius: BorderRadius.circular(AppDimensions.radiusM),
         ),
         clipBehavior: Clip.antiAlias,
         child: Stack(
@@ -305,17 +357,19 @@ class _MediaGalleryPageState extends State<MediaGalleryPage>
                 imageUrl: thumbnailUrl,
                 fit: BoxFit.cover,
                 httpHeaders: headers,
+                memCacheWidth: _tileDecodeWidth,
                 placeholder: (_, _) =>
                     Container(color: AppColors.placeholderOf(isDark)),
                 errorWidget: (_, _, _) => Icon(
                   isVideo ? Icons.videocam : Icons.image,
-                  color: Colors.white54,
+                  color: context.textSecondary,
+                  size: 32,
                 ),
               )
             else
               Icon(
                 isVideo ? Icons.videocam : Icons.image,
-                color: context.textTertiary,
+                color: context.textSecondary,
                 size: 32,
               ),
             // 视频标记
@@ -346,7 +400,7 @@ class _MediaGalleryPageState extends State<MediaGalleryPage>
                         Text(
                           message.metadata!.formattedDuration,
                           style: const TextStyle(
-                            fontSize: 10,
+                            fontSize: AppFontSize.caption2,
                             color: Colors.white,
                           ),
                         ),
@@ -375,42 +429,11 @@ class _MediaGalleryPageState extends State<MediaGalleryPage>
     );
   }
 
-  Widget _buildListView(bool isDark) {
-    final groups = _groupedByDate;
-
-    return ListView.builder(
-      itemCount: groups.length,
-      itemBuilder: (context, groupIndex) {
-        final group = groups[groupIndex];
-        final dateStr = _formatDateHeader(group.date);
-
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-              child: Text(
-                dateStr,
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  color: ChatColors.of(context).dateHeaderText,
-                ),
-              ),
-            ),
-            ...group.items.map((msg) => _buildFileListItem(msg, isDark)),
-          ],
-        );
-      },
-    );
-  }
-
-  Widget _buildFileListItem(MessageEntity message, bool isDark) {
+  Widget _buildFileListItem(MessageEntity message) {
     final meta = message.metadata;
     final fileName =
         meta?.fileName ?? S.of(context)?.chatUnknownFile ?? 'Unknown file';
     final fileSize = meta?.formattedSize ?? '';
-    final icon = _getFileIcon(meta?.mimeType);
 
     return ListTile(
       leading: Container(
@@ -420,26 +443,25 @@ class _MediaGalleryPageState extends State<MediaGalleryPage>
           color: ChatColors.of(context).placeholderTile,
           borderRadius: BorderRadius.circular(AppDimensions.radiusM),
         ),
-        child: Icon(icon, color: AppColors.primaryOf(context)),
+        child: Icon(_getFileIcon(message), color: AppColors.primaryOf(context)),
       ),
       title: Text(
         fileName,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: TextStyle(color: context.textPrimary, fontSize: 15),
+        style: TextStyle(
+          color: context.textPrimary,
+          fontSize: AppFontSize.callout,
+        ),
       ),
-      subtitle: Row(
-        children: [
-          Text(
-            fileSize,
-            style: TextStyle(fontSize: 12, color: context.textSecondary),
-          ),
-          const SizedBox(width: AppDimensions.spacingS),
-          Text(
-            message.senderName,
-            style: TextStyle(fontSize: 12, color: context.textSecondary),
-          ),
-        ],
+      subtitle: Text(
+        [if (fileSize.isNotEmpty) fileSize, message.senderName].join(' · '),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+          fontSize: AppFontSize.footnote,
+          color: context.textSecondary,
+        ),
       ),
       onTap: () {
         _openFileMessage(message);
@@ -475,7 +497,13 @@ class _MediaGalleryPageState extends State<MediaGalleryPage>
 
   Future<void> _downloadFile(MessageEntity message, String fileUrl) async {
     final messenger = ScaffoldMessenger.of(context);
-    final fileName = message.metadata?.fileName ?? 'download.bin';
+    // The name comes from the sender: keep only its last path segment.
+    final sentName = path.posix.basename(
+      (message.metadata?.fileName ?? '').replaceAll(r'\', '/'),
+    );
+    final fileName = const {'', '.', '..', '/'}.contains(sentName)
+        ? 'download.bin'
+        : sentName;
 
     messenger.showSnackBar(
       SnackBar(
@@ -574,7 +602,12 @@ class _MediaGalleryPageState extends State<MediaGalleryPage>
     );
   }
 
-  IconData _getFileIcon(String? mimeType) {
+  IconData _getFileIcon(MessageEntity message) {
+    if (message.type == MessageType.audio ||
+        message.type == MessageType.voice) {
+      return Icons.audiotrack;
+    }
+    final mimeType = message.metadata?.mimeType;
     if (mimeType == null) return Icons.insert_drive_file;
     if (mimeType.startsWith('audio/')) return Icons.audiotrack;
     if (mimeType.startsWith('video/')) return Icons.videocam;
@@ -600,11 +633,12 @@ class _MediaGalleryPageState extends State<MediaGalleryPage>
     final dateOnly = DateTime(date.year, date.month, date.day);
 
     final l10n = S.of(context);
+    final locale = l10n?.localeName;
     if (dateOnly == today) return l10n?.favoriteToday ?? 'Today';
     if (dateOnly == today.subtract(const Duration(days: 1))) {
       return l10n?.favoriteYesterday ?? 'Yesterday';
     }
-    if (date.year == now.year) return DateFormat('MMM d').format(date);
-    return DateFormat('MMM d, yyyy').format(date);
+    if (date.year == now.year) return DateFormat.MMMd(locale).format(date);
+    return DateFormat.yMMMd(locale).format(date);
   }
 }

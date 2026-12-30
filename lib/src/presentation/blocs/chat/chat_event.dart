@@ -921,6 +921,14 @@ class RoomInfoLoaded extends ChatEvent {
   List<Object?> get props => [if (isCurrent != null) isCurrent, isChannel, canSendMessages, slowModeInterval];
 }
 
+/// The page has shown the current error to the user.
+class ClearChatError extends ChatEvent {
+  const ClearChatError();
+
+  @override
+  List<Object?> get props => [];
+}
+
 /// 清除待处理的斜杠命令信号
 class ClearPendingCommand extends ChatEvent {
   const ClearPendingCommand();

@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
 import 'package:n42_chat/l10n/app_localizations.dart';
+import 'package:n42_chat/src/presentation/pages/qrcode/my_qrcode_page.dart';
 import 'package:n42_chat/src/presentation/pages/qrcode/scan_qr_page.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:n42_chat/src/core/di/injection.dart';
@@ -692,6 +693,28 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pumpAndSettle();
     expect(camera.disposals, 1);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('camera stops while my QR code covers the scanner', (
+    tester,
+  ) async {
+    permission = 1;
+    await open(tester);
+    await tester.pumpAndSettle();
+    final stops = camera.stops;
+    await tester.tap(find.text('My QR Code'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(MyQRCodePage), findsOneWidget);
+    expect(camera.stops, stops + 1);
+
+    Navigator.of(tester.element(find.byType(MyQRCodePage))).pop();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(camera.starts, 2);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
 

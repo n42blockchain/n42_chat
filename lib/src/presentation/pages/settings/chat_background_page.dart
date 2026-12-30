@@ -9,14 +9,14 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/utils/a11y_l10n.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/app_icons.dart';
+import '../../../core/theme/app_text_styles.dart';
 import '../../../core/theme/chat_background_presets.dart';
 import '../../../core/utils/debug_log.dart';
 import '../../../data/datasources/local/preferences_datasource.dart';
 import '../../../core/theme/app_dimensions.dart';
 import '../../../core/theme/chat_card_decoration.dart';
-
-import '../../widgets/common/me_style_widgets.dart';
+import '../../widgets/common/common_widgets.dart';
+import '../../widgets/settings/settings_hub_widgets.dart';
 
 /// 聊天背景设置页
 class ChatBackgroundPage extends StatefulWidget {
@@ -44,7 +44,8 @@ class _ChatBackgroundPageState extends State<ChatBackgroundPage> {
     final bg = widget.roomId != null
         ? await _storage.getChatBackground(widget.roomId!)
         : await _storage.getDefaultChatBackground();
-    if (mounted) {
+    // A choice made while this read was running is newer than its result.
+    if (mounted && !_isSaving && _selectedBackground == null) {
       setState(() => _selectedBackground = bg);
     }
   }
@@ -95,33 +96,17 @@ class _ChatBackgroundPageState extends State<ChatBackgroundPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: context.pageBackground,
-      appBar: AppBar(
-        backgroundColor: context.navBarColor,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        title: Text(
-          S.of(context)?.chatBackground ?? 'Chat Background',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            color: context.textPrimary,
-            fontSize: 17,
-            fontWeight: FontWeight.w600,
-            height: 1.3,
-          ),
-        ),
-        leading: IconButton(
-          icon: Icon(AppIcons.back, color: context.textPrimary, size: 20),
-          tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-          onPressed: () => Navigator.pop(context),
-        ),
+      appBar: N42AppBar(
+        title: S.of(context)?.chatBackground ?? 'Chat Background',
+        showBackButton: true,
+        onBackPressed: () => Navigator.pop(context),
       ),
       body: Stack(
         children: [
           AbsorbPointer(
             absorbing: _isSaving,
             child: ListView(
-              padding: mePagePadding,
+              padding: settingsPagePadding(context),
               children: [
                 // 默认（无背景）
                 _buildDefaultOption(),
@@ -129,43 +114,23 @@ class _ChatBackgroundPageState extends State<ChatBackgroundPage> {
                 const SizedBox(height: AppDimensions.spacingXL),
 
                 // 纯色背景
-                Text(
+                SettingsSectionTitle(
                   S.of(context)?.solidColors ?? 'Solid Colors',
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                    color: context.textPrimary,
-                  ),
                 ),
-                const SizedBox(height: AppDimensions.spacingM),
                 _buildColorGrid(),
 
                 const SizedBox(height: AppDimensions.spacingXL),
 
                 // 渐变背景
-                Text(
-                  S.of(context)?.gradients ?? 'Gradients',
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                    color: context.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: AppDimensions.spacingM),
+                SettingsSectionTitle(S.of(context)?.gradients ?? 'Gradients'),
                 _buildGradientGrid(),
 
                 const SizedBox(height: AppDimensions.spacingXL),
 
                 // 自定义照片背景（对标 iMessage iOS 26）
-                Text(
+                SettingsSectionTitle(
                   S.of(context)?.ui3FromPhotos ?? 'From Photos',
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                    color: context.textPrimary,
-                  ),
                 ),
-                const SizedBox(height: AppDimensions.spacingM),
                 _buildPhotoOption(),
               ],
             ),
@@ -307,9 +272,8 @@ class _ChatBackgroundPageState extends State<ChatBackgroundPage> {
                   const SizedBox(width: AppDimensions.spacingS),
                   Text(
                     label,
-                    style: TextStyle(
+                    style: AppTextStyles.bodyMedium.copyWith(
                       color: isImage ? Colors.white : context.textPrimary,
-                      fontSize: 15,
                     ),
                   ),
                   if (isImage) ...[
@@ -337,7 +301,7 @@ class _ChatBackgroundPageState extends State<ChatBackgroundPage> {
       onTap: _isSaving ? null : () => _selectBackground('default'),
       borderRadius: BorderRadius.circular(AppDimensions.radiusL),
       child: Ink(
-        height: 80,
+        padding: const EdgeInsets.all(AppDimensions.spacing),
         decoration: chatCardDecoration(
           context,
           color: context.surfaceColor,
@@ -349,7 +313,9 @@ class _ChatBackgroundPageState extends State<ChatBackgroundPage> {
             children: [
               Text(
                 S.of(context)?.defaultBackground ?? 'Default',
-                style: TextStyle(color: context.textPrimary, fontSize: 15),
+                style: AppTextStyles.bodyMedium.copyWith(
+                  color: context.textPrimary,
+                ),
               ),
               if (isSelected) ...[
                 const SizedBox(width: AppDimensions.spacingS),
@@ -365,6 +331,16 @@ class _ChatBackgroundPageState extends State<ChatBackgroundPage> {
       ),
     );
   }
+
+  /// The swatches run from near white to near black, so the mark brings its own
+  /// background; a bare white check was invisible on the light ones.
+  Widget get _selectedMark => Center(
+    child: CircleAvatar(
+      radius: 14,
+      backgroundColor: AppColors.primaryFillOf(context),
+      child: const Icon(Icons.check_rounded, color: Colors.white, size: 20),
+    ),
+  );
 
   Widget _buildColorGrid() {
     return Wrap(
@@ -388,15 +364,7 @@ class _ChatBackgroundPageState extends State<ChatBackgroundPage> {
                 color: entry.value,
                 borderRadius: BorderRadius.circular(AppDimensions.radiusL),
               ),
-              child: isSelected
-                  ? const Center(
-                      child: Icon(
-                        Icons.check_rounded,
-                        color: Colors.white,
-                        size: 24,
-                      ),
-                    )
-                  : null,
+              child: isSelected ? _selectedMark : null,
             ),
           ),
         );
@@ -430,15 +398,7 @@ class _ChatBackgroundPageState extends State<ChatBackgroundPage> {
                 ),
                 borderRadius: BorderRadius.circular(AppDimensions.radiusL),
               ),
-              child: isSelected
-                  ? const Center(
-                      child: Icon(
-                        Icons.check_rounded,
-                        color: Colors.white,
-                        size: 24,
-                      ),
-                    )
-                  : null,
+              child: isSelected ? _selectedMark : null,
             ),
           ),
         );

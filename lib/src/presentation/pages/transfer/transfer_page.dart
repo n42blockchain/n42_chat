@@ -12,6 +12,7 @@ import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_dimensions.dart';
 import '../../../core/theme/app_icons.dart';
+import '../../../core/theme/app_text_styles.dart';
 import '../../../core/theme/chat_card_decoration.dart';
 import '../../../core/theme/chat_contrast.dart';
 import '../../../integration/wallet_bridge.dart';
@@ -382,58 +383,78 @@ class _TransferPageState extends State<TransferPage> {
                 : null);
     }
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(AppDimensions.spacing),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // 收款地址
-          _buildSectionTitle(
-            S.of(context)?.transferReceiverAddressLabel ?? 'Receiver Address',
+    return Column(
+      children: [
+        Expanded(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(AppDimensions.spacing),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // 收款地址
+                _buildSectionTitle(
+                  S.of(context)?.transferReceiverAddressLabel ??
+                      'Receiver Address',
+                ),
+                const SizedBox(height: AppDimensions.spacingS),
+                _buildAddressInput(isDark),
+
+                // 收款人信息
+                if (_recipientInfo != null || widget.recipientName != null)
+                  _buildRecipientInfo(isDark),
+
+                const SizedBox(height: AppDimensions.spacingXL),
+
+                // 代币选择
+                _buildSectionTitle(
+                  S.of(context)?.transferSelectTokenLabel ?? 'Select Token',
+                ),
+                const SizedBox(height: AppDimensions.spacingS),
+                _buildTokenSelector(
+                  choices,
+                  balances,
+                  isLoading:
+                      state.status == TransferBlocStatus.initial &&
+                      !state.isWalletLoaded,
+                ),
+
+                const SizedBox(height: AppDimensions.spacingXL),
+
+                // 转账金额
+                _buildSectionTitle(
+                  S.of(context)?.transferAmountLabel ?? 'Transfer Amount',
+                ),
+                const SizedBox(height: AppDimensions.spacingS),
+                _buildAmountInput(balances, isDark),
+
+                const SizedBox(height: AppDimensions.spacingXL),
+
+                // 备注
+                _buildSectionTitle(
+                  S.of(context)?.transferMemoLabel ?? 'Memo (Optional)',
+                ),
+                const SizedBox(height: AppDimensions.spacingS),
+                _buildMemoInput(isDark),
+              ],
+            ),
           ),
-          const SizedBox(height: AppDimensions.spacingS),
-          _buildAddressInput(isDark),
+        ),
 
-          // 收款人信息
-          if (_recipientInfo != null || widget.recipientName != null)
-            _buildRecipientInfo(isDark),
-
-          const SizedBox(height: AppDimensions.spacingXL),
-
-          // 代币选择
-          _buildSectionTitle(
-            S.of(context)?.transferSelectTokenLabel ?? 'Select Token',
-          ),
-          const SizedBox(height: AppDimensions.spacingS),
-          _buildTokenSelector(tokens, balances, isDark),
-
-          const SizedBox(height: AppDimensions.spacingXL),
-
-          // 转账金额
-          _buildSectionTitle(
-            S.of(context)?.transferAmountLabel ?? 'Transfer Amount',
-          ),
-          const SizedBox(height: AppDimensions.spacingS),
-          _buildAmountInput(balances, isDark),
-
-          const SizedBox(height: AppDimensions.spacingXL),
-
-          // 备注
-          _buildSectionTitle(
-            S.of(context)?.transferMemoLabel ?? 'Memo (Optional)',
-          ),
-          const SizedBox(height: AppDimensions.spacingS),
-          _buildMemoInput(isDark),
-
-          const SizedBox(height: AppDimensions.spacingXXL),
-
-          // 转账按钮（底部留安全区，避免被系统手势条遮挡）
-          SafeArea(
-            minimum: const EdgeInsets.only(bottom: AppDimensions.spacingS),
+        // 转账按钮固定在底部安全区上方
+        SafeArea(
+          top: false,
+          minimum: const EdgeInsets.only(bottom: AppDimensions.spacing),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppDimensions.spacing,
+              AppDimensions.spacingS,
+              AppDimensions.spacing,
+              0,
+            ),
             child: _buildSubmitButton(isDark),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
@@ -442,12 +463,7 @@ class _TransferPageState extends State<TransferPage> {
       title,
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
-      style: TextStyle(
-        fontSize: 14,
-        height: 1.3,
-        fontWeight: FontWeight.w500,
-        color: context.textSecondary,
-      ),
+      style: AppTextStyles.sectionHeader.copyWith(color: context.textSecondary),
     );
   }
 
@@ -464,6 +480,14 @@ class _TransferPageState extends State<TransferPage> {
                 child: TextField(
                   controller: _addressController,
                   readOnly: _isPaymentRequestMode,
+                  // Wraps so the whole address can be checked before sending.
+                  minLines: 1,
+                  maxLines: 3,
+                  keyboardType: TextInputType.text,
+                  textInputAction: TextInputAction.done,
+                  inputFormatters: [
+                    FilteringTextInputFormatter.singleLineFormatter,
+                  ],
                   decoration: InputDecoration(
                     hintText:
                         S.of(context)?.transferEnterOrPasteAddress ??
@@ -483,7 +507,9 @@ class _TransferPageState extends State<TransferPage> {
                     ),
                     hintStyle: TextStyle(color: context.textSecondary),
                   ),
-                  style: TextStyle(fontSize: 14, color: context.textPrimary),
+                  style: AppTextStyles.bodyMedium.copyWith(
+                    color: context.textPrimary,
+                  ),
                   onChanged: (value) {
                     _scannedPayment = null;
                     _validateAddress(value.trim());
@@ -579,8 +605,7 @@ class _TransferPageState extends State<TransferPage> {
               ),
               child: Text(
                 _scanError!,
-                style: TextStyle(
-                  fontSize: 12,
+                style: AppTextStyles.bodySmall.copyWith(
                   color: AppColors.errorTextOf(context),
                 ),
               ),
@@ -598,7 +623,7 @@ class _TransferPageState extends State<TransferPage> {
       padding: const EdgeInsets.only(top: 12),
       child: Row(
         children: [
-          N42Avatar(imageUrl: avatar, name: name ?? '', size: 36),
+          N42Avatar(imageUrl: avatar, name: name ?? '', size: 40),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -608,10 +633,7 @@ class _TransferPageState extends State<TransferPage> {
                   name ?? (S.of(context)?.commonUnknownUser ?? 'Unknown User'),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 14,
-                    height: 1.3,
-                    fontWeight: FontWeight.w500,
+                  style: AppTextStyles.headlineSmall.copyWith(
                     color: context.textPrimary,
                   ),
                 ),
@@ -622,9 +644,7 @@ class _TransferPageState extends State<TransferPage> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     // Green text on the page needs a darker shade (2.2:1 raw).
-                    style: TextStyle(
-                      fontSize: 12,
-                      height: 1.3,
+                    style: AppTextStyles.bodySmall.copyWith(
                       color: ChatContrast.onTint(
                         AppColors.success,
                         [context.pageBackground],
@@ -642,207 +662,161 @@ class _TransferPageState extends State<TransferPage> {
   }
 
   Widget _buildTokenSelector(
-    List<TokenInfo> tokens,
-    Map<String, String> balances,
-    bool isDark,
-  ) {
-    final visibleTokens = _choices(tokens);
-
+    List<TokenInfo> visibleTokens,
+    Map<String, String> balances, {
+    required bool isLoading,
+  }) {
     if (visibleTokens.isEmpty) {
       return Container(
+        width: double.infinity,
         decoration: chatCardDecoration(context),
         padding: const EdgeInsets.all(AppDimensions.spacing),
-        child: N42EmptyState(
-          icon: Icons.account_balance_wallet_outlined,
-          iconSize: 40,
-          iconColor: AppColors.primaryOf(context),
-          title:
-              S.of(context)?.transferAssetUnavailable ??
-              'Payment asset is unavailable',
-        ),
+        child: isLoading
+            ? const N42Loading()
+            : N42EmptyState(
+                icon: Icons.account_balance_wallet_outlined,
+                iconSize: 40,
+                iconColor: context.textSecondary,
+                title:
+                    S.of(context)?.transferAssetUnavailable ??
+                    'Payment asset is unavailable',
+              ),
       );
     }
 
     return Container(
       decoration: chatCardDecoration(context),
-      constraints: const BoxConstraints(maxHeight: 240),
+      constraints: const BoxConstraints(maxHeight: 260),
       // Transparent Material above the card color so row ripples are visible.
       child: Material(
         type: MaterialType.transparency,
         borderRadius: BorderRadius.circular(AppDimensions.cardRadius),
         clipBehavior: Clip.antiAlias,
-        child: SingleChildScrollView(
-          child: Column(
-            children: visibleTokens.asMap().entries.map((entry) {
-              final index = entry.key;
-              final token = entry.value;
-              final isLast = index == visibleTokens.length - 1;
-              final isSelected = identical(_selectedToken, token);
-              final balance = _hasAssetIdentity(token)
-                  ? '--'
-                  : (balances[token.symbol] ?? '0');
+        // Bounded by maxHeight, so only the rows in view are built.
+        child: ListView.builder(
+          shrinkWrap: true,
+          primary: false,
+          padding: EdgeInsets.zero,
+          itemCount: visibleTokens.length,
+          itemBuilder: (context, index) =>
+              _buildTokenRow(visibleTokens[index], balances),
+        ),
+      ),
+    );
+  }
 
-              return Column(
-                mainAxisSize: MainAxisSize.min,
+  Widget _buildTokenRow(TokenInfo token, Map<String, String> balances) {
+    final isSelected = identical(_selectedToken, token);
+    final accent = AppColors.primaryOf(context);
+    final detailStyle = AppTextStyles.bodySmall.copyWith(
+      color: context.textSecondary,
+    );
+
+    return Semantics(
+      selected: isSelected,
+      child: InkWell(
+        onTap: _hasExactRequest
+            ? null
+            : () {
+                setState(() {
+                  _selectedToken = token;
+                });
+              },
+        child: Ink(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppDimensions.spacing,
+            vertical: AppDimensions.spacingM,
+          ),
+          color: isSelected ? accent.withValues(alpha: 0.1) : null,
+          child: Row(
+            children: [
+              // 代币图标
+              CircleAvatar(
+                radius: 20,
+                backgroundColor: AppColors.disabledBgOf(context.isDarkMode),
+                child: Text(
+                  token.symbol.substring(0, token.symbol.length.clamp(0, 2)),
+                  style: AppTextStyles.bodySmall.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: context.textSecondary,
+                  ),
+                ),
+              ),
+              const SizedBox(width: AppDimensions.spacingM),
+              // 代币信息
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      token.symbol,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyles.headlineSmall.copyWith(
+                        color: context.textPrimary,
+                      ),
+                    ),
+                    Text(
+                      token.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: detailStyle,
+                    ),
+                    if (_hasAssetIdentity(token))
+                      Text(
+                        '${token.chain ?? '?'} / ${token.network ?? '?'} · ${token.assetType ?? '?'}',
+                        style: detailStyle,
+                      ),
+                    if (token.assetId != null)
+                      Text(token.assetId!, softWrap: true, style: detailStyle),
+                  ],
+                ),
+              ),
+              const SizedBox(width: AppDimensions.spacingS),
+              // 余额
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  InkWell(
-                    onTap: _hasExactRequest
-                        ? null
-                        : () {
-                            setState(() {
-                              _selectedToken = token;
-                            });
-                          },
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppDimensions.spacing,
-                        vertical: AppDimensions.spacingM,
-                      ),
-                      decoration: BoxDecoration(
-                        color: isSelected
-                            ? AppColors.primaryOf(context)
-                                  .withValues(alpha: 0.1)
-                            : Colors.transparent,
-                      ),
-                      child: Row(
-                        children: [
-                          // 代币图标
-                          Container(
-                            width: 40,
-                            height: 40,
-                            decoration: BoxDecoration(
-                              color: context.pageBackground,
-                              shape: BoxShape.circle,
-                            ),
-                            child: Center(
-                              child: Text(
-                                token.symbol.substring(
-                                  0,
-                                  token.symbol.length.clamp(0, 2),
-                                ),
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.bold,
-                                  color: AppColors.primaryOnTintOf(context),
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          // 代币信息
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  token.symbol,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 16,
-                                    height: 1.3,
-                                    fontWeight: FontWeight.w500,
-                                    color: context.textPrimary,
-                                  ),
-                                ),
-                                Text(
-                                  token.name,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    height: 1.3,
-                                    color: context.textSecondary,
-                                  ),
-                                ),
-                                if (_hasAssetIdentity(token))
-                                  Text(
-                                    '${token.chain ?? '?'} / ${token.network ?? '?'} · ${token.assetType ?? '?'}',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      color: context.textSecondary,
-                                    ),
-                                  ),
-                                if (token.assetId != null)
-                                  Text(
-                                    token.assetId!,
-                                    softWrap: true,
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      color: context.textSecondary,
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ),
-                          // 余额
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.end,
-                            children: [
-                              Text(
-                                balance,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  height: 1.3,
-                                  fontWeight: FontWeight.w500,
-                                  color: context.textPrimary,
-                                ),
-                              ),
-                              Text(
-                                S.of(context)?.transferAvailable ?? 'Available',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  height: 1.3,
-                                  color: context.textSecondary,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(width: 8),
-                          // 选中标记
-                          if (isSelected)
-                            Icon(
-                              Icons.check_circle,
-                              color: AppColors.primaryOf(context),
-                              size: 20,
-                            ),
-                        ],
-                      ),
+                  Text(
+                    _balanceText(token, balances),
+                    style: AppTextStyles.bodyMedium.copyWith(
+                      fontWeight: FontWeight.w600,
+                      color: context.textPrimary,
                     ),
                   ),
-                  if (!isLast)
-                    Padding(
-                      padding: const EdgeInsets.only(
-                        left: 68,
-                        right: AppDimensions.spacing,
-                      ),
-                      child: Divider(
-                        height: AppDimensions.dividerThickness,
-                        thickness: AppDimensions.dividerThickness,
-                        color: context.dividerThin,
-                      ),
-                    ),
+                  Text(
+                    S.of(context)?.transferAvailable ?? 'Available',
+                    style: detailStyle,
+                  ),
                 ],
-              );
-            }).toList(),
+              ),
+              const SizedBox(width: AppDimensions.spacingS),
+              // 选中标记
+              SizedBox(
+                width: AppDimensions.iconSizeSmall,
+                child: isSelected
+                    ? Icon(
+                        Icons.check_circle,
+                        color: accent,
+                        size: AppDimensions.iconSizeSmall,
+                      )
+                    : null,
+              ),
+            ],
           ),
         ),
       ),
     );
   }
 
+  /// '--' when the balance is not known, never a made-up zero.
+  static String _balanceText(TokenInfo? token, Map<String, String> balances) =>
+      token == null || _hasAssetIdentity(token)
+      ? '--'
+      : balances[token.symbol] ?? '--';
+
   Widget _buildAmountInput(Map<String, String> balances, bool isDark) {
-    final balance = _selectedToken != null
-        ? (_hasAssetIdentity(_selectedToken!)
-              ? '--'
-              : balances[_selectedToken!.symbol] ?? '0')
-        : '0';
+    final balance = _balanceText(_selectedToken, balances);
 
     return Container(
       decoration: chatCardDecoration(context),
@@ -868,14 +842,14 @@ class _TransferPageState extends State<TransferPage> {
                     enabledBorder: InputBorder.none,
                     focusedBorder: InputBorder.none,
                     disabledBorder: InputBorder.none,
-                    hintStyle: TextStyle(
-                      fontSize: 32,
-                      color: context.textSecondary,
-                    ),
+                    hintStyle: TextStyle(color: context.textSecondary),
+                    contentPadding: EdgeInsets.zero,
                   ),
                   style: TextStyle(
-                    fontSize: 32,
-                    fontWeight: FontWeight.bold,
+                    fontSize: 36,
+                    height: 1.2,
+                    fontWeight: FontWeight.w700,
+                    fontFeatures: const [FontFeature.tabularFigures()],
                     color: context.textPrimary,
                   ),
                 ),
@@ -884,10 +858,7 @@ class _TransferPageState extends State<TransferPage> {
                 _selectedToken?.symbol ?? '',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 20,
-                  height: 1.3,
-                  fontWeight: FontWeight.w500,
+                style: AppTextStyles.headlineSmall.copyWith(
                   color: context.textPrimary,
                 ),
               ),
@@ -904,18 +875,20 @@ class _TransferPageState extends State<TransferPage> {
                         balance,
                         _selectedToken?.symbol ?? '',
                       ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 13, color: context.textSecondary),
+                  style: AppTextStyles.bodySmall.copyWith(
+                    color: context.textSecondary,
+                  ),
                 ),
               ),
               if (!_isPaymentRequestMode &&
                   (_selectedToken == null ||
                       !_hasAssetIdentity(_selectedToken!))) ...[
                 TextButton(
-                  onPressed: () {
-                    _amountController.text = balance;
-                  },
+                  onPressed: balance == '--'
+                      ? null
+                      : () {
+                          _amountController.text = balance;
+                        },
                   style: TextButton.styleFrom(
                     foregroundColor: AppColors.primaryOf(context),
                     minimumSize: const Size(44, AppDimensions.buttonHeight),
@@ -949,7 +922,7 @@ class _TransferPageState extends State<TransferPage> {
           contentPadding: const EdgeInsets.all(AppDimensions.spacing),
           hintStyle: TextStyle(color: context.textSecondary),
         ),
-        style: TextStyle(fontSize: 14, color: context.textPrimary),
+        style: AppTextStyles.bodyMedium.copyWith(color: context.textPrimary),
         maxLines: 2,
       ),
     );
@@ -959,6 +932,7 @@ class _TransferPageState extends State<TransferPage> {
     return SizedBox(
       width: double.infinity,
       child: N42Button(
+        size: N42ButtonSize.large,
         text: _isPaymentRequestMode
             ? (S.of(context)?.commonPayment ?? 'Payment')
             : (S.of(context)?.transferConfirmTransfer ?? 'Confirm Transfer'),

@@ -4,13 +4,16 @@ import 'package:flutter/material.dart';
 
 import '../../../../../l10n/app_localizations.dart';
 import '../../../../core/di/injection.dart';
+import '../../../../core/extensions/context_extension.dart';
 import '../services/game_score_service.dart';
 import '../widgets/game_over_dialog.dart';
 import '../widgets/game_scaffold.dart';
+import '../widgets/game_visibility.dart';
 import '../widgets/leaderboard_widget.dart';
 import 'minesweeper_board.dart';
 import 'minesweeper_logic.dart';
 import '../../../../core/theme/app_dimensions.dart';
+import '../../../../core/theme/app_text_styles.dart';
 
 class MinesweeperPage extends StatefulWidget {
   const MinesweeperPage({super.key});
@@ -19,7 +22,7 @@ class MinesweeperPage extends StatefulWidget {
   State<MinesweeperPage> createState() => _MinesweeperPageState();
 }
 
-class _MinesweeperPageState extends State<MinesweeperPage> {
+class _MinesweeperPageState extends State<MinesweeperPage> with GameVisibility {
   final _logic = MinesweeperLogic();
   final _scoreService = getIt<GameScoreService>();
   Timer? _timer;
@@ -35,7 +38,7 @@ class _MinesweeperPageState extends State<MinesweeperPage> {
     if (_timerStarted) return;
     _timerStarted = true;
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (!mounted || _logic.isGameOver) return;
+      if (!mounted || !gameVisible || _logic.isGameOver) return;
       setState(() => _logic.elapsedSeconds++);
     });
   }
@@ -46,7 +49,6 @@ class _MinesweeperPageState extends State<MinesweeperPage> {
 
     return GameScaffold(
       title: l10n?.gameMinesweeper ?? 'Minesweeper',
-      score: _logic.elapsedSeconds,
       onRestart: _restart,
       topWidget: _buildTopBar(l10n),
       child: MinesweeperBoard(
@@ -73,9 +75,8 @@ class _MinesweeperPageState extends State<MinesweeperPage> {
               const SizedBox(width: AppDimensions.spacingXS),
               Text(
                 '${_logic.remainingMines}',
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
+                style: AppTextStyles.headlineSmall.copyWith(
+                  color: context.textPrimary,
                 ),
               ),
             ],
@@ -87,14 +88,14 @@ class _MinesweeperPageState extends State<MinesweeperPage> {
                 value: Difficulty.easy,
                 label: Text(
                   l10n?.gameMinesweeperEasy ?? 'Easy',
-                  style: const TextStyle(fontSize: 12),
+                  style: AppTextStyles.bodySmall,
                 ),
               ),
               ButtonSegment(
                 value: Difficulty.medium,
                 label: Text(
                   l10n?.gameMinesweeperMedium ?? 'Medium',
-                  style: const TextStyle(fontSize: 12),
+                  style: AppTextStyles.bodySmall,
                 ),
               ),
             ],
@@ -112,13 +113,16 @@ class _MinesweeperPageState extends State<MinesweeperPage> {
           // Timer
           Row(
             children: [
-              const Icon(Icons.timer, size: 18),
+              Icon(
+                Icons.timer_outlined,
+                size: 20,
+                color: context.textSecondary,
+              ),
               const SizedBox(width: AppDimensions.spacingXS),
               Text(
                 '${_logic.elapsedSeconds}s',
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
+                style: AppTextStyles.headlineSmall.copyWith(
+                  color: context.textPrimary,
                 ),
               ),
             ],

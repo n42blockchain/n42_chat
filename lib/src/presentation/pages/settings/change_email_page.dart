@@ -5,16 +5,16 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/extensions/context_extension.dart';
-import '../../../core/utils/a11y_l10n.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_dimensions.dart';
+import '../../../core/theme/app_text_styles.dart';
 import '../../../core/theme/chat_contrast.dart';
 import '../../blocs/auth/auth_bloc.dart';
 import '../../blocs/auth/auth_event.dart';
 import '../../blocs/auth/auth_state.dart';
 import '../../widgets/common/common_widgets.dart';
 import '../../helpers/bloc_message_helper.dart';
-
-import '../../widgets/common/me_style_widgets.dart';
+import '../../widgets/settings/settings_hub_widgets.dart';
 
 /// 修改邮箱页面
 class ChangeEmailPage extends StatefulWidget {
@@ -135,403 +135,200 @@ class _ChangeEmailPageState extends State<ChangeEmailPage> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = context.isDarkMode;
-
-    return Scaffold(
-      backgroundColor: context.pageBackground,
-      appBar: N42AppBar(
-        title: S.of(context)?.commonChangeEmail ?? 'Change Email',
-        showBackButton: true,
-        onBackPressed: () => Navigator.pop(context),
-      ),
-      body: BlocConsumer<AuthBloc, AuthState>(
-        listenWhen: (previous, current) =>
-            _pendingAction != null &&
-            (previous.changeEmailStatus != current.changeEmailStatus ||
-                previous.errorMessage != current.errorMessage),
-        listener: (context, state) {
-          if (_pendingAction == _ChangeEmailAction.requestCode &&
-              (state.changeEmailStatus == ChangeEmailStatus.codeSent ||
-                  state.changeEmailStatus == ChangeEmailStatus.linkSent)) {
-            // 验证码发送成功，进入下一步
-            setState(() {
-              _currentStep = 1;
-              _requiresCode =
-                  state.changeEmailStatus == ChangeEmailStatus.codeSent;
-              _codeController.clear();
-              _pendingAction = null;
-            });
-            _startCountdown();
-            ScaffoldMessenger.of(context)
-              ..hideCurrentSnackBar()
-              ..showSnackBar(
-                SnackBar(
-                  content: Text(
-                    S.of(context)?.settingsEmailVerificationSent ??
-                        'Verification email sent',
-                  ),
-                  // Darkened green so the white label reaches 4.5:1.
-                  backgroundColor: ChatContrast.fillForWhiteText(
-                    AppColors.success,
-                  ),
+    return BlocConsumer<AuthBloc, AuthState>(
+      listenWhen: (previous, current) =>
+          _pendingAction != null &&
+          (previous.changeEmailStatus != current.changeEmailStatus ||
+              previous.errorMessage != current.errorMessage),
+      listener: (context, state) {
+        if (_pendingAction == _ChangeEmailAction.requestCode &&
+            (state.changeEmailStatus == ChangeEmailStatus.codeSent ||
+                state.changeEmailStatus == ChangeEmailStatus.linkSent)) {
+          // 验证码发送成功，进入下一步
+          setState(() {
+            _currentStep = 1;
+            _requiresCode =
+                state.changeEmailStatus == ChangeEmailStatus.codeSent;
+            _codeController.clear();
+            _pendingAction = null;
+          });
+          _startCountdown();
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(
+              SnackBar(
+                content: Text(
+                  S.of(context)?.settingsEmailVerificationSent ??
+                      'Verification email sent',
                 ),
-              );
-          } else if (_pendingAction == _ChangeEmailAction.confirmChange &&
-              state.changeEmailStatus == ChangeEmailStatus.success) {
-            setState(() {
-              _pendingAction = null;
-            });
-            ScaffoldMessenger.of(context)
-              ..hideCurrentSnackBar()
-              ..showSnackBar(
-                SnackBar(
-                  content: Text(
-                    S.of(context)?.settingsEmailChangedSuccess ??
-                        'Email changed successfully',
-                  ),
-                  // Darkened green so the white label reaches 4.5:1.
-                  backgroundColor: ChatContrast.fillForWhiteText(
-                    AppColors.success,
-                  ),
+                // Darkened green so the white label reaches 4.5:1.
+                backgroundColor: ChatContrast.fillForWhiteText(
+                  AppColors.success,
                 ),
-              );
-            Navigator.pop(context);
-          } else if (state.changeEmailStatus == ChangeEmailStatus.failed) {
-            setState(() {
-              _pendingAction = null;
-            });
-            ScaffoldMessenger.of(context)
-              ..hideCurrentSnackBar()
-              ..showSnackBar(
-                SnackBar(
-                  content: Text(
-                    state.errorMessage != null
-                        ? resolveBlocMessage(context, state.errorMessage!)
-                        : (S.of(context)?.settingsChangeEmailFailed ??
-                              'Change email failed'),
-                  ),
-                  backgroundColor: AppColors.errorFill,
+              ),
+            );
+        } else if (_pendingAction == _ChangeEmailAction.confirmChange &&
+            state.changeEmailStatus == ChangeEmailStatus.success) {
+          setState(() {
+            _pendingAction = null;
+          });
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(
+              SnackBar(
+                content: Text(
+                  S.of(context)?.settingsEmailChangedSuccess ??
+                      'Email changed successfully',
                 ),
-              );
-          }
-        },
-        builder: (context, state) {
-          final isLoading = _pendingAction != null;
+                // Darkened green so the white label reaches 4.5:1.
+                backgroundColor: ChatContrast.fillForWhiteText(
+                  AppColors.success,
+                ),
+              ),
+            );
+          Navigator.pop(context);
+        } else if (state.changeEmailStatus == ChangeEmailStatus.failed) {
+          setState(() {
+            _pendingAction = null;
+          });
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(
+              SnackBar(
+                content: Text(
+                  state.errorMessage != null
+                      ? resolveBlocMessage(context, state.errorMessage!)
+                      : (S.of(context)?.settingsChangeEmailFailed ??
+                            'Change email failed'),
+                ),
+                backgroundColor: AppColors.errorFill,
+              ),
+            );
+        }
+      },
+      builder: (context, state) {
+        final isLoading = _pendingAction != null;
 
-          return SingleChildScrollView(
-            padding: mePagePadding,
-            child: Form(
-              key: _formKey,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const SizedBox(height: 16),
+        final l10n = S.of(context);
 
-                  // 当前绑定邮箱
-                  if (state.boundEmail != null)
-                    _buildCurrentEmailCard(isDark, state.boundEmail!),
-
-                  const SizedBox(height: 24),
-
-                  if (_currentStep == 0) ...[
-                    // 步骤 1: 输入密码和新邮箱
-                    _buildPasswordField(isDark),
-                    const SizedBox(height: 16),
-                    _buildNewEmailField(isDark),
-                    const SizedBox(height: 32),
-                    _buildSendCodeButton(isDark, isLoading),
-                  ] else ...[
-                    // 步骤 2: 输入验证码
-                    if (_requiresCode)
-                      _buildCodeField(isDark)
-                    else ...[
-                      Text(
-                        S.of(context)?.settingsEmailLinkInstructions ?? 'Open the verification link in your email, then return here and confirm.',
-                      ),
-                      const SizedBox(height: 12),
-                      SelectableText(_emailController.text.trim()),
-                    ],
-                    const SizedBox(height: 16),
-                    _buildResendButton(isDark, isLoading),
-                    const SizedBox(height: 32),
-                    _buildConfirmButton(isDark, isLoading),
+        return Form(
+          key: _formKey,
+          child: SettingsFormPage(
+            title: S.of(context)?.commonChangeEmail ?? 'Change Email',
+            action: _currentStep == 0
+                ? N42Button.primary(
+                    text:
+                        l10n?.settingsSendVerificationEmail ??
+                        'Send verification email',
+                    isLoading: isLoading,
+                    onPressed: _requestCode,
+                  )
+                : N42Button.primary(
+                    text: l10n?.commonConfirm ?? 'Confirm',
+                    isLoading: isLoading,
+                    onPressed: _confirmChange,
+                  ),
+            children: [
+              if (state.boundEmail != null)
+                SettingsGroup(
+                  children: [
+                    SettingsRow(
+                      icon: Icons.email_outlined,
+                      title: state.boundEmail!,
+                      subtitle:
+                          l10n?.settingsCurrentBoundEmail ??
+                          'Current bound email',
+                      trailing: const SizedBox.shrink(),
+                    ),
                   ],
-
-                  const SizedBox(height: 16),
-                  _buildSecurityNote(isDark),
-                ],
-              ),
-            ),
-          );
-        },
-      ),
-    );
-  }
-
-  Widget _buildCurrentEmailCard(bool isDark, String email) {
-    final cardBgColor = context.surfaceColor;
-    final textColor = AppColors.textSecondaryOf(isDark);
-    final labelColor = AppColors.textPrimaryOf(isDark);
-
-    return Container(
-      padding: mePagePadding,
-      decoration: BoxDecoration(
-        color: cardBgColor,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        children: [
-          Icon(
-            Icons.email_outlined,
-            color: AppColors.primaryOf(context),
-            size: 24,
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  S.of(context)?.settingsCurrentBoundEmail ??
-                      'Current bound email',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 12, height: 1.3, color: textColor),
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  email,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 16,
-                    height: 1.3,
-                    fontWeight: FontWeight.w500,
-                    color: labelColor,
+              if (_currentStep == 0) ...[
+                _buildPasswordField(),
+                _buildNewEmailField(),
+              ] else ...[
+                if (_requiresCode)
+                  _buildCodeField()
+                else ...[
+                  Text(
+                    l10n?.settingsEmailLinkInstructions ?? 'Open the verification link in your email, then return here and confirm.',
+                    style: AppTextStyles.bodyMedium.copyWith(
+                      color: context.textPrimary,
+                    ),
                   ),
-                ),
+                  const SizedBox(height: AppDimensions.spacingM),
+                  SelectableText(
+                    _emailController.text.trim(),
+                    style: AppTextStyles.headlineSmall.copyWith(
+                      color: context.textPrimary,
+                    ),
+                  ),
+                ],
+                _buildResendButton(isLoading),
               ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildPasswordField(bool isDark) {
-    final labelColor = AppColors.textSecondaryOf(isDark);
-    final inputBgColor = context.surfaceColor;
-    final textColor = AppColors.textPrimaryOf(isDark);
-    final hintColor = AppColors.textSecondaryOf(isDark);
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          S.of(context)?.settingsCurrentPassword ?? 'Current Password',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontSize: 14,
-            height: 1.3,
-            fontWeight: FontWeight.w500,
-            color: labelColor,
-          ),
-        ),
-        const SizedBox(height: 8),
-        TextFormField(
-          controller: _passwordController,
-          style: TextStyle(color: textColor, fontSize: 16, height: 1.3),
-          decoration: InputDecoration(
-            hintText:
-                S.of(context)?.settingsEnterCurrentPassword ??
-                'Enter current password',
-            hintStyle: TextStyle(color: hintColor),
-            filled: true,
-            fillColor: inputBgColor,
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(8),
-              borderSide: BorderSide.none,
-            ),
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 16,
-              vertical: 14,
-            ),
-            prefixIcon: Icon(Icons.lock_outline, color: hintColor),
-            suffixIcon: IconButton(
-              tooltip: _obscurePassword
-                  ? A11yL10n.of(context).showPassword
-                  : A11yL10n.of(context).hidePassword,
-              icon: Icon(
-                _obscurePassword ? Icons.visibility_off : Icons.visibility,
-                color: hintColor,
+              const SizedBox(height: AppDimensions.spacingS),
+              SettingsNoteCard(
+                icon: Icons.security,
+                text: l10n?.settingsEmailSecurityNote ?? 'Your email is used for password recovery. Please keep it secure.',
               ),
-              onPressed: () {
-                setState(() {
-                  _obscurePassword = !_obscurePassword;
-                });
-              },
-            ),
+            ],
           ),
-          obscureText: _obscurePassword,
-          textInputAction: TextInputAction.next,
-          validator: (value) {
-            if (value == null || value.isEmpty) {
-              return S.of(context)?.settingsEnterCurrentPassword ??
-                  'Please enter current password';
-            }
-            return null;
-          },
-        ),
-      ],
+        );
+      },
     );
   }
 
-  Widget _buildNewEmailField(bool isDark) {
-    final labelColor = AppColors.textSecondaryOf(isDark);
-    final inputBgColor = context.surfaceColor;
-    final textColor = AppColors.textPrimaryOf(isDark);
-    final hintColor = AppColors.textSecondaryOf(isDark);
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          S.of(context)?.settingsNewEmailAddress ?? 'New Email Address',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontSize: 14,
-            height: 1.3,
-            fontWeight: FontWeight.w500,
-            color: labelColor,
-          ),
-        ),
-        const SizedBox(height: 8),
-        TextFormField(
-          controller: _emailController,
-          style: TextStyle(color: textColor, fontSize: 16, height: 1.3),
-          decoration: InputDecoration(
-            hintText:
-                S.of(context)?.settingsEnterNewEmail ??
-                'Enter new email address',
-            hintStyle: TextStyle(color: hintColor),
-            filled: true,
-            fillColor: inputBgColor,
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(8),
-              borderSide: BorderSide.none,
-            ),
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 16,
-              vertical: 14,
-            ),
-            prefixIcon: Icon(Icons.email_outlined, color: hintColor),
-          ),
-          keyboardType: TextInputType.emailAddress,
-          textInputAction: TextInputAction.done,
-          validator: _validateEmail,
-        ),
-      ],
+  Widget _buildPasswordField() {
+    final l10n = S.of(context);
+    return SettingsTextField(
+      label: l10n?.settingsCurrentPassword ?? 'Current Password',
+      hint: l10n?.settingsEnterCurrentPassword ?? 'Enter current password',
+      icon: Icons.lock_outline,
+      controller: _passwordController,
+      obscureText: _obscurePassword,
+      onToggleObscure: () =>
+          setState(() => _obscurePassword = !_obscurePassword),
+      validator: (value) {
+        if (value == null || value.isEmpty) {
+          return S.of(context)?.settingsEnterCurrentPassword ??
+              'Please enter current password';
+        }
+        return null;
+      },
     );
   }
 
-  Widget _buildCodeField(bool isDark) {
-    final labelColor = AppColors.textSecondaryOf(isDark);
-    final inputBgColor = context.surfaceColor;
-    final textColor = AppColors.textPrimaryOf(isDark);
-    final hintColor = AppColors.textSecondaryOf(isDark);
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          S.of(context)?.settingsVerificationCode ?? 'Verification Code',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontSize: 14,
-            height: 1.3,
-            fontWeight: FontWeight.w500,
-            color: labelColor,
-          ),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          '${S.of(context)?.settingsCodeSentTo ?? 'Verification code sent to'} ${_emailController.text}',
-          style: TextStyle(fontSize: 12, height: 1.3, color: hintColor),
-        ),
-        const SizedBox(height: 8),
-        TextFormField(
-          controller: _codeController,
-          style: TextStyle(color: textColor, fontSize: 16, height: 1.3),
-          decoration: InputDecoration(
-            hintText:
-                S.of(context)?.commonEnterVerificationCode ??
-                'Enter verification code',
-            hintStyle: TextStyle(color: hintColor),
-            filled: true,
-            fillColor: inputBgColor,
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(8),
-              borderSide: BorderSide.none,
-            ),
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 16,
-              vertical: 14,
-            ),
-            prefixIcon: Icon(Icons.verified_outlined, color: hintColor),
-          ),
-          keyboardType: TextInputType.text,
-          autocorrect: false,
-          enableSuggestions: false,
-          textInputAction: TextInputAction.done,
-          onFieldSubmitted: (_) => _confirmChange(),
-        ),
-      ],
+  Widget _buildNewEmailField() {
+    final l10n = S.of(context);
+    return SettingsTextField(
+      label: l10n?.settingsNewEmailAddress ?? 'New Email Address',
+      hint: l10n?.settingsEnterNewEmail ?? 'Enter new email address',
+      icon: Icons.email_outlined,
+      controller: _emailController,
+      keyboardType: TextInputType.emailAddress,
+      textInputAction: TextInputAction.done,
+      validator: _validateEmail,
     );
   }
 
-  Widget _buildSendCodeButton(bool isDark, bool isLoading) {
-    return SizedBox(
-      height: 48,
-      child: ElevatedButton(
-        onPressed: isLoading ? null : _requestCode,
-        style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.primaryFillOf(context),
-          disabledBackgroundColor: AppColors.primaryOf(context)
-              .withValues(alpha: 0.5),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-          elevation: 0,
-        ),
-        child: isLoading
-            ? const SizedBox(
-                width: 20,
-                height: 20,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                ),
-              )
-            : Text(
-                S.of(context)?.settingsSendVerificationEmail ??
-                    'Send verification email',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 17,
-                  height: 1.3,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.white,
-                ),
-              ),
-      ),
+  Widget _buildCodeField() {
+    final l10n = S.of(context);
+    return SettingsTextField(
+      label: l10n?.settingsVerificationCode ?? 'Verification Code',
+      helper:
+          '${l10n?.settingsCodeSentTo ?? 'Verification code sent to'} ${_emailController.text}',
+      hint: l10n?.commonEnterVerificationCode ?? 'Enter verification code',
+      icon: Icons.verified_outlined,
+      controller: _codeController,
+      keyboardType: TextInputType.text,
+      plainInput: true,
+      textInputAction: TextInputAction.done,
+      onFieldSubmitted: (_) => _confirmChange(),
     );
   }
 
-  Widget _buildResendButton(bool isDark, bool isLoading) {
+  Widget _buildResendButton(bool isLoading) {
     final canResend = _countdown == 0 && !isLoading;
-    final textColor = AppColors.textSecondaryOf(isDark);
+    final textColor = context.textSecondary;
 
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
@@ -541,9 +338,7 @@ class _ChangeEmailPageState extends State<ChangeEmailPage> {
             child: Text(
               S.of(context)?.settingsDidNotReceiveCode ??
                   "Didn't receive the code?",
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 14, height: 1.3, color: textColor),
+              style: AppTextStyles.bodyMedium.copyWith(color: textColor),
             ),
           ),
         Flexible(
@@ -553,11 +348,7 @@ class _ChangeEmailPageState extends State<ChangeEmailPage> {
               _countdown > 0
                   ? '${S.of(context)?.settingsResend ?? 'Resend'} (${_countdown}s)'
                   : S.of(context)?.settingsResend ?? 'Resend',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 14,
-                height: 1.3,
+              style: AppTextStyles.bodyMedium.copyWith(
                 // primaryOnTintOf: brand text at 4.5:1 on the page background.
                 color: canResend
                     ? AppColors.primaryOnTintOf(context)
@@ -567,67 +358,6 @@ class _ChangeEmailPageState extends State<ChangeEmailPage> {
           ),
         ),
       ],
-    );
-  }
-
-  Widget _buildConfirmButton(bool isDark, bool isLoading) {
-    return SizedBox(
-      height: 48,
-      child: ElevatedButton(
-        onPressed: isLoading ? null : _confirmChange,
-        style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.primaryFillOf(context),
-          disabledBackgroundColor: AppColors.primaryOf(context)
-              .withValues(alpha: 0.5),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-          elevation: 0,
-        ),
-        child: isLoading
-            ? const SizedBox(
-                width: 20,
-                height: 20,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                ),
-              )
-            : Text(
-                S.of(context)?.commonConfirm ?? 'Confirm',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 17,
-                  height: 1.3,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.white,
-                ),
-              ),
-      ),
-    );
-  }
-
-  Widget _buildSecurityNote(bool isDark) {
-    // textTertiary is decorative only (about 1.7:1); this note is content.
-    final textColor = context.textSupporting;
-
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: AppColors.warning.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.security, color: AppColors.warning, size: 20),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              S.of(context)?.settingsEmailSecurityNote ?? 'Your email is used for password recovery. Please keep it secure.',
-              style: TextStyle(fontSize: 12, height: 1.4, color: textColor),
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

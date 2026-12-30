@@ -3,16 +3,15 @@ import 'package:flutter/material.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/di/injection.dart';
 import '../../../core/extensions/context_extension.dart';
-import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/chat_card_decoration.dart';
-import '../../widgets/common/me_style_widgets.dart';
-import '../../widgets/common/n42_app_bar.dart';
 import 'services/game_score_service.dart';
 import 'game_2048/game_2048_page.dart';
 import 'minesweeper/minesweeper_page.dart';
 import 'block_drop/block_drop_page.dart';
 import 'match3/match3_page.dart';
 import '../../../core/theme/app_dimensions.dart';
+import '../../../core/theme/app_text_styles.dart';
+import '../../../core/theme/chat_card_decoration.dart';
+import '../../widgets/common/n42_app_bar.dart';
 
 class GameCenterPage extends StatefulWidget {
   const GameCenterPage({super.key});
@@ -52,6 +51,7 @@ class _GameCenterPageState extends State<GameCenterPage> {
         name: l10n?.game2048 ?? '2048',
         desc: l10n?.game2048Desc ?? 'Merge tiles to reach 2048',
         icon: Icons.grid_4x4,
+        color: const Color(0xFFEDC22E),
         page: const Game2048Page(),
       ),
       _GameInfo(
@@ -59,6 +59,7 @@ class _GameCenterPageState extends State<GameCenterPage> {
         name: l10n?.gameMinesweeper ?? 'Minesweeper',
         desc: l10n?.gameMinesweeperDesc ?? 'Find all safe cells',
         icon: Icons.flag,
+        color: const Color(0xFF4CAF50),
         page: const MinesweeperPage(),
       ),
       _GameInfo(
@@ -66,6 +67,7 @@ class _GameCenterPageState extends State<GameCenterPage> {
         name: l10n?.gameBlockDrop ?? 'Block Drop',
         desc: l10n?.gameBlockDropDesc ?? 'Drop and clear lines',
         icon: Icons.view_comfy,
+        color: const Color(0xFF2196F3),
         page: const BlockDropPage(),
       ),
       _GameInfo(
@@ -73,6 +75,7 @@ class _GameCenterPageState extends State<GameCenterPage> {
         name: l10n?.gameMatch3 ?? 'Match 3',
         desc: l10n?.gameMatch3Desc ?? 'Match 3 or more gems',
         icon: Icons.auto_awesome,
+        color: const Color(0xFFE91E63),
         page: const Match3Page(),
       ),
     ];
@@ -80,37 +83,29 @@ class _GameCenterPageState extends State<GameCenterPage> {
     return Scaffold(
       backgroundColor: context.pageBackground,
       appBar: N42AppBar(title: l10n?.gameCenter ?? 'Games'),
-      body: Padding(
-        padding: mePagePadding,
-        child: GridView.builder(
-          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 2,
-            crossAxisSpacing: 12,
-            mainAxisSpacing: 12,
-            childAspectRatio: _cardAspectRatio(context),
-          ),
-          itemCount: games.length,
-          itemBuilder: (context, index) {
-            final game = games[index];
-            final high = _highScores[game.id];
-
-            return _buildGameCard(context, game, high, l10n);
-          },
+      body: GridView.builder(
+        padding: const EdgeInsets.all(AppDimensions.spacing),
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 2,
+          crossAxisSpacing: 12,
+          mainAxisSpacing: 12,
+          mainAxisExtent: _cardHeight(context),
         ),
+        itemCount: games.length,
+        itemBuilder: (context, index) {
+          final game = games[index];
+          final high = _highScores[game.id];
+
+          return _buildGameCard(context, game, high, l10n);
+        },
       ),
     );
   }
 
-  /// 0.85 by default; taller cards when narrow screens or large text would
-  /// clip the icon + name + two-line description + best score column.
-  double _cardAspectRatio(BuildContext context) {
-    final width = MediaQuery.sizeOf(context).width;
-    final cardWidth = (width - AppDimensions.spacing * 2 - 12) / 2;
-    // 56 icon + 22 gaps + 32 padding + 8 slack; ~61pt of text at 100%.
-    final needed = 118 + MediaQuery.textScalerOf(context).scale(61);
-    final ratio = cardWidth / needed;
-    return ratio < 0.85 ? ratio : 0.85;
-  }
+  /// Fixed chrome (padding, icon, gaps) plus the scaled lines: a name, a
+  /// two-line description and the best score.
+  double _cardHeight(BuildContext context) =>
+      120 + MediaQuery.textScalerOf(context).scale(88);
 
   Widget _buildGameCard(
     BuildContext context,
@@ -118,13 +113,13 @@ class _GameCenterPageState extends State<GameCenterPage> {
     int? highScore,
     S? l10n,
   ) {
-    return Container(
+    final radius = BorderRadius.circular(AppDimensions.cardRadius);
+    return DecoratedBox(
       decoration: chatCardDecoration(context),
-      clipBehavior: Clip.antiAlias,
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          borderRadius: BorderRadius.circular(AppDimensions.cardRadius),
+          borderRadius: radius,
           onTap: () async {
             await Navigator.push(
               context,
@@ -137,13 +132,21 @@ class _GameCenterPageState extends State<GameCenterPage> {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                meIconBox(context, game.icon),
+                Container(
+                  width: 56,
+                  height: 56,
+                  decoration: BoxDecoration(
+                    color: game.color.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(AppDimensions.radiusL),
+                  ),
+                  child: Icon(game.icon, size: 32, color: game.color),
+                ),
                 const SizedBox(height: AppDimensions.spacingM),
                 Text(
                   game.name,
-                  style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w600,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTextStyles.headlineSmall.copyWith(
                     color: context.textPrimary,
                   ),
                 ),
@@ -151,7 +154,9 @@ class _GameCenterPageState extends State<GameCenterPage> {
                 Text(
                   game.desc,
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 11, color: context.textSecondary),
+                  style: AppTextStyles.bodySmall.copyWith(
+                    color: context.textSecondary,
+                  ),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -159,9 +164,10 @@ class _GameCenterPageState extends State<GameCenterPage> {
                   const SizedBox(height: 6),
                   Text(
                     '${l10n?.gameHighScore ?? 'Best'}: $highScore',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: AppColors.primaryOnTintOf(context),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTextStyles.bodySmall.copyWith(
+                      color: context.textPrimary,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -180,6 +186,7 @@ class _GameInfo {
   final String name;
   final String desc;
   final IconData icon;
+  final Color color;
   final Widget page;
 
   const _GameInfo({
@@ -187,6 +194,7 @@ class _GameInfo {
     required this.name,
     required this.desc,
     required this.icon,
+    required this.color,
     required this.page,
   });
 }

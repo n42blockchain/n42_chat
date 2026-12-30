@@ -15,7 +15,7 @@ import '../../../core/extensions/context_extension.dart';
 import '../../../core/services/biometric_service.dart';
 import '../../../core/services/totp_2fa_store.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/app_icons.dart';
+import '../../../core/theme/app_text_styles.dart';
 import '../../../core/theme/chat_contrast.dart';
 import '../../../core/utils/matrix_deletion_uia_coordinator.dart';
 import '../../../data/datasources/local/secure_storage_datasource.dart';
@@ -33,6 +33,7 @@ import '../../widgets/common/common_widgets.dart';
 import '../../widgets/common/me_style_widgets.dart';
 import '../../widgets/settings/recovery_key_display_dialog.dart';
 import '../../widgets/settings/recovery_key_import_dialog.dart';
+import '../../widgets/settings/settings_hub_widgets.dart';
 import '../../blocs/auth/auth_bloc.dart';
 import '../../blocs/auth/auth_event.dart';
 import '../../../../l10n/app_localizations.dart';
@@ -74,8 +75,12 @@ class _SecuritySettingsPageState extends State<SecuritySettingsPage>
     with WidgetsBindingObserver {
   bool _isLoading = false;
   KeyBackupInfo? _backupInfo;
-  List<DeviceInfo> _devices = [];
+
+  /// Null until the device list has loaded; an unknown list must not read as
+  /// "no other devices".
+  List<DeviceInfo>? _devices;
   int _dataLoadVersion = 0;
+  Future<bool> _totpEnabled = Totp2faStore().isEnabled();
 
   MatrixAuthDataSource get _authDataSource =>
       widget.authDataSource ?? MatrixAuthDataSource();
@@ -276,117 +281,63 @@ class _SecuritySettingsPageState extends State<SecuritySettingsPage>
         showBackButton: true,
         onBackPressed: () => Navigator.pop(context),
       ),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : ListView(
+      body: _isLoading && _devices == null
+          ? const SettingsSkeleton(groups: [1, 2, 5])
+          : Stack(
               children: [
-                const SizedBox(height: 16),
-
-                // 加密状态
-                _buildEncryptionStatus(),
-
-                const SizedBox(height: 16),
-
-                // 生物识别登录
-                _buildBiometricSection(),
-                const SizedBox(height: 16),
-
-                // Passkey 管理
-                if (_isPasskeySupported) ...[
-                  _buildPasskeySection(),
-                  const SizedBox(height: 16),
-                ],
-
-                // 二步验证（TOTP 认证器）
-                _buildTotp2faSection(),
-
-                const SizedBox(height: 16),
-
-                // 密钥备份
-                _buildKeyBackupSection(),
-
-                const SizedBox(height: 16),
-
-                // 设备管理
-                _buildDevicesSection(),
-
-                const SizedBox(height: 16),
-
-                // 高级选项
-                _buildAdvancedSection(),
+                // Later operations keep the page (and its scroll position)
+                // visible but block input, as the former full-page spinner did.
+                AbsorbPointer(
+                  absorbing: _isLoading,
+                  child: ListView(
+                    padding: settingsPagePadding(context),
+                    children: [
+                      _buildEncryptionStatus(),
+                      _buildSignInSection(),
+                      if (_isPasskeySupported) _buildPasskeySection(),
+                      _buildKeyBackupSection(),
+                      _buildDevicesSection(),
+                      _buildAdvancedSection(),
+                    ],
+                  ),
+                ),
+                if (_isLoading)
+                  const Positioned(
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    child: LinearProgressIndicator(minHeight: 2),
+                  ),
               ],
             ),
     );
   }
 
-  Widget _buildBiometricSection() {
-    final biometricIcon = _biometricTypeDescription?.contains('Face') == true
-        ? Icons.face
-        : Icons.fingerprint;
-
-    return meGroupCard(
-      context,
+  Widget _buildSignInSection() {
+    final l10n = S.of(context);
+    return SettingsGroup(
+      title: l10n?.settingsVerifyIdentity ?? 'Verify identity',
       children: [
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-              child: Text(
-                S.of(context)?.settingsBiometricLogin ?? 'Biometric Login',
-                style: TextStyle(
-                  fontSize: 13,
-                  height: 1.3,
-                  color: context.textSecondary,
-                ),
-              ),
-            ),
-            ListTile(
-              leading: Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: AppColors.success.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Icon(biometricIcon, color: AppColors.success),
-              ),
-              title: Text(
-                _biometricTypeDescription ??
-                    S.of(context)?.settingsBiometricLogin ??
-                    'Biometric',
-                style: TextStyle(color: context.textPrimary),
-              ),
-              subtitle: Text(
-                !_isBiometricAvailable
-                    ? (S.of(context)?.settingsBiometricUnavailable ??
-                          'Biometric authentication is unavailable. Check device settings.')
-                    : _isBiometricEnabled
-                    ? (S.of(context)?.settingsBiometricEnabled ??
-                          'Enabled - Use biometric to login')
-                    : (S.of(context)?.settingsBiometricDisabled ??
-                          'Disabled - Tap to enable'),
-                style: TextStyle(color: context.textSecondary),
-              ),
-              trailing: Switch(
-                value: _isBiometricEnabled,
-                onChanged:
-                    (!_biometricBusy &&
-                        (_isBiometricAvailable || _isBiometricEnabled))
-                    ? _onBiometricToggle
-                    : null,
-                activeTrackColor: AppColors.primaryOf(context)
-                    .withValues(alpha: 0.5),
-                activeThumbColor: AppColors.primaryOf(context),
-              ),
-              onTap:
-                  (!_biometricBusy &&
-                      (_isBiometricAvailable || _isBiometricEnabled))
-                  ? () => _onBiometricToggle(!_isBiometricEnabled)
-                  : null,
-            ),
-          ],
+        SettingsSwitchRow(
+          icon: _biometricTypeDescription?.contains('Face') == true
+              ? Icons.face
+              : Icons.fingerprint,
+          title: l10n?.settingsBiometricLogin ?? 'Biometric Login',
+          subtitle: !_isBiometricAvailable
+              ? (l10n?.settingsBiometricUnavailable ??
+                    'Biometric authentication is unavailable. Check device settings.')
+              : _isBiometricEnabled
+              ? (l10n?.settingsBiometricEnabled ??
+                    'Enabled - Use biometric to login')
+              : (l10n?.settingsBiometricDisabled ?? 'Disabled - Tap to enable'),
+          value: _isBiometricEnabled,
+          onChanged:
+              (!_biometricBusy &&
+                  (_isBiometricAvailable || _isBiometricEnabled))
+              ? _onBiometricToggle
+              : null,
         ),
+        _buildTotp2faRow(),
       ],
     );
   }
@@ -394,98 +345,38 @@ class _SecuritySettingsPageState extends State<SecuritySettingsPage>
   Widget _buildPasskeySection() {
     final l10n = S.of(context);
 
-    return meGroupCard(
-      context,
+    return SettingsGroup(
+      title: l10n?.authPasskeyLabel ?? 'Passkey',
       children: [
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-              child: Text(
-                l10n?.authPasskeyLabel ?? 'Passkey',
-                style: TextStyle(
-                  fontSize: 13,
-                  height: 1.3,
-                  color: context.textSecondary,
+        if (_registeredPasskeys.isEmpty)
+          SettingsRow(
+            icon: Icons.key,
+            title: l10n?.authPasskeyNoRegistered ?? 'No passkeys registered',
+            subtitle: l10n?.authPasskeyRegisterHint ?? 'Register a passkey for this account. Standalone passkey sign-in will be enabled later.',
+            trailing: const SizedBox.shrink(),
+          )
+        else
+          for (final passkey in _registeredPasskeys)
+            SettingsRow(
+              icon: Icons.key,
+              title: passkey.displayName ?? 'Passkey',
+              subtitle: passkey.credentialId.length > 20
+                  ? '${passkey.credentialId.substring(0, 20)}...'
+                  : passkey.credentialId,
+              trailing: IconButton(
+                tooltip: l10n?.commonDelete ?? 'Delete',
+                icon: Icon(
+                  Icons.delete_outline,
+                  color: _destructiveText,
+                  size: 20,
                 ),
+                onPressed: _passkeyBusy ? null : () => _deletePasskey(passkey),
               ),
             ),
-            // Registered passkeys
-            if (_registeredPasskeys.isEmpty)
-              ListTile(
-                leading: Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: AppColors.primaryOf(context).withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Icon(Icons.key, color: AppColors.primaryOf(context)),
-                ),
-                title: Text(
-                  l10n?.authPasskeyNoRegistered ?? 'No passkeys registered',
-                  style: TextStyle(color: context.textPrimary),
-                ),
-                subtitle: Text(
-                  l10n?.authPasskeyRegisterHint ?? 'Register a passkey for this account. Standalone passkey sign-in will be enabled later.',
-                  style: TextStyle(color: context.textSecondary),
-                ),
-              )
-            else
-              ..._registeredPasskeys.map(
-                (passkey) => ListTile(
-                  leading: Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: AppColors.success.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: const Icon(Icons.key, color: AppColors.success),
-                  ),
-                  title: Text(
-                    passkey.displayName ?? 'Passkey',
-                    style: TextStyle(color: context.textPrimary),
-                  ),
-                  subtitle: Text(
-                    passkey.credentialId.length > 20
-                        ? '${passkey.credentialId.substring(0, 20)}...'
-                        : passkey.credentialId,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: context.textSecondary,
-                    ),
-                  ),
-                  trailing: IconButton(
-                    tooltip: S.of(context)?.commonDelete ?? 'Delete',
-                    icon: const Icon(
-                      Icons.delete_outline,
-                      color: AppColors.error,
-                      size: 20,
-                    ),
-                    onPressed: _passkeyBusy
-                        ? null
-                        : () => _deletePasskey(passkey),
-                  ),
-                ),
-              ),
-            // Register button
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-              child: OutlinedButton.icon(
-                onPressed: _passkeyBusy ? null : _registerPasskey,
-                icon: const Icon(Icons.add, size: 18),
-                label: Text(l10n?.authPasskeyRegister ?? 'Register Passkey'),
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size(double.infinity, 44),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                ),
-              ),
-            ),
-          ],
+        SettingsRow(
+          icon: Icons.add,
+          title: l10n?.authPasskeyRegister ?? 'Register Passkey',
+          onTap: _passkeyBusy ? null : _registerPasskey,
         ),
       ],
     );
@@ -777,212 +668,144 @@ class _SecuritySettingsPageState extends State<SecuritySettingsPage>
 
   Widget _buildEncryptionStatus() {
     final status = widget.e2eeManager.status;
-    final statusText = _getStatusText(status);
     final statusColor = _getStatusColor(status);
 
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: context.surfaceColor,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              color: statusColor.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(24),
-            ),
-            child: Icon(Icons.lock, color: statusColor, size: 24),
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  S.of(context)?.commonEndToEndEncryption ??
-                      'End-to-End Encryption',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 16,
-                    height: 1.3,
-                    fontWeight: FontWeight.w600,
-                    color: context.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  statusText,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 13,
-                    height: 1.3,
-                    color: _textOnSurface(statusColor),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Container(
-            width: 10,
-            height: 10,
-            decoration: BoxDecoration(
-              color: statusColor,
-              shape: BoxShape.circle,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildTotp2faSection() {
-    return meGroupCard(
-      context,
+    return SettingsGroup(
       children: [
-        FutureBuilder<bool>(
-          future: Totp2faStore().isEnabled(),
-          builder: (context, snapshot) {
-            final enabled = snapshot.data ?? false;
-            return ListTile(
-              leading: meIconBox(context, Icons.shield_outlined),
-              title: Text(
-                S.of(context)?.ui3TwoFactorAuth ?? 'Two-factor authentication',
-                style: TextStyle(fontSize: 16, color: context.textPrimary),
+        SettingsRow(
+          leading: meIconBox(
+            context,
+            status == E2EEStatus.ready ? Icons.lock : Icons.lock_open,
+            color: statusColor,
+          ),
+          title:
+              S.of(context)?.commonEndToEndEncryption ??
+              'End-to-End Encryption',
+          trailing: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: MediaQuery.sizeOf(context).width * 0.32,
+            ),
+            child: Text(
+              _getStatusText(status),
+              textAlign: TextAlign.end,
+              style: AppTextStyles.bodyMedium.copyWith(
+                fontWeight: FontWeight.w600,
+                color: _textOnSurface(statusColor),
               ),
-              subtitle: Text(
-                enabled
-                    ? (S.of(context)?.ui3TwoFactorOnSubtitle ??
-                          'On — authenticator app code required')
-                    : (S.of(context)?.ui3TwoFactorOffSubtitle ??
-                          'Off — protect with an authenticator app (TOTP)'),
-                style: TextStyle(fontSize: 13, color: context.textSecondary),
-              ),
-              trailing: Icon(AppIcons.chevron, color: context.textSecondary),
-              onTap: () async {
-                await Navigator.push(
-                  context,
-                  MaterialPageRoute<void>(
-                    builder: (_) => const Totp2faSetupPage(),
-                  ),
-                );
-                if (mounted) setState(() {});
-              },
-            );
-          },
+            ),
+          ),
         ),
       ],
     );
   }
 
+  Widget _buildTotp2faRow() {
+    final l10n = S.of(context);
+    return FutureBuilder<bool>(
+      future: _totpEnabled,
+      builder: (context, snapshot) => SettingsRow(
+        icon: Icons.shield_outlined,
+        title: l10n?.ui3TwoFactorAuth ?? 'Two-factor authentication',
+        // Never report "off" before the stored state is known.
+        subtitle: switch (snapshot.data) {
+          _ when snapshot.hasError =>
+            l10n?.commonLoadFailed ?? 'Failed to load',
+          null => l10n?.commonLoading ?? 'Loading...',
+          true =>
+            l10n?.ui3TwoFactorOnSubtitle ??
+                'On — authenticator app code required',
+          false =>
+            l10n?.ui3TwoFactorOffSubtitle ??
+                'Off — protect with an authenticator app (TOTP)',
+        },
+        onTap: () async {
+          await Navigator.push(
+            context,
+            MaterialPageRoute<void>(builder: (_) => const Totp2faSetupPage()),
+          );
+          if (mounted) {
+            setState(() => _totpEnabled = Totp2faStore().isEnabled());
+          }
+        },
+      ),
+    );
+  }
+
   Widget _buildKeyBackupSection() {
-    return meGroupCard(
-      context,
+    final l10n = S.of(context);
+    final backupInfo = _backupInfo;
+    return SettingsGroup(
+      title: l10n?.settingsKeyBackup ?? 'Key Backup',
       children: [
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-              child: Text(
-                S.of(context)?.settingsKeyBackup ?? 'Key Backup',
-                style: TextStyle(
-                  fontSize: 13,
-                  height: 1.3,
-                  color: context.textSecondary,
-                ),
-              ),
-            ),
-            _buildListItem(
-              icon: Icons.cloud_upload,
-              title:
-                  S.of(context)?.settingsBackupEncryptionKeys ??
-                  'Backup Encryption Keys',
-              subtitle: _backupInfo != null
-                  ? S.of(context)?.settingsKeysBackedUp(_backupInfo!.count) ??
-                        '${_backupInfo!.count} keys backed up'
-                  : S.of(context)?.settingsBackupNotSet ?? 'Backup not set',
-              onTap: _showBackupDialog,
-            ),
-            _buildDivider(),
-            _buildListItem(
-              icon: Icons.cloud_download,
-              title: S.of(context)?.settingsRestoreKeys ?? 'Restore Keys',
-              subtitle:
-                  S.of(context)?.settingsRestoreKeysFromBackup ??
-                  'Restore encryption keys from backup',
-              onTap: _showRestoreDialog,
-            ),
-            _buildDivider(),
-            _buildListItem(
-              icon: Icons.key,
-              title: S.of(context)?.settingsExportKeys ?? 'Export Keys',
-              subtitle:
-                  S.of(context)?.settingsExportKeysToFile ??
-                  'Export keys to file',
-              onTap: _showExportDialog,
-            ),
-            _buildDivider(),
-            _buildListItem(
-              icon: Icons.vpn_key,
-              title: S.of(context)?.ui3ShowRecoveryKey ?? 'Show Recovery Key',
-              subtitle:
-                  S.of(context)?.ui3ShowRecoveryKeyDesc ??
-                  'Display your recovery key for backup',
-              onTap: _showRecoveryKey,
-            ),
-            _buildDivider(),
-            _buildListItem(
-              icon: Icons.upload_file,
-              title:
-                  S.of(context)?.ui3ImportRecoveryKey ?? 'Import Recovery Key',
-              subtitle:
-                  S.of(context)?.ui3ImportRecoveryKeyHint ??
-                  'Restore messages using a recovery key',
-              onTap: _importRecoveryKey,
-            ),
-          ],
+        SettingsRow(
+          icon: Icons.cloud_upload_outlined,
+          title: l10n?.settingsBackupEncryptionKeys ?? 'Backup Encryption Keys',
+          subtitle: backupInfo != null
+              ? l10n?.settingsKeysBackedUp(backupInfo.count) ??
+                    '${backupInfo.count} keys backed up'
+              : l10n?.settingsBackupNotSet ?? 'Backup not set',
+          onTap: _showBackupDialog,
+        ),
+        SettingsRow(
+          icon: Icons.cloud_download_outlined,
+          title: l10n?.settingsRestoreKeys ?? 'Restore Keys',
+          subtitle:
+              l10n?.settingsRestoreKeysFromBackup ??
+              'Restore encryption keys from backup',
+          onTap: _showRestoreDialog,
+        ),
+        SettingsRow(
+          icon: Icons.ios_share,
+          title: l10n?.settingsExportKeys ?? 'Export Keys',
+          subtitle: l10n?.settingsExportKeysToFile ?? 'Export keys to file',
+          onTap: _showExportDialog,
+        ),
+        SettingsRow(
+          icon: Icons.vpn_key_outlined,
+          title: l10n?.ui3ShowRecoveryKey ?? 'Show Recovery Key',
+          subtitle:
+              l10n?.ui3ShowRecoveryKeyDesc ??
+              'Display your recovery key for backup',
+          onTap: _showRecoveryKey,
+        ),
+        SettingsRow(
+          icon: Icons.upload_file_outlined,
+          title: l10n?.ui3ImportRecoveryKey ?? 'Import Recovery Key',
+          subtitle:
+              l10n?.ui3ImportRecoveryKeyHint ??
+              'Restore messages using a recovery key',
+          onTap: _importRecoveryKey,
         ),
       ],
     );
   }
 
   Widget _buildDevicesSection() {
-    return meGroupCard(
-      context,
+    final l10n = S.of(context);
+    final devices = _devices;
+    return SettingsGroup(
+      title: l10n?.settingsLoggedInDevices ?? 'Logged In Devices',
       children: [
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-              child: Text(
-                S.of(context)?.settingsLoggedInDevices ?? 'Logged In Devices',
-                style: TextStyle(
-                  fontSize: 13,
-                  height: 1.3,
-                  color: context.textSecondary,
-                ),
-              ),
+        if (devices == null)
+          SettingsRow(
+            icon: Icons.cloud_off_outlined,
+            title: l10n?.commonLoadFailed ?? 'Failed to load',
+            subtitle:
+                l10n?.ui3CheckNetworkRetry ??
+                'Please check your network and try again',
+            trailing: TextButton(
+              onPressed: _loadData,
+              child: Text(l10n?.commonRetry ?? 'Retry'),
             ),
-            if (_devices.isEmpty)
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: Text(
-                  S.of(context)?.settingsNoOtherDevices ?? 'No other devices',
-                  style: TextStyle(color: context.textSecondary),
-                ),
-              )
-            else
-              ..._devices.map((device) => _buildDeviceItem(device)),
-          ],
-        ),
+          )
+        else if (devices.isEmpty)
+          SettingsRow(
+            icon: Icons.devices_outlined,
+            title: l10n?.settingsNoOtherDevices ?? 'No other devices',
+            trailing: const SizedBox.shrink(),
+          )
+        else
+          ...devices.map(_buildDeviceItem),
       ],
     );
   }
@@ -1004,57 +827,20 @@ class _SecuritySettingsPageState extends State<SecuritySettingsPage>
       subtitleParts.add(lastSeenText);
     }
 
-    return ListTile(
-      leading: Container(
-        width: 40,
-        height: 40,
-        decoration: BoxDecoration(
-          color: device.isCurrentDevice
-              ? AppColors.primaryOf(context).withValues(alpha: 0.1)
-              : device.isVerified
-              ? AppColors.success.withValues(alpha: 0.1)
-              : AppColors.warning.withValues(alpha: 0.1),
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Icon(
-          device.isCurrentDevice ? Icons.smartphone : Icons.phone_android,
-          color: device.isCurrentDevice
-              ? AppColors.primaryOf(context)
-              : device.isVerified
-              ? AppColors.success
-              : AppColors.warning,
-        ),
-      ),
-      title: Text(
-        device.deviceName,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(
-          height: 1.3,
-          color: context.textPrimary,
-          fontWeight: device.isCurrentDevice
-              ? FontWeight.w600
-              : FontWeight.normal,
-        ),
-      ),
-      subtitle: Text(
-        subtitleParts.join(' · '),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(
-          fontSize: 12,
-          height: 1.3,
-          color: device.isCurrentDevice
-              ? AppColors.primaryOnTintOf(context)
-              : _textOnSurface(
-                  device.isVerified ? AppColors.success : AppColors.warning,
-                ),
-        ),
-      ),
-      trailing: Icon(AppIcons.chevron, color: context.textSecondary),
+    return SettingsRow(
+      leading: _buildDeviceIcon(device),
+      title: device.deviceName,
+      subtitle: subtitleParts.join(' · '),
       onTap: () => _showDeviceDetails(device),
     );
   }
+
+  /// The orange tint only repeats what the "Unverified" label says.
+  Widget _buildDeviceIcon(DeviceInfo device) => meIconBox(
+    context,
+    device.isCurrentDevice ? Icons.smartphone : Icons.devices_outlined,
+    color: device.isVerified ? null : AppColors.warning,
+  );
 
   String _formatLastSeen(DateTime lastSeen) {
     final now = DateTime.now();
@@ -1074,68 +860,47 @@ class _SecuritySettingsPageState extends State<SecuritySettingsPage>
   }
 
   Widget _buildAdvancedSection() {
-    return meGroupCard(
-      context,
+    final l10n = S.of(context);
+    return SettingsGroup(
+      title: l10n?.settingsAdvanced ?? 'Advanced',
       children: [
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-              child: Text(
-                S.of(context)?.settingsAdvanced ?? 'Advanced',
-                style: TextStyle(
-                  fontSize: 13,
-                  height: 1.3,
-                  color: context.textSecondary,
-                ),
-              ),
-            ),
-            _buildListItem(
-              icon: Icons.verified_user,
-              title: S.of(context)?.settingsCrossSigning ?? 'Cross-Signing',
-              subtitle: widget.e2eeManager.isCrossSigningEnabled
-                  ? S.of(context)?.settingsEnabled ?? 'Enabled'
-                  : S.of(context)?.settingsNotEnabled ?? 'Not enabled',
-              onTap: _setupCrossSigning,
-            ),
-            _buildDivider(),
-            _buildListItem(
-              icon: Icons.delete_forever,
-              title:
-                  S.of(context)?.settingsResetEncryption ?? 'Reset Encryption',
-              subtitle:
-                  S.of(context)?.settingsDeleteAllEncryptionKeys ??
-                  'Delete all encryption keys',
-              onTap: _showResetConfirmation,
-              isDestructive: true,
-            ),
-            _buildDivider(),
-            _buildListItem(
-              key: const ValueKey('delete_account'),
-              icon: Icons.person_remove_outlined,
-              title: S.of(context)!.settingsDeleteAccountTitle,
-              subtitle: S.of(context)!.settingsDeleteAccountSubtitle,
-              onTap: _showDeleteAccountConfirmation,
-              isDestructive: true,
-            ),
-            if (_visiblePendingDeletion.isNotEmpty ||
-                _pendingDeletionLoadFailed) ...[
-              _buildDivider(),
-              _buildListItem(
-                key: const ValueKey('pending_delete_account'),
-                icon: Icons.pending_actions_outlined,
-                title: S.of(context)!.settingsDeleteAccountPendingTitle,
-                subtitle: _pendingDeletionLoadFailed
-                    ? S.of(context)!.settingsDeleteAccountPendingReadError
-                    : S.of(context)!.settingsDeleteAccountPendingSubtitle,
-                onTap: _pendingDeletionLoadFailed
-                    ? _loadPendingDeletion
-                    : _showPendingDeletion,
-              ),
-            ],
-          ],
+        SettingsRow(
+          icon: Icons.verified_user_outlined,
+          title: l10n?.settingsCrossSigning ?? 'Cross-Signing',
+          subtitle: widget.e2eeManager.isCrossSigningEnabled
+              ? l10n?.settingsEnabled ?? 'Enabled'
+              : l10n?.settingsNotEnabled ?? 'Not enabled',
+          onTap: _setupCrossSigning,
         ),
+        SettingsRow(
+          icon: Icons.delete_forever_outlined,
+          title: l10n?.settingsResetEncryption ?? 'Reset Encryption',
+          subtitle:
+              l10n?.settingsDeleteAllEncryptionKeys ??
+              'Delete all encryption keys',
+          onTap: _showResetConfirmation,
+          destructive: true,
+        ),
+        SettingsRow(
+          key: const ValueKey('delete_account'),
+          icon: Icons.person_remove_outlined,
+          title: l10n!.settingsDeleteAccountTitle,
+          subtitle: l10n.settingsDeleteAccountSubtitle,
+          onTap: _showDeleteAccountConfirmation,
+          destructive: true,
+        ),
+        if (_visiblePendingDeletion.isNotEmpty || _pendingDeletionLoadFailed)
+          SettingsRow(
+            key: const ValueKey('pending_delete_account'),
+            icon: Icons.pending_actions_outlined,
+            title: l10n.settingsDeleteAccountPendingTitle,
+            subtitle: _pendingDeletionLoadFailed
+                ? l10n.settingsDeleteAccountPendingReadError
+                : l10n.settingsDeleteAccountPendingSubtitle,
+            onTap: _pendingDeletionLoadFailed
+                ? _loadPendingDeletion
+                : _showPendingDeletion,
+          ),
       ],
     );
   }
@@ -1531,33 +1296,6 @@ class _SecuritySettingsPageState extends State<SecuritySettingsPage>
     }
   }
 
-  Widget _buildListItem({
-    Key? key,
-    required IconData icon,
-    required String title,
-    String? subtitle,
-    required VoidCallback onTap,
-    bool isDestructive = false,
-  }) {
-    final color = isDestructive
-        ? _textOnSurface(AppColors.error)
-        : context.textPrimary;
-
-    return ListTile(
-      key: key,
-      leading: Icon(
-        icon,
-        color: isDestructive ? AppColors.error : AppColors.primaryOf(context),
-      ),
-      title: Text(title, style: TextStyle(color: color)),
-      subtitle: subtitle != null
-          ? Text(subtitle, style: TextStyle(color: context.textSecondary))
-          : null,
-      trailing: Icon(AppIcons.chevron, color: context.textSecondary),
-      onTap: onTap,
-    );
-  }
-
   /// [color] shifted (same hue) until it reads at 4.5:1 as text on the
   /// card / sheet / dialog surface. System green, orange and red measure
   /// 2.2-3.6:1 on white.
@@ -1570,13 +1308,6 @@ class _SecuritySettingsPageState extends State<SecuritySettingsPage>
 
   /// Label color for destructive dialog / sheet buttons (4.5:1).
   Color get _destructiveText => _textOnSurface(AppColors.error);
-
-  Widget _buildDivider() {
-    return Padding(
-      padding: const EdgeInsets.only(left: 56),
-      child: Divider(height: 1, color: context.dividerThin),
-    );
-  }
 
   String _getStatusText(E2EEStatus status) {
     switch (status) {
@@ -1682,7 +1413,9 @@ class _SecuritySettingsPageState extends State<SecuritySettingsPage>
           children: [
             Text(
               S.of(context)?.settingsRecoveryKeySaveWarning ?? 'Please save this recovery key in a safe place. You will need it to restore your encrypted messages on a new device.',
-              style: const TextStyle(fontSize: 14),
+              style: AppTextStyles.bodyMedium.copyWith(
+                color: context.textPrimary,
+              ),
             ),
             const SizedBox(height: 16),
             Container(
@@ -1729,10 +1462,13 @@ class _SecuritySettingsPageState extends State<SecuritySettingsPage>
             children: [
               Text(
                 S.of(context)?.settingsRestoreKeyMessage ?? 'Enter your recovery password or recovery key to restore encrypted messages.',
-                style: const TextStyle(fontSize: 14),
+                style: AppTextStyles.bodyMedium.copyWith(
+                  color: context.textPrimary,
+                ),
               ),
               const SizedBox(height: 12),
-              Row(
+              Wrap(
+                spacing: AppDimensions.spacingS,
                 children: [
                   ChatFilterChip(
                     label: S.of(context)?.settingsRecoveryKey ?? 'Recovery Key',
@@ -1740,7 +1476,6 @@ class _SecuritySettingsPageState extends State<SecuritySettingsPage>
                     onSelected: (v) =>
                         setDialogState(() => isRecoveryKey = true),
                   ),
-                  const SizedBox(width: 8),
                   ChatFilterChip(
                     label: S.of(context)?.settingsPassword ?? 'Password',
                     selected: !isRecoveryKey,
@@ -1952,11 +1687,10 @@ class _SecuritySettingsPageState extends State<SecuritySettingsPage>
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
+      showDragHandle: false,
+      // Scrolls: at large text sizes the actions do not fit a small screen.
       builder: (ctx) => SafeArea(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -1975,29 +1709,7 @@ class _SecuritySettingsPageState extends State<SecuritySettingsPage>
               const SizedBox(height: 16),
               Row(
                 children: [
-                  Container(
-                    width: 48,
-                    height: 48,
-                    decoration: BoxDecoration(
-                      color: device.isCurrentDevice
-                          ? AppColors.primaryOf(context).withValues(alpha: 0.1)
-                          : device.isVerified
-                          ? AppColors.success.withValues(alpha: 0.1)
-                          : AppColors.warning.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Icon(
-                      device.isCurrentDevice
-                          ? Icons.smartphone
-                          : Icons.phone_android,
-                      color: device.isCurrentDevice
-                          ? AppColors.primaryOf(context)
-                          : device.isVerified
-                          ? AppColors.success
-                          : AppColors.warning,
-                      size: 28,
-                    ),
-                  ),
+                  _buildDeviceIcon(device),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
@@ -2005,23 +1717,14 @@ class _SecuritySettingsPageState extends State<SecuritySettingsPage>
                       children: [
                         Text(
                           device.deviceName,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w600,
-                            height: 1.3,
+                          style: AppTextStyles.headlineMedium.copyWith(
                             color: context.textPrimary,
                           ),
                         ),
                         if (device.isCurrentDevice)
                           Text(
                             S.of(context)?.settingsThisDevice ?? 'This device',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 13,
-                              height: 1.3,
+                            style: AppTextStyles.bodySmall.copyWith(
                               fontWeight: FontWeight.w500,
                               color: AppColors.primaryOnTintOf(context),
                             ),
@@ -2053,50 +1756,32 @@ class _SecuritySettingsPageState extends State<SecuritySettingsPage>
                   device.lastSeenIp!,
                 ),
               const SizedBox(height: 20),
-              // Action buttons
-              SizedBox(
-                width: double.infinity,
-                child: OutlinedButton.icon(
+              if (!device.isVerified) ...[
+                N42Button.primary(
+                  text:
+                      S.of(context)?.settingsVerifyThisDevice ??
+                      'Verify this device',
+                  icon: Icons.verified_user,
                   onPressed: () {
                     Navigator.pop(ctx);
-                    _showRenameDeviceDialog(device);
+                    _startSasVerification(device);
                   },
-                  icon: const Icon(Icons.edit, size: 18),
-                  label: Text(
-                    S.of(context)?.settingsRenameDevice ?? 'Rename device',
-                  ),
-                  style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                  ),
                 ),
-              ),
-              if (!device.isVerified) ...[
-                const SizedBox(height: 8),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton.icon(
-                    onPressed: () {
-                      Navigator.pop(ctx);
-                      _startSasVerification(device);
-                    },
-                    icon: const Icon(Icons.verified_user, size: 18),
-                    label: Text(
-                      S.of(context)?.settingsVerifyThisDevice ??
-                          'Verify this device',
-                    ),
-                    style: ElevatedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      backgroundColor: AppColors.primaryFillOf(context),
-                      foregroundColor: Colors.white,
-                    ),
-                  ),
-                ),
+                const SizedBox(height: AppDimensions.spacingS),
               ],
+              N42Button.secondary(
+                text: S.of(context)?.settingsRenameDevice ?? 'Rename device',
+                icon: Icons.edit,
+                onPressed: () {
+                  Navigator.pop(ctx);
+                  _showRenameDeviceDialog(device);
+                },
+              ),
               if (!device.isCurrentDevice) ...[
-                const SizedBox(height: 8),
+                const SizedBox(height: AppDimensions.spacingS),
                 SizedBox(
                   width: double.infinity,
-                  child: OutlinedButton.icon(
+                  child: TextButton.icon(
                     onPressed: () {
                       Navigator.pop(ctx);
                       _showRemoteLogoutConfirmation(device);
@@ -2105,10 +1790,9 @@ class _SecuritySettingsPageState extends State<SecuritySettingsPage>
                     label: Text(
                       S.of(context)?.settingsRemoteLogout ?? 'Remote logout',
                     ),
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 12),
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size.fromHeight(44),
                       foregroundColor: _destructiveText,
-                      side: const BorderSide(color: AppColors.error),
                     ),
                   ),
                 ),
@@ -2122,25 +1806,26 @@ class _SecuritySettingsPageState extends State<SecuritySettingsPage>
 
   Widget _buildDeviceDetailRow(String label, String value) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.symmetric(vertical: AppDimensions.spacingXS),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(
-            width: 100,
+          Expanded(
+            flex: 2,
             child: Text(
               label,
-              style: TextStyle(
-                fontSize: 13,
-                height: 1.3,
+              style: AppTextStyles.bodyMedium.copyWith(
                 color: context.textSecondary,
               ),
             ),
           ),
           Expanded(
+            flex: 3,
             child: Text(
               value,
-              style: TextStyle(fontSize: 13, color: context.textPrimary),
+              style: AppTextStyles.bodyMedium.copyWith(
+                color: context.textPrimary,
+              ),
             ),
           ),
         ],

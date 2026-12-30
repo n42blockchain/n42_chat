@@ -5,7 +5,10 @@ import 'package:flutter/material.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/di/injection.dart';
 import '../../../core/extensions/context_extension.dart';
-import '../../../core/theme/chat_contrast.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_dimensions.dart';
+import '../../../core/theme/app_text_styles.dart';
+import '../../../core/theme/chat_card_decoration.dart';
 import '../../../domain/entities/sticker_pack_entity.dart';
 import '../../../domain/entities/sticker_pack_subscription.dart';
 import '../../../domain/repositories/auth_repository.dart';
@@ -254,6 +257,44 @@ class _StickerImportPageState extends State<StickerImportPage> {
     }
   }
 
+  Widget _buildPackDetails(BuildContext context, StickerPack pack) {
+    final l10n = S.of(context);
+    final secondary = AppTextStyles.bodySmall.copyWith(
+      color: context.textSecondary,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          pack.name,
+          style: AppTextStyles.headlineMedium.copyWith(
+            color: context.textPrimary,
+          ),
+        ),
+        if (pack.author != null) Text(pack.author!, style: secondary),
+        Text(
+          '${l10n?.stickerPackImages ?? 'Images'}: ${MaterialLocalizations.of(context).formatDecimal(pack.stickerCount)}',
+          style: secondary,
+        ),
+        const SizedBox(height: AppDimensions.spacingM),
+        Text(l10n?.stickerPackSourceRoom ?? 'Source chat', style: secondary),
+        if (pack.origin!.roomName?.isNotEmpty == true)
+          Text(
+            pack.origin!.roomName!,
+            style: AppTextStyles.bodyMedium.copyWith(
+              color: context.textPrimary,
+            ),
+          ),
+        SelectableText(
+          pack.origin!.roomId,
+          key: const ValueKey('sticker_import_origin'),
+          textDirection: TextDirection.ltr,
+          style: secondary,
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = S.of(context);
@@ -277,6 +318,9 @@ class _StickerImportPageState extends State<StickerImportPage> {
       child: Scaffold(
         backgroundColor: context.pageBackground,
         appBar: AppBar(
+          backgroundColor: context.navBarColor,
+          elevation: 0,
+          scrolledUnderElevation: 0,
           title: Text(
             l10n?.stickerImportTitle ?? 'Import sticker pack',
             maxLines: 1,
@@ -316,6 +360,16 @@ class _StickerImportPageState extends State<StickerImportPage> {
                     const SizedBox(height: 12),
                     FilledButton.icon(
                       key: const ValueKey('sticker_import_preview'),
+                      // Adding is the main step once a pack is shown.
+                      style: pack == null
+                          ? null
+                          : FilledButton.styleFrom(
+                              backgroundColor: AppColors.primaryOf(context)
+                                  .withValues(alpha: 0.1),
+                              foregroundColor: AppColors.primaryOnTintOf(
+                                context,
+                              ),
+                            ),
                       onPressed:
                           _current &&
                               !_previewing &&
@@ -333,42 +387,29 @@ class _StickerImportPageState extends State<StickerImportPage> {
                       label: Text(l10n?.stickerImportPreview ?? 'Preview'),
                     ),
                     const SizedBox(height: 12),
-                    Text(notice, key: const ValueKey('sticker_import_notice')),
+                    Text(
+                      notice,
+                      key: const ValueKey('sticker_import_notice'),
+                      style: AppTextStyles.bodySmall.copyWith(
+                        color: context.textSecondary,
+                      ),
+                    ),
                     if (failure != null) ...[
                       const SizedBox(height: 12),
                       Text(
                         failure,
                         key: const ValueKey('sticker_import_error'),
-                        style: TextStyle(
-                          // Red shaded to 4.5:1 on the page background.
-                          color: ChatContrast.onTint(
-                            Theme.of(context).colorScheme.error,
-                            [context.pageBackground],
-                            dark: context.isDarkMode,
-                            alpha: 0,
-                          ),
+                        style: AppTextStyles.bodyMedium.copyWith(
+                          color: AppColors.errorTextOf(context),
                         ),
                       ),
                     ],
                     if (pack != null) ...[
                       const SizedBox(height: 20),
-                      Text(
-                        pack.name,
-                        style: Theme.of(context).textTheme.titleLarge,
-                      ),
-                      if (pack.author != null) Text(pack.author!),
-                      const SizedBox(height: 8),
-                      Text(l10n?.stickerPackSourceRoom ?? 'Source chat'),
-                      if (pack.origin!.roomName?.isNotEmpty == true)
-                        Text(pack.origin!.roomName!),
-                      SelectableText(
-                        pack.origin!.roomId,
-                        key: const ValueKey('sticker_import_origin'),
-                        textDirection: TextDirection.ltr,
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        '${l10n?.stickerPackImages ?? 'Images'}: ${MaterialLocalizations.of(context).formatDecimal(pack.stickerCount)}',
+                      Container(
+                        padding: const EdgeInsets.all(AppDimensions.spacing),
+                        decoration: chatCardDecoration(context),
+                        child: _buildPackDetails(context, pack),
                       ),
                     ],
                   ],

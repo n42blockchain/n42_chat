@@ -65,12 +65,12 @@ void main() {
       expect(AppDimensions.radiusM, 8.0);
     });
 
-    test('radiusL is 12.0', () {
-      expect(AppDimensions.radiusL, 12.0);
+    test('radiusL is 14.0', () {
+      expect(AppDimensions.radiusL, 14.0);
     });
 
-    test('radiusXL is 16.0', () {
-      expect(AppDimensions.radiusXL, 16.0);
+    test('radiusXL is 20.0', () {
+      expect(AppDimensions.radiusXL, 20.0);
     });
 
     test('radiusFull is 999.0', () {

@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_text_styles.dart';
 import '../../../core/utils/article_reader_utils.dart';
 import '../../../core/utils/message_markdown_utils.dart';
 import '../../widgets/common/common_widgets.dart';
@@ -40,13 +41,16 @@ class _ArticleReaderPageState extends State<ArticleReaderPage> {
   }
 
   Future<void> _loadScale() async {
-    final prefs = await SharedPreferences.getInstance();
+    double? saved;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      saved = prefs.getDouble(_fontScaleKey);
+    } catch (_) {
+      // A lost preference must not leave the article blank.
+    }
     if (!mounted) return;
     setState(() {
-      _fontScale = (prefs.getDouble(_fontScaleKey) ?? 1.0).clamp(
-        _minScale,
-        _maxScale,
-      );
+      _fontScale = (saved ?? 1.0).clamp(_minScale, _maxScale);
       _loaded = true;
     });
   }
@@ -96,7 +100,7 @@ class _ArticleReaderPageState extends State<ArticleReaderPage> {
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 680),
                 child: ListView(
-                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 48),
+                  padding: const EdgeInsets.all(AppDimensions.spacing),
                   children: [
                     Text(
                       title,
@@ -112,20 +116,19 @@ class _ArticleReaderPageState extends State<ArticleReaderPage> {
                       children: [
                         Icon(
                           Icons.schedule,
-                          size: 14,
+                          size: AppDimensions.spacing,
                           color: context.textSecondary,
                         ),
                         const SizedBox(width: AppDimensions.spacingXS),
                         Text(
                           l10n?.ui3MinutesRead(minutes) ?? '$minutes min read',
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: context.textSecondary,
+                          style: AppTextStyles.bodySmall.copyWith(
+                            color: context.textSupporting,
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: AppDimensions.spacingL),
+                    const SizedBox(height: AppDimensions.spacingXL),
                     MarkdownBody(
                       data: display,
                       selectable: true,

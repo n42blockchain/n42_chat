@@ -8,12 +8,11 @@ import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_dimensions.dart';
 import '../../../core/theme/app_icons.dart';
+import '../../../core/theme/app_text_styles.dart';
 import '../../../data/datasources/matrix/matrix_client_manager.dart';
 import '../../../n42_chat.dart';
 import '../../widgets/common/common_widgets.dart';
-import '../../widgets/common/me_style_widgets.dart';
-import '../../widgets/common/n42_button.dart';
-import '../../widgets/common/n42_empty_state.dart';
+import 'directory_list.dart';
 
 enum ChannelCategory { all, tech, defi, nft, social }
 
@@ -50,7 +49,9 @@ class _ChannelDiscoverPageState extends State<ChannelDiscoverPage> {
   List<_PublicChannel> _channels = const [];
   final Set<String> _joining = <String>{};
   bool _loading = true;
-  String? _error;
+  bool _failed = false;
+  // Drops the answer of a search that a newer one has replaced.
+  int _request = 0;
   // Resolved in build: _loadChannels runs from initState, where S.of is not allowed.
   bool _signInRequired = false;
 
@@ -74,9 +75,10 @@ class _ChannelDiscoverPageState extends State<ChannelDiscoverPage> {
             .toList();
 
   Future<void> _loadChannels() async {
+    final request = ++_request;
     setState(() {
       _loading = true;
-      _error = null;
+      _failed = false;
       _signInRequired = false;
     });
     final client = MatrixClientManager.instance.client;
@@ -106,16 +108,17 @@ class _ChannelDiscoverPageState extends State<ChannelDiscoverPage> {
               .map(_mapChannel)
               .toList()
             ..sort((a, b) => b.subscriberCount.compareTo(a.subscriberCount));
-      if (!mounted) return;
+      if (!mounted || request != _request) return;
       setState(() {
         _channels = channels;
         _loading = false;
       });
     } catch (error) {
-      if (!mounted) return;
+      debugPrint('ChannelDiscoverPage: directory query failed: $error');
+      if (!mounted || request != _request) return;
       setState(() {
         _loading = false;
-        _error = error.toString();
+        _failed = true;
       });
     }
   }
@@ -156,10 +159,14 @@ class _ChannelDiscoverPageState extends State<ChannelDiscoverPage> {
   Future<void> _joinChannel(_PublicChannel channel) async {
     if (_joining.contains(channel.roomId)) return;
     setState(() => _joining.add(channel.roomId));
+    final l10n = S.of(context);
     try {
       final client = MatrixClientManager.instance.client;
       if (client == null || !client.isLogged()) {
-        throw Exception('Sign in first');
+        throw Exception(
+          l10n?.ui3SignInToDiscoverChannels ??
+              'Sign in to discover public channels',
+        );
       }
       await getIt<IGroupRepository>().joinGroup(channel.roomId);
       if (!mounted) return;
@@ -194,33 +201,29 @@ class _ChannelDiscoverPageState extends State<ChannelDiscoverPage> {
               horizontal: AppDimensions.spacing,
               vertical: AppDimensions.spacingS,
             ),
-            child: meGroupCard(
-              context,
-              children: [
-                TextField(
-                  controller: _searchController,
-                  textInputAction: TextInputAction.search,
-                  onSubmitted: (_) => _loadChannels(),
-                  decoration: InputDecoration(
-                    hintText:
-                        l10n?.channelDiscoverSearch ?? 'Search channels...',
-                    prefixIcon: const Icon(AppIcons.search, size: 20),
-                    suffixIcon: IconButton(
-                      tooltip: l10n?.commonSearch ?? 'Search',
-                      onPressed: _loadChannels,
-                      icon: Icon(
-                        Icons.arrow_forward,
-                        color: AppColors.primaryOf(context),
-                      ),
-                    ),
-                    border: InputBorder.none,
-                  ),
+            child: TextField(
+              controller: _searchController,
+              textInputAction: TextInputAction.search,
+              onSubmitted: (_) => _loadChannels(),
+              decoration: InputDecoration(
+                hintText: l10n?.channelDiscoverSearch ?? 'Search channels...',
+                hintStyle: TextStyle(color: context.textSecondary),
+                prefixIcon: const Icon(AppIcons.search, size: 20),
+                suffixIcon: IconButton(
+                  tooltip: l10n?.commonSearch ?? 'Search',
+                  onPressed: _loadChannels,
+                  icon: const Icon(Icons.arrow_forward),
                 ),
-              ],
+                filled: true,
+                fillColor: context.surfaceColor,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(AppDimensions.radiusL),
+                  borderSide: BorderSide.none,
+                ),
+              ),
             ),
           ),
           _buildCategoryTabs(context),
-          const SizedBox(height: 4),
           Expanded(child: _buildChannelList(context, l10n)),
         ],
       ),
@@ -240,11 +243,11 @@ class _ChannelDiscoverPageState extends State<ChannelDiscoverPage> {
       height: 48,
       child: ListView(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
+        padding: const EdgeInsets.symmetric(horizontal: AppDimensions.spacing),
         children: labels.entries.map((entry) {
           final selected = _selectedCategory == entry.key;
           return Padding(
-            padding: const EdgeInsets.only(right: 8),
+            padding: const EdgeInsets.only(right: AppDimensions.spacingS),
             child: ChatFilterChip(
               label: entry.value,
               selected: selected,
@@ -257,127 +260,114 @@ class _ChannelDiscoverPageState extends State<ChannelDiscoverPage> {
   }
 
   Widget _buildChannelList(BuildContext context, S? l10n) {
-    if (_loading) return const Center(child: CircularProgressIndicator());
+    if (_loading && _channels.isEmpty) return const DirectorySkeleton();
     if (_signInRequired) {
-      return _DirectoryMessage(
-        icon: Icons.cloud_off_outlined,
-        message:
+      return N42EmptyState(
+        icon: Icons.lock_outline,
+        iconSize: 56,
+        title:
             l10n?.ui3SignInToDiscoverChannels ??
             'Sign in to discover public channels',
-        onRetry: _loadChannels,
+        buttonText: l10n?.commonRetry ?? 'Retry',
+        onButtonPressed: _loadChannels,
       );
     }
-    if (_error != null) {
-      return _DirectoryMessage(
-        icon: Icons.cloud_off_outlined,
-        message: _error!,
-        onRetry: _loadChannels,
+    if (_failed) {
+      return N42EmptyState.error(
+        title: l10n?.commonLoadFailed ?? 'Failed to load',
+        description:
+            l10n?.ui3CheckNetworkRetry ?? 'Check your network and try again',
+        buttonText: l10n?.commonRetry ?? 'Retry',
+        onButtonPressed: _loadChannels,
       );
     }
     final channels = _filteredChannels;
     if (channels.isEmpty) {
-      return _DirectoryMessage(
+      return N42EmptyState(
         icon: Icons.campaign_outlined,
-        message: l10n?.ui3NoPublicChannels ?? 'No public channels found',
-        onRetry: _loadChannels,
+        iconSize: 56,
+        title: l10n?.ui3NoPublicChannels ?? 'No public channels found',
       );
     }
 
     return RefreshIndicator(
       onRefresh: _loadChannels,
-      child: ListView(
+      child: ListView.builder(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppDimensions.spacing,
-          vertical: AppDimensions.spacingS,
+        padding: const EdgeInsets.symmetric(vertical: AppDimensions.spacingS),
+        itemCount: channels.length,
+        itemBuilder: (context, index) => DirectoryRow(
+          index: index,
+          count: channels.length,
+          child: _buildChannel(context, l10n, channels[index]),
         ),
-        children: [
-          meGroupCard(
-            context,
-            children: List.generate(channels.length, (index) {
-              final channel = channels[index];
-              final joining = _joining.contains(channel.roomId);
-              return Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (index > 0) meDivider(context),
-                  ListTile(
-                    leading: N42Avatar(
-                      name: channel.name,
-                      imageUrl: channel.avatarUrl,
-                      size: 48,
-                      borderRadius: 12,
-                    ),
-                    title: Text(
-                      channel.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontWeight: FontWeight.w600,
-                        color: context.textPrimary,
-                      ),
-                    ),
-                    subtitle: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        if (channel.description.isNotEmpty)
-                          Text(
-                            channel.description,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        Text(
-                          '${_formatCount(channel.subscriberCount)} '
-                          '${l10n?.channelSubscribers ?? 'subscribers'}',
-                          style: TextStyle(
-                            color: context.textSecondary,
-                            fontSize: 11,
-                          ),
-                        ),
-                      ],
-                    ),
-                    trailing: N42Button.primary(
-                      expanded: false,
-                      size: N42ButtonSize.small,
-                      text: l10n?.channelJoin ?? 'Join',
-                      isLoading: joining,
-                      onPressed: joining ? null : () => _joinChannel(channel),
-                    ),
-                  ),
-                ],
-              );
-            }),
-          ),
-        ],
       ),
+    );
+  }
+
+  Widget _buildChannel(BuildContext context, S? l10n, _PublicChannel channel) {
+    final joining = _joining.contains(channel.roomId);
+    final secondary = AppTextStyles.bodySmall.copyWith(
+      color: context.textSecondary,
+    );
+    return Row(
+      children: [
+        N42Avatar(
+          name: channel.name,
+          imageUrl: channel.avatarUrl,
+          size: 48,
+          borderRadius: AppDimensions.radiusL,
+        ),
+        const SizedBox(width: AppDimensions.spacingM),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                channel.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTextStyles.headlineSmall.copyWith(
+                  color: context.textPrimary,
+                ),
+              ),
+              if (channel.description.isNotEmpty)
+                Text(
+                  channel.description,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: secondary,
+                ),
+              Text(
+                '${_formatCount(channel.subscriberCount)} '
+                '${l10n?.channelSubscribers ?? 'subscribers'}',
+                style: secondary,
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: AppDimensions.spacingS),
+        TextButton(
+          onPressed: joining ? null : () => _joinChannel(channel),
+          style: TextButton.styleFrom(
+            backgroundColor: AppColors.primaryOf(context)
+                .withValues(alpha: 0.1),
+            foregroundColor: AppColors.primaryOnTintOf(context),
+            tapTargetSize: MaterialTapTargetSize.padded,
+            shape: const StadiumBorder(),
+          ),
+          child: joining
+              ? const SizedBox.square(
+                  dimension: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : Text(l10n?.channelJoin ?? 'Join'),
+        ),
+      ],
     );
   }
 
   String _formatCount(int count) => count >= 1000
       ? '${(count / 1000).toStringAsFixed(1)}K'
       : count.toString();
-}
-
-class _DirectoryMessage extends StatelessWidget {
-  final IconData icon;
-  final String message;
-  final VoidCallback onRetry;
-
-  const _DirectoryMessage({
-    required this.icon,
-    required this.message,
-    required this.onRetry,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: N42EmptyState(
-        icon: icon,
-        title: message,
-        buttonText: S.of(context)?.commonRetry ?? 'Retry',
-        onButtonPressed: onRetry,
-      ),
-    );
-  }
 }

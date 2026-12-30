@@ -137,7 +137,9 @@ class MatrixSearchDataSource {
 
       // 检查最后一条消息
       final lastEvent = room.lastEvent;
-      final lastMessage = lastEvent?.body.toLowerCase() ?? '';
+      final lastMessage = lastEvent == null || isSelfDestructing(lastEvent)
+          ? ''
+          : lastEvent.body.toLowerCase();
 
       return name.contains(lowerQuery) ||
           topic.contains(lowerQuery) ||
@@ -263,10 +265,15 @@ class MatrixSearchDataSource {
     return results.take(limit).toList();
   }
 
+  /// Self-destructing text must not show up in search results or previews.
+  static bool isSelfDestructing(matrix.Event event) =>
+      event.content.containsKey('n42.self_destruct');
+
   /// 检查是否是消息事件
   bool _isMessageEvent(matrix.Event event) {
     return event.type == matrix.EventTypes.Message &&
         !event.redacted &&
+        !isSelfDestructing(event) &&
         event.status != matrix.EventStatus.error;
   }
 

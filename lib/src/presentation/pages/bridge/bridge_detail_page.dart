@@ -2,15 +2,21 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../../../l10n/app_localizations.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/chat_contrast.dart';
+import '../../../core/theme/app_text_styles.dart';
+import '../../../core/utils/matrix_utils.dart' as mx_utils;
+import '../../../data/datasources/matrix/matrix_client_manager.dart';
 import '../../../integration/bridge/bridge_manager.dart';
 import '../../../integration/bridge/bridge_platform.dart';
 import '../../../integration/bridge/bridge_state.dart';
 import '../../../core/theme/app_dimensions.dart';
 
-import '../../widgets/common/n42_app_bar.dart';
+import '../../widgets/common/common_widgets.dart';
+import '../../widgets/common/me_style_widgets.dart';
+import '../../widgets/community/community_parts.dart';
+import 'bridge_status_text.dart';
 
 import '../../../core/theme/chat_card_decoration.dart';
 
@@ -41,15 +47,6 @@ class _BridgeDetailPageState extends State<BridgeDetailPage> {
 
   BridgePlatformInfo get _info =>
       BridgePlatformRegistry.getInfo(widget.platform);
-
-  /// Text-safe shade of [color] on the section surface (4.5:1); system
-  /// red / orange and many platform brand colors fail on white.
-  Color _onSurface(Color color) => ChatContrast.onTint(
-    color,
-    [context.surfaceColor],
-    dark: context.isDarkMode,
-    alpha: 0,
-  );
 
   @override
   void initState() {
@@ -107,12 +104,12 @@ class _BridgeDetailPageState extends State<BridgeDetailPage> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
+            child: Text(S.of(ctx)?.commonCancel ?? 'Cancel'),
           ),
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(true),
             style: TextButton.styleFrom(
-              foregroundColor: _onSurface(AppColors.error),
+              foregroundColor: AppColors.errorTextOf(ctx),
             ),
             child: const Text('Disconnect'),
           ),
@@ -120,7 +117,7 @@ class _BridgeDetailPageState extends State<BridgeDetailPage> {
       ),
     );
 
-    if (confirmed != true) return;
+    if (confirmed != true || !mounted) return;
 
     setState(() => _isActionInProgress = true);
 
@@ -186,432 +183,304 @@ class _BridgeDetailPageState extends State<BridgeDetailPage> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
+    // A login that waits for the user, such as an unscanned code, can be
+    // checked or started again.
+    final waiting = _state.isLoading && !_isActionInProgress;
+    final canStart = _state.canLogin || _state.hasError || waiting;
     return Scaffold(
       backgroundColor: context.pageBackground,
       appBar: N42AppBar(title: _info.displayName),
-      body: ListView(
+      body: Column(
         children: [
-          _buildHeader(isDark),
-          const SizedBox(height: AppDimensions.spacingM),
-          _buildStatusSection(isDark),
-          const SizedBox(height: AppDimensions.spacingM),
-          _buildActionsSection(isDark),
-          if (_lastResponse != null) ...[
-            const SizedBox(height: AppDimensions.spacingM),
-            _buildResponseSection(isDark),
-          ],
-          if (_qrCodeUrl != null) ...[
-            const SizedBox(height: AppDimensions.spacingM),
-            _buildQRSection(isDark),
-          ],
-          const SizedBox(height: AppDimensions.spacingM),
-          _buildInfoSection(isDark),
-          const SizedBox(height: 40),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(
+                AppDimensions.spacing,
+                AppDimensions.spacingS,
+                AppDimensions.spacing,
+                AppDimensions.spacingXL,
+              ),
+              children: [
+                _buildHeader(),
+                if (_qrCodeUrl != null) ...[
+                  const SizedBox(height: AppDimensions.spacingM),
+                  _buildQRSection(_qrCodeUrl!),
+                ],
+                if (_state.isConnected || waiting) ...[
+                  const SizedBox(height: AppDimensions.spacingM),
+                  _buildActions(),
+                ],
+                if (_lastResponse != null) ...[
+                  const SizedBox(height: AppDimensions.spacingM),
+                  _buildResponseSection(),
+                ],
+                const SizedBox(height: AppDimensions.spacingM),
+                _buildInfoSection(),
+              ],
+            ),
+          ),
+          if (canStart || (_isActionInProgress && !_state.isConnected))
+            CommunityBottomBar(
+              child: N42Button.primary(
+                text: _state.canLogin
+                    ? S.of(context)?.ui3Connect ?? 'Connect'
+                    : S.of(context)?.commonRetry ?? 'Retry',
+                size: N42ButtonSize.large,
+                isLoading: _isActionInProgress,
+                onPressed: _handleLogin,
+              ),
+            ),
         ],
       ),
     );
   }
 
-  Widget _buildHeader(bool isDark) {
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: AppDimensions.spacing),
-      decoration: chatCardDecoration(context),
-      clipBehavior: Clip.antiAlias,
-      padding: const EdgeInsets.all(AppDimensions.spacingXL),
-      child: Column(
-        children: [
-          Container(
-            width: 64,
-            height: 64,
-            decoration: BoxDecoration(
-              color: _info.brandColor.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(AppDimensions.radiusXL),
-            ),
-            child: Icon(_info.icon, color: _info.brandColor, size: 32),
-          ),
-          const SizedBox(height: AppDimensions.spacingM),
-          Text(
-            _info.displayName,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 20,
-              height: 1.3,
-              fontWeight: FontWeight.w600,
-              color: context.textPrimary,
-            ),
-          ),
-          const SizedBox(height: AppDimensions.spacingXS),
-          Text(
-            _info.description,
-            textAlign: TextAlign.center,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 14,
-              height: 1.4,
-              color: context.textSupporting,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget _card(Widget child) => Container(
+    decoration: chatCardDecoration(context),
+    padding: const EdgeInsets.all(AppDimensions.spacing),
+    child: child,
+  );
 
-  Widget _buildStatusSection(bool isDark) {
-    final bgColor = context.surfaceColor;
-    final textColor = context.textPrimary;
+  Widget _caption(String text) => Text(
+    text,
+    style: AppTextStyles.bodySmall.copyWith(
+      fontWeight: FontWeight.w600,
+      color: context.textSecondary,
+    ),
+  );
 
-    return Container(
-      color: bgColor,
-      padding: const EdgeInsets.all(AppDimensions.spacing),
-      child: Column(
+  Widget _buildHeader() {
+    final statusColor = bridgeStatusColor(context, _state.status);
+    final note = AppTextStyles.bodySmall.copyWith(color: context.textSecondary);
+    return _card(
+      Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'STATUS',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 13,
-              height: 1.3,
-              fontWeight: FontWeight.w500,
-              color: context.textSupporting,
-              letterSpacing: 0.5,
-            ),
-          ),
-          const SizedBox(height: AppDimensions.spacingM),
-          Row(
-            children: [
-              _buildStatusIndicator(),
-              const SizedBox(width: AppDimensions.spacingM),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+          meIconBox(context, _info.icon),
+          const SizedBox(width: AppDimensions.spacingM),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
                   children: [
-                    Text(
-                      _statusTitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 16,
-                        height: 1.3,
-                        fontWeight: FontWeight.w500,
-                        color: textColor,
-                      ),
+                    Icon(
+                      bridgeStatusIcon(_state.status),
+                      color: statusColor,
+                      size: AppDimensions.iconSizeSmall,
                     ),
-                    if (_state.remoteUsername != null)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 2),
-                        child: Text(
-                          _state.remoteUsername!,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 14,
-                            height: 1.3,
-                            color: context.textSupporting,
-                          ),
+                    const SizedBox(width: AppDimensions.spacingXS),
+                    Expanded(
+                      child: Text(
+                        bridgeStatusText(context, _state.status),
+                        style: AppTextStyles.headlineSmall.copyWith(
+                          color: statusColor,
                         ),
                       ),
+                    ),
                   ],
                 ),
-              ),
-            ],
+                const SizedBox(height: AppDimensions.spacingXS),
+                if (_state.remoteUsername != null)
+                  Text(
+                    _state.remoteUsername!,
+                    style: AppTextStyles.bodyMedium.copyWith(
+                      color: context.textPrimary,
+                    ),
+                  ),
+                Text(_info.description, style: note),
+                if (_state.hasError && _state.errorMessage != null)
+                  Text(
+                    _state.errorMessage!,
+                    style: note.copyWith(color: statusColor),
+                  ),
+              ],
+            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildStatusIndicator() {
-    Color color;
-    IconData icon;
-
-    switch (_state.status) {
-      case BridgeConnectionStatus.connected:
-        color = AppColors.primaryOf(context);
-        icon = Icons.check_circle;
-      case BridgeConnectionStatus.connecting:
-      case BridgeConnectionStatus.reconnecting:
-        color = _onSurface(AppColors.warning);
-        icon = Icons.sync;
-      case BridgeConnectionStatus.error:
-        color = AppColors.error;
-        icon = Icons.error;
-      case BridgeConnectionStatus.disconnected:
-        color = context.textSecondary;
-        icon = Icons.remove_circle_outline;
-      case BridgeConnectionStatus.notAvailable:
-        color = context.textSecondary;
-        icon = Icons.block;
-    }
-
-    return Icon(icon, color: color, size: 28);
-  }
-
-  String get _statusTitle {
-    switch (_state.status) {
-      case BridgeConnectionStatus.connected:
-        return 'Connected';
-      case BridgeConnectionStatus.connecting:
-        return 'Connecting...';
-      case BridgeConnectionStatus.reconnecting:
-        return 'Reconnecting...';
-      case BridgeConnectionStatus.error:
-        return 'Error';
-      case BridgeConnectionStatus.disconnected:
-        return 'Not Connected';
-      case BridgeConnectionStatus.notAvailable:
-        return 'Not Available';
-    }
-  }
-
-  Widget _buildActionsSection(bool isDark) {
-    final bgColor = context.surfaceColor;
-
-    // Material (not a colored Container) so the ListTile ink is visible.
-    return Material(
-      color: bgColor,
-      child: Column(
-        children: [
-          if (_state.canLogin)
-            _buildActionTile(
-              icon: Icons.login,
-              title: 'Connect',
-              color: _info.brandColor,
-              onTap: _isActionInProgress ? null : _handleLogin,
-            ),
-          if (_state.isConnected) ...[
-            _buildActionTile(
-              icon: Icons.sync,
-              title: 'Sync Contacts',
-              onTap: _isActionInProgress ? null : _handleSync,
-            ),
-            _buildActionTile(
-              icon: Icons.refresh,
-              title: 'Refresh Status',
-              onTap: _isActionInProgress ? null : _handleRefreshStatus,
-            ),
-            const Divider(height: 1),
-            _buildActionTile(
-              icon: Icons.logout,
-              title: 'Disconnect',
-              color: AppColors.error,
-              onTap: _isActionInProgress ? null : _handleLogout,
-            ),
-          ],
-          if (_state.isLoading)
-            const Padding(
-              padding: EdgeInsets.all(AppDimensions.spacing),
-              child: Center(child: CircularProgressIndicator()),
-            ),
-          if (_state.hasError)
-            _buildActionTile(
-              icon: Icons.refresh,
-              title: 'Retry Connection',
-              color: AppColors.warning,
-              onTap: _isActionInProgress ? null : _handleLogin,
-            ),
+  Widget _buildActions() {
+    final divider = Divider(
+      height: AppDimensions.dividerThickness,
+      thickness: AppDimensions.dividerThickness,
+      indent: 56,
+      color: context.dividerThin,
+    );
+    return meGroupCard(
+      context,
+      children: [
+        if (_state.isConnected) ...[
+          _buildActionTile(
+            icon: Icons.people_outline,
+            title: 'Sync Contacts',
+            onTap: _handleSync,
+          ),
+          divider,
         ],
-      ),
+        _buildActionTile(
+          icon: Icons.refresh,
+          title: 'Refresh Status',
+          onTap: _handleRefreshStatus,
+        ),
+        if (_state.isConnected) ...[
+          divider,
+          _buildActionTile(
+            icon: Icons.logout,
+            title: 'Disconnect',
+            color: AppColors.errorTextOf(context),
+            onTap: _handleLogout,
+          ),
+        ],
+      ],
     );
   }
 
   Widget _buildActionTile({
     required IconData icon,
     required String title,
+    required VoidCallback onTap,
     Color? color,
-    VoidCallback? onTap,
   }) {
-    final defaultColor = context.textPrimary;
-    final tint = color == null ? defaultColor : _onSurface(color);
-
-    return ListTile(
-      leading: Icon(icon, color: tint, size: 22),
-      title: Text(
-        title,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(color: tint, fontSize: 16, height: 1.3),
-      ),
-      trailing: _isActionInProgress
-          ? const SizedBox(
-              width: AppDimensions.spacingL,
-              height: 20,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            )
-          : null,
-      onTap: onTap,
+    return CommunityRow(
+      leading: Icon(icon, color: color ?? context.textSecondary, size: 24),
+      title: title,
+      titleColor: _isActionInProgress ? context.textSecondary : color,
+      onTap: _isActionInProgress ? null : onTap,
     );
   }
 
-  Widget _buildResponseSection(bool isDark) {
-    final bgColor = context.surfaceColor;
-
-    return Container(
-      color: bgColor,
-      padding: const EdgeInsets.all(AppDimensions.spacing),
-      child: Column(
+  Widget _buildResponseSection() {
+    return _card(
+      Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'BRIDGE RESPONSE',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 13,
-              height: 1.3,
-              fontWeight: FontWeight.w500,
-              color: context.textSupporting,
-              letterSpacing: 0.5,
-            ),
-          ),
+          _caption('Bridge response'),
           const SizedBox(height: AppDimensions.spacingS),
           SelectableText(
             _lastResponse!,
-            style: TextStyle(
-              fontSize: 14,
-              color: context.textSecondary,
-              fontFamily: 'monospace',
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildQRSection(bool isDark) {
-    final bgColor = context.surfaceColor;
-
-    return Container(
-      color: bgColor,
-      padding: const EdgeInsets.all(AppDimensions.spacingXL),
-      child: Column(
-        children: [
-          Text(
-            'Scan QR Code',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 16,
-              height: 1.3,
-              fontWeight: FontWeight.w600,
+            style: AppTextStyles.bodyMedium.copyWith(
               color: context.textPrimary,
             ),
           ),
-          const SizedBox(height: AppDimensions.spacingS),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildQRSection(String mxcUrl) {
+    const size = 220.0;
+    final client = MatrixClientManager.instance.client;
+    final url = mx_utils.MatrixUtils.mxcToHttp(mxcUrl, client: client);
+    final failed = Center(
+      child: Padding(
+        padding: const EdgeInsets.all(AppDimensions.spacing),
+        child: Text(
+          S.of(context)?.commonLoadFailed ?? 'Failed to load',
+          textAlign: TextAlign.center,
+          // The tile stays white in dark mode so that the code scans.
+          style: AppTextStyles.bodySmall.copyWith(color: Colors.black),
+        ),
+      ),
+    );
+    return _card(
+      Column(
+        children: [
+          Text(
+            S.of(context)?.qrcodeScanQrCode ?? 'Scan QR Code',
+            style: AppTextStyles.headlineSmall.copyWith(
+              color: context.textPrimary,
+            ),
+          ),
+          const SizedBox(height: AppDimensions.spacingXS),
           Text(
             'Open ${_info.displayName} on your phone and scan this QR code to link your account.',
             textAlign: TextAlign.center,
-            maxLines: 3,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 14,
-              height: 1.4,
-              color: context.textSupporting,
+            style: AppTextStyles.bodySmall.copyWith(
+              color: context.textSecondary,
             ),
           ),
           const SizedBox(height: AppDimensions.spacing),
-          // QR code would be displayed here using the mxc:// URL
           Container(
-            width: 200,
-            height: 200,
+            width: size,
+            height: size,
+            padding: const EdgeInsets.all(AppDimensions.spacingM),
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(AppDimensions.radiusL),
-              border: Border.all(color: AppColors.divider),
             ),
-            child: const Center(
-              child: Text(
-                'QR Code\n(from bridge bot)',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: AppColors.textSecondary),
-              ),
-            ),
+            child: url == null
+                ? failed
+                : Image.network(
+                    url,
+                    headers:
+                        mx_utils.MatrixUtils.buildAuthenticatedMediaHeaders(
+                          url,
+                          client: client,
+                        ),
+                    semanticLabel:
+                        S.of(context)?.qrcodeScanQrCode ?? 'Scan QR Code',
+                    filterQuality: FilterQuality.none,
+                    loadingBuilder: (_, child, progress) =>
+                        progress == null ? child : const N42Loading(),
+                    errorBuilder: (_, _, _) => failed,
+                  ),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildInfoSection(bool isDark) {
-    final bgColor = context.surfaceColor;
-    final textColor = context.textSupporting;
-
-    return Container(
-      color: bgColor,
-      padding: const EdgeInsets.all(AppDimensions.spacing),
-      child: Column(
+  Widget _buildInfoSection() {
+    final l10n = S.of(context);
+    return _card(
+      Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'INFO',
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w500,
-              color: textColor,
-              letterSpacing: 0.5,
-            ),
-          ),
-          const SizedBox(height: AppDimensions.spacingM),
-          _buildInfoRow('Platform', _info.displayName, textColor),
+          _buildInfoRow('Platform', _info.displayName),
           _buildInfoRow(
-            'Status',
+            l10n?.settingsStatus ?? 'Status',
             _info.isActive ? 'Active' : 'Low maintenance',
-            textColor,
           ),
-          _buildInfoRow('Language', _info.language, textColor),
-          _buildInfoRow(
-            'DMs',
-            _info.supportsDM ? 'Supported' : 'Not supported',
-            textColor,
-          ),
-          _buildInfoRow(
-            'Groups',
-            _info.supportsGroups ? 'Supported' : 'Not supported',
-            textColor,
-          ),
-          _buildInfoRow(
-            'Relay mode',
-            _info.supportsRelay ? 'Supported' : 'Not supported',
-            textColor,
-          ),
+          _buildInfoRow(l10n?.settingsLanguage ?? 'Language', _info.language),
+          _buildInfoRow('DMs', _support(_info.supportsDM)),
+          _buildInfoRow('Groups', _support(_info.supportsGroups)),
+          _buildInfoRow('Relay mode', _support(_info.supportsRelay)),
           _buildInfoRow(
             'Auth methods',
             _info.authMethods.map((m) => m.name).join(', '),
-            textColor,
           ),
         ],
       ),
     );
   }
 
-  Widget _buildInfoRow(String label, String value, Color color) {
+  String _support(bool supported) => supported ? 'Supported' : 'Not supported';
+
+  Widget _buildInfoRow(String label, String value) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: AppDimensions.spacingXS),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(
-            width: 120,
+          Expanded(
+            flex: 2,
             child: Text(
               label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 14, height: 1.3, color: color),
+              style: AppTextStyles.bodyMedium.copyWith(
+                color: context.textSecondary,
+              ),
             ),
           ),
+          const SizedBox(width: AppDimensions.spacingM),
           Expanded(
+            flex: 3,
             child: Text(
               value,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 14,
-                height: 1.3,
-                color: color.withValues(alpha: 0.8),
+              style: AppTextStyles.bodyMedium.copyWith(
+                color: context.textPrimary,
               ),
             ),
           ),

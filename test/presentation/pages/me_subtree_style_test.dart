@@ -66,9 +66,7 @@ void main() {
         expect(cards.single.boxShadow, isNull);
       } else {
         expect(cards.single.border, isNull);
-        expect(cards.single.boxShadow, isNotNull);
-        expect(cards.single.boxShadow!.single.offset, const Offset(0, 2));
-        expect(cards.single.boxShadow!.single.blurRadius, 8);
+        expect(cards.single.boxShadow, isNull);
       }
       expect(tester.takeException(), isNull);
     });
@@ -195,7 +193,7 @@ void main() {
           expect(card.boxShadow, isNull);
         } else {
           expect(card.border, isNull);
-          expect(card.boxShadow, isNotNull);
+          expect(card.boxShadow, isNull);
         }
       }
       expect(tester.takeException(), isNull);

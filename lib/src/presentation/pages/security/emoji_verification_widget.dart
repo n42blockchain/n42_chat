@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:matrix/encryption/utils/key_verification.dart' as kv;
 
-import '../../../../l10n/app_localizations.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_dimensions.dart';
+import '../../../core/theme/app_text_styles.dart';
 import '../../../core/theme/chat_colors.dart';
 
 /// SAS Emoji 验证展示组件
@@ -22,15 +22,6 @@ class EmojiVerificationWidget extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        // 提示文字
-        Text(
-          S.of(context)?.securityCompareEmoji ??
-              'Compare the emoji on both devices',
-          style: TextStyle(fontSize: 15, color: context.textSecondary),
-          textAlign: TextAlign.center,
-        ),
-        const SizedBox(height: AppDimensions.spacingXL),
-
         // Emoji 网格展示
         Wrap(
           alignment: WrapAlignment.center,
@@ -70,7 +61,7 @@ class EmojiVerificationWidget extends StatelessWidget {
           // Emoji 名称
           Text(
             emoji.name,
-            style: TextStyle(fontSize: 11, color: context.textSecondary),
+            style: AppTextStyles.caption.copyWith(color: context.textSecondary),
             textAlign: TextAlign.center,
             // Two lines so long names stay readable at larger text sizes.
             maxLines: 2,
@@ -93,19 +84,13 @@ class NumberVerificationWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
-          S.of(context)?.securityCompareNumbers ??
-              'Compare the numbers on both devices',
-          style: TextStyle(fontSize: 15, color: context.textSecondary),
-          textAlign: TextAlign.center,
-        ),
-        const SizedBox(height: AppDimensions.spacingXL),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
+        // Wraps instead of overflowing on narrow screens or large text.
+        Wrap(
+          alignment: WrapAlignment.center,
+          runSpacing: AppDimensions.spacingM,
           children: numbers.map((number) {
             return Container(
               margin: const EdgeInsets.symmetric(

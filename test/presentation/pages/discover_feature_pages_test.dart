@@ -256,11 +256,9 @@ void main() {
             return false;
           }
           final decoration = widget.decoration as BoxDecoration;
-          return decoration.borderRadius == BorderRadius.circular(16) &&
+          return decoration.borderRadius == BorderRadius.circular(20) &&
               decoration.border == null &&
-              decoration.boxShadow?.length == 1 &&
-              decoration.boxShadow!.single.offset == const Offset(0, 2) &&
-              decoration.boxShadow!.single.blurRadius == 8;
+              decoration.boxShadow == null;
         });
         expect(v3Cards, findsOneWidget);
         expect(find.byType(ListTile), findsNothing);

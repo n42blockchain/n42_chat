@@ -16,16 +16,14 @@ class EnterpriseContactsPage extends StatelessWidget {
         title:
             S.of(context)?.contactEnterpriseContacts ?? 'Enterprise Contacts',
       ),
-      body: Center(
-        child: N42EmptyState(
-          icon: Icons.business_outlined,
-          title:
-              S.of(context)?.contactNoEnterpriseContacts ??
-              'No enterprise contacts',
-          description:
-              S.of(context)?.contactEnterpriseContactsDesc ??
-              'Enterprise contacts will appear here',
-        ),
+      body: N42EmptyState(
+        icon: Icons.business_outlined,
+        title:
+            S.of(context)?.contactNoEnterpriseContacts ??
+            'No enterprise contacts',
+        description:
+            S.of(context)?.contactEnterpriseContactsDesc ??
+            'Enterprise contacts will appear here',
       ),
     );
   }

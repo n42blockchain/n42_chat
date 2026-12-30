@@ -50,9 +50,11 @@ class BlockDropBoard extends StatelessWidget {
               border: Border.all(color: Colors.grey[700]!, width: 1),
               color: Colors.grey[900],
             ),
-            child: CustomPaint(
-              size: Size(boardW, boardH),
-              painter: _BoardPainter(renderBoard, cellSize),
+            child: RepaintBoundary(
+              child: CustomPaint(
+                size: Size(boardW, boardH),
+                painter: _BoardPainter(renderBoard, cellSize),
+              ),
             ),
           ),
         );
@@ -185,5 +187,6 @@ class _MiniPiecePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => true;
+  bool shouldRepaint(covariant _MiniPiecePainter oldDelegate) =>
+      oldDelegate.shape != shape || oldDelegate.colorIndex != colorIndex;
 }

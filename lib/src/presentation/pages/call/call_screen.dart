@@ -12,6 +12,8 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_text_styles.dart';
+import '../../../core/theme/chat_contrast.dart';
 import '../../../services/voip/call_manager.dart';
 import '../../../services/voip/webrtc_service.dart';
 import '../../widgets/call/call_enhancement_sheet.dart';
@@ -42,7 +44,8 @@ class _CallScreenState extends State<CallScreen> with TickerProviderStateMixin {
   late final Animation<double> _pulseAnimation;
 
   CallState _state = CallState.idle;
-  Duration _duration = Duration.zero;
+  // Not setState: a tick must only repaint the timer, not the video.
+  final _duration = ValueNotifier<Duration>(Duration.zero);
   bool _isMuted = false;
   bool _isVideoEnabled = true;
   bool _isSpeakerOn = false;
@@ -65,7 +68,9 @@ class _CallScreenState extends State<CallScreen> with TickerProviderStateMixin {
   static const Color _controlBgColor = AppColors.dividerDark;
   static const Color _controlActiveBgColor = Colors.white;
   static const Color _hangupColor = AppColors.error;
-  static const Color _answerColor = AppColors.primary;
+  static final Color _answerColor = ChatContrast.fillForWhiteText(
+    AppColors.success,
+  );
 
   @override
   void initState() {
@@ -103,10 +108,6 @@ class _CallScreenState extends State<CallScreen> with TickerProviderStateMixin {
     // 缓存 session 信息
     _cachedSession = widget.session ?? widget.webRTCService.currentSession;
 
-    if (_state == CallState.ringing || _state == CallState.incoming) {
-      _pulseController.repeat(reverse: true);
-    }
-
     // 设置状态栏为透明
     SystemChrome.setSystemUIOverlayStyle(
       const SystemUiOverlayStyle(
@@ -117,6 +118,23 @@ class _CallScreenState extends State<CallScreen> with TickerProviderStateMixin {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncPulse();
+  }
+
+  bool get _isWaiting =>
+      _state == CallState.ringing || _state == CallState.incoming;
+
+  void _syncPulse() {
+    if (_isWaiting && !MediaQuery.disableAnimationsOf(context)) {
+      if (!_pulseController.isAnimating) _pulseController.repeat(reverse: true);
+    } else {
+      _pulseController.stop();
+    }
+  }
+
+  @override
   void dispose() {
     // 恢复原来的回调（CallManager 的回调）
     widget.webRTCService.onStateChanged = _originalStateCallback;
@@ -124,6 +142,7 @@ class _CallScreenState extends State<CallScreen> with TickerProviderStateMixin {
     widget.webRTCService.onError = _originalErrorCallback;
 
     _pulseController.dispose();
+    _duration.dispose();
     _hideControlsTimer?.cancel();
     WakelockPlus.disable();
     SystemChrome.setSystemUIOverlayStyle(
@@ -146,12 +165,14 @@ class _CallScreenState extends State<CallScreen> with TickerProviderStateMixin {
       _syncControlsFromService();
     });
 
+    _syncPulse();
+
     if (state == CallState.connected) {
-      _pulseController.stop();
       _startHideControlsTimer();
-      // 确保 iOS 上音频路由初始状态正确（听筒模式）
+      // 确保 iOS 上音频路由初始状态正确（默认听筒）；重连后也会走到这里，
+      // 所以跟随当前的扬声器开关，而不是一律切回听筒。
       try {
-        Helper.setSpeakerphoneOn(false);
+        Helper.setSpeakerphoneOn(widget.webRTCService.isSpeakerOn);
       } catch (e) {
         debugLog('CallScreen: Failed to set initial audio route: $e');
       }
@@ -175,9 +196,7 @@ class _CallScreenState extends State<CallScreen> with TickerProviderStateMixin {
 
     if (!mounted) return;
 
-    setState(() {
-      _duration = duration;
-    });
+    _duration.value = duration;
   }
 
   void _onError(String error) {
@@ -186,7 +205,7 @@ class _CallScreenState extends State<CallScreen> with TickerProviderStateMixin {
 
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error), backgroundColor: _hangupColor),
+        SnackBar(content: Text(error), backgroundColor: AppColors.errorFill),
       );
     }
   }
@@ -261,27 +280,27 @@ class _CallScreenState extends State<CallScreen> with TickerProviderStateMixin {
                 const SizedBox(height: AppDimensions.spacingL),
 
                 // 用户名
-                Text(
-                  _session?.peerName ?? (l10n?.commonUnknownUser ?? 'Unknown'),
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 24,
-                    fontWeight: FontWeight.w500,
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppDimensions.spacingXXL,
+                  ),
+                  child: Text(
+                    _session?.peerName ??
+                        (l10n?.commonUnknownUser ?? 'Unknown'),
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTextStyles.headlineLarge.copyWith(
+                      color: Colors.white,
+                      height: 1.35,
+                    ),
                   ),
                 ),
 
                 const SizedBox(height: AppDimensions.spacingS),
 
                 // 状态文字或通话时长
-                Text(
-                  _state == CallState.connected
-                      ? _formatDuration(_duration)
-                      : _getStatusText(context),
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.6),
-                    fontSize: 15,
-                  ),
-                ),
+                _buildStatus(fontSize: AppFontSize.body),
 
                 const Spacer(flex: 2),
 
@@ -297,6 +316,23 @@ class _CallScreenState extends State<CallScreen> with TickerProviderStateMixin {
           ],
         ),
       ),
+    );
+  }
+
+  /// 通话时长（已接通）或状态文字
+  Widget _buildStatus({required double fontSize}) {
+    final style = TextStyle(
+      color: Colors.white70,
+      fontSize: fontSize,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+    if (_state != CallState.connected) {
+      return Text(_getStatusText(context), style: style);
+    }
+    return ValueListenableBuilder<Duration>(
+      valueListenable: _duration,
+      builder: (context, duration, _) =>
+          Text(_formatDuration(duration), style: style),
     );
   }
 
@@ -425,29 +461,22 @@ class _CallScreenState extends State<CallScreen> with TickerProviderStateMixin {
     return AnimatedBuilder(
       animation: _pulseAnimation,
       builder: (context, child) {
-        final scale =
-            (_state == CallState.ringing || _state == CallState.incoming)
-            ? _pulseAnimation.value
-            : 1.0;
-        return Transform.scale(scale: scale, child: child);
+        return Transform.scale(
+          scale: _isWaiting ? _pulseAnimation.value : 1.0,
+          child: child,
+        );
       },
       child: Container(
-        width: 120,
-        height: 120,
-        decoration: BoxDecoration(
+        padding: const EdgeInsets.all(AppDimensions.spacingS),
+        decoration: const BoxDecoration(
           shape: BoxShape.circle,
-          border: Border.all(
-            color: Colors.white.withValues(alpha: 0.2),
-            width: 3,
-          ),
+          color: _controlBgColor,
         ),
-        child: ClipOval(
-          child: N42Avatar(
-            name: _session?.peerName ?? '',
-            imageUrl: _session?.peerAvatarUrl,
-            size: 114,
-            borderRadius: 57,
-          ),
+        child: N42Avatar(
+          name: _session?.peerName ?? '',
+          imageUrl: _session?.peerAvatarUrl,
+          size: 128,
+          borderRadius: 64,
         ),
       ),
     );
@@ -457,13 +486,13 @@ class _CallScreenState extends State<CallScreen> with TickerProviderStateMixin {
   Widget _buildVoiceControlsWeChat() {
     final l10n = S.of(context);
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 40),
+      padding: const EdgeInsets.symmetric(horizontal: AppDimensions.spacingXL),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           // 上行：功能按钮
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               // 静音
               _buildWeChatControlButton(
@@ -534,30 +563,33 @@ class _CallScreenState extends State<CallScreen> with TickerProviderStateMixin {
     bool isActive = false,
     required VoidCallback onTap,
   }) {
-    return _CallButtonTap(
-      onTap: onTap,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _CallButtonCircle(
-            size: 60,
-            color: isActive ? _controlActiveBgColor : _controlBgColor,
-            onTap: onTap,
-            child: Icon(
-              icon,
-              color: isActive ? _bgColor : Colors.white,
-              size: 28,
+    return Expanded(
+      child: _CallButtonTap(
+        onTap: onTap,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _CallButtonCircle(
+              size: 64,
+              color: isActive ? _controlActiveBgColor : _controlBgColor,
+              onTap: onTap,
+              child: Icon(
+                icon,
+                color: isActive ? _bgColor : Colors.white,
+                size: 28,
+              ),
             ),
-          ),
-          const SizedBox(height: 10),
-          Text(
-            label,
-            style: TextStyle(
-              color: Colors.white.withValues(alpha: 0.8),
-              fontSize: 12,
+            const SizedBox(height: AppDimensions.spacingS),
+            Text(
+              label,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: AppFontSize.footnote,
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -578,7 +610,10 @@ class _CallScreenState extends State<CallScreen> with TickerProviderStateMixin {
           const SizedBox(height: 10),
           Text(
             l10n?.chatHangUp ?? 'Hang Up',
-            style: const TextStyle(color: Colors.white, fontSize: 14),
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: AppFontSize.footnote,
+            ),
           ),
         ],
       ),
@@ -605,7 +640,10 @@ class _CallScreenState extends State<CallScreen> with TickerProviderStateMixin {
           const SizedBox(height: 10),
           Text(
             label,
-            style: const TextStyle(color: Colors.white, fontSize: 14),
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: AppFontSize.subheadline,
+            ),
           ),
         ],
       ),
@@ -632,14 +670,14 @@ class _CallScreenState extends State<CallScreen> with TickerProviderStateMixin {
           width: 100,
           height: 140,
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(AppDimensions.radiusM),
+            borderRadius: BorderRadius.circular(AppDimensions.radiusL),
             border: Border.all(
               color: Colors.white.withValues(alpha: 0.3),
               width: 1,
             ),
           ),
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(7),
+            borderRadius: BorderRadius.circular(AppDimensions.radiusL - 1),
             child: _isVideoEnabled
                 ? RTCVideoView(
                     widget.webRTCService.localRenderer,
@@ -687,21 +725,15 @@ class _CallScreenState extends State<CallScreen> with TickerProviderStateMixin {
               children: [
                 Text(
                   _session?.peerName ?? (l10n?.commonUnknownUser ?? 'Unknown'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     color: Colors.white,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w500,
+                    fontSize: AppFontSize.body,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
-                Text(
-                  _state == CallState.connected
-                      ? _formatDuration(_duration)
-                      : _getStatusText(context),
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.7),
-                    fontSize: 13,
-                  ),
-                ),
+                _buildStatus(fontSize: AppFontSize.footnote),
               ],
             ),
           ),
@@ -734,13 +766,13 @@ class _CallScreenState extends State<CallScreen> with TickerProviderStateMixin {
       left: 0,
       right: 0,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 30),
+        padding: const EdgeInsets.symmetric(horizontal: AppDimensions.spacing),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             // 上行：功能按钮
             Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 // 静音
                 _buildWeChatControlButton(
@@ -897,7 +929,9 @@ class _CallButtonTap extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MergeSemantics(child: GestureDetector(onTap: onTap, child: child));
+    return MergeSemantics(
+      child: GestureDetector(onTap: onTap, child: child),
+    );
   }
 }
 
@@ -923,7 +957,11 @@ class _CallButtonCircle extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         customBorder: const CircleBorder(),
-        child: SizedBox(width: size, height: size, child: Center(child: child)),
+        child: SizedBox(
+          width: size,
+          height: size,
+          child: Center(child: child),
+        ),
       ),
     );
   }

@@ -8,7 +8,6 @@ import '../../../core/extensions/context_extension.dart';
 import '../../../core/di/injection.dart';
 import '../../../core/services/voice_service.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/chat_colors.dart';
 import '../../../core/theme/chat_contrast.dart';
 import '../../../core/theme/app_dimensions.dart';
 import '../../../core/theme/app_text_styles.dart';
@@ -279,6 +278,10 @@ class ChatInputBarState extends State<ChatInputBar> {
   @override
   void dispose() {
     _recordingSubscription?.cancel();
+    _controller.removeListener(_onTextChanged);
+    _focusNode.removeListener(_onFocusChanged);
+    // The microphone must not stay open after the composer is gone.
+    if (_isRecording) unawaited(_voiceService.cancelRecording());
     if (_ownsVoiceService) {
       unawaited(_voiceService.dispose());
     }
@@ -546,6 +549,7 @@ class ChatInputBarState extends State<ChatInputBar> {
 
   /// 强制重置录音状态
   void _forceResetRecordingState() {
+    if (!mounted) return;
     setState(() {
       _isRecording = false;
       _cancelRecording = false;
@@ -807,10 +811,7 @@ class ChatInputBarState extends State<ChatInputBar> {
       decoration: BoxDecoration(
         color: context.surfaceColor,
         borderRadius: BorderRadius.circular(AppDimensions.radiusXL),
-        border: Border.all(
-          color: ChatColors.of(context).subtleFillWeak,
-          width: 1,
-        ),
+        border: isDark ? Border.all(color: context.dividerColor) : null,
       ),
       child: TextField(
         controller: _controller,
@@ -829,9 +830,15 @@ class ChatInputBarState extends State<ChatInputBar> {
           hintStyle: AppTextStyles.bodyLarge.copyWith(
             color: context.textSecondary,
           ),
+          // The rounded container is the field; the theme's own fill and
+          // outline would draw a second box inside it.
+          filled: false,
           border: InputBorder.none,
+          enabledBorder: InputBorder.none,
+          focusedBorder: InputBorder.none,
+          disabledBorder: InputBorder.none,
           contentPadding: const EdgeInsets.symmetric(
-            horizontal: AppDimensions.spacingM,
+            horizontal: AppDimensions.spacing,
             vertical: AppDimensions.spacingM,
           ),
           isDense: true,
@@ -887,7 +894,7 @@ class ChatInputBarState extends State<ChatInputBar> {
                     ? AppColors.error.withValues(alpha: 0.1)
                     : AppColors.primaryOf(context).withValues(alpha: 0.1))
               : context.surfaceColor,
-          borderRadius: BorderRadius.circular(4),
+          borderRadius: BorderRadius.circular(AppDimensions.radiusXL),
           border: _isRecording
               ? Border.all(
                   color: _cancelRecording
@@ -906,8 +913,7 @@ class ChatInputBarState extends State<ChatInputBar> {
                       : (S.of(context)?.chatReleaseToSend ??
                             'Release to send, swipe up to cancel'))
                 : (S.of(context)?.commonHoldToTalk ?? 'Hold to talk'),
-            style: TextStyle(
-              fontSize: 16,
+            style: AppTextStyles.bodyMedium.copyWith(
               fontWeight: FontWeight.w500,
               // Label shades that keep 4.5:1 on the 10% red / brand tints.
               color: _isRecording

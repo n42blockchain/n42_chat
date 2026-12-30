@@ -1,13 +1,17 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_text_styles.dart';
 import '../../../core/theme/chat_card_decoration.dart';
 import '../../../core/utils/debug_log.dart';
 import '../../../data/datasources/local/preferences_datasource.dart';
 import '../../../domain/entities/quick_reply_entity.dart';
 import '../../widgets/common/common_widgets.dart';
+import '../../widgets/settings/settings_hub_widgets.dart';
 import '../../../core/theme/app_dimensions.dart';
 
 /// 快捷回复管理页面
@@ -23,11 +27,20 @@ class QuickRepliesPage extends StatefulWidget {
 class _QuickRepliesPageState extends State<QuickRepliesPage> {
   List<QuickReplyEntity> _replies = [];
   bool _isLoading = true;
+  bool _loadFailed = false;
   bool _isSaving = false;
 
   @override
   void initState() {
     super.initState();
+    _loadReplies();
+  }
+
+  void _retryLoad() {
+    setState(() {
+      _isLoading = true;
+      _loadFailed = false;
+    });
     _loadReplies();
   }
 
@@ -41,9 +54,12 @@ class _QuickRepliesPageState extends State<QuickRepliesPage> {
         _isLoading = false;
       });
     } catch (e) {
+      debugLog('QuickRepliesPage: Failed to load replies: $e');
       if (!mounted) return;
+      // Never fall back to the defaults here: the next save would write them
+      // over the user's own replies.
       setState(() {
-        _replies = QuickReplyEntity.createDefaultReplies();
+        _loadFailed = true;
         _isLoading = false;
       });
     }
@@ -73,6 +89,7 @@ class _QuickRepliesPageState extends State<QuickRepliesPage> {
 
     try {
       await _saveReplies(nextReplies);
+      _loadFailed = false;
     } catch (e) {
       debugLog('QuickRepliesPage: Failed to save replies: $e');
       if (!mounted) {
@@ -93,6 +110,8 @@ class _QuickRepliesPageState extends State<QuickRepliesPage> {
       }
     }
   }
+
+  bool get _canEdit => !_isLoading && !_loadFailed && !_isSaving;
 
   void _addReply() {
     _showEditDialog(null);
@@ -139,66 +158,34 @@ class _QuickRepliesPageState extends State<QuickRepliesPage> {
     );
   }
 
-  void _showEditDialog(QuickReplyEntity? reply) {
-    final l10n = S.of(context);
-    final controller = TextEditingController(text: reply?.content);
-    final isEditing = reply != null;
-
-    showDialog<void>(
+  Future<void> _showEditDialog(QuickReplyEntity? reply) async {
+    final content = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(
-          isEditing
-              ? (l10n?.settingsEditQuickReply ?? 'Edit Quick Reply')
-              : (l10n?.settingsAddQuickReply ?? 'Add Quick Reply'),
-        ),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          maxLength: 100,
-          decoration: InputDecoration(
-            hintText: l10n?.settingsQuickReply ?? 'Quick Reply',
-            border: InputBorder.none,
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(l10n?.commonCancel ?? 'Cancel'),
-          ),
-          TextButton(
-            onPressed: () {
-              final content = controller.text.trim();
-              if (content.isEmpty) return;
-
-              Navigator.pop(ctx);
-
-              _applyRepliesUpdate((current) {
-                if (isEditing) {
-                  // 编辑现有回复
-                  final index = current.indexWhere((r) => r.id == reply.id);
-                  if (index != -1) {
-                    current[index] = reply.copyWith(content: content);
-                  }
-                } else {
-                  // 添加新回复
-                  final newReply = QuickReplyEntity(
-                    id: 'custom_${DateTime.now().millisecondsSinceEpoch}',
-                    content: content,
-                    order: _replies.length,
-                    isSystem: false,
-                    createdAt: DateTime.now(),
-                  );
-                  current.add(newReply);
-                }
-                return current;
-              });
-            },
-            child: Text(l10n?.commonSave ?? 'Save'),
-          ),
-        ],
-      ),
-    ).whenComplete(controller.dispose);
+      builder: (_) => _EditReplyDialog(content: reply?.content),
+    );
+    if (!mounted || content == null) return;
+    await _applyRepliesUpdate((current) {
+      if (reply != null) {
+        // 编辑现有回复
+        final index = current.indexWhere((r) => r.id == reply.id);
+        if (index != -1) {
+          current[index] = reply.copyWith(content: content);
+        }
+      } else {
+        // 添加新回复
+        final newReply = QuickReplyEntity(
+          id: 'custom_${DateTime.now().millisecondsSinceEpoch}',
+          content: content,
+          // Past the highest order: after a delete the count can
+          // repeat an existing one and the new reply moves on reload.
+          order: current.fold(0, (next, r) => max(next, r.order + 1)),
+          isSystem: false,
+          createdAt: DateTime.now(),
+        );
+        current.add(newReply);
+      }
+      return current;
+    });
   }
 
   void _resetToDefaults() {
@@ -248,12 +235,12 @@ class _QuickRepliesPageState extends State<QuickRepliesPage> {
         actions: [
           IconButton(
             icon: Icon(Icons.add, color: AppColors.primaryOf(context)),
-            onPressed: _isSaving ? null : _addReply,
+            onPressed: _canEdit ? _addReply : null,
             tooltip: l10n?.settingsAddQuickReply ?? 'Add',
           ),
           PopupMenuButton<String>(
             icon: Icon(Icons.more_vert, color: AppColors.primaryOf(context)),
-            enabled: !_isSaving,
+            enabled: _canEdit || _loadFailed,
             onSelected: (value) {
               if (value == 'reset') {
                 _resetToDefaults();
@@ -269,7 +256,14 @@ class _QuickRepliesPageState extends State<QuickRepliesPage> {
         ],
       ),
       body: _isLoading
-          ? N42Loading(message: l10n?.commonLoading ?? 'Loading...')
+          ? const SettingsSkeleton(groups: [5])
+          : _loadFailed
+          ? N42EmptyState(
+              icon: Icons.error_outline,
+              title: l10n?.commonLoadFailed ?? 'Failed to load',
+              buttonText: l10n?.commonRetry ?? 'Retry',
+              onButtonPressed: _retryLoad,
+            )
           : _replies.isEmpty
           ? _buildEmptyState(l10n)
           : _buildReplyList(),
@@ -319,63 +313,109 @@ class _QuickRepliesPageState extends State<QuickRepliesPage> {
   Widget _buildReplyItem(QuickReplyEntity reply, int index) {
     return Container(
       key: ValueKey(reply.id),
-      margin: const EdgeInsets.only(bottom: AppDimensions.spacingM),
+      margin: const EdgeInsets.only(bottom: AppDimensions.spacingS),
       decoration: chatCardDecoration(context),
       clipBehavior: Clip.antiAlias,
-      child: ListTile(
-        leading: IgnorePointer(
-          ignoring: _isSaving,
-          child: ReorderableDragStartListener(
-            index: index,
-            // textTertiary is 1.7:1; icons that carry meaning need 3:1.
-            child: Icon(Icons.drag_handle, color: context.textSecondary),
-          ),
-        ),
-        title: Text(
-          reply.content,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontSize: 16,
-            height: 1.3,
-            color: context.textPrimary,
-          ),
-        ),
-        subtitle: reply.isSystem
-            ? Text(
-                S.of(context)?.profileDefaultLabel ?? 'Default',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 12,
-                  height: 1.3,
-                  color: context.textSecondary,
-                ),
-              )
-            : null,
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (!reply.isSystem)
-              IconButton(
-                tooltip: S.of(context)?.commonEdit ?? 'Edit',
-                icon: Icon(
-                  Icons.edit_outlined,
-                  color: AppColors.primaryOf(context),
-                ),
-                onPressed: _isSaving ? null : () => _editReply(reply),
-              ),
-            IconButton(
-              tooltip: S.of(context)?.commonDelete ?? 'Delete',
-              icon: Icon(
-                Icons.delete_outline,
-                color: AppColors.errorTextOf(context),
-              ),
-              onPressed: _isSaving ? null : () => _deleteReply(reply),
+      child: Material(
+        type: MaterialType.transparency,
+        child: ListTile(
+          leading: IgnorePointer(
+            ignoring: _isSaving,
+            child: ReorderableDragStartListener(
+              index: index,
+              // textTertiary is 1.7:1; icons that carry meaning need 3:1.
+              child: Icon(Icons.drag_handle, color: context.textSecondary),
             ),
-          ],
+          ),
+          title: Text(
+            reply.content,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: AppTextStyles.listTitle.copyWith(color: context.textPrimary),
+          ),
+          subtitle: reply.isSystem
+              ? Text(
+                  S.of(context)?.profileDefaultLabel ?? 'Default',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTextStyles.listSubtitle.copyWith(
+                    color: context.textSecondary,
+                  ),
+                )
+              : null,
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (!reply.isSystem)
+                IconButton(
+                  tooltip: S.of(context)?.commonEdit ?? 'Edit',
+                  icon: Icon(Icons.edit_outlined, color: context.textSecondary),
+                  onPressed: _isSaving ? null : () => _editReply(reply),
+                ),
+              IconButton(
+                tooltip: S.of(context)?.commonDelete ?? 'Delete',
+                icon: Icon(Icons.delete_outline, color: context.textSecondary),
+                onPressed: _isSaving ? null : () => _deleteReply(reply),
+              ),
+            ],
+          ),
         ),
       ),
+    );
+  }
+}
+
+/// Owns its controller: the closing animation still uses it after the route
+/// has returned its result.
+class _EditReplyDialog extends StatefulWidget {
+  final String? content;
+
+  const _EditReplyDialog({this.content});
+
+  @override
+  State<_EditReplyDialog> createState() => _EditReplyDialogState();
+}
+
+class _EditReplyDialogState extends State<_EditReplyDialog> {
+  late final _controller = TextEditingController(text: widget.content);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = S.of(context);
+    return AlertDialog(
+      title: Text(
+        widget.content != null
+            ? (l10n?.settingsEditQuickReply ?? 'Edit Quick Reply')
+            : (l10n?.settingsAddQuickReply ?? 'Add Quick Reply'),
+      ),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        maxLength: 100,
+        decoration: InputDecoration(
+          hintText: l10n?.settingsQuickReply ?? 'Quick Reply',
+          border: InputBorder.none,
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(l10n?.commonCancel ?? 'Cancel'),
+        ),
+        TextButton(
+          onPressed: () {
+            final content = _controller.text.trim();
+            if (content.isNotEmpty) Navigator.pop(context, content);
+          },
+          child: Text(l10n?.commonSave ?? 'Save'),
+        ),
+      ],
     );
   }
 }

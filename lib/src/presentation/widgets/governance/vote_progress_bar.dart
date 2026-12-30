@@ -2,21 +2,27 @@ import 'package:flutter/material.dart';
 
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_text_styles.dart';
 import '../../../core/theme/chat_colors.dart';
 import '../../../core/theme/app_dimensions.dart';
 
+/// Voting power, shortened from a thousand on.
+String formatVotingPower(double power) => power >= 1000
+    ? '${(power / 1000).toStringAsFixed(1)}k'
+    : power.toStringAsFixed(power == power.roundToDouble() ? 0 : 1);
+
 /// A reusable progress bar widget for displaying vote results.
 ///
-/// Shows the choice name, vote count with percentage, and an animated
+/// Shows the choice name, voting power with percentage, and an animated
 /// progress bar. The winning choice is highlighted with the accent color.
 class VoteProgressBar extends StatelessWidget {
   /// The name of the voting choice
   final String choiceName;
 
-  /// Number of votes (or voting power) for this choice
+  /// Voting power cast for this choice
   final double voteCount;
 
-  /// Total votes across all choices (used to calculate percentage)
+  /// Voting power across all choices (used to calculate percentage)
   final double totalVotes;
 
   /// Whether this choice is the current winner
@@ -35,26 +41,19 @@ class VoteProgressBar extends StatelessWidget {
     required this.totalVotes,
     this.isWinner = false,
     this.isSelected = false,
-    this.animationDuration = const Duration(milliseconds: 600),
+    this.animationDuration = const Duration(milliseconds: 300),
   });
 
   double get _percentage => totalVotes > 0 ? voteCount / totalVotes : 0;
 
   String get _percentageText => '${(_percentage * 100).toStringAsFixed(1)}%';
 
-  String get _voteCountText => voteCount >= 1000
-      ? '${(voteCount / 1000).toStringAsFixed(1)}k'
-      : voteCount.toStringAsFixed(
-          voteCount == voteCount.roundToDouble() ? 0 : 1,
-        );
-
   @override
   Widget build(BuildContext context) {
-
     final barColor = isWinner
         ? AppColors.primaryOf(context)
         : isSelected
-        ? AppColors.info
+        ? AppColors.primaryOf(context).withValues(alpha: 0.5)
         : ChatColors.of(context).trackBg;
 
     final textColor = context.textPrimary;
@@ -66,53 +65,42 @@ class VoteProgressBar extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Choice name and percentage row
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               if (isSelected)
                 Padding(
-                  padding: const EdgeInsets.only(right: 6),
+                  padding: const EdgeInsets.only(right: 6, top: 2),
                   child: Icon(
                     Icons.check_circle,
-                    size: 16,
+                    size: AppDimensions.iconSizeXSmall,
                     color: AppColors.primaryOf(context),
                   ),
                 ),
               Expanded(
                 child: Text(
                   choiceName,
-                  style: TextStyle(
-                    fontSize: 14,
+                  style: AppTextStyles.bodyMedium.copyWith(
                     fontWeight: isWinner ? FontWeight.w600 : FontWeight.w400,
                     color: textColor,
                   ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                 ),
               ),
-              const SizedBox(width: AppDimensions.spacingS),
+              const SizedBox(width: AppDimensions.spacingM),
               Text(
-                '$_voteCountText votes',
-                style: TextStyle(fontSize: 12, color: secondaryTextColor),
-              ),
-              const SizedBox(width: AppDimensions.spacingS),
-              // minWidth (not a fixed width) so "100.0%" is not wrapped at
-              // large text sizes.
-              ConstrainedBox(
-                constraints: const BoxConstraints(minWidth: 48),
-                child: Text(
-                  _percentageText,
-                  textAlign: TextAlign.right,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: isWinner
-                        ? AppColors.primaryOnTintOf(context)
-                        : textColor,
-                  ),
+                _percentageText,
+                style: AppTextStyles.bodyMedium.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: isWinner
+                      ? AppColors.primaryOnTintOf(context)
+                      : textColor,
                 ),
               ),
             ],
+          ),
+          Text(
+            '${formatVotingPower(voteCount)} VP',
+            style: AppTextStyles.bodySmall.copyWith(color: secondaryTextColor),
           ),
           const SizedBox(height: 6),
           // Progress bar
@@ -186,21 +174,17 @@ class AnimatedFractionallySizedBoxState
 
   @override
   void forEachTween(TweenVisitor<dynamic> visitor) {
-    _widthFactor =
-        visitor(
-              _widthFactor,
-              widget.widthFactor ?? 0,
-              (dynamic value) => Tween<double>(begin: value as double),
-            )
-            as Tween<double>?;
+    _widthFactor = visitor(
+      _widthFactor,
+      widget.widthFactor ?? 0,
+      (dynamic value) => Tween<double>(begin: value as double),
+    ) as Tween<double>?;
 
-    _heightFactor =
-        visitor(
-              _heightFactor,
-              widget.heightFactor ?? 1,
-              (dynamic value) => Tween<double>(begin: value as double),
-            )
-            as Tween<double>?;
+    _heightFactor = visitor(
+      _heightFactor,
+      widget.heightFactor ?? 1,
+      (dynamic value) => Tween<double>(begin: value as double),
+    ) as Tween<double>?;
   }
 
   @override

@@ -45,7 +45,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Family'), findsOneWidget);
-    expect(find.text('2 Contacts'), findsOneWidget);
+    expect(find.text('2 contacts'), findsOneWidget);
     await tester.tap(find.text('Family'));
     await tester.pumpAndSettle();
     expect(find.text('A'), findsWidgets);

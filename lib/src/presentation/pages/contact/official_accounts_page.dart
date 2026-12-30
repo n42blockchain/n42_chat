@@ -15,16 +15,13 @@ class OfficialAccountsPage extends StatelessWidget {
       appBar: N42AppBar(
         title: S.of(context)?.contactOfficialAccounts ?? 'Official Accounts',
       ),
-      body: Center(
-        child: N42EmptyState(
-          icon: Icons.campaign_outlined,
-          title:
-              S.of(context)?.contactNoOfficialAccounts ??
-              'No official accounts',
-          description:
-              S.of(context)?.contactFollowOfficialAccountsDesc ??
-              'Follow official accounts to receive updates',
-        ),
+      body: N42EmptyState(
+        icon: Icons.campaign_outlined,
+        title:
+            S.of(context)?.contactNoOfficialAccounts ?? 'No official accounts',
+        description:
+            S.of(context)?.contactFollowOfficialAccountsDesc ??
+            'Follow official accounts to receive updates',
       ),
     );
   }

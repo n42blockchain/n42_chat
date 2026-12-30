@@ -17,6 +17,9 @@ class OnChainNotificationBloc
 
   static const int _pageSize = 20;
 
+  /// A page that arrives after a newer request must not be appended to it.
+  int _request = 0;
+
   OnChainNotificationBloc({
     required IOnChainNotificationRepository repository,
     required IWalletBridge walletBridge,
@@ -46,6 +49,7 @@ class OnChainNotificationBloc
       return;
     }
 
+    final request = ++_request;
     emit(state.copyWith(status: OnChainNotificationStatus.loading, clearError: true));
     try {
       final notifications = await _repository.fetchNotifications(
@@ -54,6 +58,7 @@ class OnChainNotificationBloc
         page: 1,
         limit: _pageSize,
       );
+      if (request != _request) return;
       emit(state.copyWith(
         status: OnChainNotificationStatus.success,
         notifications: notifications,
@@ -62,6 +67,7 @@ class OnChainNotificationBloc
         clearError: true,
       ));
     } catch (e) {
+      if (request != _request) return;
       emit(state.copyWith(
         status: OnChainNotificationStatus.failure,
         errorMessage: e.toString(),
@@ -75,6 +81,7 @@ class OnChainNotificationBloc
   ) async {
     if (_walletAddress == null) return;
 
+    final request = ++_request;
     emit(state.copyWith(status: OnChainNotificationStatus.refreshing));
     try {
       final notifications = await _repository.fetchNotifications(
@@ -83,6 +90,7 @@ class OnChainNotificationBloc
         page: 1,
         limit: _pageSize,
       );
+      if (request != _request) return;
       emit(state.copyWith(
         status: OnChainNotificationStatus.success,
         notifications: notifications,
@@ -91,6 +99,7 @@ class OnChainNotificationBloc
         clearError: true,
       ));
     } catch (e) {
+      if (request != _request) return;
       emit(state.copyWith(
         status: OnChainNotificationStatus.failure,
         errorMessage: e.toString(),
@@ -102,8 +111,15 @@ class OnChainNotificationBloc
     LoadMoreOnChainNotifications event,
     Emitter<OnChainNotificationState> emit,
   ) async {
-    if (!state.hasMore || state.isLoadingMore || _walletAddress == null) return;
+    if (!state.hasMore ||
+        state.isLoading ||
+        state.isRefreshing ||
+        state.isLoadingMore ||
+        _walletAddress == null) {
+      return;
+    }
 
+    final request = ++_request;
     emit(state.copyWith(status: OnChainNotificationStatus.loadingMore));
     try {
       final nextPage = state.currentPage + 1;
@@ -113,6 +129,7 @@ class OnChainNotificationBloc
         page: nextPage,
         limit: _pageSize,
       );
+      if (request != _request) return;
       emit(state.copyWith(
         status: OnChainNotificationStatus.success,
         notifications: [...state.notifications, ...more],
@@ -121,6 +138,7 @@ class OnChainNotificationBloc
         clearError: true,
       ));
     } catch (e) {
+      if (request != _request) return;
       emit(state.copyWith(
         status: OnChainNotificationStatus.failure,
         errorMessage: e.toString(),

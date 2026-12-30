@@ -8,7 +8,8 @@ import 'package:image_picker/image_picker.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/chat_colors.dart';
+import '../../../core/theme/app_dimensions.dart';
+import '../../../core/theme/app_text_styles.dart';
 import '../../../domain/entities/story_entity.dart';
 import '../../blocs/story/story_bloc.dart';
 import '../../blocs/story/story_event.dart';
@@ -96,7 +97,6 @@ class _CreateStoryPageState extends State<CreateStoryPage> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final s = S.of(context);
 
     return BlocListener<StoryBloc, StoryState>(
@@ -136,44 +136,15 @@ class _CreateStoryPageState extends State<CreateStoryPage> {
             tooltip: s?.commonClose ?? 'Close',
             onPressed: () => Navigator.of(context).pop(),
           ),
-          title: _buildModeSelector(isDark),
+          title: _buildModeSelector(),
           centerTitle: true,
-          actions: [
-            BlocBuilder<StoryBloc, StoryState>(
-              buildWhen: (previous, current) =>
-                  previous.isPosting != current.isPosting ||
-                  previous.error != current.error,
-              builder: (context, state) {
-                if (state.isPosting) {
-                  return const Padding(
-                    padding: EdgeInsets.all(16),
-                    child: SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    ),
-                  );
-                }
-
-                return N42Button.primary(
-                  expanded: false,
-                  size: N42ButtonSize.small,
-                  text: s?.commonSend ?? 'Post',
-                  disabled: !_canPost,
-                  onPressed: _postStory,
-                );
-              },
-            ),
-          ],
         ),
-        body: _mode == StoryMode.text
-            ? _buildTextMode()
-            : _buildPhotoMode(isDark),
+        body: _mode == StoryMode.text ? _buildTextMode() : _buildPhotoMode(),
       ),
     );
   }
 
-  Widget _buildModeSelector(bool isDark) {
+  Widget _buildModeSelector() {
     final s = S.of(context);
     final textColor = _mode == StoryMode.text
         ? _currentTextColor
@@ -217,9 +188,9 @@ class _CreateStoryPageState extends State<CreateStoryPage> {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              color: isSelected ? textColor : textColor.withValues(alpha: 0.5),
+              color: textColor,
               fontWeight: isSelected ? FontWeight.w700 : FontWeight.normal,
-              fontSize: 16,
+              fontSize: AppFontSize.callout,
               height: 1.3,
             ),
           ),
@@ -262,16 +233,16 @@ class _CreateStoryPageState extends State<CreateStoryPage> {
                         S.of(context)?.storySendMessageHint ??
                         'Type something...',
                     hintStyle: TextStyle(
-                      color: _currentTextColor.withValues(alpha: 0.5),
+                      color: _currentTextColor.withValues(alpha: 0.8),
                       fontSize: 28,
                       fontWeight: FontWeight.w500,
                     ),
+                    filled: false,
                     border: InputBorder.none,
-                    counterStyle: TextStyle(
-                      color: _currentTextColor.withValues(alpha: 0.7),
-                    ),
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    counterStyle: TextStyle(color: _currentTextColor),
                   ),
-                  onChanged: (_) => setState(() {}),
                 ),
               ),
             ),
@@ -281,10 +252,13 @@ class _CreateStoryPageState extends State<CreateStoryPage> {
           _buildMusicBar(),
 
           // Color picker
-          Container(
-            padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              vertical: AppDimensions.spacingS,
+              horizontal: AppDimensions.spacing,
+            ),
+            child: Wrap(
+              alignment: WrapAlignment.center,
               children: List.generate(
                 _colorOptions.length,
                 (index) => _buildColorOption(index),
@@ -292,9 +266,41 @@ class _CreateStoryPageState extends State<CreateStoryPage> {
             ),
           ),
 
-          // Bottom safe area
-          SizedBox(height: MediaQuery.of(context).padding.bottom),
+          _buildPostButton(
+            background: _currentTextColor,
+            foreground: _currentTextColor == Colors.white
+                ? Colors.black
+                : Colors.white,
+          ),
         ],
+      ),
+    );
+  }
+
+  /// The one primary action. Only this rebuilds while the user types.
+  Widget _buildPostButton({Color? background, Color? foreground}) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        AppDimensions.spacing,
+        AppDimensions.spacingS,
+        AppDimensions.spacing,
+        MediaQuery.paddingOf(context).bottom + AppDimensions.spacingM,
+      ),
+      child: BlocBuilder<StoryBloc, StoryState>(
+        buildWhen: (previous, current) =>
+            previous.isPosting != current.isPosting,
+        builder: (context, state) => ListenableBuilder(
+          listenable: _textController,
+          builder: (context, _) => N42Button(
+            text: S.of(context)?.commonSend ?? 'Post',
+            onPressed: _postStory,
+            disabled: !_canPost,
+            isLoading: state.isPosting,
+            size: N42ButtonSize.large,
+            backgroundColor: background,
+            foregroundColor: foreground,
+          ),
+        ),
       ),
     );
   }
@@ -317,24 +323,20 @@ class _CreateStoryPageState extends State<CreateStoryPage> {
           color: color.background,
           shape: BoxShape.circle,
           border: Border.all(
-            color: isSelected ? Colors.white : Colors.transparent,
-            width: 3,
+            color: isSelected
+                ? _currentTextColor
+                : _currentTextColor.withValues(alpha: 0.4),
+            width: isSelected ? 3 : 1,
           ),
-          boxShadow: isSelected
-              ? [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.3),
-                    blurRadius: 4,
-                    offset: const Offset(0, 2),
-                  ),
-                ]
-              : null,
         ),
+        child: isSelected
+            ? Icon(Icons.check, size: 18, color: color.text)
+            : null,
       ),
     );
   }
 
-  Widget _buildPhotoMode(bool isDark) {
+  Widget _buildPhotoMode() {
     final s = S.of(context);
 
     return Column(
@@ -342,7 +344,7 @@ class _CreateStoryPageState extends State<CreateStoryPage> {
         // Image preview or picker
         Expanded(
           child: _imageBytes != null
-              ? _buildImagePreview(isDark)
+              ? _buildImagePreview()
               : _buildImagePicker(),
         ),
 
@@ -351,22 +353,12 @@ class _CreateStoryPageState extends State<CreateStoryPage> {
 
         // Caption input (only show when image is selected)
         if (_imageBytes != null)
-          Container(
-            padding: EdgeInsets.only(
-              left: 16,
-              right: 16,
-              bottom: MediaQuery.of(context).padding.bottom + 16,
-              top: 16,
-            ),
-            decoration: BoxDecoration(
-              color: context.surfaceColor,
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.08),
-                  blurRadius: 8,
-                  offset: const Offset(0, -2),
-                ),
-              ],
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppDimensions.spacing,
+              AppDimensions.spacingS,
+              AppDimensions.spacing,
+              0,
             ),
             child: TextField(
               controller: _captionController,
@@ -374,15 +366,13 @@ class _CreateStoryPageState extends State<CreateStoryPage> {
               maxLength: 100,
               decoration: InputDecoration(
                 hintText: s?.storySendMessageHint ?? 'Add a caption...',
-                border: InputBorder.none,
-                enabledBorder: InputBorder.none,
-                focusedBorder: InputBorder.none,
                 filled: true,
-                fillColor: ChatColors.of(context).recessedFill,
+                fillColor: context.surfaceColor,
                 counterStyle: TextStyle(color: context.textSecondary),
               ),
             ),
           ),
+        if (_imageBytes != null) _buildPostButton(),
       ],
     );
   }
@@ -391,8 +381,7 @@ class _CreateStoryPageState extends State<CreateStoryPage> {
     final s = S.of(context);
 
     final pickerShape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(16),
-      side: BorderSide(color: context.dividerThin, width: 2),
+      borderRadius: BorderRadius.circular(AppDimensions.cardRadius),
     );
     // Fill on the Material so the pressed ripple is visible.
     return Padding(
@@ -426,9 +415,9 @@ class _CreateStoryPageState extends State<CreateStoryPage> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 18,
+                    fontSize: AppFontSize.body,
                     height: 1.3,
-                    fontWeight: FontWeight.w500,
+                    fontWeight: FontWeight.w600,
                     color: context.textPrimary,
                   ),
                 ),
@@ -438,7 +427,7 @@ class _CreateStoryPageState extends State<CreateStoryPage> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 14,
+                    fontSize: AppFontSize.subheadline,
                     height: 1.3,
                     color: context.textSecondary,
                   ),
@@ -451,27 +440,19 @@ class _CreateStoryPageState extends State<CreateStoryPage> {
     );
   }
 
-  Widget _buildImagePreview(bool isDark) {
+  Widget _buildImagePreview() {
     return Stack(
       fit: StackFit.expand,
       children: [
         // Image
         Container(
-          margin: const EdgeInsets.all(16),
+          margin: const EdgeInsets.all(AppDimensions.spacing),
+          clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.1),
-                blurRadius: 10,
-                offset: const Offset(0, 4),
-              ),
-            ],
+            color: Colors.black,
+            borderRadius: BorderRadius.circular(AppDimensions.cardRadius),
           ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(16),
-            child: Image.memory(_imageBytes!, fit: BoxFit.contain),
-          ),
+          child: Image.memory(_imageBytes!, fit: BoxFit.contain),
         ),
 
         // Remove button
@@ -577,7 +558,8 @@ class _CreateStoryPageState extends State<CreateStoryPage> {
     if (!_canPost || storyBloc.state.isPosting) return;
 
     final media = <StoryMediaInput>[];
-    if (_imageBytes != null && _imageName != null) {
+    // A photo picked before switching to text mode must not be posted.
+    if (_mode == StoryMode.photo && _imageBytes != null && _imageName != null) {
       media.add(
         StoryMediaInput(
           type: StoryMediaType.image,
@@ -688,7 +670,7 @@ class _CreateStoryPageState extends State<CreateStoryPage> {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.music_note, size: 16, color: pillColor),
+              Icon(Icons.music_note, size: 18, color: pillColor),
               const SizedBox(width: 6),
               Flexible(
                 child: Text(
@@ -698,7 +680,7 @@ class _CreateStoryPageState extends State<CreateStoryPage> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 13,
+                    fontSize: AppFontSize.subheadline,
                     height: 1.3,
                     color: pillColor,
                     fontWeight: FontWeight.w500,
@@ -715,10 +697,10 @@ class _CreateStoryPageState extends State<CreateStoryPage> {
                   customBorder: const CircleBorder(),
                   child: Icon(
                     Icons.close,
-                    size: 14,
+                    size: 18,
                     color: _mode == StoryMode.text
-                        ? _currentTextColor.withValues(alpha: 0.7)
-                        : AppColors.error,
+                        ? _currentTextColor
+                        : AppColors.errorTextOf(context),
                   ),
                 ),
               ],

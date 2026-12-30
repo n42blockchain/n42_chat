@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import '../../../core/di/injection.dart';
 import '../../../core/services/contact_call_service.dart';
@@ -16,26 +15,26 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/services/remark_service.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/chat_colors.dart';
 import '../../../domain/entities/contact_entity.dart';
 import '../../blocs/contact/contact_bloc.dart';
 import '../../blocs/contact/contact_event.dart';
 import '../../blocs/contact/contact_state.dart';
 import '../../widgets/common/common_widgets.dart';
+import '../../widgets/common/detail_group.dart';
 import '../../widgets/common/me_style_widgets.dart';
-import '../../widgets/common/n42_avatar.dart';
-import '../../widgets/common/n42_tap_area.dart';
 import '../moment/moment_list_page.dart';
 import '../moment/video_feed_page.dart';
 import 'common_groups_page.dart';
 import 'contact_permissions_page.dart';
 import 'contact_settings_page.dart';
 import 'tags_management_page.dart';
+import 'contact_header_card.dart';
 import 'friend_details_summary.dart';
+import 'friend_photo.dart';
 import 'friend_photos_page.dart';
 import 'contact_list_page.dart' show FriendRequestsPage;
 import '../../../core/theme/app_dimensions.dart';
-import '../../../core/utils/a11y_l10n.dart';
+import '../../../core/theme/app_text_styles.dart';
 import '../../../core/utils/debug_log.dart';
 
 /// 联系人详情页面（仿微信）
@@ -126,52 +125,25 @@ class _ContactDetailPageState extends State<ContactDetailPage> {
     try {
       final video = await showModalBottomSheet<bool>(
         context: context,
-        backgroundColor: Colors.transparent,
-        showDragHandle: false,
-        builder: (ctx) => Material(
-          color: ctx.surfaceColor,
-          clipBehavior: Clip.antiAlias,
-          borderRadius: const BorderRadius.vertical(
-            top: Radius.circular(AppDimensions.dialogRadius),
-          ),
-          child: SafeArea(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Center(
-                  child: Container(
-                    margin: const EdgeInsets.only(top: 8, bottom: 4),
-                    width: 36,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: ctx.dividerThin,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                ),
-                ListTile(
-                  leading: Icon(Icons.call, color: AppColors.primaryOf(ctx)),
-                  title: Text(S.of(ctx)?.commonVoiceCall ?? 'Voice Call'),
-                  onTap: () => Navigator.pop(ctx, false),
-                ),
-                Divider(height: 1, indent: 56, color: ctx.dividerThin),
-                ListTile(
-                  leading: Icon(
-                    Icons.videocam,
-                    color: AppColors.primaryOf(ctx),
-                  ),
-                  title: Text(S.of(ctx)?.chatVideoCall ?? 'Video Call'),
-                  onTap: () => Navigator.pop(ctx, true),
-                ),
-                const SizedBox(height: 8),
-                Divider(height: 1, color: ctx.dividerThin),
-                ListTile(
-                  title: Text(S.of(ctx)?.commonCancel ?? 'Cancel'),
-                  onTap: () => Navigator.pop(ctx),
-                ),
-                const SizedBox(height: 8),
-              ],
-            ),
+        builder: (ctx) => SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const Icon(Icons.call),
+                title: Text(S.of(ctx)?.commonVoiceCall ?? 'Voice Call'),
+                onTap: () => Navigator.pop(ctx, false),
+              ),
+              ListTile(
+                leading: const Icon(Icons.videocam),
+                title: Text(S.of(ctx)?.chatVideoCall ?? 'Video Call'),
+                onTap: () => Navigator.pop(ctx, true),
+              ),
+              ListTile(
+                title: Text(S.of(ctx)?.commonCancel ?? 'Cancel'),
+                onTap: () => Navigator.pop(ctx),
+              ),
+            ],
           ),
         ),
       );
@@ -351,124 +323,67 @@ class _ContactDetailPageState extends State<ContactDetailPage> {
     return widget.userId;
   }
 
+  /// The parts of the contact state this page shows; presence updates of
+  /// other contacts must not reload it.
+  Object _relevantState(ContactState state) {
+    final request = state.friendRequests
+        .where((r) => r.userId == widget.userId)
+        .firstOrNull;
+    return (
+      state.contacts.where((c) => c.userId == widget.userId).firstOrNull,
+      request?.id,
+      request?.isOutgoing,
+      state.deletedUserId == widget.userId,
+      state.status == ContactStatus.remarkUpdated &&
+          state.updatedRemarkUserId == widget.userId,
+      state.updatedRemark,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final bgColor = context.pageBackground;
-    final textColor = context.textPrimary;
-    final secondaryTextColor = context.textSecondary;
-    final primaryColor = AppColors.primaryOf(context);
-
-    // 检查 ContactBloc 是否可用
-    final hasContactBloc = _maybeContactBloc() != null;
+    final l10n = S.of(context);
 
     final Widget scaffold = Scaffold(
-      backgroundColor: bgColor,
+      backgroundColor: context.pageBackground,
       appBar: N42AppBar(
-        title: _effectiveDisplayName,
+        backgroundColor: context.pageBackground,
+        onBackPressed: () => Navigator.of(context).pop(),
         actions: [
           IconButton(
-            icon: Icon(Icons.more_horiz, color: primaryColor),
-            tooltip: S.of(context)?.commonMore ?? 'More',
-            onPressed: () => _openSettings(),
+            icon: Icon(Icons.more_horiz, color: AppColors.primaryOf(context)),
+            tooltip: l10n?.commonMore ?? 'More',
+            onPressed: _openSettings,
           ),
         ],
       ),
-      body: ListView(
+      body: SingleChildScrollView(
         padding: mePagePadding,
-        children: [
-          // 个人资料卡片（Me 模板）
-          meGroupCard(
-            context,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppDimensions.spacing,
-                  AppDimensions.spacingL,
-                  AppDimensions.spacing,
-                  AppDimensions.spacingL,
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    N42Avatar(
-                      imageUrl: widget.avatarUrl,
-                      name: _effectiveDisplayName,
-                      size: 64,
-                      borderRadius: AppDimensions.cardRadius,
-                    ),
-                    const SizedBox(width: AppDimensions.spacing),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            _effectiveDisplayName,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 20,
-                              height: 1.3,
-                              fontWeight: FontWeight.w600,
-                              color: textColor,
-                            ),
-                          ),
-                          const SizedBox(height: AppDimensions.spacingXS),
-                          Text(
-                            S.of(context)?.contactN42Id(_n42Id) ??
-                                'N42 ID: $_n42Id',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 14,
-                              height: 1.3,
-                              color: secondaryTextColor,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (_isStarred)
-                      Icon(Icons.star, color: primaryColor, size: 22),
-                  ],
-                ),
+        child: Column(
+          children: [
+            ContactHeaderCard(
+              name: _effectiveDisplayName,
+              avatarUrl: widget.avatarUrl,
+              caption: Text(
+                l10n?.contactN42Id(_n42Id) ?? 'N42 ID: $_n42Id',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
-            ],
-          ),
-
-          const SizedBox(height: AppDimensions.spacingM),
-
-          // 朋友资料与摘要
-          meGroupCard(
-            context,
-            children: [
-              meMenuItem(
-                context,
-                icon: Icons.badge_outlined,
-                title: S.of(context)?.contactFriendInfo ?? 'Friend Info',
-                subtitle: S.of(context)?.contactFriendInfoDesc ?? 'Add friend\'s remark, phone, tags, notes, photos and set permissions.',
-                onTap: _openFriendInfo,
-              ),
-              meDivider(context),
-              FriendDetailsSummary(
-                userId: widget.userId,
-                revision: _detailsRevision,
-                onEdit: _openFriendInfo,
-              ),
-            ],
-          ),
-
-          const SizedBox(height: AppDimensions.spacingM),
-
-          // 朋友圈
-          meGroupCard(
-            context,
-            children: [
-              meMenuItem(
-                context,
-                icon: Icons.photo_library_outlined,
-                title: S.of(context)?.commonMoments ?? 'Moments',
-                onTap: () {
-                  Navigator.of(context).push(
+              isStarred: _isStarred,
+            ),
+            const SizedBox(height: AppDimensions.spacingXL),
+            FriendDetailsSummary(
+              userId: widget.userId,
+              revision: _detailsRevision,
+              onEdit: _openFriendInfo,
+            ),
+            const SizedBox(height: AppDimensions.spacingXL),
+            DetailGroup(
+              children: [
+                DetailRow(
+                  icon: Icons.photo_library_outlined,
+                  title: l10n?.commonMoments ?? 'Moments',
+                  onTap: () => Navigator.of(context).push(
                     MaterialPageRoute<void>(
                       builder: (_) => MomentListPage(
                         userId: widget.userId,
@@ -476,77 +391,60 @@ class _ContactDetailPageState extends State<ContactDetailPage> {
                         userAvatarUrl: widget.avatarUrl,
                       ),
                     ),
-                  );
-                },
-              ),
-            ],
-          ),
-
-          const SizedBox(height: AppDimensions.spacingM),
-
-          // 视频号
-          meGroupCard(
-            context,
-            children: [
-              meMenuItem(
-                context,
-                icon: Icons.play_circle_outlined,
-                title: S.of(context)?.contactVideoChannel ?? 'Video Channel',
-                subtitle: _effectiveDisplayName,
-                onTap: () => Navigator.of(context).push<void>(
-                  MaterialPageRoute(
-                    builder: (_) => VideoFeedPage(userId: widget.userId),
                   ),
                 ),
-              ),
-            ],
-          ),
-
-          const SizedBox(height: AppDimensions.spacingL),
-
-          // 根据是否是好友显示不同按钮
-          if (_isFriend) ...[
-            N42Button.primary(
-              icon: Icons.chat_bubble_outline,
-              text: S.of(context)?.commonSendMessage ?? 'Message',
-              onPressed: widget.onSendMessage ?? _openConversation,
+                DetailRow(
+                  icon: Icons.smart_display_outlined,
+                  title: l10n?.contactVideoChannel ?? 'Video Channel',
+                  onTap: () => Navigator.of(context).push<void>(
+                    MaterialPageRoute(
+                      builder: (_) => VideoFeedPage(userId: widget.userId),
+                    ),
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: AppDimensions.spacingM),
-            N42Button.secondary(
-              icon: Icons.phone_outlined,
-              text: S.of(context)?.contactAudioVideoCall ?? 'Audio/Video Call',
-              onPressed: widget.onVideoCall ?? _showCallOptions,
-            ),
-          ] else ...[
-            _buildAddFriendButton(),
           ],
-        ],
+        ),
+      ),
+      bottomNavigationBar: DetailActionBar(
+        children: _isFriend
+            ? [
+                N42Button.primary(
+                  icon: Icons.chat_bubble_outline,
+                  text: l10n?.commonSendMessage ?? 'Message',
+                  onPressed: widget.onSendMessage ?? _openConversation,
+                ),
+                N42Button.secondary(
+                  icon: Icons.phone_outlined,
+                  text: l10n?.contactAudioVideoCall ?? 'Audio/Video Call',
+                  onPressed: widget.onVideoCall ?? _showCallOptions,
+                ),
+              ]
+            : [_buildAddFriendButton()],
       ),
     );
 
-    // 如果有 ContactBloc，用 BlocListener 包装
-    if (hasContactBloc) {
-      return BlocListener<ContactBloc, ContactState>(
-        listener: (context, state) {
-          _loadContact();
-          setState(
-            () {},
-          ); // Request changes also update the relationship action.
-          if (state.status == ContactStatus.remarkUpdated &&
-              state.updatedRemarkUserId == widget.userId) {
-            _handleRemarkUpdate(
-              RemarkUpdateEvent(
-                userId: widget.userId,
-                remark: state.updatedRemark,
-              ),
-            );
-          }
-        },
-        child: scaffold,
-      );
-    }
-
-    return scaffold;
+    if (_maybeContactBloc() == null) return scaffold;
+    return BlocListener<ContactBloc, ContactState>(
+      listenWhen: (previous, current) =>
+          _relevantState(previous) != _relevantState(current),
+      listener: (context, state) {
+        _loadContact();
+        // Request changes also update the relationship action.
+        setState(() {});
+        if (state.status == ContactStatus.remarkUpdated &&
+            state.updatedRemarkUserId == widget.userId) {
+          _handleRemarkUpdate(
+            RemarkUpdateEvent(
+              userId: widget.userId,
+              remark: state.updatedRemark,
+            ),
+          );
+        }
+      },
+      child: scaffold,
+    );
   }
 
   /// 构建添加好友按钮
@@ -559,70 +457,64 @@ class _ContactDetailPageState extends State<ContactDetailPage> {
         _standaloneRequest;
     final waiting = _requestSent || request?.isOutgoing == true;
     final blocked = _contact?.isBlocked == true;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppDimensions.spacing),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          FilledButton.icon(
-            key: const ValueKey('contact_relationship_action'),
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.primaryFillOf(context),
-              foregroundColor: Colors.white,
-            ),
-            onPressed:
-                _isAddingFriend || _loadingRelationship || waiting || blocked
-                ? null
-                : _relationshipFailed
-                ? _loadContact
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        FilledButton.icon(
+          key: const ValueKey('contact_relationship_action'),
+          onPressed:
+              _isAddingFriend || _loadingRelationship || waiting || blocked
+              ? null
+              : _relationshipFailed
+              ? _loadContact
+              : request != null
+              ? () async {
+                  final bloc = _maybeContactBloc();
+                  await Navigator.of(context).push<void>(
+                    MaterialPageRoute<void>(
+                      builder: (_) => bloc != null
+                          ? BlocProvider.value(
+                              value: bloc,
+                              child: const FriendRequestsPage(),
+                            )
+                          : BlocProvider(
+                              create: (_) =>
+                                  ContactBloc(getIt<IContactRepository>()),
+                              child: const FriendRequestsPage(),
+                            ),
+                    ),
+                  );
+                  if (mounted) _loadContact();
+                }
+              : _addFriend,
+          icon: _isAddingFriend || _loadingRelationship
+              ? const SizedBox.square(
+                  dimension: AppDimensions.iconSizeSmall,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : Icon(waiting ? Icons.schedule : Icons.person_add_outlined),
+          label: Text(
+            _relationshipFailed
+                ? l10n.commonRetry
+                : waiting
+                ? l10n.contactRequestSent
                 : request != null
-                ? () async {
-                    final bloc = _maybeContactBloc();
-                    await Navigator.of(context).push<void>(
-                      MaterialPageRoute<void>(
-                        builder: (_) => bloc != null
-                            ? BlocProvider.value(
-                                value: bloc,
-                                child: const FriendRequestsPage(),
-                              )
-                            : BlocProvider(
-                                create: (_) =>
-                                    ContactBloc(getIt<IContactRepository>()),
-                                child: const FriendRequestsPage(),
-                              ),
-                      ),
-                    );
-                    if (mounted) _loadContact();
-                  }
-                : _addFriend,
-            icon: _isAddingFriend || _loadingRelationship
-                ? const SizedBox.square(
-                    dimension: AppDimensions.iconSizeSmall,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : Icon(waiting ? Icons.schedule : Icons.person_add_outlined),
-            label: Text(
-              _relationshipFailed
-                  ? l10n.commonRetry
-                  : waiting
-                  ? l10n.contactRequestSent
-                  : request != null
-                  ? l10n.contactNewFriends
-                  : l10n.contactAddToContacts,
+                ? l10n.contactNewFriends
+                : l10n.contactAddToContacts,
+          ),
+        ),
+        if (waiting || request != null)
+          Padding(
+            padding: const EdgeInsets.only(top: AppDimensions.spacingS),
+            child: Text(
+              l10n.contactRequestHint,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodyMedium
+                  ?.copyWith(color: context.textSupporting),
             ),
           ),
-          if (waiting || request != null)
-            Padding(
-              padding: const EdgeInsets.only(top: AppDimensions.spacingS),
-              child: Text(
-                l10n.contactRequestHint,
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodyMedium
-                    ?.copyWith(color: context.textSecondary),
-              ),
-            ),
-        ],
-      ),
+      ],
     );
   }
 
@@ -636,10 +528,6 @@ class _ContactDetailPageState extends State<ContactDetailPage> {
       final confirmed = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
-          backgroundColor: ctx.surfaceColor,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppDimensions.dialogRadius),
-          ),
           title: Text(l10n.contactAddToContacts),
           content: Text(
             '${widget.displayName}\n${widget.userId}\n\n${l10n.contactRequestHint}',
@@ -650,9 +538,6 @@ class _ContactDetailPageState extends State<ContactDetailPage> {
               child: Text(l10n.commonCancel),
             ),
             FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.primaryFillOf(ctx),
-              ),
               onPressed: () => Navigator.pop(ctx, true),
               child: Text(l10n.commonSend),
             ),
@@ -774,7 +659,7 @@ class _ContactDetailPageState extends State<ContactDetailPage> {
   }
 }
 
-/// 朋友资料页面（图三）
+/// 朋友资料页面
 class FriendInfoPage extends StatefulWidget {
   final String userId;
   final String displayName;
@@ -798,6 +683,7 @@ class _FriendInfoPageState extends State<FriendInfoPage> {
   FriendDetailsStore? _detailsStore;
   Map<String, dynamic> _details = {};
   bool _detailsBusy = true;
+  bool _detailsFailed = false;
   bool _pickingPhoto = false;
   String? _accountId;
   String? _homeserver;
@@ -826,8 +712,13 @@ class _FriendInfoPageState extends State<FriendInfoPage> {
         _detailsBusy = false;
       });
     } catch (_) {
-      if (mounted) _showDetailsError();
+      if (mounted) setState(() => _detailsFailed = true);
     }
+  }
+
+  void _retryDetails() {
+    setState(() => _detailsFailed = false);
+    _loadDetails();
   }
 
   void _showDetailsError() {
@@ -874,57 +765,10 @@ class _FriendInfoPageState extends State<FriendInfoPage> {
     if (mounted && value != null) await _saveDetails(field, value);
   }
 
+  String get _notes => _details['notes'] as String? ?? '';
+
   List<String> get _photos =>
       List<String>.from(_details['photos'] as List? ?? const []);
-
-  Widget _photoThumbnail(String name) => FutureBuilder<File>(
-    future: _detailsStore!.photo(name),
-    builder: (context, snapshot) => SizedBox(
-      width: 80,
-      height: 80,
-      child: snapshot.hasData
-          ? InkWell(
-              onTap: () => showDialog<void>(
-                context: context,
-                builder: (ctx) => Dialog(
-                  backgroundColor: ctx.surfaceColor,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(
-                      AppDimensions.dialogRadius,
-                    ),
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Flexible(
-                        child: InteractiveViewer(
-                          child: Image.file(
-                            snapshot.data!,
-                            errorBuilder: (_, _, _) =>
-                                const Icon(Icons.broken_image),
-                          ),
-                        ),
-                      ),
-                      TextButton(
-                        onPressed: () => Navigator.pop(ctx),
-                        child: Text(
-                          MaterialLocalizations.of(ctx).closeButtonLabel,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              child: Image.file(
-                snapshot.data!,
-                fit: BoxFit.cover,
-                semanticLabel: A11yL10n.of(context).image,
-                errorBuilder: (_, _, _) => const Icon(Icons.broken_image),
-              ),
-            )
-          : const Center(child: CircularProgressIndicator()),
-    ),
-  );
 
   StreamSubscription<RemarkUpdateEvent>? _remarkSubscription;
 
@@ -949,9 +793,7 @@ class _FriendInfoPageState extends State<FriendInfoPage> {
     // 优先从 RemarkService 获取（全局本地缓存）
     final remark = RemarkService.instance.getRemark(widget.userId);
     if (remark != null && remark.isNotEmpty && mounted) {
-      setState(() {
-        _currentRemark = remark;
-      });
+      if (remark != _currentRemark) setState(() => _currentRemark = remark);
       return;
     }
 
@@ -964,10 +806,8 @@ class _FriendInfoPageState extends State<FriendInfoPage> {
       final contact = contactState.contacts
           .where((ContactEntity c) => c.userId == widget.userId)
           .firstOrNull;
-      if (contact != null && mounted) {
-        setState(() {
-          _currentRemark = contact.remark;
-        });
+      if (contact != null && mounted && contact.remark != _currentRemark) {
+        setState(() => _currentRemark = contact.remark);
       }
     }
   }
@@ -979,194 +819,141 @@ class _FriendInfoPageState extends State<FriendInfoPage> {
   void _handleRemarkUpdate(RemarkUpdateEvent event) {
     if (!mounted || event.userId != widget.userId) return;
     setState(() {
-      _currentRemark = event.remark;
+      _currentRemark = event.remark?.isEmpty == true ? null : event.remark;
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    final hasContactBloc = _maybeContactBloc() != null;
+    final l10n = S.of(context);
+    final store = _detailsStore;
+    final photos = _photos;
+    const gap = SizedBox(height: AppDimensions.spacingXL);
 
     final Widget scaffold = Scaffold(
       backgroundColor: context.pageBackground,
       appBar: N42AppBar(
-        title: S.of(context)?.contactFriendInfo ?? 'Friend Info',
+        title: l10n?.contactFriendInfo ?? 'Friend Info',
+        backgroundColor: context.pageBackground,
+        onBackPressed: () => Navigator.of(context).pop(),
       ),
-      body: ListView(
+      body: SingleChildScrollView(
         padding: mePagePadding,
-        children: [
-          meSectionTitle(context, S.of(context)?.contactRemark ?? 'Remark'),
-          meGroupCard(
-            context,
-            children: [
-              _infoItem(
-                icon: Icons.edit_outlined,
-                title: S.of(context)?.contactRemarkName ?? 'Remark Name',
-                value: _currentRemark ?? widget.displayName,
-                onTap: _openEditRemark,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (_detailsFailed) ...[
+              DetailGroup(
+                children: [
+                  DetailRow(
+                    icon: Icons.error_outline_rounded,
+                    title: l10n?.commonLoadFailed ?? 'Failed to load',
+                    trailing: Text(
+                      l10n?.commonRetry ?? 'Retry',
+                      style: AppTextStyles.bodyMedium.copyWith(
+                        color: AppColors.primaryOnTintOf(context),
+                      ),
+                    ),
+                    onTap: _retryDetails,
+                  ),
+                ],
               ),
-              meDivider(context),
-              _infoItem(
-                icon: Icons.phone_outlined,
-                title: S.of(context)?.contactPhone ?? 'Phone',
-                value: _details['phone'] as String?,
-                onTap: () => _editText(
-                  'phone',
-                  S.of(context)?.contactPhone ?? 'Phone',
-                  phone: true,
+              gap,
+            ],
+            DetailGroup(
+              hasIcons: false,
+              children: [
+                DetailRow(
+                  title: l10n?.contactRemarkName ?? 'Remark Name',
+                  value: _currentRemark ?? widget.displayName,
+                  onTap: _openEditRemark,
                 ),
-              ),
-              meDivider(context),
-              _infoItem(
-                icon: Icons.label_outline,
-                title: S.of(context)?.contactTags ?? 'Tags',
-                value: List<String>.from(_details['tags'] as List? ?? const [])
-                    .join(', '),
-                onTap: _openTagsManagement,
-              ),
-              meDivider(context),
-              _infoItem(
-                icon: Icons.notes,
-                title: S.of(context)?.contactNotes ?? 'Notes',
-                value: _details['notes'] as String?,
-                onTap: () =>
-                    _editText('notes', S.of(context)?.contactNotes ?? 'Notes'),
-              ),
-              meDivider(context),
-              _infoItem(
-                icon: Icons.photo_library_outlined,
-                title: S.of(context)?.contactPhotos ?? 'Photos',
-                value:
-                    S.of(context)?.contactPhotoCount(_photos.length) ??
-                    '${_photos.length} photos',
-                onTap: _showPhotosDialog,
-              ),
-            ],
-          ),
-
-          if (_detailsStore != null && _photos.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppDimensions.spacing,
-                AppDimensions.spacingM,
-                AppDimensions.spacing,
-                0,
-              ),
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [for (final name in _photos) _photoThumbnail(name)],
-              ),
+                DetailRow(
+                  title: l10n?.contactPhone ?? 'Phone',
+                  value: _details['phone'] as String?,
+                  onTap: () => _editText(
+                    'phone',
+                    l10n?.contactPhone ?? 'Phone',
+                    phone: true,
+                  ),
+                ),
+                DetailRow(
+                  title: l10n?.contactTags ?? 'Tags',
+                  value: List<String>.from(
+                    _details['tags'] as List? ?? const [],
+                  ).join(', '),
+                  onTap: _openTagsManagement,
+                ),
+                DetailRow(
+                  title: l10n?.contactNotes ?? 'Notes',
+                  subtitle: _notes.isEmpty ? null : _notes,
+                  onTap: () =>
+                      _editText('notes', l10n?.contactNotes ?? 'Notes'),
+                ),
+                DetailRow(
+                  title: l10n?.contactPhotos ?? 'Photos',
+                  value: store == null
+                      ? null
+                      : l10n?.contactPhotoCount(photos.length) ??
+                            '${photos.length} photos',
+                  onTap: _showPhotosDialog,
+                ),
+              ],
             ),
-
-          const SizedBox(height: AppDimensions.spacingM),
-          meSectionTitle(
-            context,
-            S.of(context)?.contactPermissions ?? 'Permissions',
-          ),
-          meGroupCard(
-            context,
-            children: [
-              _infoItem(
-                icon: Icons.admin_panel_settings_outlined,
-                title: S.of(context)?.contactPermissions ?? 'Permissions',
-                value:
-                    S.of(context)?.contactChatMomentsEtc ??
-                    'Chat, Moments, Sports, etc.',
-                onTap: _openPermissions,
+            if (store != null && photos.isNotEmpty) ...[
+              const SizedBox(height: AppDimensions.spacingM),
+              Wrap(
+                spacing: AppDimensions.spacingS,
+                runSpacing: AppDimensions.spacingS,
+                children: [
+                  for (final name in photos)
+                    FriendPhoto(
+                      key: ValueKey(name),
+                      store: store,
+                      name: name,
+                      size: 80,
+                    ),
+                ],
               ),
             ],
-          ),
-
-          const SizedBox(height: AppDimensions.spacingM),
-          meSectionTitle(
-            context,
-            S.of(context)?.contactMoreInfo ?? 'More Info',
-          ),
-          meGroupCard(
-            context,
-            children: [
-              _infoItem(
-                icon: Icons.groups_outlined,
-                title: S.of(context)?.contactCommonGroups ?? 'Groups in common',
-                value: S.of(context)?.contactGroupCountLabel(0) ?? '0 groups',
-                onTap: _openCommonGroups,
-              ),
-              meDivider(context),
-              _infoItem(
-                icon: Icons.source,
-                title: S.of(context)?.contactSource ?? 'Source',
-                value:
-                    S.of(context)?.contactAddedViaSearch ?? 'Added via search',
-                onTap: () {},
-                showChevron: false,
-              ),
-              meDivider(context),
-              _infoItem(
-                icon: Icons.schedule_outlined,
-                title: S.of(context)?.contactAddTime ?? 'Add time',
-                value: S.of(context)?.commonUnknownMember ?? 'Unknown',
-                onTap: () {},
-                showChevron: false,
-              ),
-            ],
-          ),
-        ],
+            gap,
+            DetailGroup(
+              hasIcons: false,
+              children: [
+                DetailRow(
+                  title: l10n?.contactPermissions ?? 'Permissions',
+                  subtitle:
+                      l10n?.contactChatMomentsEtc ??
+                      'Chat, Moments, Sports, etc.',
+                  onTap: _openPermissions,
+                ),
+                DetailRow(
+                  title: l10n?.contactCommonGroups ?? 'Groups in common',
+                  onTap: _openCommonGroups,
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
 
-    // 如果有 ContactBloc，用 BlocListener 包装
-    if (hasContactBloc) {
-      return BlocListener<ContactBloc, ContactState>(
-        listener: (context, state) {
-          if (state.status == ContactStatus.remarkUpdated &&
-              state.updatedRemarkUserId == widget.userId) {
-            _handleRemarkUpdate(
-              RemarkUpdateEvent(
-                userId: widget.userId,
-                remark: state.updatedRemark,
-              ),
-            );
-          } else if (state.status == ContactStatus.loaded) {
-            _loadRemark();
-          }
-        },
-        child: scaffold,
-      );
-    }
-
-    return scaffold;
-  }
-
-  Widget _infoItem({
-    required IconData icon,
-    required String title,
-    String? value,
-    required VoidCallback onTap,
-    bool showChevron = true,
-  }) {
-    return meMenuItem(
-      context,
-      icon: icon,
-      title: title,
-      trailing: value != null && value.isNotEmpty
-          ? ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 140),
-              child: Text(
-                value,
-                textAlign: TextAlign.right,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 14,
-                  height: 1.3,
-                  color: context.textSecondary,
-                ),
-              ),
-            )
-          : null,
-      showChevron: showChevron,
-      onTap: showChevron ? onTap : null,
+    if (_maybeContactBloc() == null) return scaffold;
+    return BlocListener<ContactBloc, ContactState>(
+      listener: (context, state) {
+        if (state.status == ContactStatus.remarkUpdated &&
+            state.updatedRemarkUserId == widget.userId) {
+          _handleRemarkUpdate(
+            RemarkUpdateEvent(
+              userId: widget.userId,
+              remark: state.updatedRemark,
+            ),
+          );
+        } else if (state.status == ContactStatus.loaded) {
+          _loadRemark();
+        }
+      },
+      child: scaffold,
     );
   }
 
@@ -1267,7 +1054,7 @@ class _FriendInfoPageState extends State<FriendInfoPage> {
   }
 }
 
-/// 编辑备注页面（图四）
+/// 编辑备注页面
 class EditRemarkPage extends StatefulWidget {
   final String userId;
   final String? currentRemark;
@@ -1335,89 +1122,55 @@ class _EditRemarkPageState extends State<EditRemarkPage> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = context.isDarkMode;
-    final bgColor = context.pageBackground;
-    final cardColor = AppColors.inputBgOf(isDark);
-    final textColor = context.textPrimary;
-    final hintColor = context.textSupporting;
-
+    final l10n = S.of(context);
     final scaffold = Scaffold(
-      backgroundColor: bgColor,
+      backgroundColor: context.pageBackground,
       appBar: N42AppBar(
-        title: S.of(context)?.contactEditRemark ?? 'Edit Remark',
-        centerTitle: true,
-        leadingWidth: 70,
-        leading: Center(
-          child: N42TapArea(
-            onTap: () => Navigator.of(context).pop(),
-            child: Padding(
-              padding: const EdgeInsets.only(left: 16),
-              child: Text(
-                S.of(context)?.commonCancel ?? 'Cancel',
-                style: TextStyle(fontSize: 16, color: textColor),
-              ),
-            ),
-          ),
-        ),
-        actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: N42TapArea(
-              onTap: _isSaving ? null : _save,
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 6,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.primaryFillOf(context),
-                  borderRadius: BorderRadius.circular(AppDimensions.radiusM),
-                ),
-                child: _isSaving
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Colors.white,
-                        ),
-                      )
-                    : Text(
-                        S.of(context)?.contactDoneButton ?? 'Done',
-                        style: const TextStyle(
-                          fontSize: 15,
-                          color: Colors.white,
-                        ),
-                      ),
-              ),
-            ),
-          ),
-        ],
+        title: l10n?.contactEditRemark ?? 'Edit Remark',
+        backgroundColor: context.pageBackground,
+        onBackPressed: () => Navigator.of(context).pop(),
       ),
-      body: ListView(
-        padding: mePagePadding,
+      body: Column(
         children: [
-          meSectionTitle(
-            context,
-            S.of(context)?.contactRemarkName ?? 'Remark Name',
-          ),
-          meGroupCard(
-            context,
-            children: [
-              TextField(
-                controller: _remarkController,
-                style: TextStyle(fontSize: 16, color: textColor),
-                decoration: InputDecoration(
-                  hintText: widget.displayName,
-                  hintStyle: TextStyle(color: hintColor),
-                  filled: true,
-                  fillColor: cardColor,
-                  border: InputBorder.none,
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: AppDimensions.spacing,
-                    vertical: AppDimensions.spacingM,
+          Expanded(
+            child: SingleChildScrollView(
+              padding: mePagePadding,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  meSectionTitle(
+                    context,
+                    l10n?.contactRemarkName ?? 'Remark Name',
                   ),
-                ),
+                  TextField(
+                    controller: _remarkController,
+                    textInputAction: TextInputAction.done,
+                    style: AppTextStyles.bodyLarge.copyWith(
+                      color: context.textPrimary,
+                    ),
+                    decoration: InputDecoration(
+                      hintText: widget.displayName,
+                      hintStyle: TextStyle(color: context.textSupporting),
+                      filled: true,
+                      fillColor: context.surfaceColor,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(
+                          AppDimensions.radiusL,
+                        ),
+                        borderSide: BorderSide.none,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          DetailActionBar(
+            children: [
+              N42Button.primary(
+                text: l10n?.contactDoneButton ?? 'Done',
+                isLoading: _isSaving,
+                onPressed: _save,
               ),
             ],
           ),
@@ -1489,10 +1242,6 @@ class _FriendTextDialogState extends State<_FriendTextDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    backgroundColor: context.surfaceColor,
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(AppDimensions.dialogRadius),
-    ),
     title: Text(widget.title),
     content: TextField(
       controller: _controller,
@@ -1500,25 +1249,15 @@ class _FriendTextDialogState extends State<_FriendTextDialog> {
           ? TextInputType.phone
           : TextInputType.multiline,
       maxLines: widget.phone ? 1 : 4,
-      decoration: InputDecoration(
-        filled: true,
-        fillColor: ChatColors.of(context).recessedFill,
-        border: InputBorder.none,
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: AppDimensions.spacing,
-          vertical: AppDimensions.spacingM,
-        ),
-      ),
     ),
     actions: [
       TextButton(
         onPressed: () => Navigator.pop(context),
         child: Text(S.of(context)?.commonCancel ?? 'Cancel'),
       ),
-      N42Button.primary(
-        expanded: false,
+      TextButton(
         onPressed: () => Navigator.pop(context, _controller.text.trim()),
-        text: S.of(context)?.commonSave ?? 'Save',
+        child: Text(S.of(context)?.commonSave ?? 'Save'),
       ),
     ],
   );

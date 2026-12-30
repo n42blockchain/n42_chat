@@ -240,7 +240,7 @@ void main() {
     await tester.enterText(find.byType(TextField).first, '1.0000001');
     await tester.pump();
     expect(find.byType(QrImageView), findsNothing);
-    expect(find.text('Payment asset is unavailable'), findsOneWidget);
+    expect(find.text('Please enter a valid amount'), findsOneWidget);
   });
 
   testWidgets('merchant native QR shows identity without contract ID', (

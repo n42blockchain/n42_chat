@@ -257,5 +257,77 @@ void main() {
     expect(resolvedCenter.longitude, isNot(20));
     expect(selected!['latitude'], resolvedCenter.latitude);
     expect(selected!['longitude'], resolvedCenter.longitude);
+    // The recipient must not be told that a picked point is where the sender is.
+    expect(selected!['name'], isNot('My location'));
+  });
+
+  testWidgets('panning the map does not rebuild the page on every frame', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: S.localizationsDelegates,
+        supportedLocales: S.supportedLocales,
+        home: ChatLocationPickerPage(tileProvider: _TransparentTileProvider()),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    final gesture = await tester.startGesture(
+      tester.getTopLeft(find.byType(FlutterMap)) + const Offset(80, 100),
+    );
+    await gesture.moveBy(const Offset(40, 0));
+    await tester.pump();
+    await gesture.moveBy(const Offset(10, 0));
+    await tester.pump();
+    var builds = 0;
+    debugOnRebuildDirtyWidget = (element, _) {
+      if (element.widget is ChatLocationPickerPage) builds++;
+    };
+    addTearDown(() => debugOnRebuildDirtyWidget = null);
+    for (var i = 0; i < 20; i++) {
+      await gesture.moveBy(const Offset(3, 0));
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    debugOnRebuildDirtyWidget = null;
+    await gesture.up();
+    debugPrint('picker page builds during a 20-frame pan: $builds');
+    expect(builds, 0);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a search that finds nothing says so', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: S.localizationsDelegates,
+        supportedLocales: S.supportedLocales,
+        home: ChatLocationPickerPage(tileProvider: _TransparentTileProvider()),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.enterText(find.byType(TextField), 'nowhere');
+    await tester.pump(const Duration(milliseconds: 550));
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    places.queries['nowhere']!.complete([]);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.text('No Results'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'offline');
+    await tester.pump(const Duration(milliseconds: 550));
+    places.queries['offline']!.completeError(StateError('offline'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('Search Error'), findsOneWidget);
+    await tester.tap(find.text('Retry'));
+    await tester.pump(const Duration(milliseconds: 550));
+    places.queries['offline']!.complete([
+      Location(latitude: 30, longitude: 40, timestamp: DateTime(2026)),
+    ]);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('Place 30.0'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
   });
 }

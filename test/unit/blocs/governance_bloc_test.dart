@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -142,6 +144,32 @@ void main() {
             .having((s) => s.proposals.first.title, 'list title', 'Fresh title')
             .having((s) => s.proposals.first.votesCount, 'votesCount', 3),
       ],
+    );
+
+    blocTest<GovernanceBloc, GovernanceState>(
+      'a submitted vote is not reported as failed when the refresh fails',
+      setUp: () {
+        when(
+          () => mockRepository.castVote(
+            spaceId: 'space-1',
+            proposalId: 'proposal-1',
+            choice: 1,
+            reason: null,
+          ),
+        ).thenAnswer((_) async {});
+        when(
+          () => mockRepository.getProposal('proposal-1'),
+        ).thenThrow(Exception('offline'));
+      },
+      build: () => GovernanceBloc(repository: mockRepository),
+      act: (bloc) => bloc.add(
+        const GovernanceCastVote(
+          spaceId: 'space-1',
+          proposalId: 'proposal-1',
+          choice: 1,
+        ),
+      ),
+      verify: (bloc) => expect(bloc.state.status, GovernanceStatus.voted),
     );
 
     blocTest<GovernanceBloc, GovernanceState>(
@@ -290,5 +318,39 @@ void main() {
         ).called(1);
       },
     );
+
+    test('a slow answer never replaces that of a newer filter', () async {
+      final all = Completer<List<ProposalEntity>>();
+      void answer(
+        ProposalState? filter,
+        Future<List<ProposalEntity>> Function() proposals,
+      ) =>
+          when(
+            () => mockRepository.getProposals(
+              'space-1',
+              state: filter,
+              first: any(named: 'first'),
+              skip: any(named: 'skip'),
+            ),
+          ).thenAnswer((_) => proposals());
+      answer(null, () => all.future);
+      answer(ProposalState.active, () async => [extraProposal]);
+
+      final bloc = GovernanceBloc(repository: mockRepository)
+        ..add(const GovernanceLoadProposals(spaceId: 'space-1'))
+        ..add(
+          const GovernanceLoadProposals(
+            spaceId: 'space-1',
+            filterState: ProposalState.active,
+          ),
+        );
+      await pumpEventQueue();
+      all.complete([staleProposal]);
+      await pumpEventQueue();
+
+      expect(bloc.state.filterState, ProposalState.active);
+      expect(bloc.state.proposals, [extraProposal]);
+      await bloc.close();
+    });
   });
 }

@@ -201,7 +201,13 @@ class BridgeBotService {
     final message = command.toMessage();
     debugLog('BridgeBotService: Sending to ${platform.name}: $message');
 
-    await room.sendTextEvent(message);
+    try {
+      await room.sendTextEvent(message);
+    } catch (_) {
+      // Left pending, it would block every later command to this bot.
+      _pendingResponses.remove(roomId);
+      rethrow;
+    }
 
     // Wait for response with timeout
     try {
@@ -217,29 +223,47 @@ class BridgeBotService {
   }
 
   /// Login to a bridge platform
-  Future<BridgeBotResponse> login(BridgePlatform platform) async {
-    _updateState(
-      platform,
-      (s) => s.copyWith(status: BridgeConnectionStatus.connecting),
-    );
-    _notifyStateChange();
-
-    final response = await sendCommand(platform, BridgeBotCommand.login);
-    _processStatusResponse(platform, response);
-    return response;
-  }
+  Future<BridgeBotResponse> login(BridgePlatform platform) =>
+      _login(platform, BridgeBotCommand.login);
 
   /// Login with QR code
-  Future<BridgeBotResponse> loginWithQR(BridgePlatform platform) async {
+  Future<BridgeBotResponse> loginWithQR(BridgePlatform platform) =>
+      _login(platform, BridgeBotCommand.loginQR());
+
+  Future<BridgeBotResponse> _login(
+    BridgePlatform platform,
+    BridgeBotCommand command,
+  ) async {
     _updateState(
       platform,
       (s) => s.copyWith(status: BridgeConnectionStatus.connecting),
     );
     _notifyStateChange();
 
-    final response = await sendCommand(platform, BridgeBotCommand.loginQR());
-    _processStatusResponse(platform, response);
-    return response;
+    try {
+      final response = await sendCommand(platform, command);
+      if (response.isSuccess || response.detectedStatus != null) {
+        _processStatusResponse(platform, response);
+      } else {
+        // Timed out or never sent: nothing will move it on from "connecting".
+        _failLogin(platform, response.text);
+      }
+      return response;
+    } catch (e) {
+      _failLogin(platform, e.toString());
+      rethrow;
+    }
+  }
+
+  void _failLogin(BridgePlatform platform, String reason) {
+    _updateState(
+      platform,
+      (s) => s.copyWith(
+        status: BridgeConnectionStatus.error,
+        errorMessage: reason,
+      ),
+    );
+    _notifyStateChange();
   }
 
   /// Logout from a bridge platform
@@ -295,13 +319,15 @@ class BridgeBotService {
     // Check if this is from a bridge bot (not from us)
     if (event.senderId == _client.userID) return;
 
-    final response = _parseResponse(body);
+    // Bots send the login code as an image whose body is not its address.
+    final url = event.content['url'];
+    final response = _parseResponse(body, imageUrl: url is String ? url : null);
     final completer = _pendingResponses.remove(roomId);
     completer?.complete(response);
   }
 
   /// Parse a response message from a bridge bot
-  BridgeBotResponse _parseResponse(String text) {
+  BridgeBotResponse _parseResponse(String text, {String? imageUrl}) {
     final lowerText = text.toLowerCase();
 
     // Detect status
@@ -310,13 +336,15 @@ class BridgeBotService {
     String? qrCodeUrl;
     bool isSuccess = true;
 
-    if (lowerText.contains('logged in') || lowerText.contains('connected')) {
-      detectedStatus = BridgeConnectionStatus.connected;
-      remoteUsername = _usernameRegex.firstMatch(text)?.group(1);
-    } else if (lowerText.contains('not logged in') ||
+    // Negatives first: "not logged in" also contains "logged in".
+    if (lowerText.contains('not logged in') ||
         lowerText.contains('not connected') ||
         lowerText.contains('disconnected')) {
       detectedStatus = BridgeConnectionStatus.disconnected;
+    } else if (lowerText.contains('logged in') ||
+        lowerText.contains('connected')) {
+      detectedStatus = BridgeConnectionStatus.connected;
+      remoteUsername = _usernameRegex.firstMatch(text)?.group(1);
     } else if (lowerText.contains('error') || lowerText.contains('failed')) {
       detectedStatus = BridgeConnectionStatus.error;
       isSuccess = false;
@@ -324,7 +352,7 @@ class BridgeBotService {
       detectedStatus = BridgeConnectionStatus.connecting;
     }
 
-    qrCodeUrl = _mxcRegex.firstMatch(text)?.group(0);
+    qrCodeUrl = imageUrl ?? _mxcRegex.firstMatch(text)?.group(0);
 
     return BridgeBotResponse(
       text: text,

@@ -399,6 +399,11 @@ class MatrixRoomDataSource {
 
   /// 获取事件预览文本
   String _getEventPreview(matrix.Event event, matrix.Room room) {
+    // Same rule as push notifications: the conversation list must not show
+    // text that is meant to disappear. [event] is already decrypted here; the
+    // marker is not visible on the encrypted event.
+    if (event.content['n42.self_destruct'] != null) return '[Message]';
+
     switch (event.type) {
       case matrix.EventTypes.Message:
         return _getMessagePreview(event);

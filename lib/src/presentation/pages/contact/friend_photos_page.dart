@@ -1,15 +1,14 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/extensions/context_extension.dart';
-import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/app_dimensions.dart';
 import '../../../core/services/friend_details_store.dart';
+import '../../../core/theme/app_dimensions.dart';
 import '../../widgets/common/common_widgets.dart';
-import '../../../core/utils/a11y_l10n.dart';
+import '../../widgets/common/detail_group.dart';
+import '../../widgets/common/me_style_widgets.dart';
+import 'friend_photo.dart';
 
 class FriendPhotosPage extends StatefulWidget {
   final FriendDetailsStore store;
@@ -108,97 +107,57 @@ class _FriendPhotosPageState extends State<FriendPhotosPage> {
     canPop: !_busy,
     child: Scaffold(
       backgroundColor: context.pageBackground,
-      appBar: N42AppBar(title: S.of(context)?.contactPhotos ?? 'Photos'),
+      appBar: N42AppBar(
+        title: S.of(context)?.contactPhotos ?? 'Photos',
+        backgroundColor: context.pageBackground,
+      ),
       body: Column(
         children: [
           if (_busy) const LinearProgressIndicator(),
           Expanded(
-            child: GridView.builder(
-              padding: const EdgeInsets.all(16),
-              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                maxCrossAxisExtent: 160,
-                mainAxisSpacing: 12,
-                crossAxisSpacing: 12,
-                childAspectRatio: .8,
-              ),
-              itemCount: _photos.length,
-              itemBuilder: (context, index) {
-                final name = _photos[index];
-                return Column(
-                  children: [
-                    Expanded(
-                      child: FutureBuilder<File>(
-                        future: widget.store.photo(name),
-                        builder: (context, snapshot) {
-                          final file = snapshot.data;
-                          if (file == null)
-                            return const Icon(Icons.image_outlined);
-                          return InkWell(
-                            onTap: () => showDialog<void>(
-                              context: context,
-                              builder: (context) => Dialog(
-                                backgroundColor: context.surfaceColor,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(
-                                    AppDimensions.dialogRadius,
-                                  ),
-                                ),
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Flexible(
-                                      child: InteractiveViewer(
-                                        child: Image.file(
-                                          file,
-                                          errorBuilder: (_, _, _) =>
-                                              const Icon(Icons.broken_image),
-                                        ),
-                                      ),
-                                    ),
-                                    TextButton(
-                                      onPressed: () => Navigator.pop(context),
-                                      child: Text(
-                                        MaterialLocalizations.of(context)
-                                            .closeButtonLabel,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                            child: Image.file(
-                              file,
-                              fit: BoxFit.cover,
-                              semanticLabel: A11yL10n.of(context).image,
-                              errorBuilder: (_, _, _) =>
-                                  const Icon(Icons.broken_image),
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: S.of(context)?.commonDelete ?? 'Delete',
-                      onPressed: _busy ? null : () => _delete(name),
-                      icon: Icon(
-                        Icons.delete_outline,
-                        color: AppColors.errorTextOf(context),
-                      ),
-                    ),
-                  ],
-                );
-              },
-            ),
+            child: _photos.isEmpty
+                ? N42EmptyState(
+                    icon: Icons.photo_library_outlined,
+                    title: S.of(context)?.contactAddPhoto ?? 'Add photo',
+                  )
+                : GridView.builder(
+                    padding: mePagePadding,
+                    gridDelegate:
+                        const SliverGridDelegateWithMaxCrossAxisExtent(
+                          maxCrossAxisExtent: 160,
+                          mainAxisSpacing: AppDimensions.spacingM,
+                          crossAxisSpacing: AppDimensions.spacingM,
+                          mainAxisExtent: 156,
+                        ),
+                    itemCount: _photos.length,
+                    itemBuilder: (context, index) {
+                      final name = _photos[index];
+                      return Column(
+                        key: ValueKey(name),
+                        children: [
+                          FriendPhoto(
+                            store: widget.store,
+                            name: name,
+                            size: 104,
+                          ),
+                          IconButton(
+                            tooltip: S.of(context)?.commonDelete ?? 'Delete',
+                            onPressed: _busy ? null : () => _delete(name),
+                            icon: const Icon(Icons.delete_outline),
+                          ),
+                        ],
+                      );
+                    },
+                  ),
           ),
-          SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.all(AppDimensions.spacing),
-              child: N42Button.primary(
-                icon: Icons.add_photo_alternate_outlined,
-                text: S.of(context)?.commonAdd ?? 'Add',
+          DetailActionBar(
+            children: [
+              FilledButton.icon(
                 onPressed: _busy ? null : _addPhotos,
+                icon: const Icon(Icons.add_photo_alternate_outlined),
+                label: Text(S.of(context)?.commonAdd ?? 'Add'),
               ),
-            ),
+            ],
           ),
         ],
       ),

@@ -7,6 +7,7 @@ import '../../../core/di/injection.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_icons.dart';
+import '../../../core/theme/app_text_styles.dart';
 import '../../../domain/entities/contact_entity.dart';
 import '../../../domain/repositories/contact_repository.dart';
 import '../../../domain/repositories/message_repository.dart';
@@ -16,11 +17,13 @@ import '../../blocs/contact/contact_block_origin.dart';
 import '../../blocs/contact/contact_event.dart';
 import '../../blocs/contact/contact_state.dart';
 import '../../widgets/common/common_widgets.dart';
+import '../../widgets/common/detail_group.dart';
 import '../../widgets/common/me_style_widgets.dart';
 import '../../widgets/common/user_report_dialog.dart';
 import '../../../n42_chat.dart';
+import '../contact/contact_header_card.dart';
 
-import '../../../core/theme/chat_card_decoration.dart';
+import '../../../core/theme/chat_contrast.dart';
 
 import '../../../core/theme/app_dimensions.dart';
 
@@ -107,8 +110,37 @@ class _UserProfilePageState extends State<UserProfilePage> {
 
   @override
   Widget build(BuildContext context) {
+    final contact = _isLoading || _error != null ? null : _contact;
     return Scaffold(
       backgroundColor: context.pageBackground,
+      appBar: N42AppBar(
+        backgroundColor: context.pageBackground,
+        onBackPressed: () => Navigator.pop(context),
+        actions: [
+          if (contact != null)
+            IconButton(
+              icon: Icon(AppIcons.more, color: context.textPrimary),
+              tooltip: S.of(context)?.commonMore ?? 'More',
+              onPressed: _showMoreOptions,
+            ),
+        ],
+      ),
+      bottomNavigationBar: contact == null
+          ? null
+          : DetailActionBar(
+              children: [
+                N42Button.primary(
+                  icon: Icons.chat_bubble_outline,
+                  text: S.of(context)?.commonSendMessage ?? 'Message',
+                  onPressed: _startChat,
+                ),
+                N42Button.secondary(
+                  icon: Icons.call_outlined,
+                  text: S.of(context)?.commonVoiceCall ?? 'Voice Call',
+                  onPressed: _startVoiceCall,
+                ),
+              ],
+            ),
       body: BlocListener<ContactBloc, ContactState>(
         listener: (context, state) {
           if (state.status == ContactStatus.chatStarted &&
@@ -131,7 +163,8 @@ class _UserProfilePageState extends State<UserProfilePage> {
             final updatedRemark = state.updatedRemark;
             setState(() {
               _isSavingRemark = false;
-              _contact = _contact?.copyWith(remark: updatedRemark);
+              // copyWith ignores null, so an empty remark means cleared.
+              _contact = _contact?.copyWith(remark: updatedRemark ?? '');
             });
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
@@ -160,348 +193,118 @@ class _UserProfilePageState extends State<UserProfilePage> {
   }
 
   Widget _buildBody() {
-    if (_isLoading) {
-      return const Center(child: CircularProgressIndicator());
+    final l10n = S.of(context);
+    if (_isLoading) return const PeopleListSkeleton(rows: 3);
+    final contact = _contact;
+    if (_error != null || contact == null) {
+      return N42EmptyState.error(
+        title: l10n?.commonLoadFailed,
+        description: _error,
+        buttonText: l10n?.commonRetry,
+        onButtonPressed: _loadUserProfile,
+      );
     }
 
-    if (_error != null) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text(_error!, style: const TextStyle(color: AppColors.error)),
-            const SizedBox(height: 16),
-            N42Button(
-              text: S.of(context)?.commonRetry ?? 'Retry',
-              onPressed: _loadUserProfile,
+    const gap = SizedBox(height: AppDimensions.spacingXL);
+    return SingleChildScrollView(
+      padding: mePagePadding,
+      child: Column(
+        children: [
+          ContactHeaderCard(
+            name: contact.effectiveDisplayName,
+            avatarUrl: contact.avatarUrl,
+            isOnline: contact.isOnline,
+            caption: _buildUserId(contact.userId),
+          ),
+          gap,
+          DetailGroup(
+            hasIcons: false,
+            children: [
+              if (contact.statusMessage?.isNotEmpty == true)
+                DetailRow(
+                  title: l10n?.profileBio ?? 'Bio',
+                  subtitle: contact.statusMessage,
+                  onTap: null,
+                ),
+              DetailRow(
+                title: l10n?.profileStatus ?? 'Status',
+                value: contact.isOnline
+                    ? (l10n?.profileOnline ?? 'Online')
+                    : (contact.formattedLastActive.isNotEmpty
+                          ? contact.formattedLastActive
+                          : (l10n?.profileOffline ?? 'Offline')),
+                onTap: null,
+              ),
+              DetailRow(
+                title: l10n?.profileHomeServer ?? 'Server',
+                value: contact.server,
+                onTap: null,
+              ),
+            ],
+          ),
+          gap,
+          DetailGroup(
+            children: [
+              DetailRow(
+                icon: Icons.edit_outlined,
+                title: l10n?.commonSetRemark ?? 'Set remark',
+                onTap: _setRemark,
+              ),
+              // The ignore list lives in the repository; a contact refresh is
+              // the signal that it changed.
+              BlocBuilder<ContactBloc, ContactState>(
+                builder: (context, _) => DetailRow(
+                  icon: Icons.block_rounded,
+                  title:
+                      getIt<IContactRepository>().isUserIgnored(widget.userId)
+                      ? (l10n?.profileRemoveFromBlacklist ??
+                            'Remove from Blacklist')
+                      : (l10n?.profileAddToBlacklist ?? 'Add to Blacklist'),
+                  onTap: _toggleBlock,
+                ),
+              ),
+              DetailRow(
+                icon: Icons.flag_outlined,
+                title: l10n?.commonReport ?? 'Report',
+                onTap: _report,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildUserId(String userId) => N42TapArea(
+    onTap: () {
+      Clipboard.setData(ClipboardData(text: userId));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(S.of(context)?.profileUserIdCopied ?? 'User ID copied'),
+        ),
+      );
+    },
+    child: Row(
+      children: [
+        Flexible(
+          child: Text(
+            userId,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: AppTextStyles.bodySmall.copyWith(
+              color: context.textSupporting,
             ),
-          ],
+          ),
         ),
-      );
-    }
-
-    if (_contact == null) {
-      return Center(
-        child: Text(
-          S.of(context)?.profileUserNotExist ?? 'User does not exist',
+        const SizedBox(width: AppDimensions.spacingXS),
+        Icon(
+          Icons.copy_rounded,
+          size: AppDimensions.iconSizeXSmall,
+          color: context.textSupporting,
         ),
-      );
-    }
-
-    return CustomScrollView(
-      slivers: [
-        // 个人资料头部
-        SliverToBoxAdapter(child: _buildProfileHeader()),
-
-        // 信息区块
-        SliverToBoxAdapter(child: _buildInfoSection()),
-
-        // 操作按钮
-        SliverToBoxAdapter(child: _buildActionButtons()),
-
-        // 更多选项
-        SliverToBoxAdapter(child: _buildMoreOptions()),
       ],
-    );
-  }
-
-  Widget _buildProfileHeader() {
-    final contact = _contact!;
-
-    return Container(
-      color: context.surfaceColor,
-      child: Column(
-        children: [
-          // 顶部返回栏
-          SafeArea(
-            bottom: false,
-            child: Container(
-              height: 56,
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: Row(
-                children: [
-                  IconButton(
-                    icon: Icon(AppIcons.back, color: context.textPrimary),
-                    tooltip: MaterialLocalizations.of(context)
-                        .backButtonTooltip,
-                    onPressed: () => Navigator.pop(context),
-                  ),
-                  const Spacer(),
-                  IconButton(
-                    icon: Icon(Icons.more_horiz, color: context.textPrimary),
-                    tooltip: S.of(context)?.commonMore ?? 'More',
-                    onPressed: _showMoreOptions,
-                  ),
-                ],
-              ),
-            ),
-          ),
-
-          // 头像和基本信息
-          Padding(
-            padding: const EdgeInsets.all(20),
-            child: Row(
-              children: [
-                // 大头像
-                Stack(
-                  children: [
-                    N42Avatar(
-                      imageUrl: contact.avatarUrl,
-                      name: contact.effectiveDisplayName,
-                      size: 64,
-                    ),
-                    if (contact.isOnline)
-                      Positioned(
-                        right: 2,
-                        bottom: 2,
-                        child: Container(
-                          width: 14,
-                          height: 14,
-                          decoration: BoxDecoration(
-                            color: AppColors.success,
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: context.surfaceColor,
-                              width: 2,
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-
-                const SizedBox(width: 16),
-
-                // 名称和用户名
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        contact.effectiveDisplayName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.w600,
-                          height: 1.3,
-                          color: context.textPrimary,
-                        ),
-                      ),
-                      // 44pt copy target; its centering replaces the 4pt
-                      // spacer above the ID line.
-                      N42TapArea(
-                        onTap: () {
-                          Clipboard.setData(
-                            ClipboardData(text: contact.userId),
-                          );
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                S.of(context)?.profileUserIdCopied ??
-                                    'User ID copied',
-                              ),
-                            ),
-                          );
-                        },
-                        child: Row(
-                          children: [
-                            Flexible(
-                              child: Text(
-                                contact.userId,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  height: 1.3,
-                                  color: context.textSecondary,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 4),
-                            Icon(
-                              Icons.copy,
-                              size: 14,
-                              color: context.textSecondary,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildInfoSection() {
-    final contact = _contact!;
-
-    return Container(
-      margin: const EdgeInsets.only(
-        top: AppDimensions.spacingM,
-        left: AppDimensions.spacing,
-        right: AppDimensions.spacing,
-      ),
-      decoration: chatCardDecoration(context),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // 状态消息
-          if (contact.statusMessage?.isNotEmpty == true)
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    S.of(context)?.profileBio ?? 'Bio',
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: context.textSecondary,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    contact.statusMessage!,
-                    style: TextStyle(fontSize: 15, color: context.textPrimary),
-                  ),
-                ],
-              ),
-            ),
-
-          // 在线状态
-          _buildInfoTile(
-            S.of(context)?.profileStatus ?? 'Status',
-            contact.isOnline
-                ? (S.of(context)?.profileOnline ?? 'Online')
-                : (contact.formattedLastActive.isNotEmpty
-                      ? contact.formattedLastActive
-                      : (S.of(context)?.profileOffline ?? 'Offline')),
-            statusColor: contact.isOnline ? AppColors.success : null,
-          ),
-
-          // 服务器
-          _buildInfoTile(
-            S.of(context)?.profileHomeServer ?? 'Server',
-            contact.server,
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildInfoTile(String label, String value, {Color? statusColor}) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      child: Row(
-        children: [
-          Text(
-            label,
-            style: TextStyle(fontSize: 15, color: context.textSecondary),
-          ),
-          const Spacer(),
-          if (statusColor != null)
-            Container(
-              width: 8,
-              height: 8,
-              margin: const EdgeInsets.only(right: 6),
-              decoration: BoxDecoration(
-                color: statusColor,
-                shape: BoxShape.circle,
-              ),
-            ),
-          Text(
-            value,
-            style: TextStyle(fontSize: 15, color: context.textPrimary),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildActionButtons() {
-    return Container(
-      margin: const EdgeInsets.only(
-        top: AppDimensions.spacingM,
-        left: AppDimensions.spacing,
-        right: AppDimensions.spacing,
-      ),
-      padding: const EdgeInsets.all(20),
-      decoration: chatCardDecoration(context),
-      clipBehavior: Clip.antiAlias,
-      child: Row(
-        children: [
-          // 发消息按钮
-          Expanded(
-            child: N42Button(
-              text: S.of(context)?.commonSendMessage ?? 'Message',
-              onPressed: _startChat,
-              icon: Icons.chat_bubble_outline,
-            ),
-          ),
-
-          const SizedBox(width: 16),
-
-          // 语音/视频通话按钮（可选）
-          Expanded(
-            child: N42Button(
-              text: S.of(context)?.commonVoiceCall ?? 'Voice Call',
-              type: N42ButtonType.secondary,
-              onPressed: _startVoiceCall,
-              icon: Icons.call_outlined,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildMoreOptions() {
-    return Container(
-      margin: const EdgeInsets.only(top: 10),
-      child: meGroupCard(
-        context,
-        children: [
-          // 设置备注
-          ListTile(
-            title: Text(S.of(context)?.commonSetRemark ?? 'Set remark'),
-            trailing: Icon(AppIcons.chevron, color: context.textSecondary),
-            onTap: _setRemark,
-          ),
-
-          Divider(height: 1, indent: 16, color: context.dividerThin),
-
-          // 加入黑名单
-          ListTile(
-            title: Text(
-              getIt<IContactRepository>().isUserIgnored(widget.userId)
-                  ? (S.of(context)?.profileRemoveFromBlacklist ??
-                        'Remove from Blacklist')
-                  : (S.of(context)?.profileAddToBlacklist ??
-                        'Add to Blacklist'),
-            ),
-            trailing: Icon(AppIcons.chevron, color: context.textSecondary),
-            onTap: _toggleBlock,
-          ),
-
-          Divider(height: 1, indent: 16, color: context.dividerThin),
-
-          // 举报
-          ListTile(
-            title: Text(S.of(context)?.commonReport ?? 'Report'),
-            trailing: Icon(AppIcons.chevron, color: context.textSecondary),
-            onTap: _report,
-          ),
-        ],
-      ),
-    );
-  }
+    ),
+  );
 
   void _startChat() {
     context.read<ContactBloc>().add(StartChat(widget.userId));
@@ -651,12 +454,7 @@ class _UserProfilePageState extends State<UserProfilePage> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            S.of(context)?.chatSendFailed(e.toString()) ??
-                'Operation failed: $e',
-          ),
-        ),
+        SnackBar(content: Text(S.of(context)?.callFailed ?? 'Call failed')),
       );
     }
   }
@@ -734,7 +532,7 @@ class _UserProfilePageState extends State<UserProfilePage> {
                 ) ??
                 'Recommended ${contact.effectiveDisplayName}\'s card to $targetDisplayName',
           ),
-          backgroundColor: AppColors.success,
+          backgroundColor: ChatContrast.fillForWhiteText(AppColors.success),
         ),
       );
     } catch (e) {
@@ -746,7 +544,7 @@ class _UserProfilePageState extends State<UserProfilePage> {
             l10n?.contactRecommendFailed(e.toString()) ??
                 'Recommend failed: $e',
           ),
-          backgroundColor: AppColors.error,
+          backgroundColor: AppColors.errorFill,
         ),
       );
     }

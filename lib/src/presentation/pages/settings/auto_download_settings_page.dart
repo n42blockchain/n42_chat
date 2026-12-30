@@ -4,14 +4,10 @@ import 'package:get_it/get_it.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/chat_colors.dart';
-import '../../../core/theme/app_icons.dart';
 import '../../../core/utils/debug_log.dart';
 import '../../../data/datasources/local/preferences_datasource.dart';
-import '../../../core/theme/app_dimensions.dart';
-import '../../../core/theme/chat_card_decoration.dart';
-
-import '../../widgets/common/me_style_widgets.dart';
+import '../../widgets/common/common_widgets.dart';
+import '../../widgets/settings/settings_hub_widgets.dart';
 
 /// 自动下载设置页
 class AutoDownloadSettingsPage extends StatefulWidget {
@@ -25,6 +21,10 @@ class AutoDownloadSettingsPage extends StatefulWidget {
 class _AutoDownloadSettingsPageState extends State<AutoDownloadSettingsPage> {
   final PreferencesDataSource _storage =
       GetIt.instance<PreferencesDataSource>();
+  // Switches appear only once loaded: the defaults are not the user's choices,
+  // and a late load must not undo a change made in the meantime.
+  bool _isLoading = true;
+  bool _loadFailed = false;
   bool _isSaving = false;
 
   // WiFi 设置
@@ -46,9 +46,17 @@ class _AutoDownloadSettingsPageState extends State<AutoDownloadSettingsPage> {
   }
 
   Future<void> _loadSettings() async {
-    final settings = await _storage.getAutoDownloadSettings();
-    if (settings.isNotEmpty && mounted) {
+    final Map<String, dynamic> settings;
+    try {
+      settings = await _storage.getAutoDownloadSettings();
+    } catch (e) {
+      debugLog('AutoDownloadSettingsPage: Failed to load settings: $e');
+      if (mounted) setState(() => _loadFailed = true);
+      return;
+    }
+    if (mounted) {
       setState(() {
+        _isLoading = false;
         _wifiImages = (settings['wifi_images'] as bool?) ?? true;
         _wifiVoice = (settings['wifi_voice'] as bool?) ?? true;
         _wifiVideo = (settings['wifi_video'] as bool?) ?? true;
@@ -135,226 +143,126 @@ class _AutoDownloadSettingsPageState extends State<AutoDownloadSettingsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = context.isDarkMode;
+    final l10n = S.of(context);
 
     return Scaffold(
       backgroundColor: context.pageBackground,
-      appBar: AppBar(
-        backgroundColor: context.navBarColor,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        title: Text(
-          S.of(context)?.autoDownload ?? 'Auto-Download',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            color: context.textPrimary,
-            fontSize: 17,
-            fontWeight: FontWeight.w600,
-            height: 1.3,
-          ),
-        ),
-        leading: IconButton(
-          icon: Icon(AppIcons.back, color: context.textPrimary, size: 20),
-          tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-          onPressed: () => Navigator.pop(context),
-        ),
+      appBar: N42AppBar(
+        title: l10n?.autoDownload ?? 'Auto-Download',
+        showBackButton: true,
+        onBackPressed: () => Navigator.pop(context),
       ),
-      body: Stack(
-        children: [
-          AbsorbPointer(
-            absorbing: _isSaving,
-            child: ListView(
-              children: [
-                // WiFi
-                _buildSection(
-                  context,
-                  title: 'Wi-Fi',
-                  icon: Icons.wifi,
-                  children: [
-                    _buildSwitch(
-                      S.of(context)?.images ?? 'Images',
-                      _wifiImages,
-                      (v) {
-                        _updateSetting(() => _wifiImages = v);
-                      },
-                    ),
-                    _buildSwitch(S.of(context)?.voice ?? 'Voice', _wifiVoice, (
-                      v,
-                    ) {
-                      _updateSetting(() => _wifiVoice = v);
-                    }),
-                    _buildSwitch(S.of(context)?.video ?? 'Video', _wifiVideo, (
-                      v,
-                    ) {
-                      _updateSetting(() => _wifiVideo = v);
-                    }),
-                    _buildSwitch(S.of(context)?.files ?? 'Files', _wifiFiles, (
-                      v,
-                    ) {
-                      _updateSetting(() => _wifiFiles = v);
-                    }),
-                  ],
-                ),
-
-                const SizedBox(height: 10),
-
-                // 移动数据
-                _buildSection(
-                  context,
-                  title: S.of(context)?.mobileData ?? 'Mobile Data',
-                  icon: Icons.signal_cellular_alt,
-                  children: [
-                    _buildSwitch(
-                      S.of(context)?.images ?? 'Images',
-                      _mobileImages,
-                      (v) {
-                        _updateSetting(() => _mobileImages = v);
-                      },
-                    ),
-                    _buildSwitch(
-                      S.of(context)?.voice ?? 'Voice',
-                      _mobileVoice,
-                      (v) {
-                        _updateSetting(() => _mobileVoice = v);
-                      },
-                    ),
-                    _buildSwitch(
-                      S.of(context)?.video ?? 'Video',
-                      _mobileVideo,
-                      (v) {
-                        _updateSetting(() => _mobileVideo = v);
-                      },
-                    ),
-                    _buildSwitch(
-                      S.of(context)?.files ?? 'Files',
-                      _mobileFiles,
-                      (v) {
-                        _updateSetting(() => _mobileFiles = v);
-                      },
-                    ),
-                  ],
-                ),
-
-                const SizedBox(height: 10),
-
-                _buildInfoCard(
-                  context,
-                  isDark: isDark,
-                  icon: Icons.info_outline,
-                  title:
-                      S.of(context)?.ui3RoamingUsesMobileData ??
-                      'Roaming uses Mobile Data rules',
-                  message: S.of(context)?.ui3RoamingUsesMobileDataDesc ?? 'Dedicated roaming detection is not available yet, so roaming currently follows the Mobile Data auto-download settings.',
-                ),
-              ],
-            ),
-          ),
-          if (_isSaving)
-            const Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              child: LinearProgressIndicator(minHeight: 2),
-            ),
-        ],
-      ),
+      body: _loadFailed
+          ? N42EmptyState(
+              icon: Icons.error_outline,
+              title: l10n?.commonLoadFailed ?? 'Failed to load',
+              buttonText: l10n?.commonRetry ?? 'Retry',
+              onButtonPressed: () {
+                setState(() => _loadFailed = false);
+                _loadSettings();
+              },
+            )
+          : _isLoading
+          ? const SettingsSkeleton(groups: [4, 4])
+          : _buildSettings(l10n),
     );
   }
 
-  Widget _buildSection(
-    BuildContext context, {
-    required String title,
-    required IconData icon,
-    required List<Widget> children,
-  }) {
-    return meGroupCard(
-      context,
+  Widget _buildSettings(S? l10n) {
+    SettingsSwitchRow row(
+      IconData icon,
+      String title,
+      bool value,
+      void Function(bool) apply,
+    ) => SettingsSwitchRow(
+      icon: icon,
+      title: title,
+      value: value,
+      onChanged: (v) => _updateSetting(() => apply(v)),
+    );
+    final images = l10n?.images ?? 'Images';
+    final voice = l10n?.voice ?? 'Voice';
+    final video = l10n?.video ?? 'Video';
+    final files = l10n?.files ?? 'Files';
+
+    return Stack(
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-          child: Row(
+        AbsorbPointer(
+          absorbing: _isSaving,
+          child: ListView(
+            padding: settingsPagePadding(context),
             children: [
-              Icon(icon, size: 20, color: AppColors.primaryOf(context)),
-              const SizedBox(width: AppDimensions.spacingS),
-              Text(
-                title,
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                  color: context.textPrimary,
-                ),
+              SettingsGroup(
+                title: 'Wi-Fi',
+                children: [
+                  row(
+                    Icons.image_outlined,
+                    images,
+                    _wifiImages,
+                    (v) => _wifiImages = v,
+                  ),
+                  row(Icons.mic_none, voice, _wifiVoice, (v) => _wifiVoice = v),
+                  row(
+                    Icons.videocam_outlined,
+                    video,
+                    _wifiVideo,
+                    (v) => _wifiVideo = v,
+                  ),
+                  row(
+                    Icons.description_outlined,
+                    files,
+                    _wifiFiles,
+                    (v) => _wifiFiles = v,
+                  ),
+                ],
+              ),
+              SettingsGroup(
+                title: l10n?.mobileData ?? 'Mobile Data',
+                children: [
+                  row(
+                    Icons.image_outlined,
+                    images,
+                    _mobileImages,
+                    (v) => _mobileImages = v,
+                  ),
+                  row(
+                    Icons.mic_none,
+                    voice,
+                    _mobileVoice,
+                    (v) => _mobileVoice = v,
+                  ),
+                  row(
+                    Icons.videocam_outlined,
+                    video,
+                    _mobileVideo,
+                    (v) => _mobileVideo = v,
+                  ),
+                  row(
+                    Icons.description_outlined,
+                    files,
+                    _mobileFiles,
+                    (v) => _mobileFiles = v,
+                  ),
+                ],
+              ),
+              SettingsNoteCard(
+                icon: Icons.info_outline,
+                title:
+                    l10n?.ui3RoamingUsesMobileData ??
+                    'Roaming uses Mobile Data rules',
+                text: l10n?.ui3RoamingUsesMobileDataDesc ?? 'Dedicated roaming detection is not available yet, so roaming currently follows the Mobile Data auto-download settings.',
               ),
             ],
           ),
         ),
-        ...children,
-      ],
-    );
-  }
-
-  Widget _buildSwitch(String title, bool value, ValueChanged<bool> onChanged) {
-    return SwitchListTile(
-      title: Text(title, style: const TextStyle(fontSize: 14)),
-      value: value,
-      onChanged: onChanged,
-      activeThumbColor: AppColors.primaryOf(context),
-      dense: true,
-    );
-  }
-
-  Widget _buildInfoCard(
-    BuildContext context, {
-    required bool isDark,
-    required IconData icon,
-    required String title,
-    required String message,
-  }) {
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: AppDimensions.spacing),
-      padding: const EdgeInsets.all(AppDimensions.spacing),
-      decoration: chatCardDecoration(
-        context,
-        color: ChatColors.of(context)
-            .brandBannerTint(AppColors.primaryOf(context)),
-        radius: AppDimensions.radiusXL,
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, size: 20, color: AppColors.primaryOf(context)),
-          const SizedBox(width: AppDimensions.spacingM),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    height: 1.3,
-                    color: context.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: AppDimensions.spacingXS),
-                Text(
-                  message,
-                  maxLines: 6,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 13,
-                    height: 1.4,
-                    color: context.textSecondary,
-                  ),
-                ),
-              ],
-            ),
+        if (_isSaving)
+          const Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: LinearProgressIndicator(minHeight: 2),
           ),
-        ],
-      ),
+      ],
     );
   }
 }

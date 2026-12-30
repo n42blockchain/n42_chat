@@ -36,7 +36,7 @@ class MarkdownMessageWidget extends StatelessWidget {
         ? AppColors.sentText(isDark)
         : ChatColors.of(context).receivedText;
 
-    final linkColor = isSelf ? Colors.blue[800]! : Colors.blue;
+    final linkColor = isSelf ? textColor : AppColors.primaryOnTintOf(context);
 
     return MarkdownBody(
       data: displayText,

@@ -76,5 +76,46 @@ void main() {
       expect(result.success, isFalse);
       expect(result.errorCode, BiometricErrorCode.userCanceled);
     });
+
+    // local_auth 3.x reports failures with its own exception type.
+    for (final (code, expected) in [
+      (
+        local_auth.LocalAuthExceptionCode.userCanceled,
+        BiometricErrorCode.userCanceled,
+      ),
+      (
+        local_auth.LocalAuthExceptionCode.temporaryLockout,
+        BiometricErrorCode.lockedOut,
+      ),
+      (
+        local_auth.LocalAuthExceptionCode.biometricLockout,
+        BiometricErrorCode.permanentlyLockedOut,
+      ),
+      (
+        local_auth.LocalAuthExceptionCode.noBiometricsEnrolled,
+        BiometricErrorCode.notEnrolled,
+      ),
+      (
+        local_auth.LocalAuthExceptionCode.deviceError,
+        BiometricErrorCode.unknown,
+      ),
+    ]) {
+      test('returns a failure for LocalAuthException ${code.name}', () async {
+        when(
+          () => localAuth.authenticate(
+            localizedReason: any(named: 'localizedReason'),
+            biometricOnly: any(named: 'biometricOnly'),
+            persistAcrossBackgrounding: any(
+              named: 'persistAcrossBackgrounding',
+            ),
+          ),
+        ).thenThrow(local_auth.LocalAuthException(code: code));
+
+        final result = await service.authenticate(reason: 'Unlock');
+
+        expect(result.success, isFalse);
+        expect(result.errorCode, expected);
+      });
+    }
   });
 }

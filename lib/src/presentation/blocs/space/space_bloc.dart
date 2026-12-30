@@ -16,6 +16,9 @@ class SpaceBloc extends Bloc<SpaceEvent, SpaceState> {
 
   StreamSubscription<List<SpaceEntity>>? _spacesSubscription;
 
+  /// Newest discover request; answers to older ones are dropped.
+  int _discoverVersion = 0;
+
   SpaceBloc({required ISpaceRepository repository})
       : _repository = repository,
         super(SpaceState.initial()) {
@@ -81,18 +84,22 @@ class SpaceBloc extends Bloc<SpaceEvent, SpaceState> {
     DiscoverPublicSpaces event,
     Emitter<SpaceState> emit,
   ) async {
-    emit(state.copyWith(isDiscovering: true));
+    final version = ++_discoverVersion;
+    emit(state.copyWith(isDiscovering: true, discoverFailed: false));
     try {
       final spaces =
           await _repository.discoverPublicSpaces(searchQuery: event.searchQuery);
+      if (version != _discoverVersion) return;
       emit(state.copyWith(
         isDiscovering: false,
         publicSpaces: spaces,
         clearError: true,
       ));
     } catch (e) {
+      if (version != _discoverVersion) return;
       emit(state.copyWith(
         isDiscovering: false,
+        discoverFailed: true,
         errorMessage: e.toString(),
       ));
     }
@@ -102,17 +109,29 @@ class SpaceBloc extends Bloc<SpaceEvent, SpaceState> {
     LoadSpaceDetail event,
     Emitter<SpaceState> emit,
   ) async {
-    emit(state.copyWith(isLoadingDetail: true));
+    final switching = state.detailSpaceId != event.spaceId;
+    emit(state.copyWith(
+      isLoadingDetail: true,
+      detailFailed: false,
+      detailSpaceId: event.spaceId,
+      // Another Space's channels and admin rights must not show meanwhile.
+      clearCurrentSpace: switching,
+      currentMembers: switching ? const [] : null,
+    ));
     try {
       final space = await _repository.getSpaceDetail(event.spaceId);
+      if (state.detailSpaceId != event.spaceId) return;
       emit(state.copyWith(
         isLoadingDetail: false,
         currentSpace: space,
+        clearCurrentSpace: space == null,
         clearError: true,
       ));
     } catch (e) {
+      if (state.detailSpaceId != event.spaceId) return;
       emit(state.copyWith(
         isLoadingDetail: false,
+        detailFailed: true,
         errorMessage: e.toString(),
       ));
     }
@@ -371,6 +390,9 @@ class SpaceBloc extends Bloc<SpaceEvent, SpaceState> {
   // 成员管理
   // ──────────────────────────────────────────────
 
+  bool _isStaleDetail(String spaceId) =>
+      state.detailSpaceId != null && state.detailSpaceId != spaceId;
+
   Future<void> _onLoadSpaceMembers(
     LoadSpaceMembers event,
     Emitter<SpaceState> emit,
@@ -378,12 +400,14 @@ class SpaceBloc extends Bloc<SpaceEvent, SpaceState> {
     emit(state.copyWith(isLoadingMembers: true));
     try {
       final members = await _repository.getSpaceMembers(event.spaceId);
+      if (_isStaleDetail(event.spaceId)) return;
       emit(state.copyWith(
         isLoadingMembers: false,
         currentMembers: members,
         clearError: true,
       ));
     } catch (e) {
+      if (_isStaleDetail(event.spaceId)) return;
       emit(state.copyWith(
         isLoadingMembers: false,
         errorMessage: e.toString(),

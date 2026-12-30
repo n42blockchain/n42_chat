@@ -115,7 +115,9 @@ class BackupBloc extends Bloc<BackupEvent, BackupState> {
     try {
       final backups = await _backupService.listBackups();
       if (!_accept(emit) || request != _listRequest) return;
-      emit(state.copyWith(backups: backups, isLoading: false));
+      emit(
+        state.copyWith(backups: backups, isLoading: false, listFailed: false),
+      );
     } catch (e) {
       if (!_accept(emit) || request != _listRequest) return;
       if (e is BackupSessionChanged) {
@@ -129,7 +131,11 @@ class BackupBloc extends Bloc<BackupEvent, BackupState> {
         return;
       }
       emit(
-        state.copyWith(isLoading: false, error: 'Failed to load backups: $e'),
+        state.copyWith(
+          isLoading: false,
+          listFailed: true,
+          error: 'Failed to load backups: $e',
+        ),
       );
     }
   }
@@ -140,7 +146,14 @@ class BackupBloc extends Bloc<BackupEvent, BackupState> {
   ) async {
     if (!_accept(emit)) return;
     if (isBackupOperationBusy) return;
-    emit(state.copyWith(isCreating: true, progress: 0, clearError: true));
+    emit(
+      state.copyWith(
+        isCreating: true,
+        progress: 0,
+        clearError: true,
+        clearSuccess: true,
+      ),
+    );
     try {
       final result = await _backupService.createBackup(
         roomIds: event.roomIds,
@@ -238,7 +251,14 @@ class BackupBloc extends Bloc<BackupEvent, BackupState> {
       return;
     }
     if (event.isCurrent?.call() == false) return;
-    emit(state.copyWith(isRestoring: true, progress: 0, clearError: true));
+    emit(
+      state.copyWith(
+        isRestoring: true,
+        progress: 0,
+        clearError: true,
+        clearSuccess: true,
+      ),
+    );
     try {
       final result = await _backupService.restoreFromBackup(
         backupFilePath: event.backupFilePath,

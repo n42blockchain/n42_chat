@@ -3,11 +3,10 @@ import 'package:flutter/material.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/chat_colors.dart';
-import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/app_dimensions.dart';
+import '../../../core/theme/app_text_styles.dart';
+import '../../../core/theme/chat_card_decoration.dart';
 import '../../widgets/common/common_widgets.dart';
-
 import '../../widgets/common/me_style_widgets.dart';
 
 /// N42豆页面（类似微信豆）
@@ -23,246 +22,110 @@ class _N42BeanPageState extends State<N42BeanPage> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = context.isDarkMode;
-
+    final s = S.of(context);
+    final features = [
+      s?.profileN42BeanFeature1 ?? 'Exclusive member stickers and themes',
+      s?.profileN42BeanFeature2 ?? 'Chat bubble customization',
+      s?.profileN42BeanFeature3 ?? 'Red packet cover customization',
+      s?.profileN42BeanFeature4 ?? 'Exclusive nickname badge',
+      s?.profileN42BeanFeature5 ?? 'Group chat privileges',
+      s?.profileN42BeanFeature6 ?? 'Cloud storage expansion',
+      s?.profileN42BeanFeature7 ?? 'Video call beauty filters',
+      s?.profileN42BeanFeature8 ?? 'Moments background customization',
+      s?.profileN42BeanFeature9 ?? 'VIP customer service priority',
+    ];
     return Scaffold(
       backgroundColor: context.pageBackground,
-      body: Column(
-        children: [
-          // 顶部绿色区域
-          _buildTopSection(isDark),
-
-          // 底部说明区域
-          Expanded(child: _buildBottomSection(isDark)),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildTopSection(bool isDark) {
-    final s = S.of(context);
-    return Container(
-      width: double.infinity,
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color(0xFF2B5E3F), Color(0xFF3A7A52)],
-        ),
-      ),
-      child: SafeArea(
-        bottom: false,
-        child: Column(
-          children: [
-            // 顶部导航栏
-            _buildAppBar(),
-
-            // N42豆展示区域
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 60),
-              child: Column(
-                children: [
-                  // 豆子图标
-                  Container(
-                    width: 80,
-                    height: 80,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF4CAF50).withValues(alpha: 0.3),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Center(
-                      child: Container(
-                        width: 50,
-                        height: 50,
-                        decoration: const BoxDecoration(
-                          color: Color(0xFF4CAF50),
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(
-                          Icons.eco,
-                          color: Colors.white,
-                          size: 30,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: AppDimensions.spacing),
-
-                  // N42豆文字
-                  Text(
-                    s?.profileN42BeanTitle ?? 'N42 Bean',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 20,
-                      height: 1.3,
-                      fontWeight: FontWeight.w600,
-                      color: Colors.white,
-                    ),
-                  ),
-                  const SizedBox(height: AppDimensions.spacing),
-
-                  // 豆数量
-                  Text(
-                    _beanCount > 0
-                        ? '$_beanCount'
-                        : (s?.profileNoN42Bean ?? 'No N42 Bean'),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 16,
-                      height: 1.3,
-                      // 0.9 keeps 4.5:1 on the green gradient (0.7 was 3.4:1).
-                      color: Colors.white.withValues(alpha: 0.9),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildAppBar() {
-    final s = S.of(context);
-    return Container(
-      height: 56,
-      padding: const EdgeInsets.symmetric(horizontal: AppDimensions.spacingS),
-      child: Row(
-        children: [
+      appBar: N42AppBar(
+        title: s?.profileN42BeanTitle ?? 'N42 Bean',
+        actions: [
           IconButton(
-            icon: const Icon(AppIcons.back, color: Colors.white),
-            tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-            onPressed: () => Navigator.pop(context),
-          ),
-          const Spacer(),
-          TextButton(
-            onPressed: _showBeanDetail,
-            child: Text(
-              s?.profileN42BeanDetails ?? 'N42 Bean Details',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 16,
-                height: 1.3,
-              ),
+            icon: Icon(
+              Icons.receipt_long_outlined,
+              color: AppColors.primaryOf(context),
             ),
+            tooltip: s?.profileN42BeanDetails ?? 'N42 Bean Details',
+            onPressed: _showBeanDetail,
           ),
         ],
       ),
-    );
-  }
-
-  Widget _buildBottomSection(bool isDark) {
-    final s = S.of(context);
-    return Container(
-      width: double.infinity,
-      decoration: BoxDecoration(
-        color: context.surfaceColor,
-        borderRadius: const BorderRadius.only(
-          topLeft: Radius.circular(20),
-          topRight: Radius.circular(20),
+      bottomNavigationBar: SafeArea(
+        minimum: const EdgeInsets.all(AppDimensions.spacing),
+        child: N42Button.primary(
+          text: s?.profileGotIt ?? 'Got it',
+          onPressed: () => Navigator.pop(context),
         ),
       ),
-      child: SingleChildScrollView(
+      body: ListView(
         padding: mePagePadding,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // 说明标题
-            Text(
-              s?.profileN42BeanDescription ?? 'N42 Bean is a token used to redeem virtual items and services in N42. Currently available for:',
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-                color: context.textPrimary,
-                height: 1.5,
+        children: [
+          const SizedBox(height: AppDimensions.spacing),
+          Center(
+            child: Container(
+              width: AppDimensions.avatarSizeProfile,
+              height: AppDimensions.avatarSizeProfile,
+              decoration: chatCircleDecoration(context),
+              child: Icon(
+                Icons.eco_outlined,
+                color: AppColors.primaryOf(context),
+                size: AppDimensions.spacingXXL,
               ),
             ),
-            const SizedBox(height: AppDimensions.spacingL),
-
-            // 功能列表
-            _buildFeatureItem(
-              '· ${s?.profileN42BeanFeature1 ?? 'Exclusive member stickers and themes'}',
+          ),
+          const SizedBox(height: AppDimensions.spacing),
+          Text(
+            _beanCount > 0
+                ? '$_beanCount'
+                : (s?.profileNoN42Bean ?? 'No N42 Bean'),
+            textAlign: TextAlign.center,
+            style: AppTextStyles.headlineLarge.copyWith(
+              color: context.textPrimary,
             ),
-            _buildFeatureItem(
-              '· ${s?.profileN42BeanFeature2 ?? 'Chat bubble customization'}',
+          ),
+          const SizedBox(height: AppDimensions.spacingXL),
+          Text(
+            s?.profileN42BeanDescription ?? 'N42 Bean is a token used to redeem virtual items and services in N42. Currently available for:',
+            style: AppTextStyles.bodyMedium.copyWith(
+              color: context.textSecondary,
             ),
-            _buildFeatureItem(
-              '· ${s?.profileN42BeanFeature3 ?? 'Red packet cover customization'}',
-            ),
-            _buildFeatureItem(
-              '· ${s?.profileN42BeanFeature4 ?? 'Exclusive nickname badge'}',
-            ),
-            _buildFeatureItem(
-              '· ${s?.profileN42BeanFeature5 ?? 'Group chat privileges'}',
-            ),
-            _buildFeatureItem(
-              '· ${s?.profileN42BeanFeature6 ?? 'Cloud storage expansion'}',
-            ),
-            _buildFeatureItem(
-              '· ${s?.profileN42BeanFeature7 ?? 'Video call beauty filters'}',
-            ),
-            _buildFeatureItem(
-              '· ${s?.profileN42BeanFeature8 ?? 'Moments background customization'}',
-            ),
-            _buildFeatureItem(
-              '· ${s?.profileN42BeanFeature9 ?? 'VIP customer service priority'}',
-            ),
-
-            const SizedBox(height: 40),
-
-            // 我知道了按钮
-            Center(
-              child: SizedBox(
-                width: 200,
-                child: ElevatedButton(
-                  onPressed: () => Navigator.pop(context),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: ChatColors.of(context).secondaryButtonBg,
-                    foregroundColor: context.textPrimary,
-                    elevation: 0,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(
-                        AppDimensions.radiusM,
-                      ),
-                    ),
-                  ),
-                  child: Text(
-                    s?.profileGotIt ?? 'Got it',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 16,
-                      height: 1.3,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-
-            const SizedBox(height: AppDimensions.spacingL),
-          ],
-        ),
+          ),
+          const SizedBox(height: AppDimensions.spacingM),
+          meGroupCard(
+            context,
+            children: [
+              const SizedBox(height: AppDimensions.spacingS),
+              for (final feature in features) _buildFeatureItem(feature),
+              const SizedBox(height: AppDimensions.spacingS),
+            ],
+          ),
+        ],
       ),
     );
   }
 
   Widget _buildFeatureItem(String text) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Text(
-        text,
-        style: TextStyle(
-          fontSize: 15,
-          color: context.textSecondary,
-          height: 1.5,
-        ),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppDimensions.spacing,
+        vertical: AppDimensions.spacingS,
+      ),
+      child: Row(
+        children: [
+          Icon(
+            Icons.check_rounded,
+            color: AppColors.primaryOf(context),
+            size: AppDimensions.iconSizeSmall,
+          ),
+          const SizedBox(width: AppDimensions.spacingM),
+          Expanded(
+            child: Text(
+              text,
+              style: AppTextStyles.bodyLarge.copyWith(
+                color: context.textPrimary,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -270,86 +133,13 @@ class _N42BeanPageState extends State<N42BeanPage> {
   void _showBeanDetail() {
     showModalBottomSheet<void>(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      showDragHandle: false,
-      builder: (context) => _BeanDetailSheet(),
-    );
-  }
-}
-
-/// N42豆明细页面
-class _BeanDetailSheet extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    final s = S.of(context);
-
-    return Container(
-      height: MediaQuery.of(context).size.height * 0.7,
-      decoration: BoxDecoration(
-        color: context.surfaceColor,
-        borderRadius: const BorderRadius.only(
-          topLeft: Radius.circular(20),
-          topRight: Radius.circular(20),
+      builder: (context) => SafeArea(
+        child: N42EmptyState(
+          icon: Icons.receipt_long_outlined,
+          iconSize: 64,
+          title:
+              S.of(context)?.profileNoN42BeanRecords ?? 'No N42 Bean records',
         ),
-      ),
-      child: Column(
-        children: [
-          // 拖拽指示器
-          Container(
-            margin: const EdgeInsets.only(top: AppDimensions.spacingM),
-            width: 40,
-            height: 4,
-            decoration: BoxDecoration(
-              color: context.dividerThin,
-              borderRadius: BorderRadius.circular(AppDimensions.radiusXS),
-            ),
-          ),
-
-          // 标题
-          Padding(
-            padding: const EdgeInsets.all(AppDimensions.spacing),
-            child: Row(
-              children: [
-                const Spacer(),
-                Text(
-                  s?.profileN42BeanDetails ?? 'N42 Bean Details',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 18,
-                    height: 1.3,
-                    fontWeight: FontWeight.w600,
-                    color: context.textPrimary,
-                  ),
-                ),
-                const Spacer(),
-                IconButton(
-                  icon: Icon(
-                    AppIcons.close,
-                    size: 22,
-                    color: context.textSecondary,
-                  ),
-                  tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
-                  onPressed: () => Navigator.pop(context),
-                ),
-              ],
-            ),
-          ),
-
-          Divider(height: 1, color: context.dividerThin),
-
-          // 空状态
-          Expanded(
-            child: Center(
-              child: N42EmptyState(
-                icon: Icons.receipt_long_outlined,
-                iconColor: AppColors.primaryOf(context),
-                title: s?.profileNoN42BeanRecords ?? 'No N42 Bean records',
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }

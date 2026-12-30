@@ -4,14 +4,16 @@ import 'package:flutter/material.dart';
 
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/di/injection.dart';
+import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_dimensions.dart';
+import '../../../core/theme/app_text_styles.dart';
 import '../../../core/theme/chat_card_decoration.dart';
 import '../../../domain/entities/sticker_pack_subscription.dart';
 import '../../../domain/repositories/auth_repository.dart';
 import '../../../domain/repositories/sticker_repository.dart';
 import '../../widgets/common/common_widgets.dart';
 import '../../widgets/common/me_style_widgets.dart';
-import '../../widgets/common/n42_button.dart';
 
 /// Lists references directly, so loss of source-room access cannot hide removal.
 class StickerSubscriptionsPage extends StatefulWidget {
@@ -196,80 +198,148 @@ class _StickerSubscriptionsPageState extends State<StickerSubscriptionsPage> {
     return PopScope(
       canPop: !_writing,
       child: Scaffold(
+        backgroundColor: context.pageBackground,
         appBar: AppBar(
+          backgroundColor: context.navBarColor,
+          elevation: 0,
+          scrolledUnderElevation: 0,
           title: Text(labels?.stickerSubscriptions ?? 'Sticker subscriptions'),
         ),
         body: !_current
-            ? Center(
-                child: Text(
-                  labels?.stickerImportAccountChanged ?? 'Account changed or session expired. Reopen sticker import.',
-                ),
+            ? N42EmptyState(
+                icon: Icons.lock_outline,
+                iconSize: 56,
+                title: labels?.stickerImportAccountChanged ?? 'Account changed or session expired. Reopen sticker import.',
               )
             : _loading
-            ? const Center(child: CircularProgressIndicator())
+            ? const _SubscriptionsSkeleton()
             : RefreshIndicator(
                 onRefresh: _load,
-                child: ListView(
+                child: CustomScrollView(
                   physics: const AlwaysScrollableScrollPhysics(),
-                  padding: mePagePadding,
-                  children: [
-                    if (_failed) ...[
-                      Text(
-                        _saveFailed
-                            ? labels?.commonFailedToSave ?? 'Failed to save'
-                            : labels?.commonLoadFailed ?? 'Failed to load',
-                        key: const ValueKey('sticker_subscription_error'),
-                        style: TextStyle(color: AppColors.errorTextOf(context)),
-                      ),
-                      const SizedBox(height: 8),
-                      N42Button.primary(
-                        text: labels?.commonRetry ?? 'Retry',
-                        onPressed: _writing ? null : _load,
-                      ),
-                    ],
-                    if (_references.isEmpty && !_failed)
-                      N42EmptyState.noData(
-                        title:
-                            labels?.stickerSubscriptionsEmpty ??
-                            'No sticker subscriptions',
-                      ),
-                    for (final reference in _references)
-                      Container(
-                        key: ValueKey(reference.packId),
-                        margin: const EdgeInsets.only(bottom: 12),
-                        decoration: chatCardDecoration(context),
-                        child: Padding(
-                          padding: const EdgeInsets.all(16),
+                  slivers: [
+                    if (_failed)
+                      SliverPadding(
+                        padding: mePagePadding,
+                        sliver: SliverToBoxAdapter(
                           child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               Text(
-                                reference.roomId,
-                                textDirection: TextDirection.ltr,
-                              ),
-                              if (reference.stateKey.isNotEmpty)
-                                Text(
-                                  reference.stateKey,
-                                  textDirection: TextDirection.ltr,
-                                ),
-                              const SizedBox(height: 12),
-                              N42Button.danger(
+                                _saveFailed
+                                    ? labels?.commonFailedToSave ??
+                                          'Failed to save'
+                                    : labels?.commonLoadFailed ??
+                                          'Failed to load',
                                 key: const ValueKey(
-                                  'sticker_unsubscribe_button',
+                                  'sticker_subscription_error',
                                 ),
-                                text:
-                                    labels?.stickerUnsubscribe ?? 'Unsubscribe',
-                                onPressed: _writing
-                                    ? null
-                                    : () => _remove(reference),
+                                style: AppTextStyles.bodyMedium.copyWith(
+                                  color: AppColors.errorTextOf(context),
+                                ),
+                              ),
+                              const SizedBox(height: AppDimensions.spacingS),
+                              N42Button.primary(
+                                text: labels?.commonRetry ?? 'Retry',
+                                onPressed: _writing ? null : _load,
                               ),
                             ],
                           ),
                         ),
                       ),
+                    if (_references.isEmpty && !_failed)
+                      SliverFillRemaining(
+                        child: N42EmptyState.noData(
+                          title:
+                              labels?.stickerSubscriptionsEmpty ??
+                              'No sticker subscriptions',
+                        ),
+                      ),
+                    SliverPadding(
+                      padding: mePagePadding,
+                      sliver: SliverList.builder(
+                        itemCount: _references.length,
+                        itemBuilder: (context, index) =>
+                            _buildReference(context, _references[index]),
+                      ),
+                    ),
                   ],
                 ),
               ),
+      ),
+    );
+  }
+
+  Widget _buildReference(
+    BuildContext context,
+    StickerPackSubscription reference,
+  ) {
+    return Container(
+      key: ValueKey(reference.packId),
+      margin: const EdgeInsets.only(bottom: AppDimensions.spacingM),
+      padding: const EdgeInsets.fromLTRB(
+        AppDimensions.spacing,
+        AppDimensions.spacing,
+        AppDimensions.spacing,
+        AppDimensions.spacingS,
+      ),
+      decoration: chatCardDecoration(context),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            reference.roomId,
+            textDirection: TextDirection.ltr,
+            style: AppTextStyles.bodyMedium.copyWith(
+              color: context.textPrimary,
+            ),
+          ),
+          if (reference.stateKey.isNotEmpty)
+            Text(
+              reference.stateKey,
+              textDirection: TextDirection.ltr,
+              style: AppTextStyles.bodySmall.copyWith(
+                color: context.textSecondary,
+              ),
+            ),
+          // The confirmation dialog carries the filled button.
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: N42Button.text(
+              key: const ValueKey('sticker_unsubscribe_button'),
+              text: S.of(context)?.stickerUnsubscribe ?? 'Unsubscribe',
+              foregroundColor: AppColors.errorTextOf(context),
+              onPressed: _writing ? null : () => _remove(reference),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Loading placeholder with the shape of the subscription cards.
+class _SubscriptionsSkeleton extends StatelessWidget {
+  const _SubscriptionsSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView.builder(
+      padding: mePagePadding,
+      itemCount: 3,
+      itemBuilder: (_, _) => Container(
+        height: 112,
+        margin: const EdgeInsets.only(bottom: AppDimensions.spacingM),
+        padding: const EdgeInsets.all(AppDimensions.spacing),
+        alignment: AlignmentDirectional.topStart,
+        decoration: chatCardDecoration(context),
+        child: Container(
+          width: 200,
+          height: 16,
+          decoration: BoxDecoration(
+            color: AppColors.disabledBgOf(context.isDarkMode),
+            borderRadius: BorderRadius.circular(AppDimensions.radiusM),
+          ),
+        ),
       ),
     );
   }

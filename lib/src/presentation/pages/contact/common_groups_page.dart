@@ -7,8 +7,9 @@ import '../../../core/theme/app_icons.dart';
 import '../../../data/datasources/matrix/matrix_client_manager.dart';
 import '../../../domain/entities/group_entity.dart';
 import '../../widgets/common/common_widgets.dart';
-import '../../widgets/common/me_style_widgets.dart';
+import '../../widgets/common/detail_group.dart';
 import '../../../core/theme/app_dimensions.dart';
+import '../../../core/theme/app_text_styles.dart';
 
 /// 共同群组页面
 ///
@@ -90,14 +91,13 @@ class _CommonGroupsPageState extends State<CommonGroupsPage> {
 
   /// 将 Matrix Room 转换为 GroupEntity（轻量级，仅展示所需字段）
   GroupEntity _roomToGroupEntity(matrix.Room room) {
-    final members = room.getParticipants();
-
     return GroupEntity(
       roomId: room.id,
       name: room.name,
       topic: room.topic.isNotEmpty ? room.topic : null,
       avatarUrl: room.avatar?.toString(),
-      memberCount: room.summary.mJoinedMemberCount ?? members.length,
+      memberCount:
+          room.summary.mJoinedMemberCount ?? room.getParticipants().length,
       members: [],
       isPublic: room.joinRules == matrix.JoinRules.public,
       createdAt: DateTime.now(),
@@ -106,93 +106,80 @@ class _CommonGroupsPageState extends State<CommonGroupsPage> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: context.pageBackground,
+    appBar: N42AppBar(
+      title: S.of(context)?.contactCommonGroups ?? 'Groups in common',
       backgroundColor: context.pageBackground,
-      appBar: N42AppBar(
-        title: S.of(context)?.contactCommonGroups ?? 'Groups in common',
-      ),
-      body: _buildBody(),
-    );
-  }
+    ),
+    body: _buildBody(context),
+  );
 
-  Widget _buildBody() {
-    if (_isLoading) {
-      return N42Loading(message: S.of(context)?.commonLoading ?? 'Loading...');
-    }
-
+  Widget _buildBody(BuildContext context) {
+    final l10n = S.of(context);
+    if (_isLoading) return const PeopleListSkeleton();
     if (_error != null) {
       return N42EmptyState.error(
-        title: S.of(context)?.commonLoadFailed ?? 'Load failed',
-        description: _error,
-        buttonText: S.of(context)?.commonRetry ?? 'Retry',
+        title: l10n?.commonLoadFailed,
+        description: l10n?.ui3CheckNetworkRetry,
+        buttonText: l10n?.commonRetry,
         onButtonPressed: _loadCommonGroups,
       );
     }
-
-    if (_groups == null || _groups!.isEmpty) {
-      return N42EmptyState.noData(
-        title: S.of(context)?.contactNoCommonGroups ?? 'No common groups',
+    final groups = _groups ?? const <GroupEntity>[];
+    if (groups.isEmpty) {
+      return N42EmptyState(
+        icon: Icons.groups_outlined,
+        title: l10n?.contactNoCommonGroups ?? 'No common groups',
         description:
-            S.of(context)?.contactNoCommonGroupsDescription ??
-            'You don\'t have any groups in common',
+            l10n?.contactNoCommonGroupsDescription ??
+            "You don't have any groups in common",
       );
     }
-
-    return ListView(
-      padding: mePagePadding,
-      children: [
-        meGroupCard(
-          context,
-          children: [
-            for (var i = 0; i < _groups!.length; i++) ...[
-              if (i > 0) meDivider(context, endIndent: 0),
-              _buildGroupTile(_groups![i]),
-            ],
-          ],
-        ),
-      ],
+    return ListView.builder(
+      padding: const EdgeInsets.symmetric(vertical: AppDimensions.spacingS),
+      itemCount: groups.length,
+      itemBuilder: (context, index) => _buildGroupTile(context, groups[index]),
     );
   }
 
-  Widget _buildGroupTile(GroupEntity group) {
-    return Material(
-      color: Colors.transparent,
-      child: ListTile(
-        leading: N42Avatar(
-          imageUrl: group.avatarUrl,
-          name: group.name,
-          size: 48,
-          borderRadius: AppDimensions.radiusM,
-        ),
-        title: Text(
-          group.name,
-          style: TextStyle(
-            color: context.textPrimary,
-            fontSize: 17,
-            fontWeight: FontWeight.w500,
-          ),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-        subtitle: Text(
-          S.of(context)?.commonMemberCount(group.memberCount) ??
-              '${group.memberCount} members',
-          style: TextStyle(color: context.textSecondary, fontSize: 13),
-        ),
-        trailing: Icon(
-          AppIcons.chevron,
-          color: context.textSecondary,
-          size: 20,
-        ),
-        onTap: () {
-          if (widget.onGroupTap != null) {
-            widget.onGroupTap!(group);
-          } else {
-            Navigator.pop(context, group);
-          }
-        },
+  Widget _buildGroupTile(BuildContext context, GroupEntity group) => Material(
+    color: context.surfaceColor,
+    child: ListTile(
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: AppDimensions.spacing,
       ),
-    );
-  }
+      leading: N42Avatar(
+        imageUrl: group.avatarUrl,
+        name: group.name,
+        size: AppDimensions.avatarSizeConversation,
+        borderRadius: AppDimensions.radiusL,
+      ),
+      title: Text(
+        group.name,
+        style: AppTextStyles.listTitle.copyWith(color: context.textPrimary),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      subtitle: Text(
+        S.of(context)?.commonMemberCount(group.memberCount) ??
+            '${group.memberCount} members',
+        style: AppTextStyles.listSubtitle.copyWith(
+          color: context.textSupporting,
+        ),
+      ),
+      trailing: Icon(
+        AppIcons.chevron,
+        color: context.textSecondary,
+        size: AppDimensions.iconSizeSmall,
+      ),
+      onTap: () {
+        if (widget.onGroupTap != null) {
+          widget.onGroupTap!(group);
+        } else {
+          Navigator.pop(context, group);
+        }
+      },
+    ),
+  );
 }

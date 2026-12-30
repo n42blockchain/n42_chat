@@ -79,6 +79,10 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    // The bloc lives in the real zone and the skeleton does not animate, so
+    // settling alone returns early.
+    await tester.runAsync(() => pumpEventQueue());
+    await tester.pumpAndSettle();
 
     expect(find.text('No proposals found'), findsOneWidget);
 

@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:matrix/matrix.dart' as matrix;
+import 'package:matrix/src/utils/cached_stream_controller.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:n42_chat/src/integration/bridge/bridge_bot_service.dart';
 import 'package:n42_chat/src/integration/bridge/bridge_platform.dart';
@@ -8,6 +9,8 @@ import 'package:n42_chat/src/integration/bridge/bridge_state.dart';
 class _MockClient extends Mock implements matrix.Client {}
 
 class _MockRoom extends Mock implements matrix.Room {}
+
+class _MockEvent extends Mock implements matrix.Event {}
 
 void main() {
   late _MockClient client;
@@ -75,4 +78,51 @@ void main() {
       expect(response.text, 'Bridge service disposed');
     },
   );
+
+  for (final text in [
+    'You are not logged in',
+    'Not connected to Discord',
+    'Disconnected',
+  ]) {
+    test('"$text" is not read as connected', () async {
+      final pending = service.queryStatus(BridgePlatform.discord);
+      await Future<void>.delayed(Duration.zero);
+      service.injectResponseForTest(roomId: roomId, text: text);
+      await pending;
+      expect(
+        service.getState(BridgePlatform.discord).status,
+        BridgeConnectionStatus.disconnected,
+      );
+    });
+  }
+
+  test('a login that could not be sent fails and can be tried again', () async {
+    when(() => room.sendTextEvent(any())).thenThrow(Exception('offline'));
+    await expectLater(service.login(BridgePlatform.discord), throwsException);
+    expect(service.getState(BridgePlatform.discord).hasError, isTrue);
+
+    when(() => room.sendTextEvent(any())).thenAnswer((_) async => '\$event');
+    final retry = service.login(BridgePlatform.discord);
+    await Future<void>.delayed(Duration.zero);
+    service.injectResponseForTest(roomId: roomId, text: 'Logged in as alice');
+    expect((await retry).isSuccess, isTrue);
+  });
+
+  test('the login code is taken from the image the bot sends', () async {
+    final timeline = CachedStreamController<matrix.Event>();
+    when(() => client.onTimelineEvent).thenReturn(timeline);
+    when(() => client.userID).thenReturn('@me:example.com');
+    final event = _MockEvent();
+    when(() => event.roomId).thenReturn(roomId);
+    when(() => event.type).thenReturn('m.room.message');
+    when(() => event.body).thenReturn('2@opaque-code');
+    when(() => event.senderId).thenReturn('@discordbot:example.com');
+    when(() => event.content)
+        .thenReturn({'msgtype': 'm.image', 'url': 'mxc://example.com/code'});
+    await service.startListening();
+    final pending = service.loginWithQR(BridgePlatform.discord);
+    await Future<void>.delayed(Duration.zero);
+    timeline.add(event);
+    expect((await pending).qrCodeUrl, 'mxc://example.com/code');
+  });
 }

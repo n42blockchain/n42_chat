@@ -3,10 +3,10 @@ import 'package:flutter/material.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/chat_colors.dart';
 import '../../../core/theme/app_dimensions.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../widgets/common/n42_button.dart';
 import '../../widgets/common/n42_tap_area.dart';
 
 /// 欢迎页面
@@ -30,11 +30,9 @@ class WelcomePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = context.isDarkMode;
-
     return Scaffold(
       key: const ValueKey<String>('chat_welcome_page'),
-      backgroundColor: ChatColors.of(context).welcomeBg,
+      backgroundColor: context.pageBackground,
       body: SafeArea(
         child: Column(
           children: [
@@ -42,11 +40,12 @@ class WelcomePage extends StatelessWidget {
             Expanded(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: AppDimensions.spacingXXL,
+                  horizontal: AppDimensions.spacing,
                 ),
                 child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const SizedBox(height: AppDimensions.spacingL),
+                    const SizedBox(height: AppDimensions.spacingXL),
                     _buildHeader(context),
                     const SizedBox(height: AppDimensions.spacingXXL),
                     _buildFeatures(context),
@@ -55,7 +54,7 @@ class WelcomePage extends StatelessWidget {
                 ),
               ),
             ),
-            _buildFixedBottom(context, isDark),
+            _buildFixedBottom(context),
           ],
         ),
       ),
@@ -87,41 +86,28 @@ class WelcomePage extends StatelessWidget {
 
   Widget _buildHeader(BuildContext context) {
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Container(
-          width: 68,
-          height: 68,
+          width: 72,
+          height: 72,
           decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [AppColors.primaryOf(context), AppColors.primaryLight],
-            ),
+            color: AppColors.primaryFillOf(context),
             borderRadius: BorderRadius.circular(AppDimensions.radiusXL),
-            boxShadow: [
-              BoxShadow(
-                color: AppColors.primaryOf(context).withValues(alpha: 0.3),
-                blurRadius: 14,
-                offset: const Offset(0, 6),
-              ),
-            ],
           ),
           child: const Icon(
             Icons.chat_bubble_rounded,
             color: Colors.white,
-            size: 34,
+            size: AppDimensions.spacingXXL,
           ),
         ),
-        const SizedBox(height: AppDimensions.spacingL),
+        const SizedBox(height: AppDimensions.spacingXL),
         Text(
           'N42 Chat',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 24,
+          style: AppTextStyles.headlineLarge.copyWith(
+            fontSize: 34,
+            height: 41 / 34,
             fontWeight: FontWeight.w700,
-            letterSpacing: -0.5,
             color: context.textPrimary,
           ),
         ),
@@ -129,9 +115,6 @@ class WelcomePage extends StatelessWidget {
         Text(
           S.of(context)?.authSecureDecentralizedChat ??
               'Secure, decentralized messaging',
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          textAlign: TextAlign.center,
           style: AppTextStyles.bodyLarge.copyWith(color: context.textSecondary),
         ),
       ],
@@ -170,61 +153,21 @@ class WelcomePage extends StatelessWidget {
     );
   }
 
-  Widget _buildButtons(BuildContext context, bool isDark) {
-    final loginText = S.of(context)?.authLogin ?? 'Log In';
-    final signupText = S.of(context)?.authRegister ?? 'Sign Up';
+  Widget _buildButtons(BuildContext context) {
     return Column(
       children: [
-        SizedBox(
-          width: double.infinity,
-          height: 50,
-          child: ElevatedButton(
-            key: const ValueKey<String>('chat_welcome_login'),
-            onPressed: onLogin,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primaryFillOf(context),
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(25),
-              ),
-              elevation: 0,
-            ),
-            child: Text(
-              loginText,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.w600,
-                letterSpacing: 0.2,
-              ),
-            ),
-          ),
+        N42Button.primary(
+          key: const ValueKey<String>('chat_welcome_login'),
+          text: S.of(context)?.authLogin ?? 'Log In',
+          onPressed: onLogin,
         ),
-        const SizedBox(height: AppDimensions.spacing),
+        const SizedBox(height: AppDimensions.spacingS),
         SizedBox(
           width: double.infinity,
-          height: 50,
-          child: OutlinedButton(
+          child: TextButton(
             key: const ValueKey<String>('chat_welcome_register'),
             onPressed: onRegister,
-            style: OutlinedButton.styleFrom(
-              foregroundColor: context.textPrimary,
-              side: BorderSide(color: context.dividerColor),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(25),
-              ),
-            ),
-            child: Text(
-              signupText,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.w600,
-                letterSpacing: 0.2,
-              ),
-            ),
+            child: Text(S.of(context)?.authRegister ?? 'Sign Up'),
           ),
         ),
       ],
@@ -234,8 +177,8 @@ class WelcomePage extends StatelessWidget {
   Widget _buildAgreement(BuildContext context) {
     // textTertiary measured 1.56:1 on the page; links drop the alpha.
     final tertiaryColor = context.textSecondary;
-    const linkColor = AppColors.link;
-    final textStyle = AppTextStyles.captionSmall.copyWith(fontSize: 12);
+    final linkColor = AppColors.primaryOnTintOf(context);
+    const textStyle = AppTextStyles.bodySmall;
 
     return Wrap(
       alignment: WrapAlignment.center,
@@ -267,24 +210,19 @@ class WelcomePage extends StatelessWidget {
     );
   }
 
-  Widget _buildFixedBottom(BuildContext context, bool isDark) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(32, 12, 32, 24),
-      decoration: BoxDecoration(
-        color: context.pageBackground,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.06),
-            blurRadius: 8,
-            offset: const Offset(0, -2),
-          ),
-        ],
+  Widget _buildFixedBottom(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppDimensions.spacing,
+        AppDimensions.spacingS,
+        AppDimensions.spacing,
+        AppDimensions.spacingS,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          _buildButtons(context, isDark),
-          const SizedBox(height: AppDimensions.spacing),
+          _buildButtons(context),
+          const SizedBox(height: AppDimensions.spacingXS),
           _buildAgreement(context),
         ],
       ),
@@ -308,19 +246,7 @@ class _FeatureItem extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        Container(
-          width: 48,
-          height: 48,
-          decoration: BoxDecoration(
-            color: AppColors.primaryOf(context).withValues(alpha: 0.10),
-            borderRadius: BorderRadius.circular(AppDimensions.radiusL),
-          ),
-          child: Icon(
-            icon,
-            color: AppColors.primaryOf(context),
-            size: AppDimensions.iconSize,
-          ),
-        ),
+        Icon(icon, color: AppColors.primaryOf(context), size: 28),
         const SizedBox(width: AppDimensions.spacing),
         Expanded(
           child: Column(
@@ -328,8 +254,6 @@ class _FeatureItem extends StatelessWidget {
             children: [
               Text(
                 title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
                 style: AppTextStyles.bodyLarge.copyWith(
                   fontWeight: FontWeight.w600,
                   color: context.textPrimary,
@@ -338,8 +262,6 @@ class _FeatureItem extends StatelessWidget {
               const SizedBox(height: 2),
               Text(
                 description,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
                 style: AppTextStyles.bodySmall.copyWith(
                   color: context.textSecondary,
                 ),

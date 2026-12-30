@@ -13,6 +13,8 @@ import '../../blocs/auth/auth_bloc.dart';
 import '../../blocs/auth/auth_event.dart';
 import '../../blocs/auth/auth_state.dart';
 import '../../helpers/bloc_message_helper.dart';
+import '../../widgets/auth/auth_form_widgets.dart';
+import '../../widgets/common/n42_button.dart';
 
 /// 重置密码页面
 ///
@@ -39,9 +41,7 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
   final _confirmPasswordController = TextEditingController();
 
   int _currentStep = 0; // 0: 输入邮箱, 1: 输入验证码, 2: 设置新密码
-  bool _obscurePassword = true;
-  bool _obscureConfirmPassword = true;
-  int _resendCountdown = 0;
+  final _resendCountdown = ValueNotifier<int>(0);
   Timer? _countdownTimer;
 
   @override
@@ -51,28 +51,24 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
     _passwordController.dispose();
     _confirmPasswordController.dispose();
     _countdownTimer?.cancel();
+    _resendCountdown.dispose();
     super.dispose();
   }
 
   void _startResendCountdown() {
-    _resendCountdown = 60;
+    _resendCountdown.value = 60;
     _countdownTimer?.cancel();
     _countdownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (_resendCountdown > 0) {
-        setState(() {
-          _resendCountdown--;
-        });
-      } else {
-        timer.cancel();
-      }
+      _resendCountdown.value--;
+      if (_resendCountdown.value <= 0) timer.cancel();
     });
   }
 
-  bool get _isRequestInFlight {
-    final status = context.read<AuthBloc>().state.passwordResetStatus;
-    return status == PasswordResetStatus.sendingCode ||
-        status == PasswordResetStatus.resetting;
-  }
+  static bool _isBusy(AuthState state) =>
+      state.passwordResetStatus == PasswordResetStatus.sendingCode ||
+      state.passwordResetStatus == PasswordResetStatus.resetting;
+
+  bool get _isRequestInFlight => _isBusy(context.read<AuthBloc>().state);
 
   void _sendVerificationCode() {
     // Keyboard submit and the resend link bypass the disabled button.
@@ -146,7 +142,6 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = context.isDarkMode;
     final bgColor = context.navBarColor;
     final textColor = context.textPrimary;
 
@@ -180,6 +175,23 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
           style: AppTextStyles.headlineSmall.copyWith(color: textColor),
         ),
         centerTitle: true,
+      ),
+      bottomNavigationBar: AuthFormFooter(
+        child: BlocBuilder<AuthBloc, AuthState>(
+          builder: (context, state) => N42Button.primary(
+            text: switch (_currentStep) {
+              0 => S.of(context)?.authSendResetCode ?? 'Send Reset Code',
+              1 => S.of(context)?.commonConfirm ?? 'Confirm',
+              _ => S.of(context)?.authResetPassword ?? 'Reset Password',
+            },
+            isLoading: _currentStep != 1 && _isBusy(state),
+            onPressed: switch (_currentStep) {
+              0 => _sendVerificationCode,
+              1 => _verifyCode,
+              _ => _resetPassword,
+            },
+          ),
+        ),
       ),
       body: BlocConsumer<AuthBloc, AuthState>(
         listener: (context, state) {
@@ -225,442 +237,174 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
           }
         },
         builder: (context, state) {
-          final isLoading =
-              state.passwordResetStatus == PasswordResetStatus.sendingCode ||
-              state.passwordResetStatus == PasswordResetStatus.resetting;
-
-          return SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppDimensions.spacingXL,
-            ),
-            child: Form(
-              key: _formKey,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const SizedBox(height: AppDimensions.spacingXXL),
-
-                  // 步骤指示器
-                  _buildStepIndicator(isDark),
-
-                  const SizedBox(height: 40),
-
-                  // 根据步骤显示不同内容
-                  if (_currentStep == 0) _buildEmailStep(isDark, isLoading),
-                  if (_currentStep == 1)
-                    _buildCodeStep(isDark, isLoading, state),
-                  if (_currentStep == 2) _buildPasswordStep(isDark, isLoading),
-
-                  const SizedBox(height: AppDimensions.spacingXXL),
-                ],
-              ),
-            ),
+          return AuthFormBody(
+            formKey: _formKey,
+            children: [
+              _buildStepIndicator(),
+              const SizedBox(height: AppDimensions.spacingXL),
+              ...switch (_currentStep) {
+                0 => _buildEmailStep(),
+                1 => _buildCodeStep(_isBusy(state)),
+                _ => _buildPasswordStep(),
+              },
+            ],
           );
         },
       ),
     );
   }
 
-  Widget _buildStepIndicator(bool isDark) {
-    // Fill shade: the active dots carry white digits.
+  Widget _buildStepIndicator() {
     final activeColor = AppColors.primaryFillOf(context);
-    final inactiveColor = context.dividerColor;
+    final inactiveColor = AppColors.disabledBgOf(context.isDarkMode);
 
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        _buildStepDot(0, activeColor, inactiveColor),
-        Container(
-          width: 40,
-          height: 2,
-          color: _currentStep >= 1 ? activeColor : inactiveColor,
-        ),
-        _buildStepDot(1, activeColor, inactiveColor),
-        Container(
-          width: 40,
-          height: 2,
-          color: _currentStep >= 2 ? activeColor : inactiveColor,
-        ),
-        _buildStepDot(2, activeColor, inactiveColor),
-      ],
-    );
-  }
-
-  Widget _buildStepDot(int step, Color activeColor, Color inactiveColor) {
-    final isActive = _currentStep >= step;
-    return Container(
-      width: 24,
-      height: 24,
-      decoration: BoxDecoration(
-        color: isActive ? activeColor : inactiveColor,
-        shape: BoxShape.circle,
-      ),
-      child: Center(
-        child: Text(
-          '${step + 1}',
-          style: TextStyle(
-            color: isActive ? Colors.white : context.textPrimary,
-            fontSize: 12,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildEmailStep(bool isDark, bool isLoading) {
-    final labelColor = context.textSecondary;
-    final inputBgColor = AppColors.inputBgOf(isDark);
-    final textColor = context.textPrimary;
-    final hintColor = context.textSecondary;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          S.of(context)?.authEnterRegisteredEmail ??
-              'Enter the email address you registered with',
-          textAlign: TextAlign.center,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(fontSize: 16, height: 1.4, color: textColor),
-        ),
-        const SizedBox(height: AppDimensions.spacingXL),
-        Text(
-          S.of(context)?.authEmailAddress ?? 'Email Address',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(fontSize: 14, height: 1.3, color: labelColor),
-        ),
-        const SizedBox(height: AppDimensions.spacingS),
-        TextFormField(
-          controller: _emailController,
-          style: TextStyle(color: textColor, fontSize: 16, height: 1.3),
-          decoration: InputDecoration(
-            hintText:
-                S.of(context)?.commonEnterEmailAddress ?? 'Enter email address',
-            hintStyle: TextStyle(color: hintColor),
-            filled: true,
-            fillColor: inputBgColor,
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(AppDimensions.radiusM),
-              borderSide: BorderSide.none,
-            ),
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: AppDimensions.spacing,
-              vertical: 14,
-            ),
-            prefixIcon: Icon(Icons.email_outlined, color: hintColor),
-          ),
-          keyboardType: TextInputType.emailAddress,
-          textInputAction: TextInputAction.done,
-          onFieldSubmitted: (_) => _sendVerificationCode(),
-        ),
-        const SizedBox(height: AppDimensions.spacingXL),
-        SizedBox(
-          height: 48,
-          child: ElevatedButton(
-            onPressed: isLoading ? null : _sendVerificationCode,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primaryFillOf(context),
-              disabledBackgroundColor: AppColors.primaryOf(context)
-                  .withValues(alpha: 0.5),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(AppDimensions.radiusM),
+    return Semantics(
+      label: '${_currentStep + 1} / 3',
+      child: Row(
+        children: [
+          for (var step = 0; step < 3; step++) ...[
+            if (step > 0) const SizedBox(width: AppDimensions.spacingS),
+            Expanded(
+              child: AnimatedContainer(
+                duration: AppDimensions.animationFast,
+                height: AppDimensions.spacingXS,
+                decoration: BoxDecoration(
+                  color: _currentStep >= step ? activeColor : inactiveColor,
+                  borderRadius: BorderRadius.circular(AppDimensions.radiusXS),
+                ),
               ),
-              elevation: 0,
             ),
-            child: isLoading
-                ? const SizedBox(
-                    width: AppDimensions.spacingL,
-                    height: 20,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                    ),
-                  )
-                : Text(
-                    S.of(context)?.authSendResetCode ?? 'Send Reset Code',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 17,
-                      height: 1.3,
-                      fontWeight: FontWeight.w600,
-                      color: Colors.white,
-                    ),
-                  ),
-          ),
-        ),
-      ],
+          ],
+        ],
+      ),
     );
   }
 
-  Widget _buildCodeStep(bool isDark, bool isLoading, AuthState state) {
-    final labelColor = context.textSecondary;
-    final inputBgColor = AppColors.inputBgOf(isDark);
-    final textColor = context.textPrimary;
-    final hintColor = context.textSecondary;
+  /// The one question of this step, as the page's leading text.
+  Widget _buildStepTitle(String text) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppDimensions.spacingXL),
+      child: Text(
+        text,
+        style: AppTextStyles.headlineLarge.copyWith(color: context.textPrimary),
+      ),
+    );
+  }
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          S.of(context)?.authResetCodeSent(_emailController.text.trim()) ??
-              'Reset code sent to ${_emailController.text.trim()}',
-          textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 16, height: 1.4, color: textColor),
+  List<Widget> _buildEmailStep() {
+    return [
+      _buildStepTitle(
+        S.of(context)?.authEnterRegisteredEmail ??
+            'Enter the email address you registered with',
+      ),
+      AuthFormField(
+        key: const ValueKey<String>('reset_email'),
+        label: S.of(context)?.authEmailAddress ?? 'Email Address',
+        controller: _emailController,
+        hint: S.of(context)?.commonEnterEmailAddress ?? 'Enter email address',
+        prefixIcon: Icon(Icons.email_outlined, color: context.textSecondary),
+        keyboardType: TextInputType.emailAddress,
+        textInputAction: TextInputAction.done,
+        onSubmitted: (_) => _sendVerificationCode(),
+      ),
+    ];
+  }
+
+  List<Widget> _buildCodeStep(bool isLoading) {
+    return [
+      _buildStepTitle(S.of(context)?.authEnterResetCode ?? 'Enter reset code'),
+      Text(
+        S.of(context)?.authResetCodeSent(_emailController.text.trim()) ??
+            'Reset code sent to ${_emailController.text.trim()}',
+        style: AppTextStyles.bodyMedium.copyWith(color: context.textSecondary),
+      ),
+      const SizedBox(height: AppDimensions.spacing),
+      TextFormField(
+        key: const ValueKey<String>('reset_code'),
+        controller: _codeController,
+        style: AppTextStyles.headlineLarge.copyWith(
+          color: context.textPrimary,
+          letterSpacing: 8,
         ),
-        const SizedBox(height: AppDimensions.spacingXL),
-        Text(
-          S.of(context)?.authEnterResetCode ?? 'Enter reset code',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(fontSize: 14, height: 1.3, color: labelColor),
-        ),
-        const SizedBox(height: AppDimensions.spacingS),
-        TextFormField(
-          controller: _codeController,
-          style: TextStyle(color: textColor, fontSize: 24, letterSpacing: 8),
-          textAlign: TextAlign.center,
-          decoration: InputDecoration(
-            hintText:
-                S.of(context)?.authVerificationCodePlaceholder ?? '------',
-            hintStyle: TextStyle(color: hintColor, letterSpacing: 8),
-            filled: true,
-            fillColor: inputBgColor,
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(AppDimensions.radiusM),
-              borderSide: BorderSide.none,
-            ),
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: AppDimensions.spacing,
-              vertical: 14,
-            ),
+        textAlign: TextAlign.center,
+        decoration: InputDecoration(
+          hintText: S.of(context)?.authVerificationCodePlaceholder ?? '------',
+          hintStyle: AppTextStyles.headlineLarge.copyWith(
+            color: context.textSecondary,
+            letterSpacing: 8,
           ),
-          keyboardType: TextInputType.number,
-          maxLength: 6,
-          textInputAction: TextInputAction.done,
-          onFieldSubmitted: (_) => _verifyCode(),
+          filled: true,
+          fillColor: context.surfaceColor,
+          contentPadding: const EdgeInsets.all(AppDimensions.spacing),
+          counterText: '',
         ),
-        const SizedBox(height: AppDimensions.spacing),
-        // 重新发送按钮
-        Center(
-          child: TextButton(
-            onPressed: _resendCountdown > 0 || isLoading
-                ? null
-                : () {
-                    _sendVerificationCode();
-                  },
+        keyboardType: TextInputType.number,
+        maxLength: 6,
+        textInputAction: TextInputAction.done,
+        onFieldSubmitted: (_) => _verifyCode(),
+      ),
+      const SizedBox(height: AppDimensions.spacingS),
+      Center(
+        child: ValueListenableBuilder<int>(
+          valueListenable: _resendCountdown,
+          builder: (context, seconds, _) => TextButton(
+            onPressed: seconds > 0 || isLoading ? null : _sendVerificationCode,
+            style: TextButton.styleFrom(
+              disabledForegroundColor: context.textSecondary,
+            ),
             child: Text(
-              _resendCountdown > 0
-                  ? S.of(context)?.authCanResendAfter(_resendCountdown) ??
-                        'Can resend after $_resendCountdown seconds'
+              seconds > 0
+                  ? S.of(context)?.authCanResendAfter(seconds) ??
+                        'Can resend after $seconds seconds'
                   : S.of(context)?.authResendVerificationCode ??
                         'Resend verification code',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                height: 1.3,
-                color: _resendCountdown > 0 ? hintColor : AppColors.textLink,
-              ),
             ),
           ),
         ),
-        const SizedBox(height: AppDimensions.spacingXL),
-        SizedBox(
-          height: 48,
-          child: ElevatedButton(
-            onPressed: _verifyCode,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primaryFillOf(context),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(AppDimensions.radiusM),
-              ),
-              elevation: 0,
-            ),
-            child: Text(
-              S.of(context)?.commonConfirm ?? 'Confirm',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 17,
-                height: 1.3,
-                fontWeight: FontWeight.w600,
-                color: Colors.white,
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
+      ),
+    ];
   }
 
-  Widget _buildPasswordStep(bool isDark, bool isLoading) {
-    final labelColor = context.textSecondary;
-    final inputBgColor = AppColors.inputBgOf(isDark);
-    final textColor = context.textPrimary;
-    final hintColor = context.textSecondary;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          S.of(context)?.authSetNewPassword ?? 'Set New Password',
-          textAlign: TextAlign.center,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(fontSize: 16, height: 1.3, color: textColor),
-        ),
-        const SizedBox(height: AppDimensions.spacingXL),
-        Text(
-          S.of(context)?.commonNewPassword ?? 'New Password',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(fontSize: 14, height: 1.3, color: labelColor),
-        ),
-        const SizedBox(height: AppDimensions.spacingS),
-        TextFormField(
-          controller: _passwordController,
-          style: TextStyle(color: textColor, fontSize: 16, height: 1.3),
-          decoration: InputDecoration(
-            hintText: S.of(context)?.authPasswordHint ?? 'Min 8 characters',
-            hintStyle: TextStyle(color: hintColor),
-            filled: true,
-            fillColor: inputBgColor,
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(AppDimensions.radiusM),
-              borderSide: BorderSide.none,
-            ),
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: AppDimensions.spacing,
-              vertical: 14,
-            ),
-            prefixIcon: Icon(Icons.lock_outline, color: hintColor),
-            suffixIcon: IconButton(
-              icon: Icon(
-                _obscurePassword ? Icons.visibility_off : Icons.visibility,
-                color: hintColor,
-              ),
-              tooltip: _obscurePassword
-                  ? (S.of(context)?.a11yShowPassword ?? 'Show password')
-                  : (S.of(context)?.a11yHidePassword ?? 'Hide password'),
-              onPressed: () {
-                setState(() {
-                  _obscurePassword = !_obscurePassword;
-                });
-              },
-            ),
-          ),
-          obscureText: _obscurePassword,
-          textInputAction: TextInputAction.next,
-          validator: (value) {
-            if (value == null || value.isEmpty) {
-              return S.of(context)?.authEnterPassword ??
-                  'Please enter password';
-            }
-            if (value.length < 8) {
-              return S.of(context)?.commonPasswordMinLength ??
-                  'Password must be at least 8 characters';
-            }
-            return null;
-          },
-        ),
-        const SizedBox(height: AppDimensions.spacing),
-        Text(
-          S.of(context)?.commonConfirmNewPassword ?? 'Confirm New Password',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(fontSize: 14, height: 1.3, color: labelColor),
-        ),
-        const SizedBox(height: AppDimensions.spacingS),
-        TextFormField(
-          controller: _confirmPasswordController,
-          style: TextStyle(color: textColor, fontSize: 16, height: 1.3),
-          decoration: InputDecoration(
-            hintText:
-                S.of(context)?.commonReenterPassword ?? 'Re-enter password',
-            hintStyle: TextStyle(color: hintColor),
-            filled: true,
-            fillColor: inputBgColor,
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(AppDimensions.radiusM),
-              borderSide: BorderSide.none,
-            ),
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: AppDimensions.spacing,
-              vertical: 14,
-            ),
-            prefixIcon: Icon(Icons.lock_outline, color: hintColor),
-            suffixIcon: IconButton(
-              icon: Icon(
-                _obscureConfirmPassword
-                    ? Icons.visibility_off
-                    : Icons.visibility,
-                color: hintColor,
-              ),
-              tooltip: _obscureConfirmPassword
-                  ? (S.of(context)?.a11yShowPassword ?? 'Show password')
-                  : (S.of(context)?.a11yHidePassword ?? 'Hide password'),
-              onPressed: () {
-                setState(() {
-                  _obscureConfirmPassword = !_obscureConfirmPassword;
-                });
-              },
-            ),
-          ),
-          obscureText: _obscureConfirmPassword,
-          textInputAction: TextInputAction.done,
-          onFieldSubmitted: (_) => _resetPassword(),
-          validator: (value) {
-            if (value == null || value.isEmpty) {
-              return S.of(context)?.commonReenterPassword ??
-                  'Please re-enter password';
-            }
-            if (value != _passwordController.text) {
-              return S.of(context)?.commonPasswordsDoNotMatch ??
-                  'Passwords do not match';
-            }
-            return null;
-          },
-        ),
-        const SizedBox(height: AppDimensions.spacingXL),
-        SizedBox(
-          height: 48,
-          child: ElevatedButton(
-            onPressed: isLoading ? null : _resetPassword,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primaryFillOf(context),
-              disabledBackgroundColor: AppColors.primaryOf(context)
-                  .withValues(alpha: 0.5),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(AppDimensions.radiusM),
-              ),
-              elevation: 0,
-            ),
-            child: isLoading
-                ? const SizedBox(
-                    width: AppDimensions.spacingL,
-                    height: 20,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                    ),
-                  )
-                : Text(
-                    S.of(context)?.authResetPassword ?? 'Reset Password',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 17,
-                      height: 1.3,
-                      fontWeight: FontWeight.w600,
-                      color: Colors.white,
-                    ),
-                  ),
-          ),
-        ),
-      ],
-    );
+  List<Widget> _buildPasswordStep() {
+    return [
+      _buildStepTitle(S.of(context)?.authSetNewPassword ?? 'Set New Password'),
+      AuthPasswordField(
+        key: const ValueKey<String>('reset_new_password'),
+        label: S.of(context)?.commonNewPassword ?? 'New Password',
+        controller: _passwordController,
+        hint: S.of(context)?.authPasswordHint ?? 'Min 8 characters',
+        validator: (value) {
+          if (value == null || value.isEmpty) {
+            return S.of(context)?.authEnterPassword ?? 'Please enter password';
+          }
+          if (value.length < 8) {
+            return S.of(context)?.commonPasswordMinLength ??
+                'Password must be at least 8 characters';
+          }
+          return null;
+        },
+      ),
+      const SizedBox(height: AppDimensions.spacing),
+      AuthPasswordField(
+        key: const ValueKey<String>('reset_confirm_password'),
+        label:
+            S.of(context)?.commonConfirmNewPassword ?? 'Confirm New Password',
+        controller: _confirmPasswordController,
+        hint: S.of(context)?.commonReenterPassword ?? 'Re-enter password',
+        textInputAction: TextInputAction.done,
+        onSubmitted: (_) => _resetPassword(),
+        validator: (value) {
+          if (value == null || value.isEmpty) {
+            return S.of(context)?.commonReenterPassword ??
+                'Please re-enter password';
+          }
+          if (value != _passwordController.text) {
+            return S.of(context)?.commonPasswordsDoNotMatch ??
+                'Passwords do not match';
+          }
+          return null;
+        },
+      ),
+    ];
   }
 }

@@ -81,36 +81,25 @@ class _MiniAppMarketPageState extends State<MiniAppMarketPage> {
 
   Widget _buildCategoryBar(S? l10n) {
     final categories = <MiniAppCategory?>[null, ...MiniAppCategory.values];
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: context.pageBackground,
-        border: Border(
-          bottom: BorderSide(
-            color: context.dividerThin,
-            width: AppDimensions.dividerThickness,
-          ),
-        ),
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppDimensions.screenPaddingH,
+        vertical: AppDimensions.spacingS,
       ),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppDimensions.screenPaddingH,
-          vertical: AppDimensions.spacingS,
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          spacing: AppDimensions.spacingS,
-          children: [
-            for (final category in categories)
-              ChatFilterChip(
-                label: category == null
-                    ? l10n?.miniAppCategoryAll ?? 'All'
-                    : category.label,
-                selected: _category == category,
-                onSelected: (_) => setState(() => _category = category),
-              ),
-          ],
-        ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: AppDimensions.spacingS,
+        children: [
+          for (final category in categories)
+            ChatFilterChip(
+              label: category == null
+                  ? l10n?.miniAppCategoryAll ?? 'All'
+                  : category.label,
+              selected: _category == category,
+              onSelected: (_) => setState(() => _category = category),
+            ),
+        ],
       ),
     );
   }
@@ -134,33 +123,42 @@ class _MiniAppMarketPageState extends State<MiniAppMarketPage> {
     if (apps.isEmpty) {
       return N42EmptyState(
         icon: Icons.search_off,
+        iconSize: 56,
         title: l10n?.miniAppNoResults ?? 'No apps found',
       );
     }
 
-    return ListView(
+    final header = _category == null && _searchQuery.isEmpty;
+    return ListView.builder(
       padding: const EdgeInsets.fromLTRB(
         AppDimensions.screenPaddingH,
         AppDimensions.spacingS,
         AppDimensions.screenPaddingH,
         AppDimensions.spacingL,
       ),
-      children: [
+      itemCount: apps.length + (header ? 1 : 0),
+      itemBuilder: (context, index) {
         // Featured section (only on All tab)
-        if (_category == null && _searchQuery.isEmpty) ...[
-          _buildFeaturedSection(l10n),
-          const SizedBox(height: AppDimensions.spacingL),
-          Text(
-            l10n?.miniAppAllApps ?? 'All Apps',
-            style: AppTextStyles.headlineSmall.copyWith(
-              color: context.textPrimary,
-            ),
+        if (header && index == 0) return _buildHeader(l10n);
+        final app = apps[index - (header ? 1 : 0)];
+        return _AppListTile(app: app, onTap: () => _openApp(app));
+      },
+    );
+  }
+
+  Widget _buildHeader(S? l10n) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildFeaturedSection(l10n),
+        const SizedBox(height: AppDimensions.spacingXL),
+        Text(
+          l10n?.miniAppAllApps ?? 'All Apps',
+          style: AppTextStyles.headlineSmall.copyWith(
+            color: context.textPrimary,
           ),
-          const SizedBox(height: AppDimensions.spacingM),
-        ],
-        ...apps.map(
-          (app) => _AppListTile(app: app, onTap: () => _openApp(app)),
         ),
+        const SizedBox(height: AppDimensions.spacingM),
       ],
     );
   }
@@ -178,7 +176,8 @@ class _MiniAppMarketPageState extends State<MiniAppMarketPage> {
         ),
         const SizedBox(height: AppDimensions.spacingM),
         SizedBox(
-          height: 132,
+          // Icon and gaps, then a two-line name and the category.
+          height: 80 + MediaQuery.textScalerOf(context).scale(64),
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             itemCount: featured.length,
@@ -295,7 +294,7 @@ class _AppListTile extends StatelessWidget {
                                 ),
                                 child: Text(
                                   l10n?.ui3MiniAppOfficial ?? 'Official',
-                                  style: AppTextStyles.caption.copyWith(
+                                  style: AppTextStyles.bodySmall.copyWith(
                                     color: iconColor,
                                     fontWeight: FontWeight.w600,
                                   ),
@@ -316,9 +315,8 @@ class _AppListTile extends StatelessWidget {
                           const SizedBox(height: AppDimensions.spacingXS),
                           Text(
                             'Coming soon',
-                            style: AppTextStyles.caption.copyWith(
+                            style: AppTextStyles.bodySmall.copyWith(
                               color: context.textSecondary,
-                              fontStyle: FontStyle.italic,
                             ),
                           ),
                         ],
@@ -326,7 +324,7 @@ class _AppListTile extends StatelessWidget {
                           const SizedBox(height: AppDimensions.spacingXS),
                           Text(
                             l10n?.ui3MiniAppUserCount(users) ?? '$users users',
-                            style: AppTextStyles.caption.copyWith(
+                            style: AppTextStyles.bodySmall.copyWith(
                               color: context.textSecondary,
                             ),
                           ),
@@ -410,7 +408,7 @@ class _FeaturedCard extends StatelessWidget {
                 const SizedBox(height: AppDimensions.spacingXS),
                 Text(
                   app.category.label,
-                  style: AppTextStyles.caption.copyWith(
+                  style: AppTextStyles.bodySmall.copyWith(
                     color: context.textSecondary,
                   ),
                 ),

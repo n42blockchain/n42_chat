@@ -6,10 +6,9 @@ import '../../../core/extensions/context_extension.dart';
 import '../../../core/services/local_llm_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_dimensions.dart';
-import '../../../core/theme/chat_colors.dart';
+import '../../../core/theme/app_text_styles.dart';
 import '../../widgets/common/common_widgets.dart';
 import '../../widgets/common/me_style_widgets.dart';
-import '../../widgets/common/n42_button.dart';
 
 /// 端侧 AI 设置页（设备能力 / 模型下载 / 启用开关）
 class LocalLlmSettingsPage extends StatefulWidget {
@@ -26,6 +25,16 @@ class _LocalLlmSettingsPageState extends State<LocalLlmSettingsPage> {
   void initState() {
     super.initState();
     _service.init();
+  }
+
+  Future<void> _download() async {
+    await _service.download();
+    if (!mounted || _service.state == LocalLlmState.ready) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(S.of(context)?.downloadFailed ?? 'Download failed'),
+      ),
+    );
   }
 
   String _statusLabel(LocalLlmState s) {
@@ -48,6 +57,19 @@ class _LocalLlmSettingsPageState extends State<LocalLlmSettingsPage> {
     return Scaffold(
       backgroundColor: context.pageBackground,
       appBar: N42AppBar(title: l10n?.ui3ProfileOnDeviceAi ?? 'On-device AI'),
+      bottomNavigationBar: ValueListenableBuilder<LocalLlmState>(
+        valueListenable: _service.stateNotifier,
+        builder: (context, state, _) => state == LocalLlmState.notDownloaded
+            ? SafeArea(
+                minimum: const EdgeInsets.all(AppDimensions.spacing),
+                child: N42Button.primary(
+                  text: l10n?.ui3DownloadModel ?? 'Download model',
+                  icon: Icons.download,
+                  onPressed: _download,
+                ),
+              )
+            : const SizedBox.shrink(),
+      ),
       body: ValueListenableBuilder<LocalLlmState>(
         valueListenable: _service.stateNotifier,
         builder: (ctx, state, _) {
@@ -66,44 +88,33 @@ class _LocalLlmSettingsPageState extends State<LocalLlmSettingsPage> {
                       children: [
                         Row(
                           children: [
-                            Container(
-                              width: 40,
-                              height: 40,
-                              decoration: BoxDecoration(
-                                color: ChatColors.of(ctx)
-                                    .brandTintSoft(primary),
-                                borderRadius: BorderRadius.circular(
-                                  AppDimensions.radiusL,
-                                ),
-                              ),
-                              child: Icon(
-                                Icons.memory,
-                                color: available ? primary : ctx.textSecondary,
-                                size: 20,
-                              ),
+                            meIconBox(
+                              ctx,
+                              Icons.memory,
+                              color: available ? primary : ctx.textSecondary,
                             ),
                             const SizedBox(width: AppDimensions.spacingM),
                             Expanded(
                               child: Text(
                                 _statusLabel(state),
-                                style: TextStyle(
+                                style: AppTextStyles.headlineSmall.copyWith(
                                   color: ctx.textPrimary,
-                                  fontSize: 17,
-                                  fontWeight: FontWeight.w600,
                                 ),
                               ),
                             ),
                           ],
                         ),
-                        const SizedBox(height: 10),
+                        const SizedBox(height: AppDimensions.spacingM),
                         Text(
                           l10n?.ui3LocalLlmDescription ?? 'When enabled and ready, AI features (summarize, rewrite, translate, replies) run fully on-device — data never leaves your phone. Otherwise they use the cloud provider.',
-                          style: TextStyle(
+                          style: AppTextStyles.bodySmall.copyWith(
                             color: ctx.textSecondary,
-                            fontSize: 13,
-                            height: 1.4,
                           ),
                         ),
+                        if (state == LocalLlmState.downloading) ...[
+                          const SizedBox(height: AppDimensions.spacing),
+                          _buildProgress(ctx),
+                        ],
                       ],
                     ),
                   ),
@@ -115,11 +126,16 @@ class _LocalLlmSettingsPageState extends State<LocalLlmSettingsPage> {
                     ),
                     title: Text(
                       l10n?.ui3UseOnDeviceAi ?? 'Use on-device AI',
-                      style: TextStyle(fontSize: 17, color: ctx.textPrimary),
+                      style: AppTextStyles.bodyLarge.copyWith(
+                        color: ctx.textPrimary,
+                      ),
                     ),
                     subtitle: Text(
                       l10n?.ui3UseOnDeviceAiDesc ??
                           'Prefer local inference when ready',
+                      style: AppTextStyles.bodySmall.copyWith(
+                        color: ctx.textSecondary,
+                      ),
                     ),
                     value: _service.enabled,
                     activeThumbColor: primary,
@@ -129,35 +145,47 @@ class _LocalLlmSettingsPageState extends State<LocalLlmSettingsPage> {
                   ),
                 ],
               ),
-              if (state == LocalLlmState.notDownloaded) ...[
-                const SizedBox(height: AppDimensions.spacingM),
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppDimensions.spacing,
-                  ),
-                  child: N42Button.primary(
-                    text: l10n?.ui3DownloadModel ?? 'Download model',
-                    icon: Icons.download,
-                    onPressed: () => _service.download(),
-                  ),
-                ),
-              ],
-              if (state == LocalLlmState.downloading)
-                const Padding(
-                  padding: EdgeInsets.all(AppDimensions.spacing),
-                  child: Center(child: CircularProgressIndicator()),
-                ),
               if (!available)
                 Padding(
                   padding: const EdgeInsets.all(AppDimensions.spacing),
                   child: Text(
                     l10n?.ui3LocalLlmRuntimeRequired ?? 'On-device inference requires the native runtime (Android MediaPipe / iOS Core ML). It will activate automatically once the platform handler is available.',
-                    style: TextStyle(color: ctx.textSecondary, fontSize: 12),
+                    style: AppTextStyles.bodySmall.copyWith(
+                      color: ctx.textSecondary,
+                    ),
                   ),
                 ),
             ],
           );
         },
+      ),
+    );
+  }
+
+  /// Bar plus percentage; the bar moves on its own until the size is known.
+  Widget _buildProgress(BuildContext context) {
+    return ValueListenableBuilder<double>(
+      valueListenable: _service.downloadProgress,
+      builder: (context, progress, _) => Row(
+        children: [
+          Expanded(
+            child: LinearProgressIndicator(
+              value: progress > 0 ? progress : null,
+              color: AppColors.primaryOf(context),
+              backgroundColor: AppColors.disabledBgOf(context.isDarkMode),
+              borderRadius: BorderRadius.circular(AppDimensions.radiusFull),
+            ),
+          ),
+          if (progress > 0) ...[
+            const SizedBox(width: AppDimensions.spacingM),
+            Text(
+              '${(progress * 100).floor()}%',
+              style: AppTextStyles.bodySmall.copyWith(
+                color: context.textPrimary,
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }

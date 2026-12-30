@@ -83,9 +83,8 @@ extension _ChatPageAppBarMethods on _ChatPageState {
                             '$memberCount members'),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: AppTextStyles.captionSmall.copyWith(
+                  style: AppTextStyles.caption.copyWith(
                     color: context.textSecondary,
-                    fontSize: 12,
                   ),
                 ),
             ],

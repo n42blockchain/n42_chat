@@ -1,15 +1,14 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/theme/app_dimensions.dart';
+import '../../../core/theme/app_text_styles.dart';
 
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/chat_colors.dart';
 import '../../../core/utils/a11y_l10n.dart';
-import '../../../data/datasources/matrix/matrix_client_manager.dart';
+import '../common/n42_avatar.dart';
 import 'message_status_indicator.dart';
-import '../../../core/utils/debug_log.dart';
 
 /// 消息气泡组件
 ///
@@ -67,6 +66,10 @@ class MessageBubble extends StatelessWidget {
   /// 是否不显示气泡背景（用于图片/视频消息）
   final bool noBubble;
 
+  /// Follows a message of the same sender: sits closer to it and leaves the
+  /// avatar column empty.
+  final bool isGrouped;
+
   const MessageBubble({
     super.key,
     required this.child,
@@ -85,6 +88,7 @@ class MessageBubble extends StatelessWidget {
     this.bubbleColor,
     this.onResend,
     this.noBubble = false,
+    this.isGrouped = false,
   });
 
   @override
@@ -103,7 +107,12 @@ class MessageBubble extends StatelessWidget {
         maxWidth = calculated > 400 ? 400 : calculated;
 
         return Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          padding: EdgeInsets.only(
+            left: 12,
+            right: 12,
+            top: isGrouped ? 0 : 6,
+            bottom: 3,
+          ),
           child: Row(
             mainAxisAlignment: isSelf
                 ? MainAxisAlignment.end
@@ -111,7 +120,7 @@ class MessageBubble extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               // 左侧头像（对方消息）
-              if (!isSelf && showAvatar) _buildAvatar(isDark),
+              if (!isSelf && showAvatar) _avatarSlot(),
               // 4pt of the 8pt gap is the avatar's hit-area padding.
               if (!isSelf && showAvatar) const SizedBox(width: 4),
 
@@ -128,8 +137,7 @@ class MessageBubble extends StatelessWidget {
                         padding: const EdgeInsets.only(bottom: 4),
                         child: Text(
                           _formatTime(timestamp!),
-                          style: TextStyle(
-                            fontSize: 11,
+                          style: AppTextStyles.captionSmall.copyWith(
                             color: context.textSupporting,
                           ),
                         ),
@@ -169,7 +177,7 @@ class MessageBubble extends StatelessWidget {
 
               // 右侧头像（自己的消息）
               if (isSelf && showAvatar) const SizedBox(width: 4),
-              if (isSelf && showAvatar) _buildAvatar(isDark),
+              if (isSelf && showAvatar) _avatarSlot(),
             ],
           ),
         );
@@ -177,14 +185,11 @@ class MessageBubble extends StatelessWidget {
     );
   }
 
-  Widget _buildAvatar(bool isDark) {
-    // 获取认证头（用于需要认证的 Matrix 媒体）
-    final accessToken = MatrixClientManager.instance.client?.accessToken;
-    final headers = <String, String>{};
-    if (accessToken != null && accessToken.isNotEmpty) {
-      headers['Authorization'] = 'Bearer $accessToken';
-    }
+  Widget _avatarSlot() => isGrouped
+      ? const SizedBox(width: AppDimensions.avatarSizeChat + 4)
+      : _buildAvatar();
 
+  Widget _buildAvatar() {
     return Semantics(
       label: avatarName?.isNotEmpty == true ? avatarName : null,
       image: true,
@@ -202,56 +207,14 @@ class MessageBubble extends StatelessWidget {
             right: isSelf ? 0 : 4,
             bottom: 4,
           ),
-          child: Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: AppColors.placeholder,
-              borderRadius: BorderRadius.circular(4),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.08),
-                  blurRadius: 4,
-                  offset: const Offset(0, 1),
-                ),
-              ],
+          // The avatar swallows no gestures: it has no onTap of its own.
+          child: IgnorePointer(
+            child: N42Avatar(
+              imageUrl: avatarUrl,
+              name: avatarName?.isNotEmpty == true ? avatarName : '?',
+              size: AppDimensions.avatarSizeChat,
+              borderRadius: AppDimensions.radiusL,
             ),
-            clipBehavior: Clip.antiAlias,
-            child: avatarUrl != null && avatarUrl!.isNotEmpty
-                ? CachedNetworkImage(
-                    imageUrl: avatarUrl!,
-                    fit: BoxFit.cover,
-                    memCacheWidth: 80,
-                    memCacheHeight: 80,
-                    httpHeaders: headers,
-                    placeholder: (context, url) => _buildDefaultAvatar(),
-                    errorWidget: (context, url, error) {
-                      debugLog(
-                        'MessageBubble: Failed to load avatar: $url, error: $error',
-                      );
-                      return _buildDefaultAvatar();
-                    },
-                  )
-                : _buildDefaultAvatar(),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildDefaultAvatar() {
-    final initial = avatarName?.isNotEmpty == true
-        ? avatarName![0].toUpperCase()
-        : '?';
-    return Container(
-      color: _getColorFromName(avatarName ?? ''),
-      child: Center(
-        child: Text(
-          initial,
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 18,
-            fontWeight: FontWeight.w600,
           ),
         ),
       ),
@@ -282,20 +245,15 @@ class MessageBubble extends StatelessWidget {
             ? AppColors.selfBubble(isDark)
             : ChatColors.of(context).bubbleOther);
 
-    // 微信风格气泡圆角
-    final borderRadius = isSelf
-        ? const BorderRadius.only(
-            topLeft: Radius.circular(14),
-            topRight: Radius.circular(4),
-            bottomLeft: Radius.circular(14),
-            bottomRight: Radius.circular(14),
-          )
-        : const BorderRadius.only(
-            topLeft: Radius.circular(4),
-            topRight: Radius.circular(14),
-            bottomLeft: Radius.circular(14),
-            bottomRight: Radius.circular(14),
-          );
+    // The corner next to the avatar is tight only on the first bubble.
+    const round = Radius.circular(AppDimensions.radiusL);
+    const tight = Radius.circular(AppDimensions.radiusS);
+    final borderRadius = BorderRadius.only(
+      topLeft: !isSelf && !isGrouped ? tight : round,
+      topRight: isSelf && !isGrouped ? tight : round,
+      bottomLeft: round,
+      bottomRight: round,
+    );
 
     return GestureDetector(
       onTap: onTap,
@@ -347,9 +305,5 @@ class MessageBubble extends StatelessWidget {
     final hour = time.hour.toString().padLeft(2, '0');
     final minute = time.minute.toString().padLeft(2, '0');
     return '$hour:$minute';
-  }
-
-  Color _getColorFromName(String name) {
-    return AppColorPalettes.getAvatarColor(name);
   }
 }

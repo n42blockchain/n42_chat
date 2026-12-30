@@ -6,9 +6,11 @@ import 'package:flutter/services.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/chat_colors.dart';
-import '../../../core/theme/chat_contrast.dart';
+import '../../../core/theme/app_text_styles.dart';
+import '../../../core/theme/chat_card_decoration.dart';
 import '../../../core/theme/app_icons.dart';
+import '../../widgets/common/n42_app_bar.dart';
+import '../../widgets/common/n42_avatar.dart';
 import '../../widgets/common/n42_tap_area.dart';
 import '../../widgets/common/slide_to_pay_button.dart';
 import '../../../core/theme/app_dimensions.dart';
@@ -39,13 +41,6 @@ class _SendTransferPageState extends State<SendTransferPage> {
   RegExp? _cachedAmountRegex;
   String? _cachedAmountPattern;
   final List<String> _tokens = ['CNY', 'ETH', 'USDT', 'BTC'];
-
-  /// Transfer amber.
-  static const Color _amber = Color(0xFFF9A825);
-
-  /// Amber fill that carries white text/icons at >= 4.5:1 (raw amber is
-  /// about 1.9:1 with white).
-  static final Color _amberFill = ChatContrast.fillForWhiteText(_amber);
 
   /// 获取当前币种的小数位数限制
   int get _decimalPlaces {
@@ -141,253 +136,195 @@ class _SendTransferPageState extends State<SendTransferPage> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = context.isDarkMode;
-    final bgColor = context.navBarColor;
-    final surfaceColor = context.surfaceColor;
-    final textColor = context.textPrimary;
-    final secondaryTextColor = AppColors.textSecondaryOf(isDark);
-    final chipBgColor = AppColors.inputBgOf(isDark);
-    final dividerColor = context.dividerColor;
+    final l10n = S.of(context);
+    final avatar = widget.receiverAvatar;
+    final secondary = AppTextStyles.bodyMedium.copyWith(
+      color: context.textSecondary,
+    );
 
     return Scaffold(
-      backgroundColor: bgColor,
-      resizeToAvoidBottomInset: true,
-      appBar: AppBar(
-        backgroundColor: _amberFill,
-        elevation: 0,
-        scrolledUnderElevation: 0,
+      backgroundColor: context.pageBackground,
+      appBar: N42AppBar(
+        title: l10n?.commonTransfer ?? 'Transfer',
         leading: IconButton(
-          icon: const Icon(AppIcons.close, color: Colors.white, size: 22),
+          icon: const Icon(AppIcons.close, size: 22),
           tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
           onPressed: () => Navigator.of(context).pop(),
         ),
-        title: Text(
-          S.of(context)?.commonTransfer ?? 'Transfer',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 17,
-            height: 1.3,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        centerTitle: true,
       ),
-      body: SingleChildScrollView(
-        child: Column(
-          children: [
-            // 接收者信息
-            Container(
-              color: surfaceColor,
-              padding: const EdgeInsets.all(AppDimensions.spacing),
-              child: Row(
-                children: [
-                  CircleAvatar(
-                    radius: 24,
-                    backgroundColor: ChatColors.of(context).avatarPlaceholderBg,
-                    backgroundImage: widget.receiverAvatar != null
-                        ? NetworkImage(widget.receiverAvatar!)
-                        : null,
-                    child: widget.receiverAvatar == null
-                        ? Text(
-                            widget.receiverName.isNotEmpty
-                                ? widget.receiverName[0]
-                                : '?',
-                            style: TextStyle(
-                              color: ChatColors.of(context).avatarPlaceholderFg,
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          )
-                        : null,
-                  ),
-                  const SizedBox(width: AppDimensions.spacingM),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          S.of(context)?.commonTransferTo ?? 'Transfer to',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 13,
-                            height: 1.3,
-                            color: secondaryTextColor,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          widget.receiverName,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 17,
-                            height: 1.3,
-                            fontWeight: FontWeight.w500,
-                            color: textColor,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            const SizedBox(height: AppDimensions.spacingM),
-
-            // 金额输入卡片
-            Container(
-              color: surfaceColor,
+      body: Column(
+        children: [
+          Expanded(
+            child: SingleChildScrollView(
               padding: const EdgeInsets.all(AppDimensions.spacing),
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  // 接收者信息
+                  N42Avatar(
+                    imageUrl: avatar,
+                    name: widget.receiverName,
+                    size: 56,
+                  ),
+                  const SizedBox(height: AppDimensions.spacingM),
                   Text(
-                    S.of(context)?.commonTransferAmount ?? 'Transfer Amount',
-                    maxLines: 1,
+                    l10n?.commonTransferTo ?? 'Transfer to',
+                    style: secondary,
+                  ),
+                  Text(
+                    widget.receiverName,
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 14,
-                      height: 1.3,
-                      color: secondaryTextColor,
+                    style: AppTextStyles.headlineMedium.copyWith(
+                      color: context.textPrimary,
                     ),
                   ),
-                  const SizedBox(height: AppDimensions.spacing),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      // 币种选择
-                      // 44pt hit area around the unchanged token pill.
-                      N42TapArea(
-                        onTap: _showTokenPicker,
-                        tooltip:
-                            S.of(context)?.chatSelectCurrency ??
-                            'Select currency',
-                        borderRadius: BorderRadius.circular(
-                          AppDimensions.radiusM,
-                        ),
-                        child: Ink(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: AppDimensions.spacingM,
-                            vertical: AppDimensions.spacingS,
-                          ),
-                          decoration: BoxDecoration(
-                            color: chipBgColor,
-                            borderRadius: BorderRadius.circular(
-                              AppDimensions.radiusM,
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                _selectedToken,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  height: 1.3,
-                                  fontWeight: FontWeight.w500,
-                                  color: textColor,
-                                ),
-                              ),
-                              Icon(
-                                Icons.arrow_drop_down,
-                                size: 20,
-                                color: textColor,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: AppDimensions.spacing),
-                      // 金额输入
-                      Expanded(
-                        child: TextField(
-                          controller: _amountController,
-                          keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true,
-                          ),
-                          inputFormatters: [
-                            FilteringTextInputFormatter.allow(_amountRegex),
-                          ],
-                          style: TextStyle(
-                            fontSize: 40,
-                            fontWeight: FontWeight.bold,
-                            color: textColor,
-                          ),
-                          decoration: InputDecoration(
-                            hintText:
-                                S.of(context)?.transferAmountHintZero ?? '0.00',
-                            hintStyle: TextStyle(color: secondaryTextColor),
-                            border: InputBorder.none,
-                            contentPadding: EdgeInsets.zero,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-
-                  const SizedBox(height: AppDimensions.spacing),
-                  Divider(height: 1, color: dividerColor),
-                  const SizedBox(height: AppDimensions.spacing),
-
+                  const SizedBox(height: AppDimensions.spacingXL),
+                  _buildAmountCard(context, secondary),
+                  const SizedBox(height: AppDimensions.spacingS),
                   // 转账说明
-                  TextField(
-                    controller: _memoController,
-                    maxLength: 50,
-                    style: TextStyle(color: textColor),
-                    decoration: InputDecoration(
-                      hintText:
-                          S.of(context)?.commonAddTransferNote ??
-                          'Add transfer note',
-                      hintStyle: TextStyle(
-                        color: secondaryTextColor.withAlpha(153),
+                  Container(
+                    decoration: chatCardDecoration(context),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppDimensions.spacing,
+                      vertical: AppDimensions.spacingS,
+                    ),
+                    child: TextField(
+                      controller: _memoController,
+                      maxLength: 50,
+                      style: AppTextStyles.bodyLarge.copyWith(
+                        color: context.textPrimary,
                       ),
-                      border: InputBorder.none,
-                      counterText: '',
-                      contentPadding: EdgeInsets.zero,
-                      isDense: true,
+                      decoration: _plainDecoration(
+                        l10n?.commonAddTransferNote ?? 'Add transfer note',
+                      ),
                     ),
                   ),
                 ],
               ),
             ),
+          ),
 
-            const SizedBox(height: AppDimensions.spacingXXL),
-
-            // 滑动确认转账（微信支付风格 — 防止误触）
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppDimensions.spacing,
+          // 滑动确认转账（微信支付风格 — 防止误触）
+          SafeArea(
+            top: false,
+            minimum: const EdgeInsets.only(bottom: AppDimensions.spacing),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppDimensions.spacing,
+                AppDimensions.spacingS,
+                AppDimensions.spacing,
+                0,
               ),
               child: SlideToPayButton(
                 key: ValueKey('send_transfer_submit_$_submitAttempt'),
-                label:
-                    S.of(context)?.slideToPayLabel ?? '→→→  Slide to confirm',
-                confirmingLabel:
-                    S.of(context)?.slideToPayConfirming ?? 'Confirming...',
-                // Label is drawn in trackColor on a 12% tint of it: use a
-                // shade that reaches 4.5:1 there (raw amber is ~1.8:1).
-                trackColor: ChatContrast.onTint(
-                  _amber,
-                  [bgColor],
-                  dark: isDark,
-                  alpha: 0.12,
-                ),
+                label: l10n?.slideToPayLabel ?? '→→→  Slide to confirm',
+                confirmingLabel: l10n?.slideToPayConfirming ?? 'Confirming...',
+                trackColor: AppColors.primaryOnTintOf(context),
                 onConfirmed: () {
                   unawaited(_send());
                 },
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
+
+  Widget _buildAmountCard(BuildContext context, TextStyle labelStyle) {
+    final l10n = S.of(context);
+    return Container(
+      decoration: chatCardDecoration(context),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppDimensions.spacing,
+        vertical: AppDimensions.spacingM,
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  l10n?.commonTransferAmount ?? 'Transfer Amount',
+                  style: labelStyle,
+                ),
+              ),
+              // 44pt hit area around the token pill.
+              N42TapArea(
+                onTap: _showTokenPicker,
+                tooltip: l10n?.chatSelectCurrency ?? 'Select currency',
+                borderRadius: BorderRadius.circular(AppDimensions.radiusFull),
+                child: Ink(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppDimensions.spacingM,
+                    AppDimensions.spacingXS,
+                    AppDimensions.spacingS,
+                    AppDimensions.spacingXS,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.disabledBgOf(context.isDarkMode),
+                    borderRadius: BorderRadius.circular(
+                      AppDimensions.radiusFull,
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        _selectedToken,
+                        style: AppTextStyles.bodyMedium.copyWith(
+                          color: context.textPrimary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      Icon(
+                        Icons.arrow_drop_down,
+                        size: AppDimensions.iconSizeSmall,
+                        color: context.textSecondary,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+          TextField(
+            controller: _amountController,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            inputFormatters: [FilteringTextInputFormatter.allow(_amountRegex)],
+            style: TextStyle(
+              fontSize: 40,
+              height: 1.2,
+              fontWeight: FontWeight.w700,
+              fontFeatures: const [FontFeature.tabularFigures()],
+              color: context.textPrimary,
+            ),
+            decoration: _plainDecoration(
+              l10n?.transferAmountHintZero ?? '0.00',
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // The host inputDecorationTheme draws its own borders and fill, so each one
+  // is overridden here.
+  InputDecoration _plainDecoration(String hint) => InputDecoration(
+    hintText: hint,
+    hintStyle: TextStyle(color: context.textSecondary),
+    filled: false,
+    border: InputBorder.none,
+    enabledBorder: InputBorder.none,
+    focusedBorder: InputBorder.none,
+    disabledBorder: InputBorder.none,
+    counterText: '',
+    contentPadding: const EdgeInsets.symmetric(
+      vertical: AppDimensions.spacingS,
+    ),
+    isDense: true,
+  );
 
   void _showTokenPicker() {
     final surfaceColor = context.surfaceColor;
@@ -397,7 +334,9 @@ class _SendTransferPageState extends State<SendTransferPage> {
       context: context,
       backgroundColor: surfaceColor,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AppDimensions.dialogRadius),
+        ),
       ),
       builder: (ctx) => SafeArea(
         child: Column(
@@ -409,19 +348,14 @@ class _SendTransferPageState extends State<SendTransferPage> {
                 S.of(ctx)?.chatSelectCurrency ?? 'Select currency',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 16,
-                  height: 1.3,
-                  fontWeight: FontWeight.w500,
-                  color: textColor,
-                ),
+                style: AppTextStyles.headlineSmall.copyWith(color: textColor),
               ),
             ),
             ..._tokens.map(
               (token) => ListTile(
                 title: Text(token, style: TextStyle(color: textColor)),
                 trailing: _selectedToken == token
-                    ? Icon(Icons.check, color: _amberFill)
+                    ? Icon(Icons.check, color: AppColors.primaryOf(ctx))
                     : null,
                 onTap: () {
                   setState(() {

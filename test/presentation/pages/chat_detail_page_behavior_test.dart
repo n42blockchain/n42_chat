@@ -467,4 +467,54 @@ void main() {
     expect(find.text('Update failed'), findsOneWidget);
     expect(find.text('Existing announcement'), findsOneWidget);
   });
+
+  testWidgets('a report that cannot be sent is not reported as submitted', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await pumpPage(tester, locale: const Locale('en'));
+
+    await tester.ensureVisible(find.text('Report'));
+    await tester.tap(find.text('Report'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Spam'));
+    await tester.tap(find.widgetWithText(TextButton, 'Confirm'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Report submitted'), findsNothing);
+    expect(find.text('Sign in to send a report.'), findsOneWidget);
+  });
+
+  testWidgets('group member list reports a failed load and retries', (
+    tester,
+  ) async {
+    await pumpPage(
+      tester,
+      locale: const Locale('en'),
+      conversation: const ConversationEntity(
+        id: roomId,
+        name: 'Coverage group',
+        type: ConversationType.group,
+      ),
+    );
+    when(() => groupRepository.getGroupMembers(roomId))
+        .thenThrow(StateError('offline'));
+    await tester.tap(find.text('View all members'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('No members'), findsNothing);
+    expect(find.text('Failed to load'), findsOneWidget);
+
+    when(() => groupRepository.getGroupMembers(roomId)).thenAnswer(
+      (_) async => const [
+        GroupMember(userId: '@alice:hs.test', displayName: 'Alice'),
+      ],
+    );
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+    expect(find.text('Alice'), findsOneWidget);
+  });
 }

@@ -52,30 +52,26 @@ void main() {
   });
 
   testWidgets(
-    'V3 elevCard: light cards have shadow without outline; dark uses border',
+    'cards are flat: no outline in light, 1px border in dark',
     (tester) async {
       for (final brightness in Brightness.values) {
         final isDark = brightness == Brightness.dark;
         final host = ThemeData(brightness: brightness);
         final chat = buildChatAppearanceTheme(host);
         final cardShape = chat.cardTheme.shape! as RoundedRectangleBorder;
-        expect(cardShape.borderRadius, BorderRadius.circular(16));
+        expect(cardShape.borderRadius, BorderRadius.circular(20));
         expect(
           cardShape.side,
           isDark ? isNot(BorderSide.none) : BorderSide.none,
         );
-        expect(chat.cardTheme.elevation, isDark ? 0 : 2);
-        expect(
-          chat.cardTheme.shadowColor,
-          isDark ? Colors.transparent : const Color(0xFF101828),
-        );
+        expect(chat.cardTheme.elevation, 0);
         expect(
           (chat.dialogTheme.shape! as RoundedRectangleBorder).borderRadius,
-          BorderRadius.circular(20),
+          BorderRadius.circular(28),
         );
         expect(
           (chat.bottomSheetTheme.shape! as RoundedRectangleBorder).borderRadius,
-          const BorderRadius.vertical(top: Radius.circular(20)),
+          const BorderRadius.vertical(top: Radius.circular(28)),
         );
 
         late BoxDecoration decoration;
@@ -90,30 +86,28 @@ void main() {
             ),
           ),
         );
-        expect(decoration.borderRadius, BorderRadius.circular(16));
+        expect(decoration.borderRadius, BorderRadius.circular(20));
         if (isDark) {
           expect(decoration.border, isNotNull);
           expect(decoration.boxShadow, isNull);
         } else {
           expect(decoration.border, isNull);
-          expect(decoration.boxShadow, hasLength(1));
-          expect(decoration.boxShadow!.single.offset, const Offset(0, 2));
-          expect(decoration.boxShadow!.single.blurRadius, 8);
+          expect(decoration.boxShadow, isNull);
         }
       }
     },
   );
 
-  test('fallback chat theme uses V3 card and dialog radii', () {
+  test('fallback chat theme uses V4 card and dialog radii', () {
     final theme = N42ChatTheme.wechatLight().toThemeData();
     expect(theme.cardTheme.shape, isA<RoundedRectangleBorder>());
     expect(
       (theme.cardTheme.shape! as RoundedRectangleBorder).borderRadius,
-      BorderRadius.circular(16),
+      BorderRadius.circular(20),
     );
     expect(
       (theme.dialogTheme.shape! as RoundedRectangleBorder).borderRadius,
-      BorderRadius.circular(20),
+      BorderRadius.circular(28),
     );
   });
 
@@ -286,7 +280,7 @@ void main() {
     );
   });
 
-  testWidgets('chatCircleDecoration follows V3 elevCard', (tester) async {
+  testWidgets('chatCircleDecoration is flat', (tester) async {
     for (final brightness in Brightness.values) {
       final isDark = brightness == Brightness.dark;
       late BoxDecoration decoration;
@@ -309,9 +303,7 @@ void main() {
         expect(decoration.boxShadow, isNull);
       } else {
         expect(decoration.border, isNull);
-        expect(decoration.boxShadow, hasLength(1));
-        expect(decoration.boxShadow!.single.offset, const Offset(0, 2));
-        expect(decoration.boxShadow!.single.blurRadius, 8);
+        expect(decoration.boxShadow, isNull);
       }
     }
   });

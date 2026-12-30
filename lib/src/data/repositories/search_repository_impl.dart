@@ -605,7 +605,11 @@ class SearchRepositoryImpl implements ISearchRepository {
       id: room.id,
       name: room.getLocalizedDisplayname(),
       avatarUrl: avatarUrl,
-      lastMessage: lastEvent?.body,
+      lastMessage:
+          lastEvent == null ||
+              MatrixSearchDataSource.isSelfDestructing(lastEvent)
+          ? null
+          : lastEvent.body,
       lastMessageTime: lastEvent?.originServerTs,
       unreadCount: room.notificationCount,
       type: room.isDirectChat

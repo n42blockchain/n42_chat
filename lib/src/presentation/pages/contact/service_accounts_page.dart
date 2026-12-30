@@ -15,15 +15,12 @@ class ServiceAccountsPage extends StatelessWidget {
       appBar: N42AppBar(
         title: S.of(context)?.contactServiceAccounts ?? 'Service Accounts',
       ),
-      body: Center(
-        child: N42EmptyState(
-          icon: Icons.support_agent_outlined,
-          title:
-              S.of(context)?.contactNoServiceAccounts ?? 'No service accounts',
-          description:
-              S.of(context)?.contactSubscribeServiceAccountsDesc ??
-              'Subscribe to service accounts for convenient services',
-        ),
+      body: N42EmptyState(
+        icon: Icons.support_agent_outlined,
+        title: S.of(context)?.contactNoServiceAccounts ?? 'No service accounts',
+        description:
+            S.of(context)?.contactSubscribeServiceAccountsDesc ??
+            'Subscribe to service accounts for convenient services',
       ),
     );
   }

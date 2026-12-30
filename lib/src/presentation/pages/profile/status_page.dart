@@ -5,6 +5,7 @@ import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_dimensions.dart';
 import '../../../core/theme/app_icons.dart';
+import '../../../core/theme/app_text_styles.dart';
 import '../../widgets/common/dialog_controller_scope.dart';
 import '../../widgets/common/me_style_widgets.dart';
 import '../../widgets/common/n42_app_bar.dart';
@@ -206,7 +207,6 @@ class _StatusPageState extends State<StatusPage> {
             const SizedBox(height: AppDimensions.spacingM),
             for (final category in categories) ...[
               meSectionTitle(context, category.title),
-              const SizedBox(height: AppDimensions.spacingS),
               _buildCategory(context, category),
               const SizedBox(height: AppDimensions.spacingM),
             ],
@@ -221,7 +221,7 @@ class _StatusPageState extends State<StatusPage> {
       S.of(context)?.profileVisibleToFriends24h ??
           'Visible to friends for 24 hours',
       textAlign: TextAlign.center,
-      style: TextStyle(fontSize: 13, height: 1.3, color: context.textSecondary),
+      style: AppTextStyles.bodySmall.copyWith(color: context.textSecondary),
     );
   }
 
@@ -240,31 +240,21 @@ class _StatusPageState extends State<StatusPage> {
   }
 
   Widget _buildCategory(BuildContext context, StatusCategory category) {
-    const columns = 5;
     return meGroupCard(
       context,
       children: [
         Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppDimensions.spacingS,
-            vertical: AppDimensions.spacingM,
-          ),
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final itemWidth = constraints.maxWidth / columns;
-              return Wrap(
-                spacing: 0,
-                runSpacing: AppDimensions.spacingS,
-                children: category.items
-                    .map(
-                      (item) => SizedBox(
-                        width: itemWidth,
-                        child: _buildStatusItem(context, item),
-                      ),
-                    )
-                    .toList(),
-              );
-            },
+          padding: const EdgeInsets.all(AppDimensions.spacingM),
+          child: SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              spacing: AppDimensions.spacingS,
+              runSpacing: AppDimensions.spacingS,
+              children: [
+                for (final item in category.items)
+                  _buildStatusItem(context, item),
+              ],
+            ),
           ),
         ),
       ],
@@ -273,46 +263,48 @@ class _StatusPageState extends State<StatusPage> {
 
   Widget _buildStatusItem(BuildContext context, StatusItem item) {
     final isSelected = widget.currentStatus == item.text;
-    final primary = AppColors.primaryOf(context);
-    final fill = AppColors.primaryFillOf(context);
+    final radius = BorderRadius.circular(AppDimensions.radiusFull);
 
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: () => Navigator.pop(context, item.text),
-        borderRadius: BorderRadius.circular(AppDimensions.radiusL),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: AppDimensions.spacingS),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              isSelected
-                  ? Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: fill,
-                        borderRadius: BorderRadius.circular(
-                          AppDimensions.radiusL,
-                        ),
-                      ),
-                      child: Icon(item.icon, color: Colors.white, size: 20),
-                    )
-                  : meIconBox(context, item.icon),
-              const SizedBox(height: 6),
-              Text(
-                item.text,
-                textAlign: TextAlign.center,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 12,
-                  height: 1.3,
-                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-                  color: isSelected ? primary : context.textPrimary,
-                ),
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      child: Material(
+        color: isSelected
+            ? AppColors.primaryFillOf(context)
+            : AppColors.disabledBgOf(context.isDarkMode),
+        borderRadius: radius,
+        child: InkWell(
+          onTap: () => Navigator.pop(context, item.text),
+          borderRadius: radius,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 44),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppDimensions.spacingM,
+                vertical: AppDimensions.spacingS,
               ),
-            ],
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    item.icon,
+                    color: isSelected
+                        ? Colors.white
+                        : AppColors.primaryOf(context),
+                    size: AppDimensions.iconSizeSmall,
+                  ),
+                  const SizedBox(width: AppDimensions.spacingS),
+                  Flexible(
+                    child: Text(
+                      item.text,
+                      style: AppTextStyles.bodyMedium.copyWith(
+                        color: isSelected ? Colors.white : context.textPrimary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
         ),
       ),

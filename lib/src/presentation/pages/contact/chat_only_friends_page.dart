@@ -4,12 +4,13 @@ import '../../../data/datasources/matrix/matrix_client_manager.dart';
 import '../../../data/datasources/matrix/contact_privacy_service.dart';
 
 import '../../../../l10n/app_localizations.dart';
+import '../../../core/theme/app_dimensions.dart';
 import '../../../core/di/injection.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../domain/entities/contact_entity.dart';
 import '../../../domain/repositories/contact_repository.dart';
 import '../../widgets/common/common_widgets.dart';
-import '../../widgets/common/me_style_widgets.dart';
+import '../../widgets/common/detail_group.dart';
 import 'contact_tile.dart';
 import 'contact_detail_page.dart';
 
@@ -29,6 +30,7 @@ class ChatOnlyFriendsPage extends StatefulWidget {
 class _ChatOnlyFriendsPageState extends State<ChatOnlyFriendsPage> {
   List<ContactEntity> _chatOnlyFriends = [];
   bool _isLoading = true;
+  bool _loadFailed = false;
 
   @override
   void initState() {
@@ -52,12 +54,16 @@ class _ChatOnlyFriendsPageState extends State<ChatOnlyFriendsPage> {
               .where((c) => chatOnlyIds.contains(c.userId))
               .toList();
           _isLoading = false;
+          _loadFailed = false;
         });
       }
     } catch (e) {
       debugLog('Failed to load chat-only friends: $e');
       if (mounted) {
-        setState(() => _isLoading = false);
+        setState(() {
+          _isLoading = false;
+          _loadFailed = true;
+        });
       }
     }
   }
@@ -70,7 +76,17 @@ class _ChatOnlyFriendsPageState extends State<ChatOnlyFriendsPage> {
         title: S.of(context)?.contactChatOnlyFriends ?? 'Chat-only Friends',
       ),
       body: _isLoading
-          ? const N42Loading()
+          ? const PeopleListSkeleton()
+          : _loadFailed && _chatOnlyFriends.isEmpty
+          ? N42EmptyState.error(
+              title: S.of(context)?.commonLoadFailed,
+              description: S.of(context)?.ui3CheckNetworkRetry,
+              buttonText: S.of(context)?.commonRetry,
+              onButtonPressed: () {
+                setState(() => _isLoading = true);
+                _loadChatOnlyFriends();
+              },
+            )
           : _chatOnlyFriends.isEmpty
           ? N42EmptyState(
               icon: Icons.person_outline,
@@ -78,39 +94,33 @@ class _ChatOnlyFriendsPageState extends State<ChatOnlyFriendsPage> {
                   S.of(context)?.contactNoChatOnlyFriends ??
                   'No chat-only friends',
             )
-          : ListView(
-              padding: mePagePadding,
-              children: [
-                meGroupCard(
-                  context,
-                  children: [
-                    for (var i = 0; i < _chatOnlyFriends.length; i++) ...[
-                      if (i > 0) meDivider(context, endIndent: 0),
-                      ContactTile(
-                        contact: _chatOnlyFriends[i],
-                        transparentBackground: true,
-                        onTap: () async {
-                          final bloc = context.read<ContactBloc>();
-                          await Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) => BlocProvider.value(
-                                value: bloc,
-                                child: ContactDetailPage(
-                                  userId: _chatOnlyFriends[i].userId,
-                                  displayName:
-                                      _chatOnlyFriends[i].effectiveDisplayName,
-                                  avatarUrl: _chatOnlyFriends[i].avatarUrl,
-                                ),
-                              ),
-                            ),
-                          );
-                          if (mounted) await _loadChatOnlyFriends();
-                        },
+          : ListView.builder(
+              padding: const EdgeInsets.symmetric(
+                vertical: AppDimensions.spacingS,
+              ),
+              itemCount: _chatOnlyFriends.length,
+              itemBuilder: (context, index) {
+                final contact = _chatOnlyFriends[index];
+                return ContactTile(
+                  contact: contact,
+                  onTap: () async {
+                    final bloc = context.read<ContactBloc>();
+                    await Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => BlocProvider.value(
+                          value: bloc,
+                          child: ContactDetailPage(
+                            userId: contact.userId,
+                            displayName: contact.effectiveDisplayName,
+                            avatarUrl: contact.avatarUrl,
+                          ),
+                        ),
                       ),
-                    ],
-                  ],
-                ),
-              ],
+                    );
+                    if (mounted) await _loadChatOnlyFriends();
+                  },
+                );
+              },
             ),
     );
   }

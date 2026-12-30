@@ -7,7 +7,7 @@ import '../../../data/datasources/local/secure_storage_datasource.dart';
 import '../../../domain/entities/contact_entity.dart';
 import '../../../domain/repositories/contact_repository.dart';
 import '../../widgets/common/common_widgets.dart';
-import '../../widgets/common/me_style_widgets.dart';
+import '../../widgets/common/detail_group.dart';
 import 'contact_detail_page.dart';
 import 'contact_tile.dart';
 
@@ -73,10 +73,11 @@ class _TagContactsPageState extends State<TagContactsPage> {
       backgroundColor: context.pageBackground,
       appBar: N42AppBar(title: widget.tag, showBackButton: true),
       body: _loading
-          ? const N42Loading()
+          ? const PeopleListSkeleton()
           : _failed
           ? N42EmptyState.error(
               title: l10n.commonLoadFailed,
+              description: l10n.ui3CheckNetworkRetry,
               buttonText: l10n.commonRetry,
               onButtonPressed: _load,
             )
@@ -91,40 +92,25 @@ class _TagContactsPageState extends State<TagContactsPage> {
                       child: N42EmptyState.noData(title: l10n.commonNoContacts),
                     )
                   else
-                    SliverToBoxAdapter(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        child: meGroupCard(
-                          context,
-                          children: [
-                            for (var i = 0; i < _contacts.length; i++) ...[
-                              if (i > 0) meDivider(context, endIndent: 0),
-                              ContactTile(
-                                contact: _contacts[i],
-                                transparentBackground: true,
-                                onTap: () async {
-                                  final identity = await _currentIdentity();
-                                  if (!context.mounted ||
-                                      identity != _identity) {
-                                    return;
-                                  }
-                                  final contact = _contacts[i];
-                                  await Navigator.of(context).push<void>(
-                                    MaterialPageRoute(
-                                      builder: (_) => ContactDetailPage(
-                                        userId: contact.userId,
-                                        displayName:
-                                            contact.effectiveDisplayName,
-                                        avatarUrl: contact.avatarUrl,
-                                      ),
-                                    ),
-                                  );
-                                  if (mounted) await _load();
-                                },
+                    SliverList.builder(
+                      itemCount: _contacts.length,
+                      itemBuilder: (context, index) => ContactTile(
+                        contact: _contacts[index],
+                        onTap: () async {
+                          final identity = await _currentIdentity();
+                          if (!context.mounted || identity != _identity) return;
+                          final contact = _contacts[index];
+                          await Navigator.of(context).push<void>(
+                            MaterialPageRoute(
+                              builder: (_) => ContactDetailPage(
+                                userId: contact.userId,
+                                displayName: contact.effectiveDisplayName,
+                                avatarUrl: contact.avatarUrl,
                               ),
-                            ],
-                          ],
-                        ),
+                            ),
+                          );
+                          if (mounted) await _load();
+                        },
                       ),
                     ),
                 ],

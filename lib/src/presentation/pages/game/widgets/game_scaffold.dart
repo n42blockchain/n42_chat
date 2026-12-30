@@ -4,12 +4,13 @@ import '../../../../../l10n/app_localizations.dart';
 import '../../../../core/extensions/context_extension.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_dimensions.dart';
-import '../../../widgets/common/n42_app_bar.dart';
-import '../../../widgets/common/n42_button.dart';
+import '../../../../core/theme/app_text_styles.dart';
 
 class GameScaffold extends StatelessWidget {
   final String title;
-  final int score;
+
+  /// Null for games that are not scored by points.
+  final int? score;
   final Widget child;
   final VoidCallback? onPause;
   final VoidCallback? onRestart;
@@ -19,7 +20,7 @@ class GameScaffold extends StatelessWidget {
   const GameScaffold({
     super.key,
     required this.title,
-    required this.score,
+    this.score,
     required this.child,
     this.onPause,
     this.onRestart,
@@ -31,39 +32,43 @@ class GameScaffold extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = S.of(context);
     final accent = AppColors.primaryOf(context);
-    final scoreColor = AppColors.primaryOnTintOf(context);
 
     return Scaffold(
       backgroundColor: context.pageBackground,
-      appBar: N42AppBar(
+      appBar: AppBar(
+        backgroundColor: context.navBarColor,
+        elevation: 0,
+        scrolledUnderElevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_rounded),
           tooltip: l10n?.a11yBack ?? 'Back',
           onPressed: () => _confirmExit(context, l10n),
         ),
-        titleWidget: Row(
+        title: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(title),
-            const SizedBox(width: AppDimensions.spacingM),
-            Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppDimensions.spacingS,
-                vertical: 2,
-              ),
-              decoration: BoxDecoration(
-                color: accent.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(AppDimensions.radiusM),
-              ),
-              child: Text(
-                '$score',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: scoreColor,
+            Flexible(
+              child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+            ),
+            if (score != null) ...[
+              const SizedBox(width: AppDimensions.spacingS),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppDimensions.spacingS,
+                  vertical: 2,
+                ),
+                decoration: BoxDecoration(
+                  color: accent.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(AppDimensions.radiusM),
+                ),
+                child: Text(
+                  '$score',
+                  style: AppTextStyles.headlineSmall.copyWith(
+                    color: AppColors.primaryOnTintOf(context),
+                  ),
                 ),
               ),
-            ),
+            ],
           ],
         ),
         actions: [
@@ -98,7 +103,7 @@ class GameScaffold extends StatelessWidget {
             GestureDetector(
               onTap: onPause,
               child: Container(
-                color: Colors.black54,
+                color: Colors.black.withValues(alpha: 0.72),
                 child: Center(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -111,17 +116,15 @@ class GameScaffold extends StatelessWidget {
                       const SizedBox(height: AppDimensions.spacing),
                       Text(
                         l10n?.gamePause ?? 'Paused',
-                        style: const TextStyle(
-                          fontSize: 24,
-                          color: Colors.white,
+                        style: AppTextStyles.headlineLarge.copyWith(
+                          color: AppColors.onMedia,
                         ),
                       ),
                       const SizedBox(height: AppDimensions.spacingS),
                       Text(
                         l10n?.gameResume ?? 'Tap to resume',
-                        style: const TextStyle(
-                          fontSize: 16,
-                          color: Colors.white70,
+                        style: AppTextStyles.bodyMedium.copyWith(
+                          color: AppColors.onMedia,
                         ),
                       ),
                     ],
@@ -138,24 +141,18 @@ class GameScaffold extends StatelessWidget {
     showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: ctx.surfaceColor,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppDimensions.dialogRadius),
-        ),
         title: Text(l10n?.gameConfirmExit ?? 'Quit this game?'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
             child: Text(l10n?.commonCancel ?? 'Cancel'),
           ),
-          N42Button.primary(
-            expanded: false,
-            size: N42ButtonSize.small,
-            text: l10n?.commonConfirm ?? 'OK',
+          TextButton(
             onPressed: () {
               Navigator.pop(ctx, true);
               Navigator.pop(context);
             },
+            child: Text(l10n?.commonConfirm ?? 'OK'),
           ),
         ],
       ),

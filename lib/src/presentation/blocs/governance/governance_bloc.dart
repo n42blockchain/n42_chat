@@ -13,6 +13,10 @@ import '../../../core/utils/debug_log.dart';
 class GovernanceBloc extends Bloc<GovernanceEvent, GovernanceState> {
   final IGovernanceRepository _repository;
 
+  /// Newest list and detail requests; answers to older ones are dropped.
+  int _listVersion = 0;
+  int _detailVersion = 0;
+
   static final _exceptionPrefixRe = RegExp(r'^Exception:\s*');
   static final _stateErrorPrefixRe = RegExp(r'^StateError:\s*');
   static final _longHexRe = RegExp(r'[a-fA-F0-9]{20,}');
@@ -49,8 +53,11 @@ class GovernanceBloc extends Bloc<GovernanceEvent, GovernanceState> {
     GovernanceLoadProposals event,
     Emitter<GovernanceState> emit,
   ) async {
+    final version = ++_listVersion;
     emit(state.copyWith(
       status: GovernanceStatus.loading,
+      // Proposals of another filter must not stand in for the new ones.
+      proposals: event.filterState == state.filterState ? null : const [],
       filterState: event.filterState,
       isLoadingMoreProposals: false,
     ));
@@ -59,6 +66,7 @@ class GovernanceBloc extends Bloc<GovernanceEvent, GovernanceState> {
         event.spaceId,
         state: event.filterState,
       );
+      if (version != _listVersion) return;
       emit(state.copyWith(
         status: GovernanceStatus.loaded,
         proposals: proposals,
@@ -67,6 +75,7 @@ class GovernanceBloc extends Bloc<GovernanceEvent, GovernanceState> {
       ));
     } catch (e, stackTrace) {
       debugLog('Failed to load proposals: $e\n$stackTrace');
+      if (version != _listVersion) return;
       emit(state.copyWith(
         status: GovernanceStatus.error,
         errorMessage: _formatError(e),
@@ -81,6 +90,7 @@ class GovernanceBloc extends Bloc<GovernanceEvent, GovernanceState> {
   ) async {
     if (!state.hasMoreProposals || state.isLoadingMoreProposals) return;
 
+    final version = _listVersion;
     emit(state.copyWith(isLoadingMoreProposals: true));
 
     try {
@@ -89,6 +99,7 @@ class GovernanceBloc extends Bloc<GovernanceEvent, GovernanceState> {
         state: state.filterState,
         skip: state.proposals.length,
       );
+      if (version != _listVersion) return;
       emit(state.copyWith(
         proposals: [...state.proposals, ...moreProposals],
         hasMoreProposals: moreProposals.length >= 20,
@@ -96,6 +107,7 @@ class GovernanceBloc extends Bloc<GovernanceEvent, GovernanceState> {
       ));
     } catch (e) {
       debugLog('Failed to load more proposals: $e');
+      if (version != _listVersion) return;
       emit(state.copyWith(isLoadingMoreProposals: false));
     }
   }
@@ -104,10 +116,12 @@ class GovernanceBloc extends Bloc<GovernanceEvent, GovernanceState> {
     GovernanceLoadProposalDetail event,
     Emitter<GovernanceState> emit,
   ) async {
+    final version = ++_detailVersion;
     emit(state.copyWith(status: GovernanceStatus.loading));
     try {
       final proposal = await _repository.getProposal(event.proposalId);
       final votes = await _repository.getVotes(event.proposalId);
+      if (version != _detailVersion) return;
       emit(state.copyWith(
         status: GovernanceStatus.loaded,
         proposals: _mergeProposalIntoList(state.proposals, proposal),
@@ -116,6 +130,7 @@ class GovernanceBloc extends Bloc<GovernanceEvent, GovernanceState> {
       ));
     } catch (e, stackTrace) {
       debugLog('Failed to load proposal detail: $e\n$stackTrace');
+      if (version != _detailVersion) return;
       emit(state.copyWith(
         status: GovernanceStatus.error,
         errorMessage: _formatError(e),
@@ -135,7 +150,16 @@ class GovernanceBloc extends Bloc<GovernanceEvent, GovernanceState> {
         choice: event.choice,
         reason: event.reason,
       );
-      // Reload proposal to get updated scores
+    } catch (e, stackTrace) {
+      debugLog('Failed to cast vote: $e\n$stackTrace');
+      emit(state.copyWith(
+        status: GovernanceStatus.error,
+        errorMessage: _formatError(e),
+      ));
+      return;
+    }
+    // The vote is in. A failed refresh must not make the user vote again.
+    try {
       final proposal = await _repository.getProposal(event.proposalId);
       final votes = await _repository.getVotes(event.proposalId);
       emit(state.copyWith(
@@ -145,11 +169,8 @@ class GovernanceBloc extends Bloc<GovernanceEvent, GovernanceState> {
         votes: votes,
       ));
     } catch (e, stackTrace) {
-      debugLog('Failed to cast vote: $e\n$stackTrace');
-      emit(state.copyWith(
-        status: GovernanceStatus.error,
-        errorMessage: _formatError(e),
-      ));
+      debugLog('Failed to refresh after voting: $e\n$stackTrace');
+      emit(state.copyWith(status: GovernanceStatus.voted));
     }
   }
 

@@ -24,7 +24,7 @@ import '../moment/moment_list_page.dart';
 import '../profile/avatar_studio_page.dart';
 import '../story/create_story_page.dart';
 import '../story/story_viewer_page.dart';
-import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/app_dimensions.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/theme/chat_card_decoration.dart';
@@ -64,13 +64,6 @@ class _SocialHubView extends StatelessWidget {
           return ListView(
             padding: const EdgeInsets.fromLTRB(0, 12, 0, 32),
             children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppDimensions.spacing,
-                ),
-                child: _buildHero(context),
-              ),
-              const SizedBox(height: AppDimensions.spacing),
               StoryBar(
                 userStories: state.userStories,
                 myStory: _buildMyStory(authUser, state),
@@ -81,12 +74,35 @@ class _SocialHubView extends StatelessWidget {
                     _openUserStory(context, userStory, state),
                 onAddStory: () => _openCreateStory(context),
               ),
+              if (state.error != null && state.userStories.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppDimensions.spacing,
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          l10n?.commonLoadFailed ?? 'Failed to load',
+                          style: AppTextStyles.bodySmall.copyWith(
+                            color: context.textSecondary,
+                          ),
+                        ),
+                      ),
+                      N42Button.text(
+                        text: l10n?.commonRetry ?? 'Retry',
+                        onPressed: () =>
+                            context.read<StoryBloc>().add(const LoadStories()),
+                      ),
+                    ],
+                  ),
+                ),
               const SizedBox(height: AppDimensions.spacing),
               Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: AppDimensions.spacing,
                 ),
-                child: _ActionGrid(
+                child: _ActionList(
                   actions: [
                     _QuickAction(
                       title: l10n?.ui3CreateStory ?? 'Create Story',
@@ -150,41 +166,6 @@ class _SocialHubView extends StatelessWidget {
             ],
           );
         },
-      ),
-    );
-  }
-
-  Widget _buildHero(BuildContext context) {
-    return DecoratedBox(
-      decoration: chatCardDecoration(context),
-      child: Padding(
-        padding: const EdgeInsets.all(AppDimensions.spacing),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              S.of(context)?.ui3SocialHubHeroTitle ??
-                  'Stories, moments, games and avatars',
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: AppTextStyles.headlineMedium.copyWith(
-                fontWeight: FontWeight.w700,
-                color: context.textPrimary,
-              ),
-            ),
-            const SizedBox(height: AppDimensions.spacingXS),
-            Text(
-              S.of(context)?.ui3SocialHubHeroBody ??
-                  'Reuse the existing social stack instead of scattering entry '
-                      'points across chat, profile and discover.',
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
-              style: AppTextStyles.bodySmall.copyWith(
-                color: context.textSecondary,
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }
@@ -415,83 +396,61 @@ class _QuickAction {
   });
 }
 
-class _ActionGrid extends StatelessWidget {
+class _ActionList extends StatelessWidget {
   final List<_QuickAction> actions;
 
-  const _ActionGrid({required this.actions});
+  const _ActionList({required this.actions});
 
   @override
   Widget build(BuildContext context) {
-    final accent = AppColors.primaryOf(context);
-    final iconColor = AppColors.primaryOnTintOf(context);
-    final radius = BorderRadius.circular(AppDimensions.cardRadius);
-
-    return GridView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      itemCount: actions.length,
-      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 2,
-        mainAxisSpacing: AppDimensions.spacingM,
-        crossAxisSpacing: AppDimensions.spacingM,
-        // Fixed chrome (padding + 40pt icon + gaps) plus scaled 1-line title
-        // and 2-line subtitle, so tiles stay compact without overflowing at
-        // 320pt or 130% text scale.
-        mainAxisExtent: 80 + MediaQuery.textScalerOf(context).scale(56),
+    return DecoratedBox(
+      decoration: chatCardDecoration(context),
+      child: Material(
+        color: Colors.transparent,
+        clipBehavior: Clip.antiAlias,
+        borderRadius: BorderRadius.circular(AppDimensions.cardRadius),
+        child: Column(
+          children: [for (final action in actions) _buildRow(context, action)],
+        ),
       ),
-      itemBuilder: (context, index) {
-        final action = actions[index];
+    );
+  }
 
-        return DecoratedBox(
-          decoration: chatCardDecoration(context),
-          child: Material(
-            color: Colors.transparent,
-            borderRadius: radius,
-            child: InkWell(
-              borderRadius: radius,
-              onTap: action.onTap,
-              child: Padding(
-                padding: const EdgeInsets.all(AppDimensions.spacingM),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: accent.withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(
-                          AppDimensions.radiusL,
-                        ),
-                      ),
-                      child: Icon(action.icon, size: 20, color: iconColor),
+  Widget _buildRow(BuildContext context, _QuickAction action) {
+    return InkWell(
+      onTap: action.onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppDimensions.spacing,
+          vertical: AppDimensions.spacingM,
+        ),
+        child: Row(
+          children: [
+            Icon(action.icon, size: 24, color: context.textSecondary),
+            const SizedBox(width: AppDimensions.spacing),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    action.title,
+                    style: AppTextStyles.bodyLarge.copyWith(
+                      color: context.textPrimary,
                     ),
-                    const SizedBox(height: AppDimensions.spacingM),
-                    Text(
-                      action.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTextStyles.bodyMedium.copyWith(
-                        fontWeight: FontWeight.w600,
-                        color: context.textPrimary,
-                      ),
+                  ),
+                  Text(
+                    action.subtitle,
+                    style: AppTextStyles.bodySmall.copyWith(
+                      color: context.textSecondary,
                     ),
-                    const SizedBox(height: AppDimensions.spacingXS),
-                    Text(
-                      action.subtitle,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTextStyles.bodySmall.copyWith(
-                        color: context.textSecondary,
-                      ),
-                    ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
-          ),
-        );
-      },
+            Icon(AppIcons.chevron, size: 20, color: context.textTertiary),
+          ],
+        ),
+      ),
     );
   }
 }

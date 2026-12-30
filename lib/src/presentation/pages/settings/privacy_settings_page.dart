@@ -9,20 +9,17 @@ import '../../../core/di/injection.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/services/screenshot_protection_service.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/app_icons.dart';
 import '../../../core/utils/debug_log.dart';
 import '../../../data/datasources/local/preferences_datasource.dart';
 import '../../../data/datasources/matrix/matrix_client_manager.dart';
 import '../../../domain/entities/user_profile_entity.dart';
 import '../../blocs/conversation/conversation_bloc.dart';
-import '../../blocs/conversation/conversation_event.dart';
 import '../../helpers/privacy_security_summary_helper.dart';
 import '../../widgets/common/common_widgets.dart';
-import '../../widgets/common/me_style_widgets.dart';
+import '../../widgets/settings/settings_hub_widgets.dart';
 import 'hidden_chats_page.dart';
 import '../../../core/theme/app_dimensions.dart';
-
-import '../../../core/theme/chat_card_decoration.dart';
+import '../../../core/theme/app_text_styles.dart';
 
 /// 隐私设置页面
 class PrivacySettingsPage extends StatefulWidget {
@@ -117,7 +114,6 @@ class _PrivacySettingsPageState extends State<PrivacySettingsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = context.isDarkMode;
     final l10n = S.of(context);
 
     return Scaffold(
@@ -132,62 +128,42 @@ class _PrivacySettingsPageState extends State<PrivacySettingsPage> {
           AbsorbPointer(
             absorbing: _isSaving,
             child: ListView(
+              padding: settingsPagePadding(context),
               children: [
-                const SizedBox(height: AppDimensions.spacing),
-
-                // 可见性设置
-                _buildSectionHeader(
-                  l10n?.settingsWhoCanSee ?? 'Who can see',
-                  isDark,
-                ),
-                meGroupCard(
-                  context,
+                SettingsGroup(
+                  title: l10n?.settingsWhoCanSee ?? 'Who can see',
                   children: [
                     _buildVisibilityItem(
-                      context,
                       l10n?.profileAvatar ?? 'Avatar',
                       Icons.account_circle_outlined,
                       _settings.avatarVisibility,
                       (value) => _updateSettings(
                         _settings.copyWith(avatarVisibility: value),
                       ),
-                      isDark,
                     ),
-                    _buildDivider(isDark),
                     _buildVisibilityItem(
-                      context,
                       l10n?.profileStatus ?? 'Status',
                       Icons.info_outline,
                       _settings.statusVisibility,
                       (value) => _updateSettings(
                         _settings.copyWith(statusVisibility: value),
                       ),
-                      isDark,
                     ),
-                    _buildDivider(isDark),
                     _buildVisibilityItem(
-                      context,
                       l10n?.settingsLastSeen ?? 'Last Seen',
                       Icons.access_time,
                       _settings.lastSeenVisibility,
                       (value) => _updateSettings(
                         _settings.copyWith(lastSeenVisibility: value),
                       ),
-                      isDark,
                     ),
                   ],
                 ),
 
-                const SizedBox(height: AppDimensions.spacing),
-
-                _buildSectionHeader(
-                  l10n?.ui3PrivacyHardening ?? 'Privacy Hardening',
-                  isDark,
-                ),
-                meGroupCard(
-                  context,
+                SettingsGroup(
+                  title: l10n?.ui3PrivacyHardening ?? 'Privacy Hardening',
                   children: [
-                    _buildSwitchTile(
+                    SettingsSwitchRow(
                       title: l10n?.ui3HidePhoneNumber ?? 'Hide Phone Number',
                       subtitle: l10n?.ui3HidePhoneNumberDesc ?? 'Mask any bound phone number in profile-level surfaces on this device',
                       icon: Icons.phone_disabled_outlined,
@@ -195,10 +171,8 @@ class _PrivacySettingsPageState extends State<PrivacySettingsPage> {
                       onChanged: (value) => _updateSettings(
                         _settings.copyWith(hidePhoneNumber: value),
                       ),
-                      isDark: isDark,
                     ),
-                    _buildDivider(isDark),
-                    _buildSwitchTile(
+                    SettingsSwitchRow(
                       title:
                           l10n?.ui3EncryptNewChatsByDefault ??
                           'Encrypt New Chats By Default',
@@ -208,10 +182,8 @@ class _PrivacySettingsPageState extends State<PrivacySettingsPage> {
                       onChanged: (value) => _updateSettings(
                         _settings.copyWith(defaultEncryptNewChats: value),
                       ),
-                      isDark: isDark,
                     ),
-                    _buildDivider(isDark),
-                    _buildSwitchTile(
+                    SettingsSwitchRow(
                       title: l10n?.ui3PrivateChatMode ?? 'Private Chat Mode',
                       subtitle: l10n?.ui3PrivateChatModeDesc ?? 'Temporarily enable screenshot blocking when viewing private or encrypted chats',
                       icon: Icons.lock_person_outlined,
@@ -219,10 +191,8 @@ class _PrivacySettingsPageState extends State<PrivacySettingsPage> {
                       onChanged: (value) => _updateSettings(
                         _settings.copyWith(privateChatMode: value),
                       ),
-                      isDark: isDark,
                     ),
-                    _buildDivider(isDark),
-                    _buildValueItem(
+                    SettingsRow(
                       title:
                           l10n?.ui3DefaultSelfDestructTimer ??
                           'Default Auto-Destruct Timer',
@@ -232,21 +202,14 @@ class _PrivacySettingsPageState extends State<PrivacySettingsPage> {
                         _settings.defaultSelfDestructSeconds,
                       ),
                       onTap: _pickDefaultSelfDestructDuration,
-                      isDark: isDark,
                     ),
                   ],
                 ),
 
-                const SizedBox(height: AppDimensions.spacing),
-
-                _buildSectionHeader(
-                  l10n?.ui3NetworkPrivacy ?? 'Network Privacy',
-                  isDark,
-                ),
-                meGroupCard(
-                  context,
+                SettingsGroup(
+                  title: l10n?.ui3NetworkPrivacy ?? 'Network Privacy',
                   children: [
-                    _buildSwitchTile(
+                    SettingsSwitchRow(
                       title: l10n?.ui3LinkPreviews ?? 'Link Previews',
                       subtitle: l10n?.ui3LinkPreviewsDesc ?? 'Fetch titles, descriptions, and thumbnails when messages contain URLs',
                       icon: Icons.link_outlined,
@@ -254,10 +217,8 @@ class _PrivacySettingsPageState extends State<PrivacySettingsPage> {
                       onChanged: (value) => _updateSettings(
                         _settings.copyWith(showLinkPreviews: value),
                       ),
-                      isDark: isDark,
                     ),
-                    _buildDivider(isDark),
-                    _buildSwitchTile(
+                    SettingsSwitchRow(
                       title:
                           l10n?.ui3IpAddressProtection ??
                           'IP Address Protection',
@@ -267,10 +228,8 @@ class _PrivacySettingsPageState extends State<PrivacySettingsPage> {
                       onChanged: (value) => _updateSettings(
                         _settings.copyWith(protectIpAddress: value),
                       ),
-                      isDark: isDark,
                     ),
-                    _buildDivider(isDark),
-                    _buildSwitchTile(
+                    SettingsSwitchRow(
                       title:
                           l10n?.ui3UseTorProxy ??
                           'Use Tor / Privoxy HTTP Proxy',
@@ -283,10 +242,8 @@ class _PrivacySettingsPageState extends State<PrivacySettingsPage> {
                           proxyEnabled: value ? false : _settings.proxyEnabled,
                         ),
                       ),
-                      isDark: isDark,
                     ),
-                    _buildDivider(isDark),
-                    _buildSwitchTile(
+                    SettingsSwitchRow(
                       title: l10n?.ui3CustomProxy ?? 'Custom Proxy',
                       subtitle: l10n?.ui3CustomProxyDesc ?? 'Use a custom HTTP or HTTPS proxy for Matrix traffic and link previews',
                       icon: Icons.route_outlined,
@@ -294,11 +251,9 @@ class _PrivacySettingsPageState extends State<PrivacySettingsPage> {
                       onChanged: (value) async {
                         await _handleCustomProxyToggle(value);
                       },
-                      isDark: isDark,
                     ),
                     if (_settings.proxyEnabled) ...[
-                      _buildDivider(isDark),
-                      _buildValueItem(
+                      SettingsRow(
                         title: l10n?.ui3ProxyEndpoint ?? 'Proxy Endpoint',
                         subtitle:
                             l10n?.ui3ProxyEndpointDesc ??
@@ -313,40 +268,26 @@ class _PrivacySettingsPageState extends State<PrivacySettingsPage> {
                                         'Invalid endpoint')
                             : l10n?.commonNotSet ?? 'Not set',
                         onTap: _editProxyUrl,
-                        isDark: isDark,
                       ),
                     ],
                   ],
                 ),
 
-                const SizedBox(height: AppDimensions.spacing),
-
-                // 隐藏聊天入口
-                _buildSectionHeader(l10n?.commonChat ?? 'Chat', isDark),
-                meGroupCard(
-                  context,
+                SettingsGroup(
+                  title: l10n?.commonChat ?? 'Chat',
                   children: [
-                    _buildNavigationItem(
-                      context,
-                      l10n?.settingsHiddenChats ?? 'Hidden Chats',
-                      Icons.visibility_off_outlined,
-                      () => _navigateToHiddenChats(context),
-                      isDark,
+                    SettingsRow(
+                      icon: Icons.visibility_off_outlined,
+                      title: l10n?.settingsHiddenChats ?? 'Hidden Chats',
+                      onTap: () => _navigateToHiddenChats(context),
                     ),
                   ],
                 ),
 
-                const SizedBox(height: AppDimensions.spacing),
-
-                // 消息设置
-                _buildSectionHeader(
-                  l10n?.settingsMessagesLabel ?? 'Messages',
-                  isDark,
-                ),
-                meGroupCard(
-                  context,
+                SettingsGroup(
+                  title: l10n?.settingsMessagesLabel ?? 'Messages',
                   children: [
-                    _buildSwitchTile(
+                    SettingsSwitchRow(
                       title:
                           l10n?.settingsAllowStrangerMessages ??
                           'Allow Stranger Messages',
@@ -358,10 +299,8 @@ class _PrivacySettingsPageState extends State<PrivacySettingsPage> {
                       onChanged: (value) => _updateSettings(
                         _settings.copyWith(allowStrangerMessage: value),
                       ),
-                      isDark: isDark,
                     ),
-                    _buildDivider(isDark),
-                    _buildSwitchTile(
+                    SettingsSwitchRow(
                       title: l10n?.settingsReadReceipts ?? 'Read Receipts',
                       subtitle:
                           l10n?.settingsLetOthersKnowYouRead ??
@@ -371,10 +310,8 @@ class _PrivacySettingsPageState extends State<PrivacySettingsPage> {
                       onChanged: (value) => _updateSettings(
                         _settings.copyWith(showReadReceipts: value),
                       ),
-                      isDark: isDark,
                     ),
-                    _buildDivider(isDark),
-                    _buildSwitchTile(
+                    SettingsSwitchRow(
                       title:
                           l10n?.settingsTypingIndicator ?? 'Typing Indicator',
                       subtitle:
@@ -385,47 +322,34 @@ class _PrivacySettingsPageState extends State<PrivacySettingsPage> {
                       onChanged: (value) => _updateSettings(
                         _settings.copyWith(showTypingIndicator: value),
                       ),
-                      isDark: isDark,
                     ),
                   ],
                 ),
 
-                // 移动端显示截图防护
-                if (Platform.isAndroid || Platform.isIOS) ...[
-                  const SizedBox(height: AppDimensions.spacing),
-                  _buildSectionHeader(
-                    l10n?.settingsSecurity ?? 'Security',
-                    isDark,
+                if (Platform.isAndroid || Platform.isIOS)
+                  SettingsGroup(
+                    title: l10n?.settingsSecurity ?? 'Security',
+                    children: [
+                      SettingsSwitchRow(
+                        title:
+                            l10n?.settingsScreenshotProtection ??
+                            'Screenshot Protection',
+                        subtitle:
+                            l10n?.settingsScreenshotProtectionDesc ??
+                            'Prevent screenshots and screen recording',
+                        icon: Icons.screenshot_monitor_outlined,
+                        value: _screenshotProtection,
+                        onChanged: (value) async {
+                          await ScreenshotProtectionService.instance.setEnabled(
+                            value,
+                          );
+                          if (mounted) {
+                            setState(() => _screenshotProtection = value);
+                          }
+                        },
+                      ),
+                    ],
                   ),
-                  Container(
-                    margin: const EdgeInsets.symmetric(
-                      horizontal: AppDimensions.spacing,
-                    ),
-                    decoration: chatCardDecoration(context),
-                    clipBehavior: Clip.antiAlias,
-                    child: _buildSwitchTile(
-                      title:
-                          l10n?.settingsScreenshotProtection ??
-                          'Screenshot Protection',
-                      subtitle:
-                          l10n?.settingsScreenshotProtectionDesc ??
-                          'Prevent screenshots and screen recording',
-                      icon: Icons.screenshot_monitor_outlined,
-                      value: _screenshotProtection,
-                      onChanged: (value) async {
-                        await ScreenshotProtectionService.instance.setEnabled(
-                          value,
-                        );
-                        if (mounted) {
-                          setState(() => _screenshotProtection = value);
-                        }
-                      },
-                      isDark: isDark,
-                    ),
-                  ),
-                ],
-
-                const SizedBox(height: AppDimensions.spacingXL),
               ],
             ),
           ),
@@ -441,189 +365,17 @@ class _PrivacySettingsPageState extends State<PrivacySettingsPage> {
     );
   }
 
-  Widget _buildSectionHeader(String title, bool isDark) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-      child: Text(
-        title,
-        style: TextStyle(fontSize: 13, color: context.textSecondary),
-      ),
-    );
-  }
-
-  Widget _buildDivider(bool isDark) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 56),
-      child: Divider(height: 1, color: context.dividerThin),
-    );
-  }
-
-  Widget _buildSwitchTile({
-    required String title,
-    String? subtitle,
-    required IconData icon,
-    required bool value,
-    required ValueChanged<bool> onChanged,
-    required bool isDark,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppDimensions.spacing,
-        vertical: AppDimensions.spacingM,
-      ),
-      child: Row(
-        children: [
-          meIconBox(context, icon),
-          const SizedBox(width: AppDimensions.spacingM),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 16,
-                    height: 1.3,
-                    color: context.textPrimary,
-                  ),
-                ),
-                if (subtitle != null)
-                  Text(
-                    subtitle,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 13,
-                      height: 1.3,
-                      color: context.textSecondary,
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          Switch(
-            value: value,
-            onChanged: onChanged,
-            activeTrackColor: AppColors.primaryOf(context),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildValueItem({
-    required String title,
-    String? subtitle,
-    required IconData icon,
-    required String value,
-    required VoidCallback onTap,
-    required bool isDark,
-  }) {
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppDimensions.spacing,
-          vertical: AppDimensions.spacingM,
-        ),
-        child: Row(
-          children: [
-            meIconBox(context, icon),
-            const SizedBox(width: AppDimensions.spacingM),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 16,
-                      height: 1.3,
-                      color: context.textPrimary,
-                    ),
-                  ),
-                  if (subtitle != null)
-                    Text(
-                      subtitle,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 13,
-                        height: 1.3,
-                        color: context.textSecondary,
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            Flexible(
-              child: Text(
-                value,
-                textAlign: TextAlign.end,
-                style: TextStyle(color: context.textSecondary),
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-            const SizedBox(width: AppDimensions.spacingS),
-            Icon(AppIcons.chevron, color: context.textSecondary),
-          ],
-        ),
-      ),
-    );
-  }
-
   Widget _buildVisibilityItem(
-    BuildContext context,
     String title,
     IconData icon,
     VisibilityLevel value,
     void Function(VisibilityLevel) onChanged,
-    bool isDark,
-  ) {
-    return InkWell(
-      onTap: () => _showVisibilityPicker(context, title, value, onChanged),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppDimensions.spacing,
-          vertical: AppDimensions.spacingM,
-        ),
-        child: Row(
-          children: [
-            meIconBox(context, icon),
-            const SizedBox(width: AppDimensions.spacingM),
-            Expanded(
-              child: Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 16,
-                  height: 1.3,
-                  color: context.textPrimary,
-                ),
-              ),
-            ),
-            Text(
-              _getVisibilityLabel(context, value),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 14,
-                height: 1.3,
-                color: context.textSecondary,
-              ),
-            ),
-            const SizedBox(width: AppDimensions.spacingS),
-            Icon(AppIcons.chevron, color: context.textTertiary),
-          ],
-        ),
-      ),
-    );
-  }
+  ) => SettingsRow(
+    icon: icon,
+    title: title,
+    value: _getVisibilityLabel(context, value),
+    onTap: () => _showVisibilityPicker(context, title, value, onChanged),
+  );
 
   String _getVisibilityLabel(BuildContext context, VisibilityLevel level) {
     final l10n = S.of(context);
@@ -637,49 +389,13 @@ class _PrivacySettingsPageState extends State<PrivacySettingsPage> {
     }
   }
 
-  Widget _buildNavigationItem(
-    BuildContext context,
-    String title,
-    IconData icon,
-    VoidCallback onTap,
-    bool isDark,
-  ) {
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppDimensions.spacing,
-          vertical: AppDimensions.spacingM,
-        ),
-        child: Row(
-          children: [
-            meIconBox(context, icon),
-            const SizedBox(width: AppDimensions.spacingM),
-            Expanded(
-              child: Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 16,
-                  height: 1.3,
-                  color: context.textPrimary,
-                ),
-              ),
-            ),
-            Icon(AppIcons.chevron, color: context.textSecondary),
-          ],
-        ),
-      ),
-    );
-  }
-
   void _navigateToHiddenChats(BuildContext context) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => BlocProvider(
           create: (_) =>
-              getIt<ConversationBloc>()..add(const LoadHiddenConversations()),
+              // HiddenChatsPage itself requests the list when it opens.
+              getIt<ConversationBloc>(),
           child: HiddenChatsPage(
             onConversationTap: widget.onConversationTap != null
                 ? (conversation) => widget.onConversationTap!(conversation)
@@ -716,11 +432,9 @@ class _PrivacySettingsPageState extends State<PrivacySettingsPage> {
           mainAxisSize: MainAxisSize.min,
           children: durations
               .map(
-                (seconds) => ListTile(
-                  title: Text(_formatSelfDestructDuration(seconds)),
-                  trailing: _settings.defaultSelfDestructSeconds == seconds
-                      ? Icon(Icons.check, color: AppColors.primaryOf(context))
-                      : null,
+                (seconds) => SettingsChoiceRow(
+                  title: _formatSelfDestructDuration(seconds),
+                  selected: _settings.defaultSelfDestructSeconds == seconds,
                   onTap: () => Navigator.pop(ctx, seconds ?? 'off'),
                 ),
               )
@@ -830,8 +544,9 @@ class _PrivacySettingsPageState extends State<PrivacySettingsPage> {
     final error = PrivacySecuritySummaryHelper.validateCustomProxyUrl(trimmed);
     if (error != null) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(error)));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(S.of(context)?.ui3InvalidEndpoint ?? error)),
+        );
       }
       return;
     }
@@ -878,7 +593,9 @@ class _VisibilityPickerSheet extends StatelessWidget {
     return Material(
       // Material (not a decorated Container) keeps the ListTile ink visible.
       color: context.surfaceColor,
-      borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+      borderRadius: const BorderRadius.vertical(
+        top: Radius.circular(AppDimensions.dialogRadius),
+      ),
       child: SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -887,20 +604,15 @@ class _VisibilityPickerSheet extends StatelessWidget {
               padding: const EdgeInsets.all(AppDimensions.spacing),
               child: Text(
                 l10n?.settingsWhoCanSeeTitle(title) ?? 'Who can see $title',
-                style: TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w600,
+                style: AppTextStyles.headlineSmall.copyWith(
                   color: context.textPrimary,
                 ),
               ),
             ),
-            const Divider(height: 1),
             ...VisibilityLevel.values.map(
-              (level) => ListTile(
-                title: Text(_getLabel(context, level)),
-                trailing: currentValue == level
-                    ? Icon(Icons.check, color: AppColors.primaryOf(context))
-                    : null,
+              (level) => SettingsChoiceRow(
+                title: _getLabel(context, level),
+                selected: currentValue == level,
                 onTap: () => Navigator.pop(context, level),
               ),
             ),

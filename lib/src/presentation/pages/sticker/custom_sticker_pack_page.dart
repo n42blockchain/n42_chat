@@ -12,7 +12,8 @@ import '../../../data/datasources/matrix/matrix_client_manager.dart';
 import '../../../domain/entities/sticker_pack_entity.dart';
 import '../../../domain/repositories/sticker_repository.dart';
 import '../../../core/theme/app_dimensions.dart';
-import '../../widgets/common/n42_tap_area.dart';
+import '../../../core/extensions/context_extension.dart';
+import '../../widgets/common/common_widgets.dart';
 
 /// 自定义贴纸包管理页
 ///
@@ -35,6 +36,7 @@ class _CustomStickerPackPageState extends State<CustomStickerPackPage> {
 
   StickerPack? _pack;
   bool _loading = true;
+  bool _failed = false;
   bool _busy = false;
   bool _changed = false;
 
@@ -45,12 +47,22 @@ class _CustomStickerPackPageState extends State<CustomStickerPackPage> {
   }
 
   Future<void> _load() async {
-    final pack = await _repo.getPackById(widget.packId);
-    if (!mounted) return;
-    setState(() {
-      _pack = pack;
-      _loading = false;
-    });
+    try {
+      final pack = await _repo.getPackById(widget.packId);
+      if (!mounted) return;
+      setState(() {
+        _pack = pack;
+        _loading = false;
+        _failed = false;
+      });
+    } catch (error) {
+      debugPrint('CustomStickerPackPage: load failed: $error');
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _failed = true;
+      });
+    }
   }
 
   void _snack(String msg) {
@@ -139,25 +151,28 @@ class _CustomStickerPackPageState extends State<CustomStickerPackPage> {
     final s = S.of(context);
     final newName = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(s?.ui3StickerRenamePack ?? 'Rename pack'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          decoration: InputDecoration(
-            hintText: s?.ui3StickerPackName ?? 'Pack name',
+      builder: (ctx) => DialogControllerScope(
+        controllers: [controller],
+        child: AlertDialog(
+          title: Text(s?.ui3StickerRenamePack ?? 'Rename pack'),
+          content: TextField(
+            controller: controller,
+            autofocus: true,
+            decoration: InputDecoration(
+              hintText: s?.ui3StickerPackName ?? 'Pack name',
+            ),
           ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(s?.commonCancel ?? 'Cancel'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, controller.text.trim()),
+              child: Text(s?.commonSave ?? 'Save'),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(s?.commonCancel ?? 'Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, controller.text.trim()),
-            child: Text(s?.commonSave ?? 'Save'),
-          ),
-        ],
       ),
     );
     if (newName == null || newName.isEmpty || newName == _pack?.name) return;
@@ -223,7 +238,11 @@ class _CustomStickerPackPageState extends State<CustomStickerPackPage> {
       canPop: true,
       onPopInvokedWithResult: (didPop, _) {},
       child: Scaffold(
+        backgroundColor: context.pageBackground,
         appBar: AppBar(
+          backgroundColor: context.navBarColor,
+          elevation: 0,
+          scrolledUnderElevation: 0,
           title: Text(pack?.name ?? s?.ui3StickerPack ?? 'Sticker Pack'),
           actions: [
             IconButton(
@@ -260,60 +279,80 @@ class _CustomStickerPackPageState extends State<CustomStickerPackPage> {
             ),
           ],
         ),
-        floatingActionButton: FloatingActionButton.extended(
-          onPressed: _busy ? null : _addStickers,
-          icon: _busy
-              ? const SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : const Icon(Icons.add_photo_alternate_outlined),
-          label: Text(
-            _busy
-                ? (s?.ui3StickerAdding ?? 'Adding…')
-                : (s?.ui3StickerAddStickers ?? 'Add stickers'),
-          ),
-        ),
+        bottomNavigationBar: pack == null
+            ? null
+            : SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.all(AppDimensions.spacing),
+                  child: N42Button.primary(
+                    text: _busy
+                        ? (s?.ui3StickerAdding ?? 'Adding…')
+                        : (s?.ui3StickerAddStickers ?? 'Add stickers'),
+                    isLoading: _busy,
+                    icon: Icons.add_photo_alternate_outlined,
+                    onPressed: _addStickers,
+                  ),
+                ),
+              ),
         body: _buildBody(),
       ),
     );
   }
 
+  static const _grid = SliverGridDelegateWithMaxCrossAxisExtent(
+    maxCrossAxisExtent: 104,
+    crossAxisSpacing: AppDimensions.spacingS,
+    mainAxisSpacing: AppDimensions.spacingS,
+  );
+
   Widget _buildBody() {
     if (_loading) {
-      return const Center(child: CircularProgressIndicator());
-    }
-    final pack = _pack;
-    if (pack == null) {
-      return Center(
-        child: Text(S.of(context)?.ui3StickerPackNotFound ?? 'Pack not found'),
-      );
-    }
-    if (pack.stickers.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.add_photo_alternate_outlined, size: 56),
-            const SizedBox(height: AppDimensions.spacingM),
-            Text(
-              S.of(context)?.ui3StickerEmptyHint ??
-                  'Tap "Add stickers" to upload images',
-              textAlign: TextAlign.center,
-            ),
-          ],
+      return GridView.builder(
+        padding: const EdgeInsets.all(AppDimensions.spacing),
+        gridDelegate: _grid,
+        itemCount: 12,
+        itemBuilder: (context, _) => DecoratedBox(
+          decoration: BoxDecoration(
+            color: AppColors.disabledBgOf(context.isDarkMode),
+            borderRadius: BorderRadius.circular(AppDimensions.radiusM),
+          ),
         ),
       );
     }
+    final pack = _pack;
+    if (pack == null) {
+      if (_failed) {
+        return N42EmptyState.error(
+          title: S.of(context)?.commonLoadFailed ?? 'Failed to load',
+          description:
+              S.of(context)?.ui3CheckNetworkRetry ??
+              'Check your network and try again',
+          buttonText: S.of(context)?.commonRetry ?? 'Retry',
+          onButtonPressed: () {
+            setState(() => _loading = true);
+            _load();
+          },
+        );
+      }
+      return N42EmptyState(
+        icon: Icons.search_off,
+        iconSize: 56,
+        title: S.of(context)?.ui3StickerPackNotFound ?? 'Pack not found',
+      );
+    }
+    if (pack.stickers.isEmpty) {
+      return N42EmptyState(
+        icon: Icons.add_photo_alternate_outlined,
+        iconSize: 56,
+        title: S.of(context)?.ui3StickersEmpty ?? 'No stickers yet',
+        description:
+            S.of(context)?.ui3StickerEmptyHint ??
+            'Tap "Add stickers" to upload images',
+      );
+    }
     return GridView.builder(
-      padding: const EdgeInsets.all(AppDimensions.spacingM)
-          .copyWith(bottom: 88),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 4,
-        crossAxisSpacing: 8,
-        mainAxisSpacing: 8,
-      ),
+      padding: const EdgeInsets.all(AppDimensions.spacing),
+      gridDelegate: _grid,
       itemCount: pack.stickers.length,
       itemBuilder: (context, i) {
         final sticker = pack.stickers[i];
@@ -384,10 +423,12 @@ class _StickerThumb extends StatelessWidget {
           : null;
       return container(
         ClipRRect(
-          borderRadius: BorderRadius.circular(6),
+          borderRadius: BorderRadius.circular(AppDimensions.radiusM),
           child: Image.network(
             httpUrl,
             fit: BoxFit.contain,
+            // Grid cells are at most 104pt wide.
+            cacheWidth: (104 * MediaQuery.devicePixelRatioOf(context)).round(),
             headers: mx_utils.MatrixUtils.buildAuthenticatedMediaHeaders(
               httpUrl,
               client: client,

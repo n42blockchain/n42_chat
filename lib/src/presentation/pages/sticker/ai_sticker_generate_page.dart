@@ -8,7 +8,7 @@ import '../../../core/services/ai_service.dart';
 import '../../../core/services/ai_sticker_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_dimensions.dart';
-import '../../../core/theme/chat_contrast.dart';
+import '../../../core/theme/app_text_styles.dart';
 
 import '../../../core/extensions/context_extension.dart';
 import '../../widgets/common/me_style_widgets.dart';
@@ -61,7 +61,12 @@ class _AiStickerGeneratePageState extends State<AiStickerGeneratePage> {
       setState(() => _error = e.message);
     } catch (e) {
       if (!mounted) return;
-      setState(() => _error = '$e');
+      debugPrint('AiStickerGeneratePage: generation failed: $e');
+      setState(
+        () => _error =
+            S.of(context)?.ui3CheckNetworkRetry ??
+            'Check your network and try again',
+      );
     } finally {
       if (mounted) setState(() => _generating = false);
     }
@@ -101,60 +106,75 @@ class _AiStickerGeneratePageState extends State<AiStickerGeneratePage> {
     return Scaffold(
       backgroundColor: context.pageBackground,
       appBar: N42AppBar(title: s?.ui3StickerAiSticker ?? 'AI Sticker'),
-      body: Padding(
+      body: ListView(
         padding: mePagePadding,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            meGroupCard(
-              context,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppDimensions.spacing,
-                    vertical: AppDimensions.spacingS,
-                  ),
-                  child: TextField(
-                    controller: _promptController,
-                    minLines: 1,
-                    maxLines: 3,
-                    textInputAction: TextInputAction.done,
-                    decoration: InputDecoration(
-                      labelText:
-                          s?.ui3StickerPromptLabel ?? 'Describe your sticker',
-                      hintText:
-                          s?.ui3StickerPromptHint ??
-                          'e.g. a happy orange cat with sunglasses',
-                      border: InputBorder.none,
-                    ),
-                    onSubmitted: (_) => _generate(),
-                  ),
+        children: [
+          meGroupCard(
+            context,
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppDimensions.spacing,
+                  vertical: AppDimensions.spacingS,
                 ),
-              ],
-            ),
-            const SizedBox(height: AppDimensions.spacingM),
-            N42Button.primary(
-              text: _generating
-                  ? (s?.ui3StickerGenerating ?? 'Generating…')
-                  : (s?.ui3StickerGenerate ?? 'Generate'),
-              isLoading: _generating,
-              icon: Icons.auto_awesome,
-              onPressed: _generate,
-            ),
-            const SizedBox(height: AppDimensions.spacingL),
-            Expanded(child: Center(child: _buildPreview())),
-            if (_preview != null) ...[
-              const SizedBox(height: AppDimensions.spacingM),
-              N42Button.primary(
-                text: _adding
-                    ? (s?.ui3StickerAdding ?? 'Adding…')
-                    : (s?.ui3StickerAddToStickers ?? 'Add to stickers'),
-                isLoading: _adding,
-                icon: Icons.add_reaction_outlined,
-                onPressed: _addToPack,
+                child: TextField(
+                  controller: _promptController,
+                  minLines: 1,
+                  maxLines: 3,
+                  textInputAction: TextInputAction.done,
+                  decoration: InputDecoration(
+                    labelText:
+                        s?.ui3StickerPromptLabel ?? 'Describe your sticker',
+                    hintText:
+                        s?.ui3StickerPromptHint ??
+                        'e.g. a happy orange cat with sunglasses',
+                    border: InputBorder.none,
+                  ),
+                  onSubmitted: (_) => _generate(),
+                ),
               ),
             ],
-          ],
+          ),
+          const SizedBox(height: AppDimensions.spacingXL),
+          _buildPreview(),
+        ],
+      ),
+      bottomNavigationBar: SafeArea(
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(
+            AppDimensions.spacing,
+            AppDimensions.spacingS,
+            AppDimensions.spacing,
+            AppDimensions.spacing + MediaQuery.viewInsetsOf(context).bottom,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (_preview != null) ...[
+                N42Button.primary(
+                  text: _adding
+                      ? (s?.ui3StickerAdding ?? 'Adding…')
+                      : (s?.ui3StickerAddToStickers ?? 'Add to stickers'),
+                  isLoading: _adding,
+                  icon: Icons.add_reaction_outlined,
+                  onPressed: _addToPack,
+                ),
+                const SizedBox(height: AppDimensions.spacingS),
+              ],
+              // Adding the result is the main step once there is one.
+              N42Button(
+                type: _preview == null
+                    ? N42ButtonType.primary
+                    : N42ButtonType.text,
+                text: _generating
+                    ? (s?.ui3StickerGenerating ?? 'Generating…')
+                    : (s?.ui3StickerGenerate ?? 'Generate'),
+                isLoading: _generating,
+                icon: Icons.auto_awesome,
+                onPressed: _generate,
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -165,49 +185,61 @@ class _AiStickerGeneratePageState extends State<AiStickerGeneratePage> {
       return Text(
         _error!,
         textAlign: TextAlign.center,
-        style: TextStyle(
-          // Red shaded to 4.5:1 on the page background.
-          color: ChatContrast.onTint(
-            AppColors.error,
-            [Theme.of(context).scaffoldBackgroundColor],
-            dark: Theme.of(context).brightness == Brightness.dark,
-            alpha: 0,
-          ),
+        style: AppTextStyles.bodyMedium.copyWith(
+          color: AppColors.errorTextOf(context),
         ),
       );
     }
     if (_generating) {
-      return Text(
-        S.of(context)?.ui3StickerGeneratingPreview ??
-            'Generating your sticker…',
+      return Center(
+        child: Container(
+          width: 220,
+          height: 220,
+          alignment: Alignment.center,
+          padding: const EdgeInsets.all(AppDimensions.spacing),
+          decoration: BoxDecoration(
+            color: AppColors.disabledBgOf(context.isDarkMode),
+            borderRadius: BorderRadius.circular(AppDimensions.radiusL),
+          ),
+          child: Text(
+            S.of(context)?.ui3StickerGeneratingPreview ??
+                'Generating your sticker…',
+            textAlign: TextAlign.center,
+            style: AppTextStyles.bodyMedium.copyWith(
+              color: context.textSecondary,
+            ),
+          ),
+        ),
       );
     }
     final preview = _preview;
     if (preview != null) {
-      return ClipRRect(
-        borderRadius: BorderRadius.circular(AppDimensions.radiusXL),
-        child: Image.memory(
-          preview,
-          width: 220,
-          height: 220,
-          fit: BoxFit.contain,
+      return Center(
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(AppDimensions.radiusL),
+          child: Image.memory(
+            preview,
+            width: 220,
+            height: 220,
+            cacheWidth: (220 * MediaQuery.devicePixelRatioOf(context)).round(),
+            fit: BoxFit.contain,
+          ),
         ),
       );
     }
-    return Opacity(
-      opacity: 0.6,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Icon(Icons.auto_awesome, size: 48),
-          const SizedBox(height: AppDimensions.spacingS),
-          Text(
-            S.of(context)?.ui3StickerGenerateEmpty ??
-                'Describe a sticker and tap Generate',
-            textAlign: TextAlign.center,
+    return Column(
+      children: [
+        Icon(Icons.auto_awesome, size: 56, color: context.textTertiary),
+        const SizedBox(height: AppDimensions.spacingM),
+        Text(
+          S.of(context)?.ui3StickerGenerateEmpty ??
+              'Describe a sticker and tap Generate',
+          textAlign: TextAlign.center,
+          style: AppTextStyles.bodyMedium.copyWith(
+            color: context.textSecondary,
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

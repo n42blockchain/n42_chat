@@ -12,6 +12,7 @@ import '../../../core/di/injection.dart';
 import '../../../core/extensions/context_extension.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/chat_contrast.dart';
+import '../../../core/theme/app_dimensions.dart';
 import '../../../domain/repositories/contact_repository.dart';
 import '../../../domain/repositories/message_repository.dart';
 import '../../blocs/contact/contact_block_origin.dart';
@@ -20,13 +21,13 @@ import '../../blocs/contact/contact_event.dart';
 import '../../blocs/contact/contact_state.dart';
 import '../../widgets/chat/contact_card_select_sheet.dart';
 import '../../widgets/common/common_widgets.dart';
+import '../../widgets/common/detail_group.dart';
 import '../../widgets/common/me_style_widgets.dart';
 import '../../widgets/common/user_report_dialog.dart';
 import 'contact_detail_page.dart';
 import 'contact_permissions_page.dart';
 import '../../../core/utils/debug_log.dart';
 
-import '../../../core/theme/app_dimensions.dart';
 
 /// 联系人设置页面（仿微信 - 图二）
 class ContactSettingsPage extends StatefulWidget {
@@ -169,7 +170,8 @@ class _ContactSettingsPageState extends State<ContactSettingsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final bgColor = context.pageBackground;
+    final l10n = S.of(context);
+    const gap = SizedBox(height: AppDimensions.spacingXL);
 
     return BlocListener<ContactBloc, ContactState>(
       listenWhen: (previous, current) =>
@@ -205,106 +207,71 @@ class _ContactSettingsPageState extends State<ContactSettingsPage> {
         }
       },
       child: Scaffold(
-        backgroundColor: bgColor,
-        appBar: N42AppBar(title: S.of(context)?.commonSettings ?? 'Settings'),
+        backgroundColor: context.pageBackground,
+        appBar: N42AppBar(
+          title: l10n?.commonSettings ?? 'Settings',
+          backgroundColor: context.pageBackground,
+          onBackPressed: () => Navigator.of(context).pop(),
+        ),
         body: Stack(
           children: [
-            AbsorbPointer(
-              absorbing: _isDeleting,
-              child: ListView(
-                padding: mePagePadding,
+            SingleChildScrollView(
+              padding: mePagePadding,
+              child: Column(
                 children: [
-                  meGroupCard(
-                    context,
+                  DetailGroup(
                     children: [
-                      meMenuItem(
-                        context,
+                      DetailRow(
                         icon: Icons.edit_outlined,
-                        title:
-                            S.of(context)?.contactEditRemark ?? 'Edit Remark',
+                        title: l10n?.contactEditRemark ?? 'Edit Remark',
                         onTap: _openEditRemark,
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: AppDimensions.spacingM),
-                  meGroupCard(
-                    context,
-                    children: [
-                      meMenuItem(
-                        context,
-                        icon: Icons.admin_panel_settings_outlined,
-                        title:
-                            S.of(context)?.contactSetPermissions ??
-                            'Set Permissions',
+                      DetailRow(
+                        icon: Icons.visibility_outlined,
+                        title: l10n?.contactSetPermissions ?? 'Set Permissions',
                         onTap: _openPermissions,
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: AppDimensions.spacingM),
-                  meGroupCard(
-                    context,
-                    children: [
-                      meMenuItem(
-                        context,
-                        icon: Icons.share_outlined,
+                      DetailRow(
+                        icon: Icons.ios_share_rounded,
                         title:
-                            S.of(context)?.contactRecommendToFriend ??
-                            'Share contact',
+                            l10n?.contactRecommendToFriend ?? 'Share contact',
                         onTap: _shareContact,
                       ),
                     ],
                   ),
-                  const SizedBox(height: AppDimensions.spacingM),
-                  meGroupCard(
-                    context,
+                  gap,
+                  DetailGroup(
                     children: [
-                      meSwitchMenuItem(
-                        context,
-                        icon: Icons.star_outline,
-                        title:
-                            S.of(context)?.contactSetAsStarred ??
-                            'Set as Starred',
+                      DetailSwitchRow(
+                        icon: Icons.star_outline_rounded,
+                        title: l10n?.contactSetAsStarred ?? 'Set as Starred',
                         value: _isStarred,
-                        enabled: !_isUpdatingStar && _starLoaded,
-                        onChanged: _updateStar,
+                        onChanged: _isUpdatingStar || !_starLoaded
+                            ? null
+                            : _updateStar,
                       ),
-                      meDivider(context),
-                      meSwitchMenuItem(
-                        context,
-                        icon: Icons.block,
+                      DetailSwitchRow(
+                        icon: Icons.block_rounded,
                         title:
-                            S.of(context)?.contactAddToBlocklist ??
-                            'Add to Blocklist',
+                            l10n?.contactAddToBlocklist ?? 'Add to Blocklist',
                         value: _isBlocked,
-                        enabled: !_isUpdatingBlock,
-                        onChanged: _updateBlock,
+                        onChanged: _isUpdatingBlock ? null : _updateBlock,
                       ),
                     ],
                   ),
-                  const SizedBox(height: AppDimensions.spacingM),
-                  meGroupCard(
-                    context,
+                  gap,
+                  DetailGroup(
                     children: [
-                      meMenuItem(
-                        context,
-                        icon: Icons.report_outlined,
-                        title: S.of(context)?.commonReport ?? 'Report',
+                      DetailRow(
+                        icon: Icons.flag_outlined,
+                        title: l10n?.commonReport ?? 'Report',
                         onTap: _showReportDialog,
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: AppDimensions.spacingL),
-                  meGroupCard(
-                    context,
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.all(AppDimensions.spacing),
-                        child: N42Button.danger(
-                          text:
-                              S.of(context)?.contactDeleteContact ??
-                              'Delete Contact',
-                          onPressed: _showDeleteConfirm,
-                        ),
+                      DetailRow(
+                        icon: Icons.delete_outline_rounded,
+                        title: l10n?.contactDeleteContact ?? 'Delete Contact',
+                        destructive: true,
+                        onTap: _showDeleteConfirm,
                       ),
                     ],
                   ),

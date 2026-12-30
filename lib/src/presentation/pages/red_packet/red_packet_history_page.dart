@@ -7,6 +7,7 @@ import '../../../core/services/red_packet_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_dimensions.dart';
 import '../../../core/theme/app_icons.dart';
+import '../../../core/theme/app_text_styles.dart';
 import '../../../core/theme/chat_card_decoration.dart';
 import '../../../core/theme/chat_contrast.dart';
 import '../../../domain/entities/red_packet_entity.dart';
@@ -31,6 +32,7 @@ class _RedPacketHistoryPageState extends State<RedPacketHistoryPage>
   late TabController _tabController;
   List<RedPacketEntity> _allRedPackets = [];
   bool _isLoading = true;
+  bool _hasError = false;
 
   @override
   void initState() {
@@ -61,9 +63,27 @@ class _RedPacketHistoryPageState extends State<RedPacketHistoryPage>
     } catch (e) {
       debugPrint('RedPacketHistoryPage._loadHistory error: $e');
       if (mounted) {
-        setState(() => _isLoading = false);
+        setState(() {
+          _isLoading = false;
+          _hasError = true;
+        });
       }
     }
+  }
+
+  void _retry() {
+    setState(() {
+      _isLoading = true;
+      _hasError = false;
+    });
+    _loadHistory();
+  }
+
+  /// Fiat and stablecoin packets have two decimals; for ETH and BTC two
+  /// decimals would show small packets as 0.00.
+  static String _amountText(double value, String token) {
+    if (token != 'ETH' && token != 'BTC') return value.toStringAsFixed(2);
+    return value.toStringAsFixed(8).replaceFirst(RegExp(r'\.?0+$'), '');
   }
 
   List<RedPacketEntity> get _sentPackets =>
@@ -99,7 +119,7 @@ class _RedPacketHistoryPageState extends State<RedPacketHistoryPage>
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
-            fontSize: 17,
+            fontSize: AppFontSize.body,
             height: 1.3,
             fontWeight: FontWeight.w600,
             color: context.textPrimary,
@@ -115,10 +135,12 @@ class _RedPacketHistoryPageState extends State<RedPacketHistoryPage>
           labelColor: AppColors.primaryOnTintOf(context),
           unselectedLabelColor: context.textSecondary,
           labelStyle: const TextStyle(
-            fontSize: 15,
+            fontSize: AppFontSize.subheadline,
             fontWeight: FontWeight.w600,
           ),
-          unselectedLabelStyle: const TextStyle(fontSize: 15),
+          unselectedLabelStyle: const TextStyle(
+            fontSize: AppFontSize.subheadline,
+          ),
           tabs: [
             Tab(text: l10n?.redPacketSent ?? 'Sent'),
             Tab(text: l10n?.redPacketReceived ?? 'Received'),
@@ -126,15 +148,13 @@ class _RedPacketHistoryPageState extends State<RedPacketHistoryPage>
         ),
       ),
       body: _isLoading
-          ? Center(
-              child: SizedBox(
-                width: 32,
-                height: 32,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  valueColor: AlwaysStoppedAnimation<Color>(accent),
-                ),
-              ),
+          ? const _HistorySkeleton()
+          : _hasError
+          ? N42EmptyState.error(
+              title: l10n?.commonLoadFailed ?? 'Failed to load',
+              description: l10n?.ui3CheckNetworkRetry,
+              buttonText: l10n?.commonRetry ?? 'Retry',
+              onButtonPressed: _retry,
             )
           : TabBarView(
               controller: _tabController,
@@ -164,8 +184,7 @@ class _RedPacketHistoryPageState extends State<RedPacketHistoryPage>
         AppDimensions.spacing + MediaQuery.paddingOf(context).bottom,
       ),
       itemCount: packets.length,
-      separatorBuilder: (_, _) =>
-          const SizedBox(height: AppDimensions.spacingXS),
+      separatorBuilder: (_, _) => const SizedBox.shrink(),
       itemBuilder: (context, index) => _buildRedPacketCard(packets[index]),
     );
   }
@@ -205,21 +224,21 @@ class _RedPacketHistoryPageState extends State<RedPacketHistoryPage>
             child: Padding(
               padding: const EdgeInsets.symmetric(
                 horizontal: AppDimensions.spacing,
-                vertical: 12,
+                vertical: AppDimensions.spacing,
               ),
               child: Row(
                 children: [
                   Container(
-                    width: 44,
-                    height: 44,
+                    width: AppDimensions.avatarSizeChat,
+                    height: AppDimensions.avatarSizeChat,
                     decoration: BoxDecoration(
                       color: accent.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(12),
+                      shape: BoxShape.circle,
                     ),
                     child: Icon(
                       Icons.card_giftcard_outlined,
                       color: AppColors.primaryOnTintOf(context),
-                      size: 22,
+                      size: AppDimensions.iconSizeSmall,
                     ),
                   ),
                   const SizedBox(width: AppDimensions.spacingM),
@@ -233,49 +252,41 @@ class _RedPacketHistoryPageState extends State<RedPacketHistoryPage>
                               : (l10n?.profileRedPacket ?? 'Red Packet'),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 15,
-                            height: 1.3,
-                            fontWeight: FontWeight.w600,
+                          style: AppTextStyles.headlineSmall.copyWith(
                             color: context.textPrimary,
                           ),
                         ),
-                        const SizedBox(height: AppDimensions.spacingXS),
+                        const SizedBox(height: 2),
                         Text(
-                          '${rp.totalAmount.toStringAsFixed(2)} ${rp.token}  ·  '
                           '${rp.createdAt.month}/${rp.createdAt.day} '
                           '${rp.createdAt.hour.toString().padLeft(2, '0')}:'
                           '${rp.createdAt.minute.toString().padLeft(2, '0')}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: context.textSupporting,
+                          style: AppTextStyles.bodySmall.copyWith(
+                            color: context.textSecondary,
                           ),
                         ),
                       ],
                     ),
                   ),
                   const SizedBox(width: AppDimensions.spacingS),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppDimensions.spacingS,
-                      vertical: AppDimensions.spacingXS,
-                    ),
-                    decoration: BoxDecoration(
-                      color: context.dividerThin.withValues(alpha: 0.6),
-                      borderRadius: BorderRadius.circular(
-                        AppDimensions.radiusS,
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(
+                        '${_amountText(rp.totalAmount, rp.token)} ${rp.token}',
+                        style: AppTextStyles.headlineSmall.copyWith(
+                          color: context.textPrimary,
+                        ),
                       ),
-                    ),
-                    child: Text(
-                      statusText,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: statusColor,
-                        fontWeight: FontWeight.w500,
+                      const SizedBox(height: 2),
+                      Text(
+                        statusText,
+                        style: AppTextStyles.bodySmall.copyWith(
+                          color: statusColor,
+                          fontWeight: FontWeight.w500,
+                        ),
                       ),
-                    ),
+                    ],
                   ),
                 ],
               ),
@@ -287,6 +298,8 @@ class _RedPacketHistoryPageState extends State<RedPacketHistoryPage>
   }
 
   void _openDetail(RedPacketEntity rp) {
+    final own = rp.claims.where((c) => c.userId == widget.userId).firstOrNull;
+    final best = rp.type == RedPacketType.lucky ? rp.bestLuckClaim : null;
     Navigator.push(
       context,
       MaterialPageRoute<void>(
@@ -294,20 +307,74 @@ class _RedPacketHistoryPageState extends State<RedPacketHistoryPage>
           senderName: rp.senderName,
           senderAvatar: rp.senderAvatar,
           greeting: rp.greeting,
-          claimedAmount: rp.claimedAmount.toStringAsFixed(2),
+          claimedAmount: own == null ? null : _amountText(own.amount, rp.token),
           token: rp.token,
-          isClaimed: rp.claims.any((c) => c.userId == widget.userId),
-          claimers: rp.claims
-              .map(
-                (c) => RedPacketClaimer(
-                  name: c.userName,
-                  amount: c.amount.toStringAsFixed(2),
-                  claimTime:
-                      '${c.claimedAt.hour.toString().padLeft(2, '0')}:'
-                      '${c.claimedAt.minute.toString().padLeft(2, '0')}',
-                ),
-              )
-              .toList(),
+          isClaimed: own != null,
+          isActive: rp.lifecycle == RedPacketLifecycle.active,
+          totalCount: rp.totalCount,
+          claimedCount: rp.claimedCount,
+          totalAmount: _amountText(rp.totalAmount, rp.token),
+          claimers: [
+            for (final c in rp.claims)
+              RedPacketClaimer(
+                name: c.userName,
+                avatarUrl: c.avatarUrl,
+                amount: _amountText(c.amount, rp.token),
+                claimTime:
+                    '${c.claimedAt.hour.toString().padLeft(2, '0')}:'
+                    '${c.claimedAt.minute.toString().padLeft(2, '0')}',
+                isBestLuck: identical(c, best),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Placeholder rows shaped like the history cards.
+class _HistorySkeleton extends StatelessWidget {
+  const _HistorySkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    final fill = AppColors.disabledBgOf(context.isDarkMode);
+    Widget bar(double width) => Container(
+      width: width,
+      height: 12,
+      decoration: BoxDecoration(
+        color: fill,
+        borderRadius: BorderRadius.circular(AppDimensions.radiusS),
+      ),
+    );
+    return ListView.builder(
+      physics: const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.symmetric(vertical: AppDimensions.spacingS),
+      itemCount: 5,
+      itemBuilder: (_, _) => Container(
+        height: 72,
+        margin: const EdgeInsets.symmetric(
+          horizontal: AppDimensions.spacing,
+          vertical: AppDimensions.spacingXS,
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: AppDimensions.spacing),
+        decoration: chatCardDecoration(context),
+        child: Row(
+          children: [
+            CircleAvatar(radius: 20, backgroundColor: fill),
+            const SizedBox(width: AppDimensions.spacingM),
+            Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                bar(128),
+                const SizedBox(height: AppDimensions.spacingS),
+                bar(72),
+              ],
+            ),
+            const Spacer(),
+            bar(64),
+          ],
         ),
       ),
     );
