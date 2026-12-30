@@ -1790,6 +1790,7 @@ void main() {
           ),
         ],
       );
+      final removed = Completer<void>();
       when(
         () => mockRepo.sendImageMessage(
           any(),
@@ -1802,7 +1803,9 @@ void main() {
       ).thenAnswer((_) async => _msg.copyWith(type: MessageType.image));
       when(
         () => mockPrefs.removeScheduledMessage(any(), any(), ownerUserId: any(named: 'ownerUserId')),
-      ).thenAnswer((_) async {});
+      ).thenAnswer((_) async {
+        if (!removed.isCompleted) removed.complete();
+      });
 
       final bloc = buildBloc();
       await initBloc(bloc);
@@ -1810,7 +1813,7 @@ void main() {
       when(() => mockPrefs.getScheduledMessages(any(), ownerUserId: any(named: 'ownerUserId'))).thenAnswer((invocation) async =>
         (await mockPrefs.getDueScheduledMessages(ownerUserId: invocation.namedArguments[#ownerUserId] as String?)).where((draft) => draft.roomId == invocation.positionalArguments.first).toList());
       bloc.add(const SendDueScheduledMessages());
-      await Future<void>.delayed(const Duration(milliseconds: 100));
+      await removed.future.timeout(const Duration(seconds: 5));
 
       verify(
         () => mockRepo.sendImageMessage(
@@ -2179,7 +2182,9 @@ void main() {
       });
       bloc.add(const ReportMessage(r'$event1', 'Spam'));
       await Future<void>.delayed(const Duration(milliseconds: 10));
-      when(() => mockClientManager.client).thenReturn(MockClient());
+      final replacement = MockClient();
+      when(replacement.isLogged).thenReturn(true);
+      when(() => mockClientManager.client).thenReturn(replacement);
       pending.complete();
       await Future<void>.delayed(const Duration(milliseconds: 10));
       expect(results, isNot(contains('success:report')));
@@ -2203,7 +2208,9 @@ void main() {
       });
       bloc.add(const ReportMessage(r'$event1', 'Spam'));
       await Future<void>.delayed(const Duration(milliseconds: 10));
-      when(() => mockClientManager.client).thenReturn(MockClient());
+      final replacement = MockClient();
+      when(replacement.isLogged).thenReturn(true);
+      when(() => mockClientManager.client).thenReturn(replacement);
       pending.complete();
       await Future<void>.delayed(const Duration(milliseconds: 10));
       expect(results, isNot(contains('Failed to report message')));
