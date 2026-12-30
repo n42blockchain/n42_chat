@@ -1,6 +1,8 @@
 import 'friendly_display_name.dart';
 
 final RegExp _matrixIdRegExp = RegExp(r'^@[a-zA-Z0-9._=\-/]+:[a-zA-Z0-9.\-]+$');
+// Room version 12 uses an unpadded URL-safe reference hash without a server.
+final RegExp _v12RoomId = RegExp(r'^![A-Za-z0-9_-]{43}$');
 final RegExp _roomIdRegExp = RegExp(r'^![a-zA-Z0-9]+:[a-zA-Z0-9.\-]+$');
 final RegExp _roomAliasRegExp = RegExp(r'^#[a-zA-Z0-9._=\-]+:[a-zA-Z0-9.\-]+$');
 final RegExp _whitespaceRegExp = RegExp(r'\s+');
@@ -105,9 +107,11 @@ abstract class StringUtils {
     return _matrixIdRegExp.hasMatch(id);
   }
 
+  static bool isV12RoomId(String id) => _v12RoomId.hasMatch(id);
+
   /// 检查是否是有效的Matrix房间ID
   static bool isValidRoomId(String id) {
-    return _roomIdRegExp.hasMatch(id);
+    return isV12RoomId(id) || _roomIdRegExp.hasMatch(id);
   }
 
   /// 检查是否是有效的Matrix房间别名

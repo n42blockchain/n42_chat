@@ -4,6 +4,7 @@ import 'package:matrix/matrix.dart' as matrix;
 
 import '../../data/datasources/matrix/matrix_client_manager.dart';
 import '../../domain/entities/token_gate_entity.dart';
+import '../utils/string_utils.dart';
 
 /// A rejected local admission check, carrying the result used by the gate UI.
 class RoomAdmissionException implements Exception {
@@ -40,7 +41,8 @@ class RoomJoinService {
 
   Future<String> join(String roomIdOrAlias) async {
     final target = roomIdOrAlias.trim();
-    if (!RegExp(r'^[!#][^\s:]+:[^\s]+$').hasMatch(target)) {
+    if (!StringUtils.isV12RoomId(target) &&
+        !RegExp(r'^[!#][^\s:]+:[^\s]+$').hasMatch(target)) {
       throw const FormatException('Invalid room ID or alias');
     }
     final client = _manager.client;
@@ -57,7 +59,8 @@ class RoomJoinService {
       final resolved = await client.getRoomIdByAlias(target);
       roomId = resolved.roomId ?? '';
       via = resolved.servers;
-      if (!RegExp(r'^![^\s:]+:[^\s]+$').hasMatch(roomId)) {
+      if (!StringUtils.isV12RoomId(roomId) &&
+          !RegExp(r'^![^\s:]+:[^\s]+$').hasMatch(roomId)) {
         throw const FormatException('Invalid resolved room ID');
       }
     }

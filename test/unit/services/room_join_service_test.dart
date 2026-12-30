@@ -66,10 +66,24 @@ void main() {
     );
   });
 
+  const v12 = '!abcdefghijklmnopqrstuvwxyz0123456789ABCDE-_';
+  test('accepts v12 invites directly and via a resolved alias', () async {
+    when(() => client.getRoomById(v12)).thenReturn(room);
+    when(() => client.getRoomIdByAlias(alias)).thenAnswer(
+      (_) async =>
+          matrix.GetRoomIdByAliasResponse(roomId: v12, servers: ['test']),
+    );
+    expect(await service.join(v12), v12);
+    expect(await service.join(alias), v12);
+    verify(() => room.join()).called(2);
+  });
+
   for (final invalid in [
     '',
     'room:test',
     '!room',
+    '${v12}x',
+    v12.replaceFirst('_', '/'),
     '#room',
     '!room:bad host',
     '!room\n:test',
