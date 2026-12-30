@@ -136,6 +136,7 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
           // V3 搜索框：8pt 圆角 + 中性描边，聚焦时品牌色描边
           Expanded(
             child: N42SearchBar(
+              key: const ValueKey<String>('chat_global_search_input'),
               controller: _searchController,
               focusNode: _focusNode,
               hintText:
