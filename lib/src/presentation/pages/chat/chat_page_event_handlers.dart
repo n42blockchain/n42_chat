@@ -162,10 +162,15 @@ extension _ChatPageEventHandlersMethods on _ChatPageState {
             final redPacketService = getIt<IRedPacketService>();
             final currentUserId =
                 await getIt<IMessageRepository>().getCurrentUserId() ?? '';
-            final claim = await redPacketService.claimRedPacket(
-              redPacketId: redPacketId,
-              userId: currentUserId,
-              userName: _getDisplayName(),
+            final claim = await ChatQuality.measure(
+              ChatMetric.redPacket,
+              () => redPacketService.claimRedPacket(
+                redPacketId: redPacketId,
+                userId: currentUserId,
+                userName: _getDisplayName(),
+              ),
+              outcome: (claim) =>
+                  claim == null ? ChatOutcome.unknown : ChatOutcome.success,
             );
             if (claim != null && mounted && ctx.mounted) {
               Navigator.of(ctx).pop();

@@ -1,3 +1,4 @@
+import '../../../core/services/chat_quality.dart';
 import 'dart:async';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -40,8 +41,11 @@ class AiAssistantBloc extends Bloc<AiAssistantEvent, AiAssistantState> {
     on<SummarizeLink>(_onSummarizeLink);
   }
 
+  void Function(ChatOutcome)? _finishGeneration;
+
   @override
   Future<void> close() {
+    _finishGeneration?.call(ChatOutcome.cancelled);
     _streamSubscription?.cancel();
     return super.close();
   }
@@ -124,6 +128,8 @@ class AiAssistantBloc extends Bloc<AiAssistantEvent, AiAssistantState> {
       unawaited(_streamSubscription?.cancel());
       final requestId = ++_nextRequestId;
       _activeRequestId = requestId;
+      _finishGeneration?.call(ChatOutcome.cancelled);
+      _finishGeneration = ChatQuality.start(ChatMetric.ai);
       debugLog('AiAssistantBloc: Starting stream completion with model=${assistant.model}, contextMessages=${contextMessages.length}');
       final stream = _aiRepository.aiService.streamCompletion(
         contextMessages,
@@ -150,6 +156,7 @@ class AiAssistantBloc extends Bloc<AiAssistantEvent, AiAssistantState> {
       );
       debugLog('AiAssistantBloc: Stream subscription started');
     } catch (e) {
+      _finishGeneration?.call(ChatOutcome.failed);
       debugLog('AiAssistantBloc: Stream setup error: $e');
       _activeRequestId = null;
       emit(state.copyWith(
@@ -182,6 +189,9 @@ class AiAssistantBloc extends Bloc<AiAssistantEvent, AiAssistantState> {
     _streamSubscription = null;
     final assistant = state.assistant ?? AiAssistantEntity.defaultAssistant;
     final responseText = state.streamingText;
+    _finishGeneration?.call(
+      responseText.isEmpty ? ChatOutcome.empty : ChatOutcome.success,
+    );
 
     if (responseText.isEmpty) {
       emit(state.copyWith(isGenerating: false, streamingText: ''));
@@ -215,6 +225,7 @@ class AiAssistantBloc extends Bloc<AiAssistantEvent, AiAssistantState> {
     if (event.requestId != null && event.requestId != _activeRequestId) {
       return;
     }
+    _finishGeneration?.call(ChatOutcome.failed);
     _activeRequestId = null;
     unawaited(_streamSubscription?.cancel());
     _streamSubscription = null;
@@ -434,6 +445,7 @@ class AiAssistantBloc extends Bloc<AiAssistantEvent, AiAssistantState> {
   }
 
   Future<void> _cancelActiveStream() async {
+    _finishGeneration?.call(ChatOutcome.cancelled);
     _activeRequestId = null;
     await _streamSubscription?.cancel();
     _streamSubscription = null;

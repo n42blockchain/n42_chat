@@ -1,3 +1,4 @@
+import '../../../core/services/chat_quality.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -81,6 +82,7 @@ class _MiniAppPageState extends State<MiniAppPage> with WidgetsBindingObserver {
   Uri? _authorizedUri;
   bool _initializing = false;
   bool _isLoading = true;
+  void Function(ChatOutcome)? _finishLaunch;
   String? _errorMessage;
   // Only the bar listens: progress must not rebuild the web view.
   final ValueNotifier<int> _loadProgress = ValueNotifier(0);
@@ -110,6 +112,7 @@ class _MiniAppPageState extends State<MiniAppPage> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    _finishLaunch?.call(ChatOutcome.cancelled);
     WidgetsBinding.instance.removeObserver(this);
     _securityTimer?.cancel();
     _loadProgress.dispose();
@@ -163,6 +166,7 @@ class _MiniAppPageState extends State<MiniAppPage> with WidgetsBindingObserver {
     if (reason != null) {
       _bridge?.invalidateDocument();
       setState(() {
+        _finishLaunch?.call(ChatOutcome.failed);
         _errorMessage = reason;
         _isLoading = false;
       });
@@ -170,12 +174,15 @@ class _MiniAppPageState extends State<MiniAppPage> with WidgetsBindingObserver {
   }
 
   Future<void> _initWebView() async {
+    _finishLaunch?.call(ChatOutcome.cancelled);
+    final finish = _finishLaunch = ChatQuality.start(ChatMetric.miniApp);
     if (_initializing) return;
     _initializing = true;
     try {
       if (!widget.app.isAvailable) {
         setState(() {
           _isLoading = false;
+          _finishLaunch?.call(ChatOutcome.failed);
           _errorMessage = 'This Mini App is coming soon.';
         });
         return;
@@ -184,6 +191,7 @@ class _MiniAppPageState extends State<MiniAppPage> with WidgetsBindingObserver {
       if (initialUri == null) {
         setState(() {
           _isLoading = false;
+          _finishLaunch?.call(ChatOutcome.failed);
           _errorMessage = 'Invalid mini app URL';
         });
         return;
@@ -249,12 +257,14 @@ class _MiniAppPageState extends State<MiniAppPage> with WidgetsBindingObserver {
                 if (!mounted) return;
                 setState(() {
                   _isLoading = false;
+                  _finishLaunch?.call(ChatOutcome.failed);
                   _errorMessage = 'Blocked untrusted mini app origin';
                 });
                 return;
               }
 
               await _runJavaScriptSafely(_bridge!.initScript);
+              if (mounted && _errorMessage == null) finish(ChatOutcome.success);
               if (mounted) {
                 setState(() => _isLoading = false);
               }
@@ -269,6 +279,7 @@ class _MiniAppPageState extends State<MiniAppPage> with WidgetsBindingObserver {
               if (mounted) {
                 setState(() {
                   _isLoading = false;
+                  _finishLaunch?.call(ChatOutcome.failed);
                   _errorMessage = error.description;
                 });
               }
@@ -299,6 +310,7 @@ class _MiniAppPageState extends State<MiniAppPage> with WidgetsBindingObserver {
       if (mounted) {
         setState(() {
           _isLoading = false;
+          _finishLaunch?.call(ChatOutcome.failed);
           _errorMessage = error is MiniAppSecurityException
               ? error.message
               : 'Unable to verify Mini App security. Please try again.';
@@ -353,6 +365,7 @@ class _MiniAppPageState extends State<MiniAppPage> with WidgetsBindingObserver {
       if (!mounted) return;
       setState(() {
         _isLoading = false;
+        _finishLaunch?.call(ChatOutcome.failed);
         _errorMessage = 'Failed to load mini app';
       });
     }
