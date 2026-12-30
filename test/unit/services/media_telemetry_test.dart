@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:n42_chat/src/core/services/chat_quality.dart';
 import 'package:n42_chat/src/core/services/media_telemetry.dart';
 
 void main() {
@@ -71,5 +72,41 @@ void main() {
       await MediaTelemetry.trace(MediaStage.upload, () async => 'ok'),
       'ok',
     );
+  });
+
+  test('quality has only bounded buckets and does not replace the host', () {
+    final events = <MediaStageEvent>[];
+    MediaTelemetry.onEvent = events.add;
+    addTearDown(() => ChatQuality.enabled = false);
+    final before = MediaTelemetry.start(MediaStage.send);
+    ChatQuality.enabled = true;
+    before.finish(MediaOutcome.succeeded);
+    final stale = MediaTelemetry.start(MediaStage.upload);
+    ChatQuality.enabled = false;
+    ChatQuality.enabled = true;
+    stale.finish(MediaOutcome.failed);
+    expect(ChatQuality.snapshot, isEmpty);
+    for (final stage in MediaStage.values) {
+      final op = MediaTelemetry.start(stage, operationId: 'private fixture');
+      op.finish(MediaOutcome.cancelled, bytes: 45123);
+      op.finish(MediaOutcome.succeeded);
+    }
+    expect(events, hasLength(7));
+    expect(
+      ChatQuality.snapshot.keys.map((key) => key.$1.name),
+      unorderedEquals([
+        'mediaSend',
+        'mediaUpload',
+        'mediaDownload',
+        'mediaDecrypt',
+        'mediaPreview',
+      ]),
+    );
+    expect(
+      ChatQuality.snapshot.keys.every((key) => key.$2.name == 'cancelled'),
+      isTrue,
+    );
+    expect(ChatQuality.snapshot.values, everyElement(1));
+    expect(ChatQuality.snapshot.toString(), isNot(contains('private fixture')));
   });
 }

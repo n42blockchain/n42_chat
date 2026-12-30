@@ -1,7 +1,19 @@
 /// Local quality counters only. No content, identifiers, storage or transport.
-enum ChatMetric { login, restore, sync, open, send, gap }
+enum ChatMetric {
+  login,
+  restore,
+  sync,
+  open,
+  send,
+  gap,
+  mediaSend,
+  mediaUpload,
+  mediaDownload,
+  mediaDecrypt,
+  mediaPreview,
+}
 
-enum ChatOutcome { success, failed, empty, timeout, unknown }
+enum ChatOutcome { success, failed, empty, timeout, unknown, cancelled }
 
 enum ChatLatency { lt250ms, lt1s, lt3s, lt10s, lt30s, longer }
 

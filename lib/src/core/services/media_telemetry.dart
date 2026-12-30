@@ -1,6 +1,8 @@
 import 'dart:math';
 import 'dart:async';
 
+import 'chat_quality.dart';
+
 /// No URLs, names, room/user IDs, message content, tokens or error text.
 enum MediaStage { send, upload, download, decrypt, preview }
 
@@ -80,11 +82,24 @@ class MediaMeasurement {
   final String operationId;
   final Stopwatch _watch = Stopwatch()..start();
   bool _finished = false;
-  MediaMeasurement._(this.stage, this.operationId);
+  final void Function(ChatOutcome) _finishQuality;
+  MediaMeasurement._(this.stage, this.operationId)
+    : _finishQuality = ChatQuality.start(switch (stage) {
+        MediaStage.send => ChatMetric.mediaSend,
+        MediaStage.upload => ChatMetric.mediaUpload,
+        MediaStage.download => ChatMetric.mediaDownload,
+        MediaStage.decrypt => ChatMetric.mediaDecrypt,
+        MediaStage.preview => ChatMetric.mediaPreview,
+      });
   void finish(MediaOutcome outcome, {int bytes = 0}) {
     if (_finished) return;
     _finished = true;
     _watch.stop();
+    _finishQuality(switch (outcome) {
+      MediaOutcome.succeeded => ChatOutcome.success,
+      MediaOutcome.failed => ChatOutcome.failed,
+      MediaOutcome.cancelled => ChatOutcome.cancelled,
+    });
     try {
       MediaTelemetry.onEvent?.call(
         MediaStageEvent(
