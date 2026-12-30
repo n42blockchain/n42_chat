@@ -9,6 +9,10 @@ import 'debug_log.dart';
 class MatrixUtils {
   MatrixUtils._();
 
+  static bool isNotFound(Object error) =>
+      error is matrix.MatrixException &&
+      error.error == matrix.MatrixError.M_NOT_FOUND;
+
   /// 将 mxc:// URL 转换为 HTTP URL
   ///
   /// 参考 FluffyChat 的实现方式，直接构建 URL

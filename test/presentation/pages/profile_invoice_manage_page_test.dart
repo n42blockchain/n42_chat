@@ -45,6 +45,20 @@ void main() {
     return S.of(tester.element(find.byType(InvoiceManagePage)))!;
   }
 
+  testWidgets('a changed account cannot save the previous invoice draft', (
+    tester,
+  ) async {
+    final l10n = await open(tester);
+    await tester.tap(find.text(l10n.profileAddInvoice));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, 'Alice');
+    when(() => client.userID).thenReturn('@bob:hs.test');
+    await tester.tap(find.text(l10n.commonSave));
+    await tester.pumpAndSettle();
+    verifyNever(() => client.setAccountData(any(), any(), any()));
+    expect(find.text('Alice'), findsNothing);
+  });
+
   testWidgets('validates and saves a company invoice as the default', (
     tester,
   ) async {

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:matrix/matrix.dart' show Client, MatrixError, MatrixException;
+
+import '../../../data/datasources/matrix/profile_account_data.dart';
 
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/di/injection.dart';
@@ -22,6 +23,8 @@ class AddressManagePage extends StatefulWidget {
 
 class AddressManagePageState extends State<AddressManagePage> {
   List<AddressItem> _addresses = [];
+  late ProfileAccountData _account;
+  bool _saving = false;
   bool _isLoading = true;
   bool _loadFailed = false;
 
@@ -39,11 +42,12 @@ class AddressManagePageState extends State<AddressManagePage> {
       });
     }
     try {
-      final client = getIt<MatrixClientManager>().client;
-      if (client == null || !client.isLogged()) {
-        throw StateError('Not logged in');
-      }
-      final loaded = await _fetchAddresses(client);
+      _account = ProfileAccountData(
+        getIt<MatrixClientManager>(),
+        'n42.user.addresses',
+      );
+      final data = await _account.read();
+      final loaded = _parseAddresses(data);
       if (!mounted) return;
       setState(() {
         _addresses = loaded;
@@ -59,16 +63,7 @@ class AddressManagePageState extends State<AddressManagePage> {
     }
   }
 
-  Future<List<AddressItem>> _fetchAddresses(Client client) async {
-    final Map<String, Object?> data;
-    try {
-      data = await client.getAccountData(client.userID!, 'n42.user.addresses');
-    } on MatrixException catch (e) {
-      // Nothing saved yet. Any other failure must stay visible: showing an
-      // empty list would let the next save overwrite the stored entries.
-      if (e.error == MatrixError.M_NOT_FOUND) return [];
-      rethrow;
-    }
+  List<AddressItem> _parseAddresses(Map<String, Object?> data) {
     final saved = data['addresses'] as List?;
     return [
       for (final item in saved ?? const [])
@@ -90,24 +85,27 @@ class AddressManagePageState extends State<AddressManagePage> {
     List<AddressItem> next,
     String savedMessage,
   ) async {
+    if (!mounted || _saving || _loadFailed) return;
+    _saving = true;
     final previous = _addresses;
     setState(() => _addresses = next);
     String message;
     try {
-      final client = getIt<MatrixClientManager>().client;
-      if (client == null || !client.isLogged()) {
-        throw StateError('Not logged in');
-      }
-      await client.setAccountData(client.userID!, 'n42.user.addresses', {
+      await _account.save({
         'addresses': [for (final item in next) item.toJson()],
       });
       message = savedMessage;
     } catch (e) {
       debugLog('Save addresses error: $e');
       if (!mounted) return;
-      setState(() => _addresses = previous);
+      setState(() {
+        _loadFailed = !_account.current;
+        _addresses = _loadFailed ? [] : previous;
+      });
       message =
           S.of(context)?.profileSaveAddressFailed(e) ?? 'Save address failed';
+    } finally {
+      if (mounted) setState(() => _saving = false);
     }
     if (!mounted) return;
     ScaffoldMessenger.of(context)
@@ -120,7 +118,7 @@ class AddressManagePageState extends State<AddressManagePage> {
     return Scaffold(
       backgroundColor: context.pageBackground,
       appBar: N42AppBar(title: l10n?.profileMyAddresses ?? 'My Addresses'),
-      bottomNavigationBar: _isLoading || _loadFailed
+      bottomNavigationBar: _isLoading || _saving || _loadFailed
           ? null
           : SafeArea(
               minimum: const EdgeInsets.all(AppDimensions.spacing),
@@ -130,7 +128,7 @@ class AddressManagePageState extends State<AddressManagePage> {
                 onPressed: _addAddress,
               ),
             ),
-      body: _isLoading
+      body: _isLoading || _saving
           ? const CardListSkeleton()
           : _loadFailed
           ? N42EmptyState(

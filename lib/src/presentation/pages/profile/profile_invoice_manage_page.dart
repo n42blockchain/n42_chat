@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:matrix/matrix.dart' show Client, MatrixError, MatrixException;
+
+import '../../../data/datasources/matrix/profile_account_data.dart';
 
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/di/injection.dart';
@@ -22,6 +23,8 @@ class InvoiceManagePage extends StatefulWidget {
 
 class InvoiceManagePageState extends State<InvoiceManagePage> {
   List<InvoiceItem> _invoices = [];
+  late ProfileAccountData _account;
+  bool _saving = false;
   bool _isLoading = true;
   bool _loadFailed = false;
 
@@ -39,11 +42,12 @@ class InvoiceManagePageState extends State<InvoiceManagePage> {
       });
     }
     try {
-      final client = getIt<MatrixClientManager>().client;
-      if (client == null || !client.isLogged()) {
-        throw StateError('Not logged in');
-      }
-      final loaded = await _fetchInvoices(client);
+      _account = ProfileAccountData(
+        getIt<MatrixClientManager>(),
+        'n42.user.invoices',
+      );
+      final data = await _account.read();
+      final loaded = _parseInvoices(data);
       if (!mounted) return;
       setState(() {
         _invoices = loaded;
@@ -59,16 +63,7 @@ class InvoiceManagePageState extends State<InvoiceManagePage> {
     }
   }
 
-  Future<List<InvoiceItem>> _fetchInvoices(Client client) async {
-    final Map<String, Object?> data;
-    try {
-      data = await client.getAccountData(client.userID!, 'n42.user.invoices');
-    } on MatrixException catch (e) {
-      // Nothing saved yet. Any other failure must stay visible: showing an
-      // empty list would let the next save overwrite the stored entries.
-      if (e.error == MatrixError.M_NOT_FOUND) return [];
-      rethrow;
-    }
+  List<InvoiceItem> _parseInvoices(Map<String, Object?> data) {
     final saved = data['invoices'] as List?;
     return [
       for (final item in saved ?? const [])
@@ -93,24 +88,27 @@ class InvoiceManagePageState extends State<InvoiceManagePage> {
     List<InvoiceItem> next,
     String savedMessage,
   ) async {
+    if (!mounted || _saving || _loadFailed) return;
+    _saving = true;
     final previous = _invoices;
     setState(() => _invoices = next);
     String message;
     try {
-      final client = getIt<MatrixClientManager>().client;
-      if (client == null || !client.isLogged()) {
-        throw StateError('Not logged in');
-      }
-      await client.setAccountData(client.userID!, 'n42.user.invoices', {
+      await _account.save({
         'invoices': [for (final item in next) item.toJson()],
       });
       message = savedMessage;
     } catch (e) {
       debugLog('Save invoices error: $e');
       if (!mounted) return;
-      setState(() => _invoices = previous);
+      setState(() {
+        _loadFailed = !_account.current;
+        _invoices = _loadFailed ? [] : previous;
+      });
       message =
           S.of(context)?.profileSaveInvoiceFailed(e) ?? 'Save invoice failed';
+    } finally {
+      if (mounted) setState(() => _saving = false);
     }
     if (!mounted) return;
     ScaffoldMessenger.of(context)
@@ -123,7 +121,7 @@ class InvoiceManagePageState extends State<InvoiceManagePage> {
     return Scaffold(
       backgroundColor: context.pageBackground,
       appBar: N42AppBar(title: l10n?.profileMyInvoices ?? 'My Invoices'),
-      bottomNavigationBar: _isLoading || _loadFailed
+      bottomNavigationBar: _isLoading || _saving || _loadFailed
           ? null
           : SafeArea(
               minimum: const EdgeInsets.all(AppDimensions.spacing),
@@ -133,7 +131,7 @@ class InvoiceManagePageState extends State<InvoiceManagePage> {
                 onPressed: _addInvoice,
               ),
             ),
-      body: _isLoading
+      body: _isLoading || _saving
           ? const CardListSkeleton()
           : _loadFailed
           ? N42EmptyState(

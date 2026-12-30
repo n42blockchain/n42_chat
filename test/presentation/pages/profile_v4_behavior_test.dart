@@ -62,6 +62,18 @@ void main() {
     (const AddressManagePage() as Widget, 'Address'),
     (const InvoiceManagePage() as Widget, 'Invoice'),
   ]) {
+    testWidgets('a late $noun response cannot populate a different session', (
+      tester,
+    ) async {
+      when(() => client.getAccountData(any(), any())).thenAnswer((_) async {
+        when(() => getIt<MatrixClientManager>().client).thenReturn(_Client());
+        return {};
+      });
+      await open(tester, page);
+      expect(find.text('Add $noun'), findsNothing);
+      expect(find.text('Retry'), findsOneWidget);
+    });
+
     testWidgets('a failed $noun load blocks adding and offers a retry', (
       tester,
     ) async {
