@@ -1,6 +1,7 @@
 import 'direct_chat_send_guard.dart';
 import 'package:matrix/matrix.dart' as matrix;
 
+import '../../../../core/utils/ephemeral_message.dart';
 import '../matrix_client_manager.dart';
 import 'matrix_text_message_content.dart';
 import '../../../../core/utils/debug_log.dart';
@@ -153,7 +154,7 @@ class MatrixMessageOperations {
 
     // An edit replaces the whole content, so without the marker the new text
     // would never expire and would show up in previews and notifications.
-    final selfDestruct = originalEvent.content['n42.self_destruct'];
+    final selfDestruct = ephemeralMarker(originalEvent);
     if (selfDestruct != null) {
       return await room.sendEvent({
         ...buildTextMessageContent(newText),

@@ -5,6 +5,7 @@ import 'package:drift/drift.dart';
 import 'package:matrix/matrix.dart' as matrix;
 import 'package:path_provider/path_provider.dart';
 
+import '../utils/ephemeral_message.dart';
 import '../../data/datasources/local/archive_database.dart';
 import '../../data/datasources/matrix/matrix_client_manager.dart';
 import '../utils/debug_log.dart';
@@ -373,7 +374,7 @@ class MessageArchiveService {
 
     // Never archive self-destruct or view-once messages. Both use the same
     // metadata field, and persisting either would defeat their lifetime.
-    if (event.content['n42.self_destruct'] != null) {
+    if (ephemeralMarker(event) != null) {
       return false;
     }
 

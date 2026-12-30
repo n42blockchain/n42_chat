@@ -12,6 +12,7 @@ import 'package:matrix/matrix.dart' as matrix;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 
+import '../utils/ephemeral_message.dart';
 import '../../domain/entities/user_profile_entity.dart'
     show NotificationPrivacyMode;
 import '../../services/voip/call_manager.dart';
@@ -1249,7 +1250,7 @@ class FirebasePushService implements IPushNotificationService {
     // a notification: the shade and lock screen keep that copy after the
     // message has already burned in-app, outliving the content it protects.
     // Covers both {seconds} self-destruct and {after:1} view-once.
-    if (content['n42.self_destruct'] != null) {
+    if (ephemeralMarker(event) != null) {
       return '[Message]';
     }
 

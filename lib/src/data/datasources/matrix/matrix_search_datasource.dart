@@ -4,6 +4,7 @@ import 'package:matrix/matrix.dart' as matrix;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'matrix_client_manager.dart';
+import '../../../core/utils/ephemeral_message.dart';
 import '../../../core/utils/debug_log.dart';
 import '../../../domain/entities/message_entity.dart';
 import '../../../domain/entities/search_result_entity.dart';
@@ -267,7 +268,7 @@ class MatrixSearchDataSource {
 
   /// Self-destructing text must not show up in search results or previews.
   static bool isSelfDestructing(matrix.Event event) =>
-      event.content.containsKey('n42.self_destruct');
+      ephemeralMarker(event) != null;
 
   /// 检查是否是消息事件
   bool _isMessageEvent(matrix.Event event) {

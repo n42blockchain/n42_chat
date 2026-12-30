@@ -4,12 +4,14 @@ import 'dart:math';
 
 import 'package:drift/drift.dart';
 import 'package:crypto/crypto.dart';
+import 'package:matrix/matrix.dart' show Event;
 import 'package:meta/meta.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:pointycastle/export.dart' as pc;
 import 'package:uuid/uuid.dart';
 
+import '../utils/ephemeral_message.dart';
 import '../../data/datasources/local/archive_database.dart';
 import '../../data/datasources/local/preferences_datasource.dart';
 import '../../data/datasources/local/secure_storage_datasource.dart';
@@ -1247,9 +1249,9 @@ class ChatBackupService {
   /// preserve it long after the message burned in-app, so they are excluded at
   /// export time — the archive already excludes them, this closes the timeline
   /// path that feeds backups directly.
-  static bool _isUnexportableEvent(dynamic event) =>
+  static bool _isUnexportableEvent(Event event) =>
       event.redacted == true ||
-      (event.content as Map?)?['n42.self_destruct'] != null;
+      ephemeralMarker(event) != null;
 
   /// Whether a message entry from a backup file must not be restored.
   ///
@@ -1257,7 +1259,7 @@ class ChatBackupService {
   /// could, and the archive schema has no self-destruct column to catch them
   /// later — so they are rejected on the way in.
   static bool _isEphemeralBackupEntry(Map<String, dynamic> msgMap) =>
-      msgMap['n42.self_destruct'] != null ||
+      contentMarker(msgMap) != null ||
       msgMap['selfDestruct'] != null ||
       msgMap['isSelfDestructing'] == true ||
       msgMap['isViewOnce'] == true;

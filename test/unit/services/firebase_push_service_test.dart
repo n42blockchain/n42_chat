@@ -525,6 +525,19 @@ void main() {
         'hello',
       );
 
+      expect(
+        FirebasePushService.notificationBodyForTest(
+          event({
+            'msgtype': 'm.text',
+            'body': 'secret edit',
+            'm.new_content': {
+              'n42.self_destruct': {'after': 1},
+            },
+          }),
+        ),
+        '[Message]',
+      );
+
       // Self-destruct ({seconds}) and view-once ({after:1}) must not leak the
       // plaintext into the shade / lock screen, where it would outlive the
       // message itself.

@@ -81,6 +81,13 @@ void main() {
     final timeline = _MockTimeline();
     final normal = _event('normal');
     final last = _event('secret', selfDestruct: true);
+    final edit = _event('edited');
+    when(() => edit.content).thenReturn({
+      'body': 'the secret plan',
+      'm.new_content': {
+        'n42.self_destruct': {'seconds': 10},
+      },
+    });
     when(() => mockClient.rooms).thenReturn([room]);
     when(() => mockClient.getRoomById('!r:hs')).thenReturn(room);
     when(() => room.membership).thenReturn(matrix.Membership.join);
@@ -89,7 +96,7 @@ void main() {
     when(() => room.topic).thenReturn('');
     when(() => room.lastEvent).thenReturn(last);
     when(() => room.getTimeline()).thenAnswer((_) async => timeline);
-    when(() => timeline.events).thenReturn([last, normal]);
+    when(() => timeline.events).thenReturn([last, edit, normal]);
     when(
       () => timeline.requestHistory(historyCount: any(named: 'historyCount')),
     ).thenAnswer((_) async {});

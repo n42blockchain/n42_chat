@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:crypto/crypto.dart';
 import 'package:matrix/matrix.dart' as matrix;
 
+import '../../core/utils/ephemeral_message.dart';
 import '../../domain/entities/message_entity.dart';
 import '../../domain/repositories/auth_repository.dart';
 import '../../domain/repositories/chat_catch_up_repository.dart';
@@ -244,7 +245,7 @@ class MatrixHistorySharing implements IChatCatchUpRepository {
           content['msgtype'] != 'm.text' ||
           content['body'] is! String ||
           (content['body'] as String).length > 8000 ||
-          content.containsKey('n42.self_destruct') ||
+          ephemeralMarker(event) != null ||
           content.containsKey('m.relates_to') ||
           DateTime.now().difference(event.originServerTs) >
               Duration(hours: hours) ||

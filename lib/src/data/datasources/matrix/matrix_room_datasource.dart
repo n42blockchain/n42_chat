@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:matrix/matrix.dart' as matrix;
 
+import '../../../core/utils/ephemeral_message.dart';
 import '../../../core/services/room_join_service.dart';
 import '../../../core/utils/conversation_notification_utils.dart';
 import '../../../core/utils/matrix_utils.dart';
@@ -402,7 +403,7 @@ class MatrixRoomDataSource {
     // Same rule as push notifications: the conversation list must not show
     // text that is meant to disappear. [event] is already decrypted here; the
     // marker is not visible on the encrypted event.
-    if (event.content['n42.self_destruct'] != null) return '[Message]';
+    if (ephemeralMarker(event) != null) return '[Message]';
 
     switch (event.type) {
       case matrix.EventTypes.Message:

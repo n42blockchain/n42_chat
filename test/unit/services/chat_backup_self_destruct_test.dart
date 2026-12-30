@@ -29,6 +29,17 @@ void main() {
       );
     });
 
+    test('a view-once edit is rejected', () {
+      expect(
+        ChatBackupService.isEphemeralBackupEntryForTest({
+          'm.new_content': {
+            'n42.self_destruct': {'after': 1},
+          },
+        }),
+        isTrue,
+      );
+    });
+
     test('view-once marker is rejected', () {
       expect(
         ChatBackupService.isEphemeralBackupEntryForTest({

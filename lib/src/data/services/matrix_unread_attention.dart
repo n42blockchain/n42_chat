@@ -1,5 +1,6 @@
 import 'package:matrix/matrix.dart' as matrix;
 
+import '../../core/utils/ephemeral_message.dart';
 import '../../domain/entities/message_entity.dart';
 import '../../domain/repositories/chat_catch_up_repository.dart';
 
@@ -54,7 +55,7 @@ class MatrixUnreadAttention {
         if (event.senderId == user ||
             event.redacted ||
             event.type != matrix.EventTypes.Message ||
-            event.content.containsKey('n42.self_destruct')) {
+            ephemeralMarker(event) != null) {
           continue;
         }
         final relation = event.content['m.relates_to'];

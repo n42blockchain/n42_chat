@@ -1,5 +1,6 @@
 import 'package:matrix/matrix.dart' as matrix;
 
+import '../../../../core/utils/ephemeral_message.dart';
 import '../../../../core/utils/friendly_display_name.dart';
 import '../../../../core/utils/matrix_utils.dart';
 import '../../../../domain/entities/message_entity.dart';
@@ -83,10 +84,9 @@ class MatrixEventMapper {
     // matrix_media_sender 发的是 {'seconds': n}。只读 after 会让语音/文件的
     // 自毁消息 isSelfDestructing 恒为 false，于是复制/转发/保存门禁、媒体字节
     // 解析与自毁倒计时全部失效——即整条自毁语义对这两类消息形同虚设。
-    final selfDestructData =
-        event.content['n42.self_destruct'] as Map<String, dynamic>?;
-    final selfDestructAfter =
-        (selfDestructData?['after'] ?? selfDestructData?['seconds']) as int?;
+    final selfDestructData = ephemeralMarker(event);
+    final duration = selfDestructData?['after'] ?? selfDestructData?['seconds'];
+    final selfDestructAfter = duration is int ? duration : null;
 
     // 解析 m.mentions 字段
     final mentionsData = event.content['m.mentions'] as Map<String, dynamic>?;
