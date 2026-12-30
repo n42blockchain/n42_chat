@@ -1167,4 +1167,5 @@ Host master commit `aecb6f77` was published to n42appv2. It pins `cbc7bd1a128d84
 
 - 2026-12-30 · P2. Opt-in session counters cover password login, restore, first sync response, timeline creation, gap reload and text submission. A sync response does not confirm list rendering. A Matrix event ID does not confirm recipient delivery.
 - The gap measurement now binds to consent at timeline opening. The P1 media pilot counts send, upload, download, decrypt and preview stages independently of the host callback. Only the stage, outcome and duration bucket enter local counts. Tests cover late completion after revocation and cancellation.
+- P1 counts recovery-key creation and room-key restoration, SAS, admission, search, unread decryption, translation, notification route first frame, one-to-one call connection and visible payment status changes. A change in card state is not evidence of settlement.
 - Verify additional auth methods, media and account transitions on devices before extending coverage. No export or persistent store is provided.

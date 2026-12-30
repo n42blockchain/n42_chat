@@ -431,7 +431,22 @@ extension ChatBlocMessageHandlers on ChatBloc {
     final typingUsers = _resolveCurrentTypingUsers();
 
     if (!isClosed) {
-      emit(state.copyWith(messages: _visibleHistory(_withLocalScheduledPreviews(mergedMessages)), typingUsers: typingUsers));
+      final visible = _visibleHistory(_withLocalScheduledPreviews(mergedMessages));
+      final notice = ChatQuality.enabled && visible.any((message) {
+        if (message.type != MessageType.transfer &&
+            message.type != MessageType.paymentRequest) return false;
+        final previous = currentMessagesMap[message.id];
+        final status = message.metadata?.transferStatus;
+        return previous != null && status != null &&
+            status != previous.metadata?.transferStatus;
+      }) ? ChatQuality.start(ChatMetric.paymentNotice) : null;
+      try {
+        emit(state.copyWith(messages: visible, typingUsers: typingUsers));
+        notice?.call(ChatOutcome.success);
+      } catch (_) {
+        notice?.call(ChatOutcome.failed);
+        rethrow;
+      }
       _scheduleTypingUsersRefresh(typingUsers);
 
       // 扫描失败消息加入自动重试队列

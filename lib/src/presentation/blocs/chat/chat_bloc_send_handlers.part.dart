@@ -184,9 +184,16 @@ extension ChatBlocSendHandlers on ChatBloc {
       if (translationLanguageBaseCode(recipientLang) !=
           translationLanguageBaseCode(userLang)) {
         try {
-          final result = await _translationService.translate(
-            text: event.text,
-            targetLanguage: recipientLang,
+          final result = await ChatQuality.measure(
+            ChatMetric.translate,
+            () => _translationService.translate(
+              text: event.text,
+              targetLanguage: recipientLang,
+            ),
+            outcome: (result) =>
+                result.success && result.translatedText.isNotEmpty
+                ? ChatOutcome.success
+                : ChatOutcome.failed,
           );
           if (result.success && result.translatedText.isNotEmpty) {
             textToSend = result.translatedText;

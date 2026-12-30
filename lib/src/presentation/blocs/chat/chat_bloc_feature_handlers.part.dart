@@ -1059,9 +1059,15 @@ extension ChatBlocFeatureHandlers on ChatBloc {
         'ChatBloc: Translating message ${event.messageId} to ${event.targetLanguage}',
       );
 
-      final result = await _translationService.translate(
-        text: message.content,
-        targetLanguage: event.targetLanguage,
+      final result = await ChatQuality.measure(
+        ChatMetric.translate,
+        () => _translationService.translate(
+          text: message.content,
+          targetLanguage: event.targetLanguage,
+        ),
+        outcome: (result) => result.success && result.translatedText.isNotEmpty
+            ? ChatOutcome.success
+            : ChatOutcome.failed,
       );
 
       if (!current()) return;

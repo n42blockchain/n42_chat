@@ -8,6 +8,7 @@ import 'package:n42_chat/src/domain/repositories/group_repository.dart';
 import 'package:n42_chat/src/domain/entities/group_entity.dart';
 import 'package:n42_chat/src/domain/entities/content_filter_entity.dart';
 import 'package:n42_chat/src/core/services/translation_service.dart';
+import 'package:n42_chat/src/core/services/chat_quality.dart';
 
 import 'package:n42_chat/src/data/datasources/matrix/message/encrypted_send_guard.dart';
 
@@ -1943,6 +1944,31 @@ void main() {
   // =========================================================================
 
   group('MessagesUpdated', () {
+    test('one local notice per changed payment status, none for replay', () async {
+      ChatQuality.enabled = true;
+      addTearDown(() => ChatQuality.enabled = false);
+      final bloc = buildBloc();
+      addTearDown(bloc.close);
+      final card = _testMessages.first.copyWith(
+        type: MessageType.paymentRequest,
+        metadata: const MessageMetadata(transferStatus: 'pending'),
+      );
+      final paid = card.copyWith(
+        metadata: const MessageMetadata(transferStatus: 'paid'),
+      );
+      final ready = bloc.stream.firstWhere((s) => s.messages.contains(card));
+      bloc.add(MessagesUpdated([card]));
+      await ready;
+      expect(ChatQuality.snapshot, isEmpty);
+      final changed = bloc.stream.firstWhere((s) => s.messages.contains(paid));
+      bloc.add(MessagesUpdated([paid]));
+      await changed;
+      bloc.add(MessagesUpdated([paid]));
+      await Future<void>.delayed(Duration.zero);
+      expect(ChatQuality.snapshot.keys.single.$1, ChatMetric.paymentNotice);
+      expect(ChatQuality.snapshot.values.single, 1);
+    });
+
     blocTest<ChatBloc, ChatState>(
       'updates message list',
       build: () => buildBloc(),

@@ -1,3 +1,5 @@
+import '../../../core/services/chat_quality.dart';
+
 import 'package:flutter/material.dart';
 import 'package:matrix/encryption/utils/key_verification.dart' as kv;
 
@@ -67,6 +69,7 @@ class SasVerificationPage extends StatefulWidget {
 
 class _SasVerificationPageState extends State<SasVerificationPage> {
   SasVerificationStep _step = SasVerificationStep.waitingForAccept;
+  late void Function(ChatOutcome) _finishVerification;
   kv.KeyVerification? _verification;
 
   List<kv.KeyVerificationEmoji>? _emojis;
@@ -80,6 +83,7 @@ class _SasVerificationPageState extends State<SasVerificationPage> {
   void initState() {
     super.initState();
     if (widget.incomingVerification != null) {
+      _finishVerification = ChatQuality.start(ChatMetric.deviceVerify);
       _verification = widget.incomingVerification;
       _acceptIncomingVerification();
     } else {
@@ -89,16 +93,19 @@ class _SasVerificationPageState extends State<SasVerificationPage> {
 
   @override
   void dispose() {
+    _finishVerification(ChatOutcome.cancelled);
     _verification?.onUpdate = null;
     super.dispose();
   }
 
   /// 发起验证请求
   Future<void> _startVerification() async {
+    _finishVerification = ChatQuality.start(ChatMetric.deviceVerify);
     try {
       final deviceId = widget.deviceId;
       if (deviceId == null) {
         setState(() {
+          _finishVerification(ChatOutcome.failed);
           _step = SasVerificationStep.failed;
           _errorMessage =
               S.of(context)?.securityDeviceIdRequired ??
@@ -115,6 +122,7 @@ class _SasVerificationPageState extends State<SasVerificationPage> {
 
       if (_verification == null) {
         setState(() {
+          _finishVerification(ChatOutcome.failed);
           _step = SasVerificationStep.failed;
           _errorMessage =
               S.of(context)?.securityVerificationFailed ??
@@ -127,6 +135,7 @@ class _SasVerificationPageState extends State<SasVerificationPage> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
+        _finishVerification(ChatOutcome.failed);
         _step = SasVerificationStep.failed;
         _errorMessage = e.toString();
       });
@@ -142,6 +151,7 @@ class _SasVerificationPageState extends State<SasVerificationPage> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
+        _finishVerification(ChatOutcome.failed);
         _step = SasVerificationStep.failed;
         _errorMessage = e.toString();
       });
@@ -187,11 +197,13 @@ class _SasVerificationPageState extends State<SasVerificationPage> {
         break;
 
       case kv.KeyVerificationState.done:
+        _finishVerification(ChatOutcome.success);
         setState(() => _step = SasVerificationStep.verified);
         break;
 
       case kv.KeyVerificationState.error:
         setState(() {
+          _finishVerification(ChatOutcome.failed);
           _step = SasVerificationStep.failed;
           _errorMessage =
               _verification!.canceledCode ??
@@ -216,6 +228,7 @@ class _SasVerificationPageState extends State<SasVerificationPage> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
+        _finishVerification(ChatOutcome.failed);
         _step = SasVerificationStep.failed;
         _errorMessage = e.toString();
       });
@@ -239,6 +252,7 @@ class _SasVerificationPageState extends State<SasVerificationPage> {
 
     setState(() {
       _responding = false;
+      _finishVerification(ChatOutcome.failed);
       _step = SasVerificationStep.failed;
       _errorMessage =
           S.of(context)?.securityEmojiMismatchRejected ??
@@ -248,6 +262,7 @@ class _SasVerificationPageState extends State<SasVerificationPage> {
 
   /// 取消验证
   Future<void> _onCancel() async {
+    _finishVerification(ChatOutcome.cancelled);
     if (_verification != null) {
       try {
         await widget.e2eeManager.cancelVerification(_verification!);

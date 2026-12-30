@@ -86,6 +86,7 @@ class N42Chat {
   static bool _initialized = false;
   static N42ChatConfig? _config;
   static Completer<void>? _initCompleter;
+  static void Function(ChatOutcome)? _pendingPushMetric;
   static String? _pendingNotificationRoomId;
   static String? _pendingNotificationEventId;
   static String? _lastHandledNotificationKey;
@@ -433,15 +434,22 @@ class N42Chat {
   /// 当 Chat 尚未完成初始化或 navigator 尚不可用时，先缓存此次点击，
   /// 待初始化完成后再自动打开对应会话。
   static void handleNotificationTap({String? roomId, String? eventId}) {
+    final finish = ChatQuality.start(ChatMetric.pushOpen);
     _onNotificationTap?.call(roomId, eventId);
-    _routeNotificationTap(roomId: roomId, eventId: eventId);
+    _routeNotificationTap(roomId: roomId, eventId: eventId, finish: finish);
   }
 
-  static void _routeNotificationTap({String? roomId, String? eventId}) {
+  static void _routeNotificationTap({
+    String? roomId,
+    String? eventId,
+    required void Function(ChatOutcome)? finish,
+  }) {
     if (roomId == null) return;
 
     final ctx = _navigatorKey?.currentContext;
     if (!_initialized || ctx == null) {
+      _pendingPushMetric?.call(ChatOutcome.cancelled);
+      _pendingPushMetric = finish;
       _pendingNotificationRoomId = roomId;
       _pendingNotificationEventId = eventId;
       debugLog(
@@ -464,7 +472,12 @@ class N42Chat {
     _lastHandledNotificationAt = now;
 
     unawaited(
-      openConversation(roomId, targetMessageId: eventId).catchError((Object e) {
+      _openConversation(
+        roomId,
+        targetMessageId: eventId,
+        finish: finish,
+      ).catchError((Object e) {
+        finish?.call(ChatOutcome.failed);
         debugLog('N42Chat: Failed to open notification room $roomId: $e');
       }),
     );
@@ -479,7 +492,9 @@ class N42Chat {
     final eventId = _pendingNotificationEventId;
     _pendingNotificationRoomId = null;
     _pendingNotificationEventId = null;
-    _routeNotificationTap(roomId: roomId, eventId: eventId);
+    final finish = _pendingPushMetric;
+    _pendingPushMetric = null;
+    _routeNotificationTap(roomId: roomId, eventId: eventId, finish: finish);
   }
 
   // ---------------------------------------------------------------------------
@@ -1106,6 +1121,17 @@ class N42Chat {
     String roomId, {
     BuildContext? context,
     String? targetMessageId,
+  }) => _openConversation(
+    roomId,
+    context: context,
+    targetMessageId: targetMessageId,
+  );
+
+  static Future<void> _openConversation(
+    String roomId, {
+    BuildContext? context,
+    String? targetMessageId,
+    void Function(ChatOutcome)? finish,
   }) async {
     _ensureInitialized();
     debugLog(
@@ -1153,7 +1179,10 @@ class N42Chat {
             ),
           ),
         );
-        if (verified != true) return;
+        if (verified != true) {
+          finish?.call(ChatOutcome.cancelled);
+          return;
+        }
       }
 
       if (!ctx.mounted) return;
@@ -1162,24 +1191,36 @@ class N42Chat {
       // 已经用 unawaited 包装本调用，因此不会阻塞触发链。
       await Navigator.of(ctx).push<void>(
         MaterialPageRoute<void>(
-          builder: (routeContext) => _safeRootRoute(
-            routeContext,
-            MultiBlocProvider(
-              providers: [
-                BlocProvider(create: (_) => getIt<ChatBloc>()),
-                BlocProvider(create: (_) => getIt<ContactBloc>()),
-              ],
-              child: ChatPage(
-                conversation: conversation!,
-                initialTargetMessageId: targetMessageId,
-                onBack: () => Navigator.of(routeContext).pop(),
+          builder: (routeContext) {
+            if (finish != null) {
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (routeContext.mounted &&
+                    ModalRoute.of(routeContext)?.isCurrent == true) {
+                  finish(ChatOutcome.success);
+                }
+              });
+            }
+            return _safeRootRoute(
+              routeContext,
+              MultiBlocProvider(
+                providers: [
+                  BlocProvider(create: (_) => getIt<ChatBloc>()),
+                  BlocProvider(create: (_) => getIt<ContactBloc>()),
+                ],
+                child: ChatPage(
+                  conversation: conversation!,
+                  initialTargetMessageId: targetMessageId,
+                  onBack: () => Navigator.of(routeContext).pop(),
+                ),
               ),
-            ),
-          ),
+            );
+          },
         ),
       );
     } catch (e) {
       debugLog('N42Chat: Failed to open conversation $roomId: $e');
+    } finally {
+      finish?.call(ChatOutcome.failed);
     }
   }
 
@@ -1293,6 +1334,7 @@ class N42Chat {
     await _cleanupRuntimeResources();
 
     // 通知缓存只在 dispose 时彻底清——init 失败重试路径需要保留 pending key。
+    _pendingPushMetric = null;
     _pendingNotificationRoomId = null;
     _pendingNotificationEventId = null;
     _lastHandledNotificationKey = null;

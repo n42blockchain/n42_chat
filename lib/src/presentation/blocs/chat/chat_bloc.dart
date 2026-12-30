@@ -1,3 +1,4 @@
+import '../../../core/services/chat_quality.dart';
 import 'dart:async';
 
 import '../../../data/datasources/matrix/message/encrypted_send_guard.dart';

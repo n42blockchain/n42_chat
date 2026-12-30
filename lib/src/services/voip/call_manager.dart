@@ -3,6 +3,8 @@
 /// 统一管理 1对1 通话和多人会议，提供简化的 API
 library;
 
+import '../../core/services/chat_quality.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -60,6 +62,7 @@ class CallManager {
   // 是否已显示通话界面
   bool _isCallScreenShowing = false;
   OverlayEntry? _returnToCallEntry;
+  void Function(ChatOutcome)? _finishCall;
   bool _startingOutgoing = false;
   int _outgoingGeneration = 0;
 
@@ -299,6 +302,7 @@ class CallManager {
       return false;
     }
 
+    final finish = _finishCall = ChatQuality.start(ChatMetric.call);
     _startingOutgoing = true;
     final generation = ++_outgoingGeneration;
     try {
@@ -316,7 +320,10 @@ class CallManager {
         roomId: roomId,
       );
 
-      if (generation != _outgoingGeneration) return false;
+      if (generation != _outgoingGeneration) {
+        finish(ChatOutcome.cancelled);
+        return false;
+      }
       // 发起通话
       final success = await _webRTCService!.startCall(
         roomId: roomId,
@@ -330,6 +337,7 @@ class CallManager {
         // 导航到通话页面
         _navigateToCallScreen();
       } else {
+        finish(ChatOutcome.failed);
         await _notificationService.endAllCalls();
         // 通话失败，恢复推送通知状态
         N42Chat.pushService?.setActiveRoom(null);
@@ -338,6 +346,7 @@ class CallManager {
 
       return success;
     } catch (_) {
+      finish(ChatOutcome.failed);
       await _webRTCService?.hangup();
       await _notificationService.endAllCalls();
       N42Chat.pushService?.setActiveRoom(null);
@@ -382,7 +391,15 @@ class CallManager {
     final nativeId = _notificationService.currentCallId;
     if (nativeId != null) await _notificationService.setCallConnected(nativeId);
 
-    final success = await _webRTCService!.answerCall();
+    final finish = _finishCall = ChatQuality.start(ChatMetric.call);
+    late final bool success;
+    try {
+      success = await _webRTCService!.answerCall();
+      if (!success) finish(ChatOutcome.failed);
+    } catch (_) {
+      finish(ChatOutcome.failed);
+      rethrow;
+    }
     debugLog('CallManager: answerCall result=$success');
     if (success) {
       _navigateToCallScreen(isIncoming: true, session: session);
@@ -698,6 +715,8 @@ class CallManager {
     debugLog('CallManager: Call state changed to $state');
 
     if (state == CallState.connected) {
+      _finishCall?.call(ChatOutcome.success);
+      _finishCall = null;
       final callKitId = _notificationService.currentCallId;
       if (callKitId != null) {
         _notificationService.setCallConnected(callKitId);
@@ -716,6 +735,10 @@ class CallManager {
         _navigateToCallScreen();
       }
     } else if (state == CallState.ended || state == CallState.failed) {
+      _finishCall?.call(
+        state == CallState.failed ? ChatOutcome.failed : ChatOutcome.cancelled,
+      );
+      _finishCall = null;
       _removeReturnToCall();
       _notificationService.endAllCalls();
       _systemIntegration.endLiveActivity('call');
@@ -875,6 +898,8 @@ class CallManager {
 
   /// 释放资源
   Future<void> dispose() async {
+    _finishCall?.call(ChatOutcome.cancelled);
+    _finishCall = null;
     _removeReturnToCall();
     await _callActionSubscription?.cancel();
     _callActionSubscription = null;
