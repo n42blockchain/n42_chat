@@ -111,15 +111,11 @@ Future<void> runLiveMediaSmoke({Map<String, String>? environment}) async {
       _expect(roomId != null && roomId!.isNotEmpty, 'room creation returned null');
     });
 
-    final room = (() {
-      final existingRoom = client.getRoomById(roomId!);
-      if (existingRoom != null) {
-        return existingRoom;
-      }
-      final createdRoom = matrix.Room(id: roomId!, client: client);
-      client.rooms = [...client.rooms, createdRoom];
-      return createdRoom;
-    })();
+    await _waitFor(() async {
+      await client.oneShotSync(timeout: Duration.zero);
+      return client.getRoomById(roomId!) != null;
+    }, description: 'created room to appear in sync');
+    final room = client.getRoomById(roomId!)!;
 
     final imageBytes = _tinyPngBytes();
     String? imageEventId;
@@ -228,31 +224,11 @@ Future<void> runLiveMediaSmoke({Map<String, String>? environment}) async {
       final currentUserId = client.userID;
       _expect(currentUserId != null && currentUserId.isNotEmpty, 'current user missing');
 
-      room.setState(
-        await _waitForRoomStateEvent(
-          client,
-          room,
-          'n42.live_location',
-          currentUserId!,
-        ),
-      );
-      room.setState(
-        await _waitForRoomStateEvent(
-          client,
-          room,
-          'n42.live_location.update',
-          currentUserId,
-        ),
-      );
-      final memberEvent = await _fetchRoomStateEvent(
-        client,
-        room,
-        matrix.EventTypes.RoomMember,
-        currentUserId,
-      );
-      if (memberEvent != null) {
-        room.setState(memberEvent);
-      }
+      await _waitFor(() async {
+        await client.oneShotSync(timeout: Duration.zero);
+        return room.getState('n42.live_location', currentUserId!) != null &&
+            room.getState('n42.live_location.update', currentUserId) != null;
+      }, description: 'live location and coordinates to appear in sync');
 
       final locations = messageDataSource.getActiveLiveLocations(room.id);
       final mine = locations.where((location) => location.userId == client.userID).toList();
@@ -367,20 +343,6 @@ Future<matrix.Event> _waitForServerEvent(
   return event!;
 }
 
-Future<matrix.Event> _waitForRoomStateEvent(
-  matrix.Client client,
-  matrix.Room room,
-  String eventType,
-  String stateKey,
-) async {
-  matrix.Event? event;
-  await _waitFor(() async {
-    event = await _fetchRoomStateEvent(client, room, eventType, stateKey);
-    return event != null;
-  }, description: 'room state $eventType/$stateKey to be fetchable from server');
-  return event!;
-}
-
 Future<matrix.Event?> _fetchServerEvent(
   matrix.Client client,
   matrix.Room room,
@@ -394,45 +356,6 @@ Future<matrix.Event?> _fetchServerEvent(
     return matrix.Event.fromJson(Map<String, dynamic>.from(json), room);
   } catch (_) {
     return await room.getEventById(eventId);
-  }
-}
-
-Future<matrix.Event?> _fetchRoomStateEvent(
-  matrix.Client client,
-  matrix.Room room,
-  String eventType,
-  String stateKey,
-) async {
-  try {
-    final json = Map<String, dynamic>.from(
-      await client.request(
-      matrix.RequestType.GET,
-      '/client/v3/rooms/${Uri.encodeComponent(room.id)}/state/${Uri.encodeComponent(eventType)}/${Uri.encodeComponent(stateKey)}',
-      ),
-    );
-    return matrix.Event(
-      eventId: 'state_${eventType}_$stateKey',
-      stateKey: stateKey,
-      type: eventType,
-      content: json,
-      room: room,
-      senderId: stateKey,
-      originServerTs: DateTime.now(),
-    );
-  } catch (_) {
-    final stripped = room.states[eventType]?[stateKey];
-    if (stripped == null) {
-      return null;
-    }
-    return matrix.Event(
-      eventId: 'state_${eventType}_$stateKey',
-      stateKey: stripped.stateKey ?? stateKey,
-      type: stripped.type,
-      content: Map<String, dynamic>.from(stripped.content),
-      room: room,
-      senderId: stripped.senderId,
-      originServerTs: DateTime.now(),
-    );
   }
 }
 
