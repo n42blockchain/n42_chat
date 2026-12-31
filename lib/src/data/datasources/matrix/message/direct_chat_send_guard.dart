@@ -61,8 +61,15 @@ Future<matrix.User> resolveDirectPeer(matrix.Room room, String peerId) async {
     );
   }
 
-  room.setState(member);
+  cacheDirectMember(room, member);
   return member;
+}
+
+// Matrix 18 exposes a read-only states map. Keep the server-confirmed
+// membership visible to synchronous send checks before the next sync.
+void cacheDirectMember(matrix.Room room, matrix.User member) {
+  // ignore: invalid_use_of_internal_member
+  room.setState(member);
 }
 
 Future<matrix.Room?> resolveRoomForSending(

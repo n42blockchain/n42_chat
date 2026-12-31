@@ -29,10 +29,10 @@ packages:
     dependency: transitive
     description:
       name: archive
-      sha256: "57670d6054bd89d25a1ad52c56ffb8e126e2bef28302e0d36c9a1368a7e74cce"
+      sha256: "391f231752160a87b9952569cbc03a4001a7bd8782fa9429ea6c4bde077af9b9"
       url: "https://pub.dev"
     source: hosted
-    version: "4.8.0"
+    version: "4.8.3"
   args:
     dependency: transitive
     description:
@@ -45,10 +45,10 @@ packages:
     dependency: transitive
     description:
       name: asn1lib
-      sha256: ee77cac69a65f809e24c902f68c0e7c733312d301b367cc698cc3aed8b6c884a
+      sha256: dd7b9aaf939deb353ca545f8439627a11f0cd6954844c35e705e29e36a36f666
       url: "https://pub.dev"
     source: hosted
-    version: "1.6.9"
+    version: "1.6.11"
   async:
     dependency: transitive
     description:
@@ -357,10 +357,10 @@ packages:
     dependency: transitive
     description:
       name: decimal
-      sha256: "4137d4de00a42ff638a7ad60b1bcfa739d96695ede7fd8720a08576f668427a5"
+      sha256: "37c402fb8014a0d1d3be0aa7716ba19efe54eaa25e827f30161ecb63fbb81258"
       url: "https://pub.dev"
     source: hosted
-    version: "3.2.7"
+    version: "3.3.0"
   device_info_plus:
     dependency: transitive
     description:
@@ -381,18 +381,18 @@ packages:
     dependency: transitive
     description:
       name: dio
-      sha256: "852ec3b48cc431ac04fff978413c541502b67ffc3e26921e74e3d994694192c1"
+      sha256: "3db13cc43fac8a1c83bab6e6a66772115f9c764395e83bf034df5f84913deecd"
       url: "https://pub.dev"
     source: hosted
-    version: "5.11.1"
+    version: "5.12.0"
   dio_web_adapter:
     dependency: transitive
     description:
       name: dio_web_adapter
-      sha256: "3a1b2cd7be71086f38504956e3ebcd2837288d231ff454bafa78021244102bfc"
+      sha256: "979202d0c1d83c52cbe46fbde2b170152836fc25a7cfc52f74535e7a2c1f71dc"
       url: "https://pub.dev"
     source: hosted
-    version: "2.2.2"
+    version: "2.2.3"
   drift:
     dependency: transitive
     description:
@@ -643,10 +643,10 @@ packages:
     dependency: transitive
     description:
       name: flutter_edge_ai
-      sha256: "87a42aefbebb80011761a092cd06498b29859df6834462424abaa1442c3f5080"
+      sha256: "30c46d2c221f275b177381e77e6f048d0edbfd55cdba5346e0f33ffc5e58efb6"
       url: "https://pub.dev"
     source: hosted
-    version: "2.9.5"
+    version: "2.9.6"
   flutter_edge_ai_mediapipe:
     dependency: transitive
     description:
@@ -752,10 +752,10 @@ packages:
     dependency: transitive
     description:
       name: flutter_markdown_plus
-      sha256: "9c5b93d76d087b8f5f56313517d35d9e5e4b77ef6ea15201787f93ef39e45fcb"
+      sha256: "9161526a5accda8bc1759849ffb8912f420363145521e3a95638e53876e1aac0"
       url: "https://pub.dev"
     source: hosted
-    version: "1.1.0"
+    version: "2.0.2"
   flutter_plugin_android_lifecycle:
     dependency: transitive
     description:
@@ -825,10 +825,10 @@ packages:
     dependency: transitive
     description:
       name: flutter_slidable
-      sha256: "373a94a50169bc4732267539af312b3cc6c5ab5b5b240364163255ff4c9a8adc"
+      sha256: "4469d9b1ea0a0c9b059f201a735e79cf2a06bf1b4492b3c0e33c0e00de9be61a"
       url: "https://pub.dev"
     source: hosted
-    version: "5.2.0"
+    version: "5.3.0"
   flutter_svg:
     dependency: transitive
     description:
@@ -854,10 +854,10 @@ packages:
     dependency: transitive
     description:
       name: flutter_vodozemac
-      sha256: f9888e4984d6fd5724c49c0acf94d72fc31c71b394644e92825956d1e1503b75
+      sha256: "2849dcd1ceb057f172bfa97ad949925e92e2276c69c3d98b998766fc932e93fc"
       url: "https://pub.dev"
     source: hosted
-    version: "0.9.2"
+    version: "0.10.0"
   flutter_web_plugins:
     dependency: transitive
     description: flutter
@@ -875,10 +875,10 @@ packages:
     dependency: transitive
     description:
       name: fluwx
-      sha256: dbf9a187c4d44691a6861ead13b64f765b1e743343eaf3b7bc8e2bbd12be17e3
+      sha256: f23c113bac67e752c876775442af99b3e52f44277e9ba8eed1f416c82b9f93c9
       url: "https://pub.dev"
     source: hosted
-    version: "6.0.7"
+    version: "6.0.8"
   genai_primitives:
     dependency: transitive
     description:
@@ -1155,10 +1155,10 @@ packages:
     dependency: transitive
     description:
       name: image
-      sha256: c67d4eaad33702d3f0a9fb4becd90bc770ef2b9ffd10410a73335d8ce00b0b05
+      sha256: c2ea4b4c72d9d54359278cc843848c9b622fb82d0e596043b7ab6018490d56e5
       url: "https://pub.dev"
     source: hosted
-    version: "4.14.0"
+    version: "4.15.1"
   image_picker:
     dependency: transitive
     description:
@@ -1443,10 +1443,10 @@ packages:
     dependency: "direct main"
     description:
       name: matrix
-      sha256: "976b6dfeddb7d5f9821cc789b9aa1662ba31fccac1db16ee211de9fc88894a3d"
+      sha256: "3eb4627cb39a963de4198ae4ac8964972a77de2889073b26d03410765e967830"
       url: "https://pub.dev"
     source: hosted
-    version: "16.0.4"
+    version: "18.0.1"
   meta:
     dependency: transitive
     description:
@@ -1698,10 +1698,10 @@ packages:
     dependency: transitive
     description:
       name: photo_manager
-      sha256: "2d00a785b501bf1e5f6180bbef772846e767be11d45d11112b63092ef54a419e"
+      sha256: d6f7c2b5426073a7da0b87a9c7a910ade2ec6e9578934c3d28263a5086b6451d
       url: "https://pub.dev"
     source: hosted
-    version: "3.12.0"
+    version: "3.13.0"
   photo_view:
     dependency: transitive
     description:
@@ -1714,10 +1714,10 @@ packages:
     dependency: transitive
     description:
       name: pinput
-      sha256: d446a2a0a4b9f4d2f9c4a7e0aa1e5995d4ee09dad1d27c161953ef70b7a54fa4
+      sha256: "640778858ca6cbbdb63d28b843c10edf3e95b5e0c5c78cc2069609e65f8d8ede"
       url: "https://pub.dev"
     source: hosted
-    version: "7.0.0"
+    version: "8.0.0"
   pinyin:
     dependency: transitive
     description:
@@ -1762,10 +1762,10 @@ packages:
     dependency: transitive
     description:
       name: pro_image_editor
-      sha256: "925467add5149718f07ee16cbb91024d184eac80dd0538a89141747d25200a12"
+      sha256: "4e3a4df1b85e0212044b205872ce6d044125f79e85fb8fa761bd9b4e4deb8bfe"
       url: "https://pub.dev"
     source: hosted
-    version: "14.37.0"
+    version: "14.39.0"
   process:
     dependency: transitive
     description:
@@ -2135,10 +2135,10 @@ packages:
     dependency: transitive
     description:
       name: sqlite3
-      sha256: "6739b101e64a0e7c882e64aae4bbba985a655a59cbb0fac7d67765e29ae35e24"
+      sha256: "1ae2e821614e7b69628ecb64273e8bc5401b14ab166ee7ea0035c35bb136cbd7"
       url: "https://pub.dev"
     source: hosted
-    version: "3.9.4"
+    version: "3.9.2"
   stack_trace:
     dependency: transitive
     description:
@@ -2247,10 +2247,10 @@ packages:
     dependency: transitive
     description:
       name: url_launcher_android
-      sha256: b8073b1e5173d63afe1a18985a75896d72f759d3bc1817eb1ae8d26e8527cceb
+      sha256: "354293f20fde990bcab1781d316f25d9b288abe9d0f05eefc544cda9e9a383cc"
       url: "https://pub.dev"
     source: hosted
-    version: "6.3.35"
+    version: "6.3.36"
   url_launcher_ios:
     dependency: transitive
     description:
@@ -2351,10 +2351,10 @@ packages:
     dependency: transitive
     description:
       name: video_player_android
-      sha256: dbae03b7d74b30f2265f0d0c97849b26d2763811bbe6440b93ccd2281041c03a
+      sha256: "3c0a3e6f3f1ce50f94b266af111dd08817efd413df663b127c7709fec30ad5f3"
       url: "https://pub.dev"
     source: hosted
-    version: "2.13.0"
+    version: "2.13.1"
   video_player_avfoundation:
     dependency: transitive
     description:
@@ -2399,10 +2399,10 @@ packages:
     dependency: transitive
     description:
       name: vodozemac
-      sha256: d9e63062f635a91a4463c1bcb7eb5317a5737ebca8b91c5734c634d7bdd7cb67
+      sha256: dde988a450050093ad033d8db918f8f1491e8cf54d0ed397f3308ef86096a511
       url: "https://pub.dev"
     source: hosted
-    version: "0.9.2"
+    version: "0.10.0"
   wakelock_plus:
     dependency: transitive
     description:

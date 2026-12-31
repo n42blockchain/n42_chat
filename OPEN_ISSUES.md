@@ -89,7 +89,15 @@ This file tracks unresolved issues intentionally left open during recent agent w
 - Current state: Task 13B's reviewed Android adapter passed direct APK upgrades from published v9 ESP and v10 RSA/GCM into the maintained 11.2.0 source. Chat now pins that source and the maintained facebook_auth_desktop plugin to immutable app commit `9733aa21eb7e4fa98c2aa8a287ef9588960023c2`; both Chat and example resolve the exact Git packages. Chat analysis and full suite pass. The 2026-11-05 upgrade also validates Matrix 15 / Vodozemac 0.9, legacy pickle continuation and real SQLite schema-11 → 12 migration/reopen. The wallet host now selects the pinned secure-storage 11 fork with isolated versioned wallet/preference namespaces, no reset-on-error, and unchanged iOS Keychain accounts. Host option tests, iOS/macOS debug builds, Android native compilation and the debug APK build pass. Installed-account device migration and production release acceptance remain open.
 - Next step: Complete authorized installed-account upgrade acceptance on an isolated Android fixture/device and verify existing wallet/preferences after restart, corruption and interrupted import; retain the native adapter's source-preserving failure behavior. Host Git pinning, overrides, namespace options and local builds are integrated. See `docs/testing/dependency-completion-2026-09-25/task14-chat-secure-source.md`.
 
+### DEP-005 Matrix typed IDs and native plugin migrations
+
+- Severity: M. 2026-12-31. Matrix 18.0.1 and Vodozemac 0.10.0 are the compatible target. A trial of the latest dependency set including Matrix 21 produced 1,149 analyzer errors across lib and test, mainly typed identifiers. Migrate room, user, device and event IDs together before moving beyond 18. Recheck live device recovery and sync after that change.
+- Keep ML Kit on the host CocoaPods line pending a SwiftPM build. MediaPipe 2 removes MediaPipeEngine used for .task models. Verify an alternative runtime and model format before switching.
+- macOS tests use the checksum-pinned 0.10.0 archive or N42_VODOZEMAC_TEST_LIB. First run needs network access unless a library is provided.
+
 ### DEP-004 Host native SQLCipher selection requires integration validation
+
+- 2026-12-31: SQLCipher 4 arm64 iOS from sqlite3 3.9.5 matched its package digest but lacked sqlite3_key and sqlite3_rekey. Keep the wallet pin at 3.9.2 and check the exact IPA binding before changing it.
 
 - Severity: H
 - Added: 2026-09-26

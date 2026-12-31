@@ -23,11 +23,11 @@ dependencies:
   # Matrix Protocol
   # ============================================
   # Apache 2.0 License
-  # Matrix 16: vodozemac encryption backend and MatrixSdkDatabase
-  matrix: ^16.0.1
+  # Matrix 18: vodozemac encryption backend and MatrixSdkDatabase
+  matrix: ^18.0.1
   # End-to-End Encryption - vodozemac backend (replaces flutter_olm)
   flutter_rust_bridge: 2.13.0
-  flutter_vodozemac: ^0.9.0
+  flutter_vodozemac: ^0.10.0
 
   # ============================================
   # State Management
@@ -56,7 +56,8 @@ dependencies:
   drift: ^2.35.1
   # SQLCipher encrypts the archive while MatrixSdkDatabase uses ordinary SQLite.
   # sqlite3's native asset hook selects SQLCipher only for Chat's direct calls.
-  sqlite3: ^3.7.0
+  # Preserve iOS key/rekey exports required by encrypted storage (DEP-004).
+  sqlite3: 3.9.2
   sqflite: ^2.4.4+1
   # BSD-3-Clause License
   flutter_secure_storage:
@@ -135,7 +136,7 @@ dependencies:
   flutter_highlight: ^0.7.0
   pinyin: ^3.0.0
   qr_flutter: ^4.1.0
-  flutter_markdown_plus: ^1.0.12
+  flutter_markdown_plus: ^2.0.2
   markdown: ^7.3.0
   unorm_dart: ^0.3.3
 
@@ -234,7 +235,7 @@ dependencies:
   twitter_login: ^4.4.2  # Twitter
   fluwx: ^6.0.4  # WeChat SDK (login, sharing)
   # OTP input
-  pinput: ^7.0.0
+  pinput: ^8.0.0
   # Biometric login
   local_auth: ^3.0.1
 
@@ -259,7 +260,7 @@ dependency_overrides:
 
 dev_dependencies:
   file_picker_darwin: ^2.4.2 # Real Dart file-provider adapter regression tests.
-  vodozemac: ^0.9.0
+  vodozemac: ^0.10.0
   geocoding_platform_interface: ^5.0.0
   image_picker_platform_interface: ^2.11.1
   shared_preferences_platform_interface: ^2.4.1

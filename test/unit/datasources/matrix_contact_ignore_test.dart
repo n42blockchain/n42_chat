@@ -15,7 +15,7 @@ class _Database extends Mock implements matrix.DatabaseApi {}
 class _AccountDataClient extends matrix.Client {
   _AccountDataClient(this.server, String account)
     : super('ignore-fixture', database: _Database()) {
-    setUserId(account);
+    userID = account;
     homeserver = Uri.parse('https://hs.test');
     accessToken = 'token-$account';
     accountData.addAll(server[account] ?? const {});

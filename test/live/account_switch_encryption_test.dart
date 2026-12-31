@@ -1,3 +1,5 @@
+import '../fixtures/crypto/native_vodozemac.dart';
+
 import 'package:n42_chat/src/data/repositories/auth_repository_impl.dart';
 
 import 'dart:async';
@@ -9,7 +11,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:matrix/matrix.dart' as matrix;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
-import 'package:vodozemac/vodozemac.dart' as vod;
 import 'package:n42_chat/src/data/datasources/matrix/matrix_client_manager.dart';
 import 'package:n42_chat/src/data/datasources/matrix/matrix_auth_datasource.dart';
 import 'package:n42_chat/src/data/datasources/matrix/matrix_room_datasource.dart';
@@ -43,21 +44,9 @@ void main() {
       HttpOverrides.global = null;
       FlutterSecureStorage.setMockInitialValues({});
       SharedPreferences.setMockInitialValues({});
-      final configFile = File('.dart_tool/package_config.json').absolute;
-      final config =
-          jsonDecode(await configFile.readAsString()) as Map<String, dynamic>;
-      final pkg = (config['packages'] as List).firstWhere(
-        (p) => p['name'] == 'flutter_vodozemac',
-      );
-      final root = configFile.uri
-          .resolve(pkg['rootUri'] as String)
-          .toFilePath();
-      final dir = await Directory.systemTemp.createTemp('n42-live-crypto-');
+      final dir = await Directory.systemTemp.createTemp('n42-vod-');
       addTearDown(() => dir.delete(recursive: true));
-      await Link('${dir.path}/libvodozemac_bindings_dart.dylib').create(
-        '$root/macos/flutter_vodozemac/flutter_vodozemac.xcframework/macos-arm64_x86_64/libflutter_vodozemac.dylib',
-      );
-      await vod.init(libraryPath: '${dir.path}/');
+      await initNativeVodozemac(dir);
       sqfliteFfiInit();
       databaseFactory = databaseFactoryFfi;
       final stateFile = File(Platform.environment['N42_QA_STATE']!);

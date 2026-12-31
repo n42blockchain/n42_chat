@@ -400,6 +400,7 @@ void main() {
           room: room,
           originServerTs: DateTime.utc(2026),
         );
+        // ignore: invalid_use_of_internal_member
         event.setRedactionEvent(
           matrix.Event(
             type: 'm.room.redaction',

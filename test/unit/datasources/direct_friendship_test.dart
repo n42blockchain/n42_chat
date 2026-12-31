@@ -183,6 +183,7 @@ void main() {
         client: client,
         membership: Membership.join,
       )..partial = false;
+      // ignore: invalid_use_of_internal_member
       historical.setState(
         User('@alice:test', membership: 'join', room: historical),
       );
@@ -327,6 +328,7 @@ void main() {
       when(() => client.onRoomState).thenReturn(stateUpdates);
       addTearDown(stateUpdates.close);
       final syncedRoom = Room(id: '!dm:test', client: client)..partial = false;
+      // ignore: invalid_use_of_internal_member
       syncedRoom.setState(
         User('@bob:test', membership: 'invite', room: syncedRoom),
       );
@@ -404,6 +406,7 @@ void main() {
         client: client,
         membership: Membership.invite,
       );
+      // ignore: invalid_use_of_internal_member
       invited.setState(
         User.fromState(
           stateKey: '@alice:test',
@@ -413,6 +416,7 @@ void main() {
           content: {'membership': 'invite', 'is_direct': true},
         ),
       );
+      // ignore: invalid_use_of_internal_member
       invited.setState(User('@bob:test', membership: 'join', room: invited));
       when(() => client.rooms).thenReturn([invited]);
       when(() => client.getRoomById('!dm:test')).thenReturn(invited);
@@ -420,6 +424,7 @@ void main() {
         () => client.setAccountData('@alice:test', 'm.direct', any()),
       ).thenAnswer((_) async {});
       when(() => client.joinRoomById('!dm:test')).thenAnswer((_) async {
+        // ignore: invalid_use_of_internal_member
         invited.membership = Membership.join;
         return invited.id;
       });
@@ -528,6 +533,7 @@ void main() {
       when(() => client.onRoomState).thenReturn(updates);
       addTearDown(updates.close);
       final actual = Room(id: '!dm:test', client: client)..partial = false;
+      // ignore: invalid_use_of_internal_member
       actual.setState(User('@bob:test', membership: 'invite', room: actual));
       client.accountData['m.direct'] = BasicEvent(
         type: 'm.direct',

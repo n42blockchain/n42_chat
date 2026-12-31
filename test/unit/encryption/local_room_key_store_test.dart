@@ -1,3 +1,5 @@
+import '../../fixtures/crypto/native_vodozemac.dart';
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -246,24 +248,9 @@ void main() {
   test(
     'native ciphertext decrypts after database clear and secure restore',
     () async {
-      final configFile = File('.dart_tool/package_config.json').absolute;
-      final config =
-          jsonDecode(await configFile.readAsString()) as Map<String, dynamic>;
-      final package = (config['packages'] as List)
-          .cast<Map<String, dynamic>>()
-          .firstWhere((p) => p['name'] == 'flutter_vodozemac');
-      final root = configFile.uri
-          .resolve(package['rootUri'] as String)
-          .toFilePath();
-      final native =
-          Platform.environment['N42_VODOZEMAC_TEST_LIB'] ??
-          '$root/macos/flutter_vodozemac/flutter_vodozemac.xcframework/macos-arm64_x86_64/libflutter_vodozemac.dylib';
-      final dir = await Directory.systemTemp.createTemp('n42-history-crypto-');
-      addTearDown(() => dir.delete(recursive: true));
-      await Link(
-        '${dir.path}/libvodozemac_bindings_dart.${Platform.isMacOS ? 'dylib' : 'so'}',
-      ).create(native);
-      await vod.init(libraryPath: '${dir.path}/');
+      final nativeDir = await Directory.systemTemp.createTemp('n42-vod-');
+      addTearDown(() => nativeDir.delete(recursive: true));
+      await initNativeVodozemac(nativeDir);
       final outbound = vod.GroupSession();
       final inbound = vod.InboundGroupSession(outbound.sessionKey);
       final cipher = outbound.encrypt('readable after logout');

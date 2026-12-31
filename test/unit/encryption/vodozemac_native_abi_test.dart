@@ -1,3 +1,5 @@
+import '../../fixtures/crypto/native_vodozemac.dart';
+
 import 'dart:io';
 import 'dart:convert';
 import 'dart:typed_data';
@@ -11,21 +13,10 @@ void main() {
   test(
     'packaged native Vodozemac completes FRB handshake and Megolm pickle round trip',
     () async {
-      final config = File('.dart_tool/package_config.json');
-      final packages =
-          (jsonDecode(await config.readAsString())
-                  as Map<String, dynamic>)['packages']
-              as List<dynamic>;
-      final package = packages.cast<Map<String, dynamic>>().singleWhere(
-        (entry) => entry['name'] == 'flutter_vodozemac',
-      );
-      final root = Directory.fromUri(
-        config.absolute.uri.resolve(package['rootUri'] as String),
-      ).uri;
-      final native = root.resolve(
-        'macos/flutter_vodozemac/flutter_vodozemac.xcframework/macos-arm64_x86_64/',
-      );
-      await flutter_vod.init(libraryPath: native.toFilePath());
+      final nativeDir = await Directory.systemTemp.createTemp('n42-vod-');
+      addTearDown(() => nativeDir.delete(recursive: true));
+      final native = await nativeVodozemacPath(nativeDir);
+      await flutter_vod.init(libraryPath: File(native).parent.uri.toFilePath());
       expect(vod.isInitialized(), isTrue);
       final legacy =
           jsonDecode(

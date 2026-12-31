@@ -1,3 +1,5 @@
+import '../fixtures/crypto/native_vodozemac.dart';
+
 import 'dart:convert';
 import 'dart:io';
 
@@ -85,24 +87,10 @@ void main() {
   test(
     'encrypted document validates hash and decrypts before rendering',
     () async {
-      final packageConfig = File('.dart_tool/package_config.json');
-      final packages =
-          (jsonDecode(await packageConfig.readAsString())
-                  as Map<String, dynamic>)['packages']
-              as List;
-      final package = packages.cast<Map<String, dynamic>>().singleWhere(
-        (entry) => entry['name'] == 'flutter_vodozemac',
-      );
-      final root = Directory.fromUri(
-        packageConfig.absolute.uri.resolve(package['rootUri'] as String),
-      ).uri;
-      await flutter_vod.init(
-        libraryPath: root
-            .resolve(
-              'macos/flutter_vodozemac/flutter_vodozemac.xcframework/macos-arm64_x86_64/',
-            )
-            .toFilePath(),
-      );
+      final nativeDir = await Directory.systemTemp.createTemp('n42-vod-');
+      addTearDown(() => nativeDir.delete(recursive: true));
+      final native = await nativeVodozemacPath(nativeDir);
+      await flutter_vod.init(libraryPath: File(native).parent.uri.toFilePath());
       final clear = utf8.encode('# secret\n你好');
       final keyBytes = List<int>.generate(32, (i) => i);
       final iv = List<int>.filled(16, 0);

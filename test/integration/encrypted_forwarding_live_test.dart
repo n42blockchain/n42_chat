@@ -1,3 +1,5 @@
+import '../fixtures/crypto/native_vodozemac.dart';
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -43,24 +45,10 @@ void main() {
       expect(uri.hasQuery || uri.hasFragment, isFalse);
       final invite = Platform.environment['N42_TEST_INVITE_CODE'];
       expect(invite, isNotEmpty);
-      final config = File('.dart_tool/package_config.json');
-      final packages =
-          (jsonDecode(await config.readAsString())
-                  as Map<String, dynamic>)['packages']
-              as List<dynamic>;
-      final package = packages.cast<Map<String, dynamic>>().singleWhere(
-        (p) => p['name'] == 'flutter_vodozemac',
-      );
-      final root = Directory.fromUri(
-        config.absolute.uri.resolve(package['rootUri'] as String),
-      ).uri;
-      await flutter_vod.init(
-        libraryPath: root
-            .resolve(
-              'macos/flutter_vodozemac/flutter_vodozemac.xcframework/macos-arm64_x86_64/',
-            )
-            .toFilePath(),
-      );
+      final nativeDir = await Directory.systemTemp.createTemp('n42-vod-');
+      addTearDown(() => nativeDir.delete(recursive: true));
+      final native = await nativeVodozemacPath(nativeDir);
+      await flutter_vod.init(libraryPath: File(native).parent.uri.toFilePath());
       sqfliteFfiInit();
       final directory = await Directory.systemTemp.createTemp(
         'n42-forward-qa-',

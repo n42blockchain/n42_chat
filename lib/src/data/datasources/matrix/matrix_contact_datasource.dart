@@ -327,15 +327,18 @@ class MatrixContactDataSource {
       throw StateError('Friend invitation was not delivered');
     }
     final room = client.getRoomById(roomId);
-    room?.setState(
-      matrix.User.fromState(
-        stateKey: userId,
-        senderId: account,
-        typeKey: matrix.EventTypes.RoomMember,
-        content: content,
-        room: room,
-      ),
-    );
+    if (room != null) {
+      cacheDirectMember(
+        room,
+        matrix.User.fromState(
+          stateKey: userId,
+          senderId: account,
+          typeKey: matrix.EventTypes.RoomMember,
+          content: content,
+          room: room,
+        ),
+      );
+    }
     return roomId;
   }
 
