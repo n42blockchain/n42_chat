@@ -34,14 +34,14 @@ class PointsDashboardPage extends StatefulWidget {
   final String userId;
   final String roomId;
   final bool isAdmin;
-  final bool checkInOnly;
+  final Future<bool> Function()? onCheckIn;
 
   const PointsDashboardPage({
     super.key,
     required this.userId,
     required this.roomId,
     this.isAdmin = false,
-    this.checkInOnly = false,
+    this.onCheckIn,
   });
 
   @override
@@ -49,6 +49,28 @@ class PointsDashboardPage extends StatefulWidget {
 }
 
 class _PointsDashboardPageState extends State<PointsDashboardPage> {
+  bool _busy = false;
+  bool? _credited;
+  bool _retry = false;
+
+  Future<void> _checkIn() async {
+    if (_busy || _credited != null) return;
+    setState(() => _busy = true);
+    try {
+      final result = await widget.onCheckIn!();
+      if (!mounted) return;
+      setState(() {
+        _credited = result;
+        _retry = false;
+      });
+      _loadData();
+    } catch (_) {
+      if (mounted) setState(() => _retry = true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -126,7 +148,7 @@ class _PointsDashboardPageState extends State<PointsDashboardPage> {
                             const SizedBox(height: AppDimensions.spacingM),
                             if (!isEnabled)
                               _buildDisabledNote()
-                            else if (!widget.checkInOnly &&
+                            else if (widget.onCheckIn == null &&
                                 (state.config?.showLeaderboard ?? true))
                               meGroupCard(
                                 context,
@@ -157,7 +179,24 @@ class _PointsDashboardPageState extends State<PointsDashboardPage> {
                   ),
                 ),
               ),
-              if (isEnabled && !widget.checkInOnly)
+              if (isEnabled && widget.onCheckIn != null)
+                CommunityBottomBar(
+                  child: FilledButton(
+                    key: const ValueKey('points-check-in'),
+                    onPressed: _busy || _credited != null ? null : _checkIn,
+                    child: Text(
+                      _busy
+                          ? '…'
+                          : _retry
+                          ? l10n?.commonRetry ?? 'Retry'
+                          : _credited != null
+                          ? (l10n?.commonDone ?? 'Done') +
+                                (_credited! ? ' · +10' : '')
+                          : '${l10n?.profileStatusCheckIn ?? "Check In"} · +10',
+                    ),
+                  ),
+                ),
+              if (isEnabled && widget.onCheckIn == null)
                 CommunityBottomBar(
                   child: N42Button.primary(
                     text: 'Redeem',
@@ -190,17 +229,19 @@ class _PointsDashboardPageState extends State<PointsDashboardPage> {
             label: l10n?.transferAvailable ?? 'Available',
             value: '${balance?.availablePoints ?? '—'}',
           ),
-          _BalanceStat(
-            label: 'Redeemed',
-            value: '${balance?.redeemedPoints ?? '—'}',
-          ),
-          _BalanceStat(label: 'Rank', value: rank > 0 ? '#$rank' : '—'),
-          _BalanceStat(
-            label: 'Streak',
-            value: streak == null
-                ? '—'
-                : l10n?.storageDays(streak) ?? '$streak days',
-          ),
+          if (widget.onCheckIn == null) ...[
+            _BalanceStat(
+              label: 'Redeemed',
+              value: '${balance?.redeemedPoints ?? '—'}',
+            ),
+            _BalanceStat(label: 'Rank', value: rank > 0 ? '#$rank' : '—'),
+            _BalanceStat(
+              label: 'Streak',
+              value: streak == null
+                  ? '—'
+                  : l10n?.storageDays(streak) ?? '$streak days',
+            ),
+          ],
           if (state.balanceStatus == PointsLoadStatus.error)
             Padding(
               padding: const EdgeInsets.only(top: AppDimensions.spacingS),

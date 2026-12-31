@@ -89,6 +89,25 @@ class PointsApiDatasource {
     return (data as List<dynamic>).cast<Map<String, dynamic>>();
   }
 
+  /// Only called after the member explicitly taps Check In.
+  Future<bool> checkIn(String userId, String roomId) async {
+    final request =
+        http.Request('POST', Uri.parse('$_baseUrl/api/points/check-in'))
+          ..followRedirects = false
+          ..headers.addAll(_headers)
+          ..body = jsonEncode({'userId': userId, 'roomId': roomId});
+    final response = await _httpClient
+        .send(request)
+        .then(http.Response.fromStream)
+        .timeout(const Duration(seconds: 15));
+    if (response.statusCode != 200 && response.statusCode != 201) {
+      throw Exception('Check-in failed: ${response.statusCode}');
+    }
+    final credited = (jsonDecode(response.body) as Map)['credited'];
+    if (credited != (response.statusCode == 201)) throw const FormatException();
+    return credited as bool;
+  }
+
   /// Award points to a user.
   Future<void> awardPoints({
     required String userId,

@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:n42_chat/src/n42_chat_config.dart';
-import 'package:n42_chat/src/core/services/points_tracking_service.dart';
+import 'package:n42_chat/src/data/datasources/points/points_api_datasource.dart';
 import 'package:n42_chat/src/core/di/injection.dart';
 import 'package:n42_chat/src/presentation/widgets/chat/group_points_entry.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -17,7 +17,7 @@ import 'package:n42_chat/src/presentation/pages/points/points_dashboard_page.dar
 
 class MockPointsBloc extends Mock implements PointsBloc {}
 
-class MockTracker extends Mock implements PointsTrackingService {}
+class MockApi extends Mock implements PointsApiDatasource {}
 
 class FakePointsEvent extends Fake implements PointsEvent {}
 
@@ -207,18 +207,17 @@ void main() {
   });
 
   testWidgets(
-    'daily pilot is scoped to one room and hides unsupported actions',
+    'all groups require explicit check-in and hide unsupported actions',
     (tester) async {
       await getIt.reset();
       addTearDown(() => getIt.reset());
       getIt.registerFactory<PointsBloc>(() => mockPointsBloc);
       getIt.registerSingleton<N42ChatConfig>(
-        const N42ChatConfig(pointsCheckInRoom: '!room:server'),
+        const N42ChatConfig(pointsCheckInRoom: '*'),
       );
-      final tracker = MockTracker();
-      getIt.registerSingleton<PointsTrackingService>(tracker);
-      when(() => tracker.awardDailyLogin(any(), any()))
-          .thenAnswer((_) async {});
+      final api = MockApi();
+      getIt.registerSingleton<PointsApiDatasource>(api);
+      when(() => api.checkIn(any(), any())).thenAnswer((_) async => true);
       when(() => mockPointsBloc.close()).thenAnswer((_) async {});
       await tester.pumpWidget(
         const MaterialApp(
@@ -241,12 +240,15 @@ void main() {
         ),
       );
       final entry = find.byKey(const ValueKey('group-points-entry'));
-      expect(entry, findsOneWidget);
-      verifyNever(() => tracker.awardDailyLogin(any(), any()));
-      await tester.tap(entry);
+      expect(entry, findsNWidgets(2));
+      verifyNever(() => api.checkIn(any(), any()));
+      await tester.tap(entry.last);
       await tester.pumpAndSettle();
-      verify(() => tracker.awardDailyLogin('@alice:server', '!room:server'))
-          .called(1);
+      verifyNever(() => api.checkIn(any(), any()));
+      await tester.tap(find.byKey(const ValueKey('points-check-in')));
+      await tester.pumpAndSettle();
+      expect(find.text('Done · +10'), findsOneWidget);
+      verify(() => api.checkIn('@alice:server', '!room:server')).called(1);
       expect(find.byType(PointsDashboardPage), findsOneWidget);
       expect(find.byIcon(Icons.settings_outlined), findsNothing);
       expect(find.text('Redeem'), findsNothing);

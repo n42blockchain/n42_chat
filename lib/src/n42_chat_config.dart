@@ -534,7 +534,7 @@ class N42ChatConfig {
   /// 例如: `https://api.n42.world`
   final String? pointsApiBaseUrl;
 
-  /// Optional single-room check-in pilot. No transfers, admin or redemption.
+  /// Room ID or '*' for all groups. Check-in only, without transfers or redemption.
   final String? pointsCheckInRoom;
 
   const N42ChatConfig({
